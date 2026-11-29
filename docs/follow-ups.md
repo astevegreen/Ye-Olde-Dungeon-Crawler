@@ -1,7 +1,7 @@
 # Follow-ups
 
 Known work that a session found outside its task. The list carries it forward, so session summaries stop repeating
-it. Sessions add to it by day; sprint lanes file follow-up issues instead. Moving an item into an issue deletes it here.
+it. Sessions add to it. Moving an item into an issue deletes it here.
 
 ## How to use
 - Grep this file before adding: an item already here gets nothing more.
@@ -30,5 +30,11 @@ it. Sessions add to it by day; sprint lanes file follow-up issues instead. Movin
 - The 19 hand-built fake DOMs in the UI tests could share happy-dom, a real DOM where the fakes miss `classList`,
   focus and events. Off the sprint (was K11): it is a new dev dependency, which the sprint forbids.
   [6 Nov 2026, test-suite audit]
+- `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
+  specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
+  plan without a sprint. [28 Nov 2026, sprint archive]
 
 ## Docs
+- `src/content/cotw/rot.ts:15` cites `docs/sprint.md` for the Act II design, which left that file in October and
+  is now archived (`archive/sprints-2026-10/`): point it at where the design lives now, or drop the reference.
+  [28 Nov 2026, sprint archive]

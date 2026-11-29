@@ -3,9 +3,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 /**
- * The frontmatter of every Claude agent and skill in `.claude/`, and the sprint's wiring (docs/sprint.md,
- * Machinery): each unattended skill and agent keeps its guard mode and its model. An edit that drops a
- * guard hook leaves an unattended session unguarded, and nothing else would notice.
+ * The frontmatter of every Claude agent and skill in `.claude/`, and the guards they wire: the reviewer keeps
+ * its read-only guard and its model. An edit that drops a guard hook leaves the agent unguarded, and nothing
+ * else would notice.
  */
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -22,32 +22,22 @@ function frontmatter(file: string): string[] {
 }
 const value = (lines: string[], key: string) => lines.find((l) => l.startsWith(`${key}:`))?.slice(key.length + 1).trim();
 
-/** Each `- matcher: "<tools>"` hook block's sprint-guard mode. */
+/** Each `- matcher: "<tools>"` hook block's hook script in `.claude/hooks/`. */
 function guards(lines: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   let matcher: string | null = null;
   for (const line of lines) {
     const m = /^\s*- matcher:\s*"([^"]+)"/.exec(line);
     if (m) matcher = m[1]!;
-    const g = /sprint-guard\.mjs"?\s+(--[a-z-]+)/.exec(line);
+    const g = /\.claude\/hooks\/([\w.-]+\.mjs)/.exec(line);
     if (g && matcher) out[matcher] = g[1]!;
   }
   return out;
 }
 
-/** The sessions and helpers that run with nobody watching. */
+/** The agents whose tools a guard hook limits. */
 const WIRING: Record<string, { model: string; guards: Record<string, string> }> = {
-  '.claude/skills/sprint-supervisor/SKILL.md': { model: 'sonnet', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/skills/sprint-lane/SKILL.md': { model: 'sonnet', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/skills/sprint-plan/SKILL.md': { model: 'opus', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/skills/sprint-research/SKILL.md': { model: 'sonnet', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/skills/sprint-integrate/SKILL.md': { model: 'sonnet', guards: { 'Bash|PowerShell': '--integrator', 'mcp__plugin_github_.*': '--integrator' } },
-  '.claude/skills/sprint-status/SKILL.md': { model: 'sonnet', guards: {} },
-  '.claude/skills/sprint-start/SKILL.md': { model: 'sonnet', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/skills/sprint-stop/SKILL.md': { model: 'sonnet', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/skills/sprint-archive/SKILL.md': { model: 'haiku', guards: { 'Bash|PowerShell': '--lane', 'mcp__plugin_github_.*': '--lane' } },
-  '.claude/agents/implementer.md': { model: 'opus', guards: { 'Edit|Write': '--file-lock', 'Bash|PowerShell': '--lane' } },
-  '.claude/agents/reviewer.md': { model: 'opus', guards: { 'Bash|PowerShell': '--read-only' } },
+  '.claude/agents/reviewer.md': { model: 'opus', guards: { 'Bash|PowerShell': 'read-only-guard.mjs' } },
 };
 
 describe('agent and skill frontmatter', () => {
@@ -67,10 +57,10 @@ describe('agent and skill frontmatter', () => {
   });
 });
 
-describe('sprint wiring', () => {
-  it('every sprint skill is listed here, so a new one declares its guard', () => {
-    const sprintSkills = SKILLS.filter((f) => /\/sprint-[^/]+\//.test(f));
-    expect(sprintSkills.filter((f) => !(f in WIRING))).toEqual([]);
+describe('guard wiring', () => {
+  it.each([...AGENTS, ...SKILLS])('%s wires only hooks that exist, none of them archived', (file) => {
+    const missing = Object.values(guards(frontmatter(file))).filter((hook) => !fs.existsSync(path.join(ROOT, '.claude/hooks', hook)));
+    expect(missing).toEqual([]);
   });
 
   it.each(AGENTS.filter((f) => f in WIRING))('%s lists its tools, so no connector or plugin tool reaches it', (file) => {

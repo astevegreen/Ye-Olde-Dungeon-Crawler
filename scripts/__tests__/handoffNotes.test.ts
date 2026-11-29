@@ -296,35 +296,6 @@ describe.concurrent('handoff-nudge.mjs', { timeout: 120_000 }, () => {
     expect((await start()).stdout).toBe('');
   });
 
-  it('at session start, tells Claude the sprint file overrides CLAUDE.md only inside its window', async () => {
-    const { work } = await repos();
-    const SPRINT = 'Sprint window open: `docs/sprint.md` overrides CLAUDE.md where they conflict.';
-    const start = async (cwd = work): Promise<string | undefined> => {
-      const r = await run(process.execPath, [NUDGE], cwd, JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', cwd }));
-      expect(r.code, r.stderr).toBe(0);
-      return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput?.additionalContext : undefined;
-    };
-    const HOUR = 3_600_000;
-    const at = (offset: number) => new Date(Date.now() + offset).toISOString();
-    // /sprint-start writes the window to the git folder every worktree shares.
-    const file = path.join(work, '.git', 'sprint-window.json');
-    const window = (from: number, to: number) => fs.writeFileSync(file, JSON.stringify({ start: at(from), end: at(to), environment: 'env_x' }));
-
-    expect(await start()).toBeUndefined(); // no sprint started here
-    fs.writeFileSync(file, 'not json');
-    expect(await start()).toBeUndefined();
-
-    window(-HOUR, HOUR);
-    expect(await start()).toBe(SPRINT);
-    fs.mkdirSync(path.join(work, 'src'), { recursive: true });
-    expect(await start(path.join(work, 'src'))).toBe(SPRINT);
-
-    window(-2 * HOUR, -HOUR);
-    expect(await start()).toBeUndefined();
-    window(HOUR, 2 * HOUR);
-    expect(await start()).toBeUndefined();
-  });
-
   it('sends a reply that points the owner at /clear back until an open note is published', async () => {
     const { work } = await repos();
     const blocked = await stop(work, [owner('wrap up'), reply(CLEAR)]);

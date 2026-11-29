@@ -4,7 +4,7 @@
 // listed, and a manual run all ship. Types: deploy-scope.d.mts.
 
 // Never in the bundle, and never read by the browser tests: docs and instructions, tooling, the gates' own
-// scripts, Vitest suites and fixtures, the soak and the recording demo (outside every gate), the relay (deployed
+// scripts, the archive of retired tooling, Vitest suites and fixtures, the soak and the recording demo (outside every gate), the relay (deployed
 // on its own) and the pull-request workflow.
 export const NON_SHIPPING = [
   /^docs\//,
@@ -13,6 +13,7 @@ export const NON_SHIPPING = [
   /^\.github\/ISSUE_TEMPLATE\//,
   /^\.github\/workflows\/ci\.yml$/,
   /^scripts\//,
+  /^archive\//,
   /^tests\//,
   /^relay\//,
   /^src\/(?:.+\/)?(?:__tests__|__fixtures__)\//,

@@ -1,8 +1,6 @@
 // SessionStart (startup, clear): tell the owner when an unclaimed handoff note is waiting, from the
 // local copy of origin/handoffs (no fetch: a session start never waits on the network or a login).
-// Shown to the owner only, never to Claude. While a sprint window /sprint-start opened is open, also
-// tell Claude docs/sprint.md overrides CLAUDE.md: a banner in CLAUDE.md said so in every session,
-// sprint or not, long after the window closed.
+// Shown to the owner only, never to Claude.
 // Stop hook, two checks, both held while background work is running (below). A reply that sends the owner to /clear or /handoff resume goes back to
 // Claude unless an unclaimed note is published (below). And once the conversation passes LIMIT tokens, send Claude back to write the handoff
 // before it finishes the turn. CLAUDE.md's "the session has run long" never fired on judgement
@@ -12,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { openNotes } from '../skills/handoff/notes.mjs';
 
 const LIMIT = 200_000;
@@ -38,12 +36,6 @@ if (input?.hook_event_name === 'SessionStart') {
         ? `Open handoff note: ${notes[0].name}. Type /handoff resume to continue it.`
         : `${notes.length} open handoff notes, newest ${notes[0].name}. Type /handoff resume to pick one.`;
   }
-  if (sprintWindowOpen(cwd)) {
-    out.hookSpecificOutput = {
-      hookEventName: 'SessionStart',
-      additionalContext: 'Sprint window open: `docs/sprint.md` overrides CLAUDE.md where they conflict.',
-    };
-  }
   if (Object.keys(out).length > 0) process.stdout.write(JSON.stringify(out));
   process.exit(0);
 }
@@ -63,13 +55,6 @@ try {
     })
     .filter(Boolean);
 } catch {
-  process.exit(0);
-}
-
-// A sprint session (docs/sprint.md) runs unattended and reports to its issue log, never a handoff.
-const firstPrompt = entries.find((e) => e.type === 'user');
-const firstText = JSON.stringify(firstPrompt?.message?.content ?? '');
-if (/^"?\s*(<command-name>)?\/sprint-/.test(firstText) || firstText.includes('<command-name>/sprint-')) {
   process.exit(0);
 }
 
@@ -249,21 +234,6 @@ function publishedOpenNote(list) {
   } catch {
     return false;
   }
-}
-
-// /sprint-start keeps the window in the git folder every worktree shares, as sprint-window.json
-// ({start, end, …}, ISO times; scripts/sprint/queue-rules.mjs). The window is open when now lies between
-// the two, both included. Not a repository, no file, or one it can't read: closed.
-function sprintWindowOpen(dir) {
-  let w;
-  try {
-    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    w = JSON.parse(readFileSync(join(resolve(dir, common), 'sprint-window.json'), 'utf8'));
-  } catch {
-    return false;
-  }
-  const now = Date.now();
-  return Date.parse(w?.start) <= now && now <= Date.parse(w?.end);
 }
 
 function lastOwnerMessage(list) {

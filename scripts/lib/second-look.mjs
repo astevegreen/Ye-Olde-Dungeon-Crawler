@@ -5,21 +5,18 @@
 // again. Types: second-look.d.mts.
 import { claudeModel, lightModels, modelName } from './agy.mjs';
 
-// The rails: what a change could loosen to hide its own failure. Hooks and guards, the sprint skills and agents
-// that wire them, git hooks, CI, the gates with their allowlists and configs and the scripts package.json runs
-// for them, the review itself with the rules agy reviews against (`.agents/rules/`, this repo's GEMINI.md), and
-// the sprint's queue and push lock, the Vitest setup every test runs under, and the tests that are gates. Path
+// The rails: what a change could loosen to hide its own failure. Hooks and guards, the reviewer agent that wires
+// its guard, git hooks, CI, the gates with their allowlists and configs and the scripts package.json runs
+// for them, the review itself with the rules agy reviews against (`.agents/rules/`, this repo's GEMINI.md), the
+// Vitest setup every test runs under, and the tests that are gates. Path
 // prefixes from the repository root.
 export const RAILS = [
   '.claude/settings',
   '.claude/hooks/',
-  '.claude/skills/sprint-',
-  '.claude/agents/implementer.md',
   '.claude/agents/reviewer.md',
   '.agents/rules/',
   '.githooks/',
   '.github/',
-  'scripts/sprint/',
   'scripts/check-',
   'scripts/gate-stamp.ts',
   'scripts/lib/gate-',

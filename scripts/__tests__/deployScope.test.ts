@@ -9,14 +9,14 @@ import { deployOutcome, DEPLOY_STEP } from '../lib/deploy-outcome';
 vi.setConfig({ testTimeout: 60_000 });
 
 describe('which pushes deploy', () => {
-  it('a push of docs, tooling, sprint machinery and tests alone runs the gates only', () => {
+  it('a push of docs, tooling, the archive and tests alone runs the gates only', () => {
     const files = [
-      'docs/sprint.md',
+      'docs/follow-ups.md',
       'CLAUDE.md',
       'ARCHITECTURE.md',
-      '.claude/skills/sprint-lane/SKILL.md',
+      '.claude/skills/handoff/SKILL.md',
       '.githooks/pre-push',
-      'scripts/sprint/queue-rules.mjs',
+      'archive/sprints-2026-10/scripts/sprint/queue-rules.mjs',
       'scripts/check-engine-purity.ts',
       'tests/fixtures/fixture-pack/index.ts',
       'src/engine/__tests__/encumbrance.test.ts',
@@ -34,12 +34,12 @@ describe('which pushes deploy', () => {
     for (const file of ['src/engine/engine.ts', 'src/content/cotw/rot.ts', 'index.html', 'vite.config.ts', 'package.json', 'package-lock.json',
       'tsconfig.json', 'e2e/gameplay.spec.ts', 'e2e/fixtures.ts', 'playwright.config.ts', '.github/workflows/deploy.yml',
       '.github/workflows/playwright.yml', '.npmrc', 'src/content/cotw/notes.md.ts', 'public/icon.png']) {
-      expect(deployScope(['docs/sprint.md', file]), file).toMatchObject({ ships: true, why: `it changes ${file}` });
+      expect(deployScope(['docs/follow-ups.md', file]), file).toMatchObject({ ships: true, why: `it changes ${file}` });
     }
   });
   it('deploys when the files cannot be listed, and on a manual run', () => {
     expect(deployScope(null)).toMatchObject({ ships: true });
-    expect(deployScope(['docs/sprint.md'], 'workflow_dispatch')).toEqual({ ships: true, why: 'a workflow_dispatch run always deploys' });
+    expect(deployScope(['docs/follow-ups.md'], 'workflow_dispatch')).toEqual({ ships: true, why: 'a workflow_dispatch run always deploys' });
   });
 });
 

@@ -2,18 +2,20 @@
 // local copy of origin/handoffs (no fetch: a session start never waits on the network or a login).
 // Shown to the owner only, never to Claude.
 // Stop hook, two checks, both held while background work is running (below). A reply that sends the owner to /clear or /handoff resume goes back to
-// Claude unless an unclaimed note is published (below). And once the conversation passes LIMIT tokens, send Claude back to write the handoff
+// Claude unless an unclaimed note is published (below). And once the conversation passes the handoff line (handoffLine, below), send Claude back to write the handoff
 // before it finishes the turn. CLAUDE.md's "the session has run long" never fired on judgement
 // alone: sessions ran to auto-compaction first. Fires once per session, and again only after the
-// context drops below LIMIT (a compaction) and climbs past it once more. Exit 2 feeds the reason
+// context drops below the line (a compaction) and climbs past it once more. Exit 2 feeds the reason
 // to Claude; any other path exits 0 silently.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openNotes } from '../skills/handoff/notes.mjs';
 
-const LIMIT = 200_000;
+const HANDOFF_AT = 240_000; // the handoff line, set apart from the compact window; CLAUDE_HANDOFF_LINE overrides it
+const NOTE_ROOM = 60_000; // never later than this before the window: compaction starts ~33k early, the note needs the rest
+const GROWTH = 50_000;
 
 let input;
 try {
@@ -97,16 +99,12 @@ if (sendsToClear.test(closing) && !publishedOpenNote(entries)) {
   process.exit(2);
 }
 
-// Context size: what the latest model call read, cached or not.
-let context = 0;
-for (let i = entries.length - 1; i >= 0; i--) {
-  const usage = entries[i].type === 'assistant' && entries[i].message?.usage;
-  if (usage) {
-    context =
-      (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
-    break;
-  }
-}
+// Context size: what the latest model call read, cached or not; the session's first call read the start size.
+const calls = entries.filter((e) => e.type === 'assistant' && e.message?.usage);
+const context = calls.length > 0 ? tokens(calls.at(-1).message.usage) : 0;
+const window = compactWindow(entries);
+const start = calls.length > 0 ? tokens(calls[0].message.usage) : 0;
+const LIMIT = handoffLine(window, start);
 
 const marker = join(tmpdir(), 'yodc-handoff-nudge', input.session_id.replace(/[^\w-]/g, ''));
 if (context < LIMIT) {
@@ -133,12 +131,46 @@ writeFileSync(marker, String(context));
 if (handedOff) process.exit(0);
 
 process.stderr.write(
-  `The conversation is ${Math.round(context / 1000)}k tokens, past the ${LIMIT / 1000}k handoff line ` +
-    `(CLAUDE.md, Sessions: the session has run long). Before ending this turn, run the handoff skill's ` +
+  `The conversation is ${Math.round(context / 1000)}k tokens, past the ${Math.round(LIMIT / 1000)}k handoff line ` +
+    `(${HANDOFF_AT / 1000}k, held ${NOTE_ROOM / 1000}k under the ${Math.round(window / 1000)}k auto-compact window, or ` +
+    `${GROWTH / 1000}k past the ${Math.round(start / 1000)}k this session started at, whichever is later; CLAUDE.md, ` +
+    `Sessions: the session has run long). Before ending this turn, run the handoff skill's ` +
     `write branch. A question this turn was about to ask the owner goes under Decide first; work in ` +
     `progress stays uncommitted and listed, as the skill says.\n`,
 );
 process.exit(2);
+
+function tokens(usage) {
+  return (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
+}
+
+// The handoff line: its own setting (CLAUDE_HANDOFF_LINE, else 240k), not a share of the compact window. It moves
+// earlier only to leave NOTE_ROOM before the window, and later only to sit GROWTH past the session's start.
+// In step with root's copy (C:\Antigravity\.claude\hooks\handoff-nudge.mjs).
+function handoffLine(window, start, env = process.env) {
+  const own = Number(env.CLAUDE_HANDOFF_LINE) > 0 ? Number(env.CLAUDE_HANDOFF_LINE) : HANDOFF_AT;
+  return Math.max(Math.min(own, window - NOTE_ROOM), start + GROWTH);
+}
+
+// The auto-compact window this session really has: the env var (.claude/settings.json sets 300k), else the user
+// settings' per-model `modelSettings.<model>.autoCompactWindow` for the model of the latest call, else Claude
+// Code's 200k default.
+function compactWindow(list, env = process.env, settingsPath = join(homedir(), '.claude', 'settings.json')) {
+  const fromEnv = Number(env.CLAUDE_CODE_AUTO_COMPACT_WINDOW);
+  if (fromEnv > 0) return fromEnv;
+  const model = list.findLast((e) => e.type === 'assistant' && e.message?.model)?.message.model;
+  if (model) {
+    try {
+      const settings = JSON.parse(readFileSync(settingsPath, 'utf8'));
+      const base = String(model).replace(/\[.*\]$/, '');
+      const n = Number(settings.modelSettings?.[model]?.autoCompactWindow ?? settings.modelSettings?.[base]?.autoCompactWindow);
+      if (n > 0) return n;
+    } catch {
+      // unreadable settings: fall through to the default
+    }
+  }
+  return 200_000;
+}
 
 // Calls started in the background (a Bash or PowerShell run_in_background, an async Agent) whose
 // <task-notification>, naming the call's <tool-use-id>, has not arrived. A launch older than

@@ -20,7 +20,7 @@ Each takes `OUT=<dir>`; write to `.prompts/captures/<topic>-before/` and `-after
 
 ## The build, not a dev server
 - Capture this worktree's own build: `npm run build > .prompts/captures/build.txt 2>&1`, then run each script with `URL=dist`. Build again before each phase, since the tree changed between them.
-- Never use or stop a server on a port. Sprint lanes, other worktrees and other projects on this computer serve on 5173 too, so what answers there may be another tree's game, and its process is not yours to kill.
+- Never use or stop a server on a port. Other worktrees and other projects on this computer serve on 5173 too, so what answers there may be another tree's game, and its process is not yours to kill.
 - The build reads the working tree as it is now. You write only under `.prompts/captures/` and `dist/`; the main session's edits are in the tree, so stashing or checking out is the caller's call, never yours.
 
 ## Look

@@ -11,11 +11,8 @@
     "allow": [
       "Bash(git push)",
       "Bash(git push origin main)",
-      "Bash(git -C C:/Antigravity/YODC-integrate push origin HEAD:main)",
       "Bash(npm run sonar:*)",
-      "Bash(gh run cancel:*)",
-      "Bash(node C:/Antigravity/YODC/scripts/sprint/queue.mjs *)",
-      "PowerShell(node C:/Antigravity/YODC/scripts/sprint/queue.mjs *)"
+      "Bash(gh run cancel:*)"
     ],
     "ask": [
       "Edit(/.claude/settings.json)",
@@ -155,18 +152,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-nudge.mjs\"",
             "timeout": 10
-          }
-        ]
-      }
-    ],
-    "StopFailure": [
-      {
-        "matcher": "rate_limit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/usage-limit-wake.mjs\"",
-            "timeout": 30
           }
         ]
       }

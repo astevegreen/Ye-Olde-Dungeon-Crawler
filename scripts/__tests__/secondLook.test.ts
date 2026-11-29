@@ -14,17 +14,15 @@ const OPUS = 'claude-opus-5-5-high';
 const SONNET = 'claude-sonnet-5-5-high';
 
 describe('the rails a change can loosen', () => {
-  it('names hooks, guards, gates, git hooks, CI, settings, the push lock and the review itself', () => {
+  it('names hooks, guards, gates, git hooks, CI, settings and the review itself', () => {
     const touched = [
       '.claude/settings.json',
       '.claude/settings.local.json',
-      '.claude/hooks/sprint-guard.mjs',
-      '.claude/skills/sprint-lane/SKILL.md',
+      '.claude/hooks/read-only-guard.mjs',
       '.claude/agents/reviewer.md',
       '.agents/rules/project-rules.md',
       '.githooks/commit-msg',
       '.github/workflows/deploy.yml',
-      'scripts/sprint/push-lock.mjs',
       'scripts/check-engine-purity.ts',
       'scripts/engine-encapsulation-allowlist.json',
       'scripts/second-look.mjs',
@@ -55,7 +53,7 @@ describe('the rails a change can loosen', () => {
   });
   it('leaves game code, docs, content skills and the lockfile to the ordinary second look', () => {
     expect(
-      railFiles(['src/engine/engine.ts', 'CLAUDE.md', 'docs/sprint.md', '.claude/skills/add-content/SKILL.md', '.agents/skills/commit-review/SKILL.md', 'package-lock.json', 'e2e/gameplay.spec.ts']),
+      railFiles(['src/engine/engine.ts', 'CLAUDE.md', 'docs/follow-ups.md', '.claude/skills/add-content/SKILL.md', '.agents/skills/commit-review/SKILL.md', 'package-lock.json', 'e2e/gameplay.spec.ts']),
     ).toEqual([]);
   });
   it('names only files that exist, so a rename never drops one silently', () => {

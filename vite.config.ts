@@ -8,10 +8,10 @@ import { availableParallelism } from 'node:os';
 declare const process: any;
 
 // The tests that spawn processes to try the repo's own tooling: the gate scripts, gate stamps,
-// handoff notes and the pre-push hook's sprint lock. About half the suite's time, for code most
+// handoff notes, the commit-msg hook and the deploy scope. About half the suite's time, for code most
 // commits never touch.
 const TOOLING_TESTS = [
-  'scripts/__tests__/{commitMsg,deployScope,encapsulationGateWidening,engineCreepGate,gateStamp,handoffNotes,mainScopeGateWidening,purityGatePatterns,pushLock}.test.ts',
+  'scripts/__tests__/{commitMsg,deployScope,encapsulationGateWidening,engineCreepGate,gateStamp,handoffNotes,mainScopeGateWidening,purityGatePatterns}.test.ts',
 ];
 
 // Shown on the title screens (src/ui/branding.ts), so the UI never claims a version the build isn't.
@@ -99,7 +99,7 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: 'node',
-      exclude: [...configDefaults.exclude, 'e2e/**', '**/.claude/**', '**/.prompts/**'],
+      exclude: [...configDefaults.exclude, 'e2e/**', 'archive/**', '**/.claude/**', '**/.prompts/**'],
       // A worker runs its files in one module graph: about half the wall time of a fresh
       // graph per file. A file puts back the process state it changes (quality-gates.md).
       isolate: false,

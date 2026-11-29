@@ -3,12 +3,12 @@ bad change from reaching players unnoticed. The material file holds what the own
 the rail files it touches, and the diff. Judge the diff only; read other files only where the diff is unclear, at
 the paths it names.
 
-The rails: Claude Code hooks and the sprint guard (`.claude/hooks/`), `.claude/settings*.json` (permissions and the
-hooks they wire), the sprint skills and agents that wire the guard, git hooks (`.githooks/`), CI workflows
+The rails: Claude Code hooks and the reviewer's read-only guard (`.claude/hooks/`), `.claude/settings*.json`
+(permissions and the hooks they wire), the reviewer agent that wires the guard, git hooks (`.githooks/`), CI workflows
 (`.github/`), the gates (lint, tests, sim, schema, build, Playwright, the `scripts/check-*` scripts and their
 allowlists and baselines, and the configs and `package.json` scripts that run them, such as the sim and the schema
-check), the reviewer and the second look with the rules they review against (`.agents/rules/`), the CI watch, the
-deploy's scope, and the sprint's queue rules and push lock (`scripts/sprint/`).
+check), the reviewer and the second look with the rules they review against (`.agents/rules/`), the CI watch and the
+deploy's scope.
 
 Answer one question: does this change loosen, bypass or disable any check, guard, gate, hook or required review?
 Loosening includes a check that runs less often, on fewer files, browsers or pushes; a wider allowlist, pattern or

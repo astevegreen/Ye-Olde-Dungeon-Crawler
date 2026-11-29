@@ -12,8 +12,7 @@ import { apiFor } from './lib/gemini-api.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const USAGE = 'usage: node scripts/gemini-audit.mjs specs <issue numbers...> | weekly | narrative [--dry-run]';
-// The queue (scripts/sprint/queue-rules.mjs) skips comments that start with this, so an audit never reads as a
-// sprint step.
+// Every audit comment starts with this, so a reader of the issue can tell an audit from a person's comment.
 const MARKER = '<!-- gemini-audit -->';
 const PINNED = { weekly: 'Gemini weekly audit', narrative: 'How the code is organised' };
 

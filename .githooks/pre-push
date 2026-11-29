@@ -12,16 +12,11 @@
 # (.claude/skills/handoff/notes.mjs), and deleting a branch other than main (a local sha
 # of all zeros) carries none either, so a push of nothing but those runs no gate.
 #
-# While a sprint window is open, a push to main from anywhere but the integrator's
-# worktree is refused (scripts/sprint/push-lock.mjs).
-#
-# Set SKIP_HOOKS=1 to bypass the gates deliberately, as with the other hooks; it
-# does not lift the sprint lock.
+# Set SKIP_HOOKS=1 to bypass the gates deliberately, as with the other hooks.
 set -e
 
 # stdin lists one line per ref the push updates: <local ref> <local sha> <remote ref> <remote sha>.
 refs=$(cat)
-printf '%s\n' "$refs" | node "$(dirname "$0")/../scripts/sprint/push-lock.mjs"
 
 if [ "$SKIP_HOOKS" = "1" ]; then
   echo "pre-push: skipped (SKIP_HOOKS=1)"

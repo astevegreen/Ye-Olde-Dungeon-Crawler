@@ -315,9 +315,9 @@ describe.concurrent('handoff-nudge.mjs', { timeout: 120_000 }, () => {
     expect(ok.code, ok.stderr).toBe(0);
   });
 
-  // The line: 240k on its own (CLAUDE_HANDOFF_LINE overrides it), held 60k under the auto-compact window, and never
-  // less than 50k past what the session's first call read. Each transcript starts at 80k.
-  const at = (tokens: number, model?: string) => [owner('keep going'), reply('Started.', 80_000, model), reply('Done with that step.', tokens, model)];
+  // The line: 240k on its own (CLAUDE_HANDOFF_LINE overrides it) or 50k past what the session's first call read,
+  // whichever is later, and always held 60k under the auto-compact window. A transcript starts at 80k unless said.
+  const at = (tokens: number, model?: string, start = 80_000) => [owner('keep going'), reply('Started.', start, model), reply('Done with that step.', tokens, model)];
   const WINDOW = { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '300000' } };
 
   it('asks for a handoff once the conversation passes the 240k line under the 300k window', async () => {
@@ -346,7 +346,18 @@ describe.concurrent('handoff-nudge.mjs', { timeout: 120_000 }, () => {
 
   it('sits 50k past a session that started large', async () => {
     const { work } = await repos();
-    const big = [owner('keep going'), reply('Started.', 220_000), reply('Done with that step.', 260_000)];
-    expect((await stop(work, big, WINDOW)).code).toBe(0);
+    const window = { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' } };
+    expect((await stop(work, at(265_000, undefined, 220_000), window)).code).toBe(0);
+    const r = await stop(work, at(275_000, undefined, 220_000), window);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('past the 270k handoff line');
+  });
+
+  it('keeps 60k under the window for a session that started close to it', async () => {
+    const { work } = await repos();
+    expect((await stop(work, at(135_000, undefined, 180_000))).code).toBe(0);
+    const r = await stop(work, at(185_000, undefined, 180_000));
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('past the 140k handoff line');
   });
 });

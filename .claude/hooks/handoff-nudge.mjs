@@ -132,8 +132,8 @@ if (handedOff) process.exit(0);
 
 process.stderr.write(
   `The conversation is ${Math.round(context / 1000)}k tokens, past the ${Math.round(LIMIT / 1000)}k handoff line ` +
-    `(${HANDOFF_AT / 1000}k, held ${NOTE_ROOM / 1000}k under the ${Math.round(window / 1000)}k auto-compact window, or ` +
-    `${GROWTH / 1000}k past the ${Math.round(start / 1000)}k this session started at, whichever is later; CLAUDE.md, ` +
+    `(${HANDOFF_AT / 1000}k or ${GROWTH / 1000}k past the ${Math.round(start / 1000)}k this session started at, whichever ` +
+    `is later, held ${NOTE_ROOM / 1000}k under the ${Math.round(window / 1000)}k auto-compact window; CLAUDE.md, ` +
     `Sessions: the session has run long). Before ending this turn, run the handoff skill's ` +
     `write branch. A question this turn was about to ask the owner goes under Decide first; work in ` +
     `progress stays uncommitted and listed, as the skill says.\n`,
@@ -145,11 +145,12 @@ function tokens(usage) {
 }
 
 // The handoff line: its own setting (CLAUDE_HANDOFF_LINE, else 240k), not a share of the compact window. It moves
-// earlier only to leave NOTE_ROOM before the window, and later only to sit GROWTH past the session's start.
+// later to sit GROWTH past the session's start, and earlier to leave NOTE_ROOM before the window. The window wins:
+// a session starting within GROWTH + NOTE_ROOM of the window gets the line NOTE_ROOM under the window.
 // In step with root's copy (C:\Antigravity\.claude\hooks\handoff-nudge.mjs).
 function handoffLine(window, start, env = process.env) {
   const own = Number(env.CLAUDE_HANDOFF_LINE) > 0 ? Number(env.CLAUDE_HANDOFF_LINE) : HANDOFF_AT;
-  return Math.max(Math.min(own, window - NOTE_ROOM), start + GROWTH);
+  return Math.min(Math.max(own, start + GROWTH), window - NOTE_ROOM);
 }
 
 // The auto-compact window this session really has: the env var (.claude/settings.json sets 300k), else the user

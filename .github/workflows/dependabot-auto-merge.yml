@@ -25,7 +25,36 @@ jobs:
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      - if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+      # fetch-metadata misreads a range in "Update X requirement from <7,>=6.0.3 to >=6.0.4,<7": it takes "7,>=6.0.3"
+      # as the old version, so a patch reads as major and a real major (to >=7.0,<8) as minor. For those titles, the
+      # update type comes from the old and new ranges' lower bounds (>=, ~=, ==, >) instead; no lower bound, no merge.
+      - id: type
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          META_TYPE: ${{ steps.meta.outputs.update-type }}
+        run: |
+          lower() {
+            local spec="$1" re='^(>=|~=|===|==|>)v?([0-9][^,]*)$' part parts
+            IFS=, read -ra parts <<< "$spec"
+            for part in "${parts[@]}"; do
+              if [[ $part =~ $re ]]; then echo "${BASH_REMATCH[2]}"; return; fi
+            done
+          }
+          type="$META_TYPE"
+          re='^Update [^ ]+ requirement from ([^ ]+) to ([^ ]+)'
+          if [[ $TITLE =~ $re ]]; then
+            old=$(lower "${BASH_REMATCH[1]}") new=$(lower "${BASH_REMATCH[2]}") type=
+            if [[ -n $old && -n $new && $old != "$new" ]]; then
+              IFS=. read -ra a <<< "$old"
+              IFS=. read -ra b <<< "$new"
+              if [[ ${a[0]} != "${b[0]}" ]]; then type=version-update:semver-major
+              elif (( ${#a[@]} < 2 || ${#b[@]} < 2 )) || [[ ${a[1]} != "${b[1]}" ]]; then type=version-update:semver-minor
+              else type=version-update:semver-patch
+              fi
+            fi
+          fi
+          echo "update-type=$type" >> "$GITHUB_OUTPUT"
+      - if: steps.type.outputs.update-type == 'version-update:semver-patch' || steps.type.outputs.update-type == 'version-update:semver-minor'
         run: gh pr merge "$PR" --auto --squash
         env:
           PR: ${{ github.event.pull_request.html_url }}

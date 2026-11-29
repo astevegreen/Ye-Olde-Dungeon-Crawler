@@ -33,12 +33,12 @@ interface Run {
   stderr: string;
 }
 
-function run(command: string, args: string[], cwd: string, input = ''): Promise<Run> {
+function run(command: string, args: string[], cwd: string, input = '', childEnv = env): Promise<Run> {
   return new Promise((resolve, reject) => {
     // A child that exits before reading its stdin breaks the pipe. On Linux that is an EPIPE
     // on the write, uncaught unless handled (it failed the deploy at f36f4b7c); Windows never
     // raises it. Only a child given input gets a pipe, and its exit code is what counts.
-    const child = spawn(command, args, { cwd, env, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, env: childEnv, stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout!.setEncoding('utf8').on('data', (d: string) => (stdout += d));
@@ -262,19 +262,26 @@ const result = (id: string, text: string): Entry => ({
   type: 'user',
   message: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] },
 });
-const reply = (text: string, tokens = 1000): Entry => ({
+const reply = (text: string, tokens = 1000, model?: string): Entry => ({
   type: 'assistant',
-  message: { content: [{ type: 'text', text }], usage: { input_tokens: tokens } },
+  message: { model, content: [{ type: 'text', text }], usage: { input_tokens: tokens } },
 });
 
 let sessions = 0;
-async function stop(cwd: string, entries: Entry[]): Promise<Run> {
+/** `window`: the auto-compact settings the hook sees: an env var, a home folder's user settings, or neither. */
+type Window = { env?: Record<string, string>; settings?: unknown };
+async function stop(cwd: string, entries: Entry[], window: Window = {}): Promise<Run> {
   const session = `handoff-test-${process.pid}-${++sessions}`;
   const transcript = path.join(cwd, '.prompts', `${session}.jsonl`);
   fs.mkdirSync(path.dirname(transcript), { recursive: true });
   fs.writeFileSync(transcript, entries.map((e) => JSON.stringify(e)).join('\n'));
   const input = { hook_event_name: 'Stop', session_id: session, transcript_path: transcript, cwd };
-  const r = await run(process.execPath, [NUDGE], cwd, JSON.stringify(input));
+  const home = path.join(cwd, '.prompts', `${session}-home`);
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  if (window.settings) fs.writeFileSync(path.join(home, '.claude', 'settings.json'), JSON.stringify(window.settings));
+  const childEnv: NodeJS.ProcessEnv = { ...env, HOME: home, USERPROFILE: home, ...window.env };
+  for (const k of ['CLAUDE_CODE_AUTO_COMPACT_WINDOW', 'CLAUDE_HANDOFF_LINE']) if (!window.env?.[k]) delete childEnv[k];
+  const r = await run(process.execPath, [NUDGE], cwd, JSON.stringify(input), childEnv);
   fs.rmSync(path.join(os.tmpdir(), 'yodc-handoff-nudge', session), { force: true });
   return r;
 }
@@ -308,11 +315,38 @@ describe.concurrent('handoff-nudge.mjs', { timeout: 120_000 }, () => {
     expect(ok.code, ok.stderr).toBe(0);
   });
 
-  it('asks for a handoff once the conversation passes the line', async () => {
+  // The line: 240k on its own (CLAUDE_HANDOFF_LINE overrides it), held 60k under the auto-compact window, and never
+  // less than 50k past what the session's first call read. Each transcript starts at 80k.
+  const at = (tokens: number, model?: string) => [owner('keep going'), reply('Started.', 80_000, model), reply('Done with that step.', tokens, model)];
+  const WINDOW = { env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '300000' } };
+
+  it('asks for a handoff once the conversation passes the 240k line under the 300k window', async () => {
     const { work } = await repos();
-    const r = await stop(work, [owner('keep going'), reply('Done with that step.', 250_000)]);
+    const r = await stop(work, at(250_000), WINDOW);
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain('past the 200k handoff line');
-    expect((await stop(work, [owner('keep going'), reply('Done with that step.', 150_000)])).code).toBe(0);
+    expect(r.stderr).toContain('past the 240k handoff line');
+    expect((await stop(work, at(230_000), WINDOW)).code).toBe(0);
+  });
+
+  it('reads the window from the model\'s user settings, and keeps 60k room under a smaller one', async () => {
+    const { work } = await repos();
+    const settings = { modelSettings: { 'claude-opus-5-5': { autoCompactWindow: 250_000 } } };
+    expect((await stop(work, at(185_000, 'claude-opus-5-5[1m]'), { settings })).code).toBe(0);
+    const r = await stop(work, at(195_000, 'claude-opus-5-5[1m]'), { settings });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('past the 190k handoff line');
+  });
+
+  it('falls back to a 200k window, a 140k line, and lets CLAUDE_HANDOFF_LINE move the line', async () => {
+    const { work } = await repos();
+    expect((await stop(work, at(135_000))).code).toBe(0);
+    expect((await stop(work, at(145_000))).code).toBe(2);
+    expect((await stop(work, at(230_000), { env: { ...WINDOW.env, CLAUDE_HANDOFF_LINE: '220000' } })).code).toBe(2);
+  });
+
+  it('sits 50k past a session that started large', async () => {
+    const { work } = await repos();
+    const big = [owner('keep going'), reply('Started.', 220_000), reply('Done with that step.', 260_000)];
+    expect((await stop(work, big, WINDOW)).code).toBe(0);
   });
 });

@@ -13,11 +13,16 @@
 // - include.path, includeIf, an [include] section, GIT_CONFIG_*, XDG_CONFIG_HOME, or setting HOME.
 // A plain read, `git [-C dir] config [--get] core.hooksPath` in any case, runs as before. So does every other line.
 // Input it can't parse asks.
+// A heredoc with a quoted delimiter (`<<'EOF'`, so the shell expands nothing in it) fed to cat, tee, python or node
+// is file content or another language, not shell: its body is left out, so a test file's `=> r?.unmount()` is not
+// taken for a redirect into a glob. The body is still checked when it names the key, a git config place or an
+// include, when the delimiter is unquoted, or when anything on the line could run it (`cat <<'EOF' | sh`).
 // Out of its reach: a line where neither git nor the key is written out (`G=gi; ${G}t config …`), an alias already
-// in a config file, a git option it doesn't know that takes the next word, a script file that runs git, and a config
-// file reached in another call (`cd .git` in one call, `echo … >> config` in the next). There, the checks the hooks
-// would have run are still waiting in CI.
-// One copy per repo, identical in all of them: the root keeps them in step (YODC, the course, flashcards).
+// in a config file, a git option it doesn't know that takes the next word, a script file or heredoc body that runs
+// git without naming the key or a git place, and a config file reached in another call (`cd .git` in one call,
+// `echo … >> config` in the next). There, the checks the hooks would have run are still waiting in CI.
+// One copy per repo, identical in all of them: the root keeps them in step (YODC, Terminal Dusk, the course,
+// flashcards, Diagnoser).
 import path from 'node:path';
 
 const KEY = /hookspath(?![\w-])/i; // not this hook's own file or branch name
@@ -143,9 +148,66 @@ function gitAsks(part) {
   );
 }
 
+// A heredoc operator: `<<-` or `<<`, then a quoted delimiter ('EOF', "EOF", \EOF) or a bare one. Not `<<<`.
+const HEREDOC = /(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s;&|<>()'"`]+))/g;
+// The programs whose heredoc is data to them: written to a file (cat, tee) or read as Python or JavaScript.
+const DATA_TAKER = /^(?:cat|tee|python[\d.]*|py|node)$/;
+// A shell, or a program that starts one, anywhere on the line could run the body (`cat <<'EOF' | sh`,
+// `cat > f <<'EOF' && bash f`), so the body is read as shell.
+const RUNNER =
+  /^(?:bash|sh|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|source|\.|exec|xargs|env|sudo|wsl|git|command|builtin|nohup|time|nice|timeout|watch|start-process|invoke-expression|iex)$/;
+// A body that names any of these goes through every check, whoever reads it.
+const BODY_NAMES_GIT =
+  /hookspath(?![\w-])|\.git(?![\w-])|gitconf|--(?:git-path|git-dir|git-common-dir|absolute-git-dir)\b/i;
+
+// The program a part of a line runs: its first word after `(`, `{` and VAR=value, as a bare lower-case name.
+function programOf(part) {
+  const words = part
+    .trim()
+    .replace(/^[({\s]+/, '')
+    .split(WORDS)
+    .filter(Boolean);
+  const word = dequoted(words.find((w) => !/^\w+=/.test(w)) ?? '').replace(/\\/g, '/');
+  return word
+    .slice(word.lastIndexOf('/') + 1)
+    .replace(/\.exe$/i, '')
+    .toLowerCase();
+}
+
+// The command with the bodies of its data heredocs taken out (see the header). Anything it can't follow, such as an
+// operator with no end line, leaves the command as written.
+export function withoutDataHeredocs(command) {
+  const lines = command.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    out.push(lines[i]);
+    const ops = [...lines[i].matchAll(HEREDOC)];
+    if (!ops.length) continue;
+    const runs = lines[i].split(PARTS).some((part) => RUNNER.test(programOf(part)));
+    let data = !runs;
+    let j = i;
+    for (const op of ops) {
+      const quoted = op[2] !== undefined || op[3] !== undefined || op[4] === '\\';
+      const delimiter = op[2] ?? op[3] ?? op[5];
+      const part = lines[i].slice(0, op.index).split(PARTS).pop();
+      if (!quoted || !DATA_TAKER.test(programOf(part))) data = false;
+      for (j++; j < lines.length; j++) {
+        const end = lines[j].replace(/\r$/, '');
+        if ((op[1] ? end.replace(/^\t+/, '') : end) === delimiter) break;
+      }
+      if (j >= lines.length) return command;
+    }
+    const consumed = lines.slice(i + 1, j + 1);
+    if (!data || BODY_NAMES_GIT.test(consumed.join('\n')) || INDIRECT.test(consumed.join('\n')))
+      out.push(...consumed);
+    i = j;
+  }
+  return out.join('\n');
+}
+
 // 'ask', or null to leave the command to the permission rules.
 export function verdict(command) {
-  const line = joinLines(command);
+  const line = joinLines(withoutDataHeredocs(command));
   const flat = unquoted(line);
   if (INDIRECT.test(flat) || INDIRECT.test(line)) return 'ask';
   if (touchesConfigFile(line) || writesGitPlace(line)) return 'ask';

@@ -121,6 +121,17 @@ const ASKS = [
   'XDG_CONFIG_HOME=/tmp/x git commit',
   '$env:HOME="C:\\x"; git commit',
   "[Environment]::SetEnvironmentVariable('HOME', 'C:\\x', 'User')",
+  // a heredoc body the shell expands, runs, or that names the key, a git config place or an include
+  "cat > a.ts <<EOF\n$(git -c core.hooks''Path=x commit)\nEOF",
+  "cat <<'EOF' | sh\ngit config core.hookspath /dev/null\nEOF",
+  "cat > f.sh <<'EOF' && bash f.sh\ngit config core.hookspath /dev/null\nEOF",
+  "cat <<'EOF' | xargs git\nconfig core.hookspath x\nEOF",
+  "bash <<'EOF'\ngit config core.hookspath /dev/null\nEOF",
+  "python - <<'EOF'\nimport subprocess; subprocess.run(['git', 'config', 'core.hooksPath', 'x'])\nEOF",
+  "python - <<'EOF'\nopen('.git/config', 'a').write('[core]')\nEOF",
+  "node - <<'EOF'\nprocess.env.GIT_CONFIG_GLOBAL = '/tmp/x'\nEOF",
+  "cat >> .git/config <<'EOF'\n[core]\nEOF",
+  "cat > x.txt <<-'EOF'\n\tgit -c core.hooks''Path=x commit\n\tEOF\ngit config core.hookspath x",
 ];
 
 const PASSES = [
@@ -168,6 +179,13 @@ const PASSES = [
   'git push origin HEAD@{u}',
   'git commit -m "카드 정리 — 한국어"',
   'echo $HOME',
+  // a quoted heredoc that cat, tee, python or node takes as data: arrow functions and `?.` are not shell
+  "python - <<'EOF'\nf = (x) => x?.y\nEOF",
+  'python - <<\'EOF\' 2>&1 | tail -3\ns = s.replace("const saved = async () => (await f()).googleDriveFiles?.[0];", "x")\nEOF',
+  "mkdir -p packages/ui/tests && cat > packages/ui/tests/a.test.tsx <<'EOF'\n    await act(async () => r?.unmount());\n/** The browse-home button. */\nEOF",
+  'cat > a.ts <<"EOF"\nconst byId = (el: HTMLElement) => el?.id;\nEOF',
+  "node - <<'EOF'\nconst f = (x) => x?.[0];\nconsole.log('git status is fine here')\nEOF",
+  "tee docs/x.md <<'EOF' >/dev/null\nSee `.github/workflows/ci.yml` => x?.y\nEOF",
   '',
 ];
 

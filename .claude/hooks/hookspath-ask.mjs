@@ -99,6 +99,7 @@ const READ = new RegExp(
 const SAFE_REDIRECT = /\s\d*>>?\s*(?:&\d+|\$null|[\w./\\:~-]+)(?=$|[\s;|&])/gi;
 const UNREADABLE = /["'`$@(){}[\]<>^?*‘-‟]/;
 const PARTS = /&&|\|\||[;|&\n\r]/;
+const PARTS_ALL = new RegExp(PARTS.source, 'g');
 const WORDS = /[ \t]+/;
 // Line continuations, then the quotes and escapes the shells drop from a word: Bash's quotes and backslash,
 // PowerShell's backtick and curly quotes, cmd's caret.
@@ -216,6 +217,15 @@ const RUNNERS = new Set(
 const BODY_NAMES_GIT =
   /hookspath(?![\w-])|\.git(?![\w-])|gitconf|--(?:git-path|git-dir|git-common-dir|absolute-git-dir)\b/i;
 
+// A program word as a bare lower-case name: no quotes, path or .exe.
+function programName(word) {
+  const name = dequoted(word).replace(/\\/g, '/');
+  return name
+    .slice(name.lastIndexOf('/') + 1)
+    .replace(/\.exe$/i, '')
+    .toLowerCase();
+}
+
 // The program a part of a line runs: its first word after `(`, `{` and VAR=value, as a bare lower-case name.
 function programOf(part) {
   const words = part
@@ -223,11 +233,34 @@ function programOf(part) {
     .replace(/^[({\s]+/, '')
     .split(WORDS)
     .filter(Boolean);
-  const word = dequoted(words.find((w) => !/^\w+=/.test(w)) ?? '').replace(/\\/g, '/');
-  return word
-    .slice(word.lastIndexOf('/') + 1)
-    .replace(/\.exe$/i, '')
-    .toLowerCase();
+  return programName(words.find((w) => !/^\w+=/.test(w)) ?? '');
+}
+
+// The programs the heredoc operators of one command are fed to, each the program of the text from the command's
+// `start` up to the operator: `first` for the operator at `at`, then `later(index)` for each later one, in order.
+// Past the first operator only the program word can change. Either a space or tab ended it, and it stays, or it runs on
+// up to the later operator and only its last path segment counts, so each call reads only what is new.
+function programsFed(line, start, at) {
+  const part = line.slice(start, at);
+  const first = programOf(part);
+  const words = /[^ \t]+/g;
+  words.lastIndex = /^[({\s]*/.exec(part)[0].length;
+  let word = words.exec(part);
+  while (word && /^\w+=/.test(word[0])) word = words.exec(part);
+  if (!word) return { first, later: () => '' }; // no program word, so `first` is '' and nothing is data
+  const wordStart = start + word.index;
+  let fixed = wordStart + word[0].length < at ? programName(word[0]) : null;
+  let pos = at; // read up to here
+  let slash = wordStart + Math.max(word[0].lastIndexOf('/'), word[0].lastIndexOf('\\'));
+  const later = (index) => {
+    for (; fixed === null && pos < index; pos++) {
+      const c = line[pos];
+      if (c === ' ' || c === '\t') fixed = programName(line.slice(wordStart, pos));
+      else if (c === '/' || c === '\\') slash = pos;
+    }
+    return fixed ?? programName(line.slice(Math.max(slash + 1, wordStart), index).trimEnd());
+  };
+  return { first, later };
 }
 
 // The line a heredoc body ends on, from `from` on, or -1. `<<-` lets tabs come before the delimiter.
@@ -241,14 +274,26 @@ function endLine(lines, from, delimiter, tabs) {
 
 // The heredocs line `i` opens: the line the last body ends on (-1 when one never ends), and whether every body is
 // data. Null when the line opens none.
+// One pass: the operators, the separators between commands and each command's program word are read once, in order.
 function heredocsAt(lines, i) {
-  const ops = [...lines[i].matchAll(HEREDOC)];
+  const line = lines[i];
+  const ops = [...line.matchAll(HEREDOC)];
   if (!ops.length) return null;
-  let data = !lines[i].split(PARTS).some((part) => RUNNERS.has(programOf(part)));
+  let data = !line.split(PARTS).some((part) => RUNNERS.has(programOf(part)));
+  const partEnds = [...line.matchAll(PARTS_ALL)].map((sep) => sep.index + sep[0].length);
+  let next = 0; // the first separator not yet passed
+  let start = 0; // where the command holding the operator starts
+  let fed = null; // that command's programs, once its first operator is read
   let end = i;
   for (const op of ops) {
-    const part = lines[i].slice(0, op.index).split(PARTS).pop();
-    data &&= QUOTING.test(op[2]) && DATA_TAKER.test(programOf(part));
+    while (next < partEnds.length && partEnds[next] <= op.index) start = partEnds[next++];
+    let name;
+    if (fed?.start === start) name = data ? fed.later(op.index) : '';
+    else {
+      fed = { start, ...programsFed(line, start, op.index) };
+      name = fed.first;
+    }
+    data &&= QUOTING.test(op[2]) && DATA_TAKER.test(name);
     end = endLine(lines, end + 1, op[2].replaceAll(/['"\\]/g, ''), op[1] === '-');
     if (end < 0) return { end, data: false };
   }

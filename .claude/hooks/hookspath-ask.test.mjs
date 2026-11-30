@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { verdict } from './hookspath-ask.mjs';
+import { verdict, withoutDataHeredocs } from './hookspath-ask.mjs';
 
 const HOOK = fileURLToPath(new URL('./hookspath-ask.mjs', import.meta.url));
 
@@ -389,6 +389,109 @@ for (const [name, cmd, expected] of LONG_RUNS)
     assert.equal(verdict(cmd), expected);
     const ms = performance.now() - start;
     assert.ok(ms < 2000, `took ${Math.round(ms)} ms`);
+  });
+
+// Which heredoc bodies are left out, as [command, what the checks then read]. A body is left out, with its end line,
+// only when every heredoc on the line has a quoted delimiter, is fed to cat, tee, python or node, and nothing on the
+// line could run it.
+const BODY = 'x => y?.z';
+const DROPPED = [
+  [`cat > a <<'EOF'\n${BODY}\nEOF`, "cat > a <<'EOF'"],
+  [`cat > a <<"EOF"\n${BODY}\nEOF\nls`, 'cat > a <<"EOF"\nls'],
+  [`cat > a <<\\EOF\n${BODY}\nEOF`, 'cat > a <<\\EOF'],
+  [`cat > a <<E'O'F\n${BODY}\nEOF`, "cat > a <<E'O'F"],
+  [`cat > a << 'EOF'\n${BODY}\nEOF`, "cat > a << 'EOF'"],
+  [`cat > a <<-'EOF'\n\t${BODY}\n\t\tEOF`, "cat > a <<-'EOF'"],
+  [`cat > a <<'EOF'\r\n${BODY}\r\nEOF\r\nls`, "cat > a <<'EOF'\r\nls"],
+  [`cat<<'EOF'\n${BODY}\nEOF`, "cat<<'EOF'"],
+  [`tee a <<'EOF'\n${BODY}\nEOF`, "tee a <<'EOF'"],
+  [`python3.12 - <<'EOF'\n${BODY}\nEOF`, "python3.12 - <<'EOF'"],
+  [`py - <<'EOF'\n${BODY}\nEOF`, "py - <<'EOF'"],
+  [`node - <<'EOF'\n${BODY}\nEOF`, "node - <<'EOF'"],
+  [`/usr/bin/cat > a <<'EOF'\n${BODY}\nEOF`, "/usr/bin/cat > a <<'EOF'"],
+  [`C:\\bin\\node.exe <<'EOF'\n${BODY}\nEOF`, "C:\\bin\\node.exe <<'EOF'"],
+  [`"cat" > a <<'EOF'\n${BODY}\nEOF`, `"cat" > a <<'EOF'`],
+  [`(cat > a <<'EOF'\n${BODY}\nEOF\n)`, "(cat > a <<'EOF'\n)"],
+  [`A=1 B=2 cat > a <<'EOF'\n${BODY}\nEOF`, "A=1 B=2 cat > a <<'EOF'"],
+  [`mkdir d && cat > d/a <<'EOF'\n${BODY}\nEOF`, "mkdir d && cat > d/a <<'EOF'"],
+  // several on one line, in one command or in several
+  [`cat <<'A' <<'B'\n${BODY}\nA\n${BODY}\nB\nls`, "cat <<'A' <<'B'\nls"],
+  [`cat <<'A' > a && tee b <<'B'\n${BODY}\nA\n${BODY}\nB`, "cat <<'A' > a && tee b <<'B'"],
+  [`cat <<'A' | node - <<'B'\n${BODY}\nA\n${BODY}\nB`, "cat <<'A' | node - <<'B'"],
+  // the second one's program word is `tee<<'A'>/bin/cat`, and only its last path segment counts
+  [`tee<<'A'>/bin/cat <<'B'\n${BODY}\nA\n${BODY}\nB`, "tee<<'A'>/bin/cat <<'B'"],
+  // two lines, each with its own heredoc
+  [`cat <<'A'\n${BODY}\nA\ncat <<'B'\n${BODY}\nB`, "cat <<'A'\ncat <<'B'"],
+  // a shell on another line can't run this body
+  [`cat > f <<'EOF'\n${BODY}\nEOF\nbash f`, "cat > f <<'EOF'\nbash f"],
+];
+const KEPT = [
+  // unquoted, or partly unquoted
+  `cat > a <<EOF\n${BODY}\nEOF`,
+  `cat <<'A' <<B\n${BODY}\nA\n${BODY}\nB`,
+  `cat <<A <<'B'\n${BODY}\nA\n${BODY}\nB`,
+  // fed to something else
+  `echo <<'EOF'\n${BODY}\nEOF`,
+  `catx <<'EOF'\n${BODY}\nEOF`,
+  `A=1 <<'EOF'\n${BODY}\nEOF`,
+  `<<'EOF' cat\n${BODY}\nEOF`,
+  `cat <<'A' && echo <<'B'\n${BODY}\nA\n${BODY}\nB`,
+  `cat<<'A'<<'B'\n${BODY}\nA\n${BODY}\nB`, // the second one's program word is `cat<<'A'`
+  `cat\u00a0<<'A' <<'B'\n${BODY}\nA\n${BODY}\nB`,
+  // a shell, or something that starts one, anywhere on the line
+  ...[
+    '| sh',
+    '| bash -s',
+    '&& bash f',
+    '; source f',
+    '| xargs git',
+    '| env x',
+    '| sudo tee y',
+    '| iex',
+  ].map((tail) => `cat > f <<'EOF' ${tail}\n${BODY}\nEOF`),
+  `sh -c x; cat <<'EOF'\n${BODY}\nEOF`,
+  `bash <<'EOF'\n${BODY}\nEOF`,
+  // a body that names the key, a git place or an include
+  ...['git config core.hookspath x', '.git/config', 'gitconfig', '--git-dir', 'include.path'].map(
+    (line) => `cat > a <<'EOF'\n${line}\nEOF`,
+  ),
+  // `<<<` is a here-string, not a heredoc
+  `cat <<<'EOF'\n${BODY}\nEOF`,
+  // a body that never ends, also when the second of two never ends or a tab comes before a `<<` end line
+  `cat <<'EOF'\n${BODY}`,
+  `cat <<'EOF'\n${BODY}\nEOF2`,
+  `cat <<'A' <<'B'\n${BODY}\nA\n${BODY}`,
+  `cat <<'EOF'\n${BODY}\n\tEOF`,
+  `cat <<'A'\n${BODY}\nA\ncat <<'B'\n${BODY}`,
+];
+
+for (const [cmd, left] of DROPPED)
+  test(`drops the body: ${JSON.stringify(cmd)}`, () =>
+    assert.equal(withoutDataHeredocs(cmd), left));
+for (const cmd of KEPT)
+  test(`keeps the body: ${JSON.stringify(cmd)}`, () => assert.equal(withoutDataHeredocs(cmd), cmd));
+
+// Many `<<` once took time with the square of their number: 40k of them on one line took over a minute.
+const HEREDOCS = 40_000;
+const HEREDOC_RUNS = [
+  ['quoted, one command', `${"cat <<'E' ".repeat(HEREDOCS)}\n${'E\n'.repeat(HEREDOCS)}`],
+  ['quoted, one command, no end', "cat <<'E' ".repeat(HEREDOCS)],
+  ['unquoted, one command', `cat ${'<<E '.repeat(HEREDOCS)}\n${'E\n'.repeat(HEREDOCS)}`],
+  ['one command each', `${"cat <<'E' | ".repeat(HEREDOCS)}\n${'E\n'.repeat(HEREDOCS)}`],
+  ['unquoted, one command each', `${'cat <<E | '.repeat(HEREDOCS)}\n${'E\n'.repeat(HEREDOCS)}`],
+  ['one line each', "cat <<'E'\nx => y\nE\n".repeat(HEREDOCS)],
+  ['bare operators', '<<'.repeat(HEREDOCS)],
+  ['no space between', `cat${"<<'E'".repeat(HEREDOCS)}\n${'E\n'.repeat(HEREDOCS)}`],
+  ['leading spaces', `cat${' '.repeat(HEREDOCS)}${"<<'E' ".repeat(HEREDOCS)}`],
+  ['a path after each', `cat${"<<'E'>/cat".repeat(HEREDOCS)}\n${'E\n'.repeat(HEREDOCS)}`],
+];
+
+for (const [name, cmd] of HEREDOC_RUNS)
+  test(`finishes fast: heredocs, ${name}`, () => {
+    const start = performance.now();
+    verdict(cmd);
+    const ms = performance.now() - start;
+    assert.ok(ms < 1000, `took ${Math.round(ms)} ms`);
   });
 
 const runHook = (stdin) => spawnSync(process.execPath, [HOOK], { input: stdin, encoding: 'utf8' });

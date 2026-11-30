@@ -148,14 +148,19 @@ function gitAsks(part) {
   );
 }
 
-// A heredoc operator: `<<-` or `<<`, then a quoted delimiter ('EOF', "EOF", \EOF) or a bare one. Not `<<<`.
-const HEREDOC = /(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?)([^\s;&|<>()'"`]+))/g;
+// A heredoc operator, `<<-` or `<<` (not `<<<`), and its delimiter word. As in Bash, any quote or backslash in the
+// word ('EOF', "EOF", \EOF, E'O'F) makes the body literal, and the delimiter is the word without them.
+const HEREDOC = /(?<!<)<<(-?)[ \t]*([^\s;&|<>()]+)/g;
+const QUOTING = /['"\\]/;
 // The programs whose heredoc is data to them: written to a file (cat, tee) or read as Python or JavaScript.
 const DATA_TAKER = /^(?:cat|tee|python[\d.]*|py|node)$/;
 // A shell, or a program that starts one, anywhere on the line could run the body (`cat <<'EOF' | sh`,
 // `cat > f <<'EOF' && bash f`), so the body is read as shell.
-const RUNNER =
-  /^(?:bash|sh|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|source|\.|exec|xargs|env|sudo|wsl|git|command|builtin|nohup|time|nice|timeout|watch|start-process|invoke-expression|iex)$/;
+const RUNNERS = new Set(
+  'bash sh zsh dash ksh fish pwsh powershell cmd eval source . exec xargs env sudo wsl git command builtin nohup time nice timeout watch start-process invoke-expression iex'.split(
+    ' ',
+  ),
+);
 // A body that names any of these goes through every check, whoever reads it.
 const BODY_NAMES_GIT =
   /hookspath(?![\w-])|\.git(?![\w-])|gitconf|--(?:git-path|git-dir|git-common-dir|absolute-git-dir)\b/i;
@@ -174,33 +179,46 @@ function programOf(part) {
     .toLowerCase();
 }
 
+// The line a heredoc body ends on, from `from` on, or -1. `<<-` lets tabs come before the delimiter.
+function endLine(lines, from, delimiter, tabs) {
+  for (let j = from; j < lines.length; j++) {
+    const text = lines[j].replace(/\r$/, '');
+    if ((tabs ? text.replace(/^\t+/, '') : text) === delimiter) return j;
+  }
+  return -1;
+}
+
+// The heredocs line `i` opens: the line the last body ends on (-1 when one never ends), and whether every body is
+// data. Null when the line opens none.
+function heredocsAt(lines, i) {
+  const ops = [...lines[i].matchAll(HEREDOC)];
+  if (!ops.length) return null;
+  let data = !lines[i].split(PARTS).some((part) => RUNNERS.has(programOf(part)));
+  let end = i;
+  for (const op of ops) {
+    const part = lines[i].slice(0, op.index).split(PARTS).pop();
+    data &&= QUOTING.test(op[2]) && DATA_TAKER.test(programOf(part));
+    end = endLine(lines, end + 1, op[2].replaceAll(/['"\\]/g, ''), op[1] === '-');
+    if (end < 0) return { end, data: false };
+  }
+  return { end, data };
+}
+
 // The command with the bodies of its data heredocs taken out (see the header). Anything it can't follow, such as an
 // operator with no end line, leaves the command as written.
 export function withoutDataHeredocs(command) {
   const lines = command.split('\n');
   const out = [];
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0;
+  while (i < lines.length) {
     out.push(lines[i]);
-    const ops = [...lines[i].matchAll(HEREDOC)];
-    if (!ops.length) continue;
-    const runs = lines[i].split(PARTS).some((part) => RUNNER.test(programOf(part)));
-    let data = !runs;
-    let j = i;
-    for (const op of ops) {
-      const quoted = op[2] !== undefined || op[3] !== undefined || op[4] === '\\';
-      const delimiter = op[2] ?? op[3] ?? op[5];
-      const part = lines[i].slice(0, op.index).split(PARTS).pop();
-      if (!quoted || !DATA_TAKER.test(programOf(part))) data = false;
-      for (j++; j < lines.length; j++) {
-        const end = lines[j].replace(/\r$/, '');
-        if ((op[1] ? end.replace(/^\t+/, '') : end) === delimiter) break;
-      }
-      if (j >= lines.length) return command;
-    }
-    const consumed = lines.slice(i + 1, j + 1);
-    if (!data || BODY_NAMES_GIT.test(consumed.join('\n')) || INDIRECT.test(consumed.join('\n')))
-      out.push(...consumed);
-    i = j;
+    const heredocs = heredocsAt(lines, i);
+    if (heredocs?.end < 0) return command;
+    const next = heredocs ? heredocs.end + 1 : i + 1;
+    const body = lines.slice(i + 1, next);
+    const text = body.join('\n');
+    if (!heredocs?.data || BODY_NAMES_GIT.test(text) || INDIRECT.test(text)) out.push(...body);
+    i = next;
   }
   return out.join('\n');
 }

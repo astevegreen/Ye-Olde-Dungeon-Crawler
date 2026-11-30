@@ -27,8 +27,13 @@ import path from 'node:path';
 
 const KEY = /hookspath(?![\w-])/i; // not this hook's own file or branch name
 const RISKY_KEY = /^(?:core\.hookspath|include\.path|includeif\..*|alias\..*|help\.autocorrect)$/i;
-const INDIRECT =
-  /\binclude\.path\b|\bincludeif\.|\[\s*include|\bGIT_CONFIG\w*|\bXDG_CONFIG_HOME\b|(?:^|[\s;&|(])(?:\$env:)?HOME\s*=|\bsetx\s+HOME\b|SetEnvironmentVariable\W+HOME\b/i;
+// git's include keys and sections and the variables that point it at other config; then setting HOME, which moves
+// ~/.gitconfig.
+const INDIRECT = [
+  /\binclude\.path\b|\bincludeif\.|\[\s*include|\bGIT_CONFIG\w*|\bXDG_CONFIG_HOME\b/i,
+  /(?:^|[\s;&|(])(?:\$env:)?HOME\s*=|\bsetx\s+HOME\b|SetEnvironmentVariable\W+HOME\b/i,
+];
+const indirect = (s) => INDIRECT.some((pattern) => pattern.test(s));
 // Characters a shell keeps inside a word but a reader takes for a space or skips: control characters, a lone
 // carriage return, and Unicode spaces and marks such as U+00A0 and U+FEFF.
 const span = (a, b = a) => `${String.fromCharCode(a)}-${String.fromCharCode(b)}`;
@@ -46,17 +51,28 @@ const ODD_CHAR = new RegExp(
 // .git/config, ~/.gitconfig, /etc/gitconfig, or any path whose last part is config (`.gi?/config`, XDG's git/config).
 const CONFIG_FILE =
   /\.git[\\/]+config\b|gitconfig\b|[\\/]config(?![\w.\\/-])|>>?\s*config(?![\w.\\/-])/i;
+// No pattern here may read on to the end of a line from each of many places it could start: on a long enough line
+// that outlasts the hook's timeout.
 // Where git keeps its config: .git (not .github or .gitignore), gitconfig, git's own path queries, or a glob next to
-// `.g` (`.g*/c*`).
+// `.g` (`.g*/c*`). DOT_G takes a path segment from its first `.g`, and the glob is looked for in that.
 const GIT_PLACE =
-  /\.git(?![\w-])|gitconf|--(?:git-path|git-dir|git-common-dir|absolute-git-dir)\b|\.g[^\s\\/]*[?*[]/i;
-// A write whose target holds a glob: `>> .g*/c*`, `tee -a x/conf?g`, `cp h .gi?/config`.
-const GLOB_TARGET =
-  />>?\s*\S*[?*[]|\b(?:tee|cp|copy|mv|move|ln|install|ac|sc|add-content|set-content|out-file|copy-item|move-item)\b[^|;&\n]*[?*[]/i;
-const WRITES =
-  />|\b(?:tee|cp|copy|mv|move|xargs|dd|install|ln|ac|sc|ni|add-content|set-content|out-file|copy-item|move-item|new-item|rename-item)\b|\bsed\s+(?:-\S+\s+)*-\S*i|\[(?:system\.)?io\.file\]/i;
-// Redirects that write nothing: 2>&1, >/dev/null, 2>$null, >nul.
-const NULL_REDIRECT = /\d*>>?\s*(?:&\d+|\/dev\/null|\$null|nul)(?![\w./\\-])/gi;
+  /\.git(?![\w-])|gitconf|--(?:git-path|git-dir|git-common-dir|absolute-git-dir)\b/i;
+const DOT_G = /\.g[^\s\\/]*/gi;
+const GLOB = /[?*[]/;
+// A redirect into a word that holds a glob. It reads no further than the next `>`, which starts a match of its own.
+const GLOB_REDIRECT = />\s*[^\s>?*[]*[?*[]/;
+const wholeWord = (list) => new RegExp(String.raw`\b(?:${list.join('|')})\b`, 'i');
+// Commands that write to a path they are given, so a glob after one may be its target. The other writers ask only on a
+// line that names a git place.
+const COPIERS =
+  'tee cp copy mv move ln install ac sc add-content set-content out-file copy-item move-item'.split(
+    ' ',
+  );
+const COPIER = wholeWord(COPIERS);
+const WRITER = wholeWord([...COPIERS, 'xargs', 'dd', 'ni', 'new-item', 'rename-item']);
+const IO_FILE = /\[(?:system\.)?io\.file\]/i;
+// Redirects that write nothing: 2>&1, >/dev/null, 2>$null, >nul. Their digits are taken from the first one only.
+const NULL_REDIRECT = /(?:(?<!\d)\d+)?>>?\s*(?:&\d+|\/dev\/null|\$null|nul)(?![\w./\\-])/gi;
 const READERS = new Set(
   'cat type get-content gc head tail less more grep rg select-string sls ls dir get-childitem gci cd set-location sl test-path stat wc file get-item gi'.split(
     ' ',
@@ -72,8 +88,13 @@ const GIT_OPTION_ARG =
   /^(?:-C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env|--attr-source)$/;
 // After every spelling of the key becomes `core.hooksPath`, a read is git, optional `-C dir`, config, read-only
 // options or the `get` subcommand, then the key last. Case matters here: `-c core.hooksPath=x` sets it.
-const READ =
-  /^git(?:\s+-C\s+[^\s-]\S*)*\s+config(?:\s+(?:get|--get|--get-all|--show-origin|--show-scope|--local|--global|--system|--worktree|--includes|--no-includes|--null|-z))*\s+core\.hooksPath$/;
+const READ_OPTIONS =
+  'get --get --get-all --show-origin --show-scope --local --global --system --worktree --includes --no-includes --null -z'.split(
+    ' ',
+  );
+const READ = new RegExp(
+  String.raw`^git(?:\s+-C\s+[^\s-]\S*)*\s+config(?:\s+(?:${READ_OPTIONS.join('|')}))*\s+core\.hooksPath$`,
+);
 // Redirects whose target can't hide a command: 2>&1, 2>/dev/null, 2>$null, > out.txt.
 const SAFE_REDIRECT = /\s\d*>>?\s*(?:&\d+|\$null|[\w./\\:~-]+)(?=$|[\s;|&])/gi;
 const UNREADABLE = /["'`$@(){}[\]<>^?*‘-‟]/;
@@ -103,28 +124,58 @@ function touchesConfigFile(line) {
   return false; // git's own options (`git config --file …`) are judged by gitAsks
 }
 
-// A write on a line that names where git keeps its config, or a path with a glob.
+// `sed -i`: a word ending in `sed`, then option words, one of which holds an `i`.
+function sedInPlace(text) {
+  let options = false;
+  for (const word of text.split(/\s+/)) {
+    if (options && word.length > 1 && word.startsWith('-')) {
+      if (/i/i.test(word)) return true;
+    } else options = /\bsed$/i.test(word);
+  }
+  return false;
+}
+
+const writes = (text) =>
+  text.includes('>') || WRITER.test(text) || IO_FILE.test(text) || sedInPlace(text);
+
+const namesGitPlace = (text) =>
+  GIT_PLACE.test(text) || (text.match(DOT_G) ?? []).some((segment) => GLOB.test(segment));
+
+// A write whose target holds a glob: `>> .g*/c*`, `tee -a x/conf?g`, `cp h .gi?/config`.
+function writesGlob(line) {
+  if (GLOB_REDIRECT.test(line)) return true;
+  return line.split(/[|;&\n]/).some((command) => {
+    const copier = COPIER.exec(command);
+    return copier !== null && GLOB.test(command.slice(copier.index));
+  });
+}
+
+// A write on a line that names where git keeps its config, or into a path with a glob.
 function writesGitPlace(line) {
-  const flat = unquoted(line);
-  if (!WRITES.test(line.replace(NULL_REDIRECT, ''))) return false;
-  return GIT_PLACE.test(flat) || GIT_PLACE.test(line) || GLOB_TARGET.test(line);
+  if (!writes(line.replace(NULL_REDIRECT, ''))) return false;
+  return namesGitPlace(unquoted(line)) || namesGitPlace(line) || writesGlob(line);
+}
+
+// A word holding quotes, an escape or an expansion can't be vouched for, whatever it spells.
+const unsure = (w) => UNREADABLE.test(w) || w.includes('\\');
+const setsRisky = (raw) => unsure(raw) || RISKY_KEY.test(unquoted(raw).split('=')[0]);
+
+// True when one of git's own options sets config that the hook can't vouch for: `raw` is the word as written,
+// `option` the same without quotes and escapes, `next` the word after it.
+function optionAsks(raw, option, next) {
+  const attached = /^-c(.+)$/.exec(option) ?? /^--config-env=(.+)$/.exec(option);
+  if (attached) return unsure(raw) || setsRisky(attached[1]);
+  return (option === '-c' || option === '--config-env') && setsRisky(next);
 }
 
 // True when the git call at `words[at]` sets config that the hook can't vouch for.
 function callAsks(words, at) {
-  // A word holding quotes, an escape or an expansion can't be vouched for, whatever it spells.
-  const unsure = (w) => UNREADABLE.test(w) || w.includes('\\');
-  const setsRisky = (raw) => unsure(raw) || RISKY_KEY.test(unquoted(raw).split('=')[0]);
   let i = at + 1;
   // Options are read as git gets them, quotes and escapes taken out: `\-c` is -c.
   for (; i < words.length && unquoted(words[i]).startsWith('-'); i++) {
-    const w = unquoted(words[i]);
-    const attached = /^-c(.+)$/.exec(w) ?? /^--config-env=(.+)$/.exec(w);
-    if (attached && (unsure(words[i]) || setsRisky(attached[1]))) return true;
-    if (GIT_OPTION_ARG.test(w)) {
-      if ((w === '-c' || w === '--config-env') && setsRisky(words[i + 1] ?? '')) return true;
-      i++;
-    }
+    const option = unquoted(words[i]);
+    if (optionAsks(words[i], option, words[i + 1] ?? '')) return true;
+    if (GIT_OPTION_ARG.test(option)) i++;
   }
   const sub = words[i];
   if (sub === undefined) return false;
@@ -217,7 +268,7 @@ export function withoutDataHeredocs(command) {
     const next = heredocs ? heredocs.end + 1 : i + 1;
     const body = lines.slice(i + 1, next);
     const text = body.join('\n');
-    if (!heredocs?.data || BODY_NAMES_GIT.test(text) || INDIRECT.test(text)) out.push(...body);
+    if (!heredocs?.data || BODY_NAMES_GIT.test(text) || indirect(text)) out.push(...body);
     i = next;
   }
   return out.join('\n');
@@ -227,7 +278,7 @@ export function withoutDataHeredocs(command) {
 export function verdict(command) {
   const line = joinLines(withoutDataHeredocs(command));
   const flat = unquoted(line);
-  if (INDIRECT.test(flat) || INDIRECT.test(line)) return 'ask';
+  if (indirect(flat) || indirect(line)) return 'ask';
   if (touchesConfigFile(line) || writesGitPlace(line)) return 'ask';
   if (!NAMES_GIT.test(line) && !NAMES_GIT.test(flat)) return null;
   if (ODD_CHAR.test(line)) return 'ask';

@@ -381,7 +381,30 @@ const LONG_RUNS = [
   ['writer words and a glob', `${'cp '.repeat(MANY)}*`, 'ask'],
   ['sed options', `sed ${'-sed '.repeat(MANY)}`, null],
   ['digits', `echo ${'1'.repeat(2 * MANY)}`, null],
+  ['continuations', `echo x^\n${'echo y`\n'.repeat(MANY)}`, null],
+  [
+    'continuations and a dangerous line',
+    `${'echo y\\\n'.repeat(MANY)}git -c alias.x=y status`,
+    'ask',
+  ],
 ];
+
+// A trailing backslash, backtick or caret joins the next line in only one shell, and the hook can't tell which, so
+// a dangerous command is caught as written (Bash: `echo x^` ends there) and joined (cmd, PowerShell, Bash `\`).
+const CONTINUATIONS = [
+  ['Bash: caret is not a continuation', 'echo x^\ngit -c alias.x=y status', 'ask'],
+  ['Bash: backtick is not a continuation', 'echo x`\ngit -c alias.x=y status', 'ask'],
+  ['Bash: backslash joins the key', 'git config core.hooks\\\nPath /tmp/h', 'ask'],
+  ['PowerShell: backtick joins the key', 'git config core.hooks`\nPath /tmp/h', 'ask'],
+  ['cmd: caret joins the key', 'git config core.hooks^\nPath /tmp/h', 'ask'],
+  ['cmd: caret joins the command', 'git con^\nfig core.hookspath /tmp/h', 'ask'],
+  ['harmless, caret', 'echo a^\necho b', null],
+  ['harmless, backtick', 'echo a`\necho b', null],
+  ['harmless, backslash', 'ls \\\n  -la', null],
+];
+
+for (const [name, cmd, expected] of CONTINUATIONS)
+  test(`continuation, ${name}`, () => assert.equal(verdict(cmd), expected));
 
 for (const [name, cmd, expected] of LONG_RUNS)
   test(`finishes fast: ${name}`, () => {

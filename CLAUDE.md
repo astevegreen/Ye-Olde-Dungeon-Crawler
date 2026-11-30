@@ -36,7 +36,7 @@
 - Pre-push red: rerun once, since flakes are known. Red again on time-outs alone, a loaded host: push again once the host is quiet (no soak running), without asking. Red again otherwise: leave the commits unpushed and report the failure.
 - Push landed: run `npm run ci:watch` in the background. It waits for GitHub's deploy and browser runs, which run on Linux and can fail where the Windows hooks pass. Red: the site stays on the last green deploy, so read the failed log it names, fix, and push again.
 - A pull request's SonarCloud findings: `npm run sonar -- <pr>`. The project's open backlog on `main`: `npm run sonar:issues` (blocker and critical) or `npm run sonar:issues -- --files <path>...` (any severity in the files the task touches), read-only on the public API. Never hand-write `gh api` loops for SonarCloud findings, `curl` sonarcloud.io or handle a SonarCloud token; findings past GitHub's limit are the owner's to read, signed in. Issues outside the task's files are not fixed unless the owner asks.
-- Ask first for force-pushes, history rewrites, deleting a branch or tag, and skipping hooks. The ask is two lines: why it isn't automatic, and what you recommend. Pruning merged local branches and stale worktrees needs no ask.
+- Ask first for force-pushes, history rewrites, deleting a branch or tag, and skipping hooks. The ask is two lines: why it isn't automatic, and what you recommend. After a merge, leave your worktree and branch; the daily cleanup removes merged ones.
 
 ## Finishing
 Before the summary, settle whatever a few tool calls can: grep the repo, run the test, read the diff rather than its summary, capture the screen with `visual-check`, or ask the `reviewer`. Then sort what is left by who acts on it:

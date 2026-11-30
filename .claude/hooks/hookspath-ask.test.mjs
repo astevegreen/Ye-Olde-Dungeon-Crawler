@@ -181,6 +181,7 @@ const PASSES = [
   'echo $HOME',
   // a quoted heredoc that cat, tee, python or node takes as data: arrow functions and `?.` are not shell
   "python - <<'EOF'\nf = (x) => x?.y\nEOF",
+  "python - <<E'O'F\nf = (x) => x?.y\nEOF",
   'python - <<\'EOF\' 2>&1 | tail -3\ns = s.replace("const saved = async () => (await f()).googleDriveFiles?.[0];", "x")\nEOF',
   "mkdir -p packages/ui/tests && cat > packages/ui/tests/a.test.tsx <<'EOF'\n    await act(async () => r?.unmount());\n/** The browse-home button. */\nEOF",
   'cat > a.ts <<"EOF"\nconst byId = (el: HTMLElement) => el?.id;\nEOF',

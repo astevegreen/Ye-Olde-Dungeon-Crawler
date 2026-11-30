@@ -319,9 +319,16 @@ export function withoutDataHeredocs(command) {
   return out.join('\n');
 }
 
-// 'ask', or null to leave the command to the permission rules.
+// A continuation is a backslash in Bash, a backtick in PowerShell, a caret in cmd, and the hook can't tell which shell
+// reads the line (`echo x^` then `git -c alias.x=y status` is two commands in Bash), so the command is read as written
+// and joined, and either reading can ask. Two linear passes.
 export function verdict(command) {
-  const line = joinLines(withoutDataHeredocs(command));
+  const text = withoutDataHeredocs(command);
+  return inspect(text) ?? inspect(joinLines(text));
+}
+
+// 'ask', or null to leave the command to the permission rules.
+function inspect(line) {
   const flat = unquoted(line);
   if (indirect(flat) || indirect(line)) return 'ask';
   if (touchesConfigFile(line) || writesGitPlace(line)) return 'ask';

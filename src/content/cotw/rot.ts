@@ -12,9 +12,9 @@ import type {
 import { MovementAction, NPC, getFlag, modifyFaction, setFlag } from '../../engine';
 
 /**
- * Act II, "The Rot Below" (docs/sprint.md): a blight eats Yggdrasil's roots under floors
- * 26-49. The Sap-tappers drive silver spigots into the roots and drink the sap; the Rot is
- * what leaks, and Níðhögg gnaws behind it. Three hubs, one per stretch of Act II, each hold
+ * Act II, "The Rot Below" (its design: archive/sprints-2026-10/docs/sprint.md, "Act II"): a
+ * blight eats Yggdrasil's roots under floors 26-49. The Sap-tappers drive silver spigots into
+ * the roots and drink the sap; the Rot is what leaks, and Níðhögg gnaws behind it. Three hubs, one per stretch of Act II, each hold
  * one NPC and one choice: take the tappers' offer (tapped) or mend the root (mended). The
  * ending reads the tally of the two counters; the faction's standing is only its mirror.
  *

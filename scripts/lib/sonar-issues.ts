@@ -66,6 +66,11 @@ export async function sonarIssues(args: string[], get: Get): Promise<SonarIssues
     if (project.status !== 200) return { ok: false, lines: unreadable(project.status) };
   }
 
+  return { ok: true, lines: reportLines(total, issues, files) };
+}
+
+/** The printed report: a header, one line per issue, and a count of those past LIMIT. */
+function reportLines(total: number, issues: Issue[], files: string[] | undefined): string[] {
   const scope = files ? `any severity in ${files.join(', ')}` : 'BLOCKER and CRITICAL';
   const lines = [`${PROJECT_KEY} main, ${scope}: ${total} open`];
   for (const issue of issues) {
@@ -76,5 +81,5 @@ export async function sonarIssues(args: string[], get: Get): Promise<SonarIssues
   if (total > issues.length) {
     lines.push(`${total - issues.length} more not listed${files ? '' : '; --files <path>... lists a file\'s issues of any severity'}.`);
   }
-  return { ok: true, lines };
+  return lines;
 }

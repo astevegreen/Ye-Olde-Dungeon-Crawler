@@ -1,16 +1,14 @@
 import type {
   VisualEffectDescriptor,
   ProjectileEffectDescriptor,
-  BurstEffectDescriptor,
-  ScreenFlashEffectDescriptor,
-  ChainLinkEffectDescriptor,
-  FxSurface,
   SpellFxArt,
   SpellFxCatalog,
 } from '../engine';
 import { flightRecorder, isTacticalEffect } from '../engine';
 import type { Camera } from './camera';
 import type { SpriteAtlas } from './atlas/sprite-atlas';
+import { centre, paintEffects } from './fxPaint';
+import type { ActiveBurst, ActiveDrawn, ActiveEffect, Cell, FlightLeg } from './fxPaint';
 
 export type FXRunnerMode = 'retro' | 'smooth' | 'instant';
 
@@ -23,89 +21,6 @@ export interface FXRunnerOptions {
   /** The pack's drawn effects, read as each effect starts; without them every effect draws as generic shapes. */
   art?: () => SpellFxCatalog | undefined;
 }
-
-type Cell = { x: number; y: number };
-
-/** One straight stretch of a flight, between the caster, the wall bounces and the end. */
-interface FlightLeg {
-  from: Cell;
-  to: Cell;
-  /** Path steps it takes: its share of the flight time. */
-  steps: number;
-}
-
-interface ActiveProjectile {
-  type: 'projectile';
-  descriptor: ProjectileEffectDescriptor;
-  currentStepIndex: number;
-  progressInStep: number; // 0..1 for smooth interpolation
-  totalSteps: number;
-  /** 0..1 over the whole flight, whatever the travel mode. */
-  progress: number;
-  startTime: number;
-  completed: boolean;
-  tailHistory: Array<{ x: number; y: number; alpha: number }>;
-  art?: SpellFxArt;
-  legs: FlightLeg[];
-  /** It lands with the art's impact; false when a burst bursts where it lands and draws one there. */
-  impact: boolean;
-}
-
-interface ActiveBurst {
-  type: 'burst';
-  descriptor: BurstEffectDescriptor;
-  startTime: number;
-  durationMs: number;
-  completed: boolean;
-  /** The art draws the blast, so only the ring showing its reach is drawn here. */
-  drawn: boolean;
-  particles: Array<{
-    x: number;
-    y: number;
-    vx: number;
-    vy: number;
-    color: string;
-    size: number;
-  }>;
-}
-
-interface ActiveScreenFlash {
-  type: 'screen_flash';
-  descriptor: ScreenFlashEffectDescriptor;
-  startTime: number;
-  durationMs: number;
-  completed: boolean;
-}
-
-interface ActiveChainLink {
-  type: 'chain_link';
-  descriptor: ChainLinkEffectDescriptor;
-  startTime: number;
-  durationMs: number;
-  completed: boolean;
-  segments: Array<{ x: number; y: number }>;
-  art?: SpellFxArt;
-}
-
-/** Pack art playing on its own clock: an impact, a self cast or a melee blow. */
-interface ActiveDrawn {
-  type: 'drawn';
-  /** Draws at progress p, in world pixels with tiles `cs` wide. */
-  draw: (ctx: FxSurface, cs: number, p: number) => void;
-  startTime: number;
-  durationMs: number;
-  completed: boolean;
-}
-
-/** Holds a tactical batch while the start of an impact plays on the ambient list. */
-interface ActiveHold {
-  type: 'hold';
-  startTime: number;
-  durationMs: number;
-  completed: boolean;
-}
-
-type ActiveEffect = ActiveProjectile | ActiveBurst | ActiveScreenFlash | ActiveChainLink | ActiveDrawn | ActiveHold;
 
 /**
  * Global spell-FX pacing knob (gameplay note: animations read as too fast to
@@ -142,9 +57,6 @@ const effectMs = (desc: VisualEffectDescriptor): number =>
 
 /** A wave's length: its effects play together. */
 const waveMs = (wave: VisualEffectDescriptor[]): number => Math.max(0, ...wave.map(effectMs));
-
-/** World pixels of a tile's centre. */
-const centre = (cell: Cell, cs: number): [number, number] => [(cell.x + 0.5) * cs, (cell.y + 0.5) * cs];
 
 /** Splits a flight at its wall bounces, so drawn art follows each straight stretch. */
 function flightLegs(origin: Cell | undefined, path: ProjectileEffectDescriptor['path']): FlightLeg[] {
@@ -613,289 +525,15 @@ export class CanvasFXRunner {
     _atlas?: SpriteAtlas
   ): void {
     if (this.activeEffects.length === 0 && this.ambientEffects.length === 0) return;
-
     ctx.save();
-
-    const now = performance.now();
-    for (const ef of [...this.ambientEffects, ...this.activeEffects]) {
-      if (ef.completed) continue;
-
-      if (ef.type === 'projectile') {
-        if (ef.art?.bolt) {
-          this.renderBolt(ctx, ef, ef.art.bolt, camera, cellSize, offsetX, offsetY);
-        } else {
-          this.renderProjectile(ctx, ef, camera, cellSize, offsetX, offsetY);
-        }
-      } else if (ef.type === 'burst') {
-        this.renderBurst(ctx, ef, camera, cellSize, offsetX, offsetY);
-      } else if (ef.type === 'chain_link') {
-        if (ef.art?.bolt) {
-          const bolt = ef.art.bolt;
-          const p = Math.min(1, (now - ef.startTime) / ef.durationMs);
-          const { from, to } = ef.descriptor;
-          this.drawArt(ctx, camera, cellSize, offsetX, offsetY, (s) => {
-            const [x0, y0] = centre(from, cellSize);
-            const [x1, y1] = centre(to, cellSize);
-            bolt(s, x0, y0, x1, y1, p, cellSize);
-          });
-        } else {
-          this.renderChainLink(ctx, ef, camera, cellSize, offsetX, offsetY);
-        }
-      } else if (ef.type === 'screen_flash') {
-        this.renderScreenFlash(ctx, ef, offsetX, offsetY);
-      } else if (ef.type === 'drawn') {
-        const p = Math.min(1, (now - ef.startTime) / ef.durationMs);
-        this.drawArt(ctx, camera, cellSize, offsetX, offsetY, (s) => ef.draw(s, cellSize, p));
-      }
-    }
-
+    paintEffects(
+      ctx,
+      [...this.ambientEffects, ...this.activeEffects],
+      { camera, cellSize, offsetX, offsetY },
+      performance.now(),
+      this.mode === 'retro'
+    );
     ctx.restore();
-  }
-
-  /**
-   * Runs pack art with the context translated to world pixels: the art seeds and snaps on
-   * absolute positions, so in screen pixels it would shimmer as the camera scrolls.
-   */
-  private drawArt(
-    ctx: CanvasRenderingContext2D,
-    camera: Camera,
-    cellSize: number,
-    offsetX: number,
-    offsetY: number,
-    draw: (surface: FxSurface) => void
-  ): void {
-    ctx.save();
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowBlur = 0;
-    ctx.translate(offsetX - camera.startX * cellSize, offsetY - camera.startY * cellSize);
-    draw(ctx);
-    ctx.restore();
-  }
-
-  /** The art's bolt along the leg of the flight it is on. */
-  private renderBolt(
-    ctx: CanvasRenderingContext2D,
-    ef: ActiveProjectile,
-    bolt: NonNullable<SpellFxArt['bolt']>,
-    camera: Camera,
-    cellSize: number,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const total = ef.legs.reduce((sum, leg) => sum + leg.steps, 0);
-    if (total === 0) return;
-    let at = ef.progress * total;
-    let leg = ef.legs[ef.legs.length - 1];
-    for (const l of ef.legs) {
-      if (at <= l.steps) {
-        leg = l;
-        break;
-      }
-      at -= l.steps;
-    }
-    const p = Math.max(0, Math.min(1, at / leg.steps));
-    this.drawArt(ctx, camera, cellSize, offsetX, offsetY, (s) => {
-      const [x0, y0] = centre(leg.from, cellSize);
-      const [x1, y1] = centre(leg.to, cellSize);
-      bolt(s, x0, y0, x1, y1, p, cellSize);
-    });
-  }
-
-  private renderProjectile(
-    ctx: CanvasRenderingContext2D,
-    ef: ActiveProjectile,
-    camera: Camera,
-    cellSize: number,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const path = ef.descriptor.path;
-    if (!path || path.length === 0) return;
-
-    let worldX: number;
-    let worldY: number;
-
-    if (this.mode === 'retro' || ef.descriptor.travelMode === 'stepped') {
-      const pt = path[ef.currentStepIndex] || path[path.length - 1];
-      if (!pt || typeof pt.x !== 'number' || typeof pt.y !== 'number') return;
-      worldX = pt.x + 0.5;
-      worldY = pt.y + 0.5;
-    } else {
-      const p1 = path[ef.currentStepIndex] || path[path.length - 1];
-      if (!p1 || typeof p1.x !== 'number' || typeof p1.y !== 'number') return;
-      const p2 = path[Math.min(path.length - 1, ef.currentStepIndex + 1)] || p1;
-      const p2x = typeof p2.x === 'number' ? p2.x : p1.x;
-      const p2y = typeof p2.y === 'number' ? p2.y : p1.y;
-      worldX = (p1.x + (p2x - p1.x) * ef.progressInStep) + 0.5;
-      worldY = (p1.y + (p2y - p1.y) * ef.progressInStep) + 0.5;
-
-      // Draw particle trail
-      for (let i = 0; i < ef.tailHistory.length; i++) {
-        const t = ef.tailHistory[i];
-        const tx = offsetX + (t.x + 0.5 - camera.startX) * cellSize;
-        const ty = offsetY + (t.y + 0.5 - camera.startY) * cellSize;
-        const trailRadius = Math.max(1.5, (cellSize * 0.18) * (1 - i / ef.tailHistory.length));
-        ctx.fillStyle = ef.descriptor.color;
-        ctx.globalAlpha = Math.max(0, t.alpha * 0.6);
-        ctx.beginPath();
-        ctx.arc(tx, ty, trailRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    const screenX = offsetX + (worldX - camera.startX) * cellSize;
-    const screenY = offsetY + (worldY - camera.startY) * cellSize;
-
-    // Draw core projectile glow & orb
-    ctx.globalAlpha = 1.0;
-    const radius = cellSize * 0.26;
-
-    // Outer glow
-    ctx.fillStyle = ef.descriptor.color;
-    ctx.shadowColor = ef.descriptor.color;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.arc(screenX, screenY, radius * 1.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Inner bright core
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(screenX, screenY, radius * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // If current tile is a wall ricochet reflection, draw energetic spark ring
-    const currentPt = path[ef.currentStepIndex];
-    if (currentPt?.isReflection) {
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(screenX, screenY, radius * 1.8, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-
-  private renderBurst(
-    ctx: CanvasRenderingContext2D,
-    ef: ActiveBurst,
-    camera: Camera,
-    cellSize: number,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const elapsed = performance.now() - ef.startTime;
-    const progress = Math.min(1, elapsed / ef.durationMs);
-    const alpha = Math.max(0, 1 - progress);
-
-    if (!ef.descriptor.epicenter || typeof ef.descriptor.epicenter.x !== 'number' || typeof ef.descriptor.epicenter.y !== 'number') {
-      return;
-    }
-    // With art, a self cast draws nothing more, and a blast only the ring that shows its reach.
-    if (ef.drawn && (ef.descriptor.style === 'aura' || ef.descriptor.radius <= 0)) return;
-
-    const epicenterX = offsetX + (ef.descriptor.epicenter.x + 0.5 - camera.startX) * cellSize;
-    const epicenterY = offsetY + (ef.descriptor.epicenter.y + 0.5 - camera.startY) * cellSize;
-
-    const maxRadiusPx = (ef.descriptor.radius + 0.5) * cellSize;
-    const currentRadiusPx = maxRadiusPx * Math.sin(progress * Math.PI * 0.5);
-
-    // Shockwave expansion ring
-    ctx.strokeStyle = ef.descriptor.color;
-    ctx.lineWidth = Math.max(1, 4 * alpha);
-    ctx.globalAlpha = alpha * 0.9;
-    ctx.beginPath();
-    ctx.arc(epicenterX, epicenterY, currentRadiusPx, 0, Math.PI * 2);
-    ctx.stroke();
-    if (ef.drawn) return;
-
-    // Inner fiery / energetic core flash
-    if (progress < 0.6) {
-      const coreAlpha = (0.6 - progress) / 0.6;
-      ctx.fillStyle = '#ffffff';
-      ctx.globalAlpha = coreAlpha * 0.8;
-      ctx.beginPath();
-      ctx.arc(epicenterX, epicenterY, currentRadiusPx * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Radiating particles
-    for (const p of ef.particles) {
-      const px = offsetX + (p.x + p.vx * progress * (ef.descriptor.radius + 0.5) - camera.startX) * cellSize;
-      const py = offsetY + (p.y + p.vy * progress * (ef.descriptor.radius + 0.5) - camera.startY) * cellSize;
-      ctx.fillStyle = p.color;
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(px, py, p.size * alpha, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  private renderChainLink(
-    ctx: CanvasRenderingContext2D,
-    ef: ActiveChainLink,
-    camera: Camera,
-    cellSize: number,
-    offsetX: number,
-    offsetY: number
-  ): void {
-    const elapsed = performance.now() - ef.startTime;
-    const progress = Math.min(1, elapsed / ef.durationMs);
-    const alpha = Math.max(0, 1 - progress);
-
-    if (ef.segments.length < 2) return;
-
-    ctx.strokeStyle = ef.descriptor.color;
-    ctx.lineWidth = Math.max(1, 3 * alpha);
-    ctx.shadowColor = ef.descriptor.color;
-    ctx.shadowBlur = 8;
-    ctx.globalAlpha = alpha;
-
-    ctx.beginPath();
-    const first = ef.segments[0];
-    if (!first || typeof first.x !== 'number' || typeof first.y !== 'number') return;
-    const sx = offsetX + (first.x - camera.startX) * cellSize;
-    const sy = offsetY + (first.y - camera.startY) * cellSize;
-    ctx.moveTo(sx, sy);
-
-    for (let i = 1; i < ef.segments.length; i++) {
-      const seg = ef.segments[i];
-      if (!seg || typeof seg.x !== 'number' || typeof seg.y !== 'number') continue;
-      const px = offsetX + (seg.x - camera.startX) * cellSize;
-      const py = offsetY + (seg.y - camera.startY) * cellSize;
-      ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    // White electric core highlight
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(1, 1.5 * alpha);
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    for (let i = 1; i < ef.segments.length; i++) {
-      const seg = ef.segments[i];
-      const px = offsetX + (seg.x - camera.startX) * cellSize;
-      const py = offsetY + (seg.y - camera.startY) * cellSize;
-      ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-  }
-
-  private renderScreenFlash(
-    ctx: CanvasRenderingContext2D,
-    ef: ActiveScreenFlash,
-    _offsetX: number,
-    _offsetY: number
-  ): void {
-    const elapsed = performance.now() - ef.startTime;
-    const progress = Math.min(1, elapsed / ef.durationMs);
-    const alpha = Math.max(0, 0.4 * (1 - progress));
-
-    ctx.fillStyle = ef.descriptor.color;
-    ctx.globalAlpha = alpha;
-    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
 
   public destroy(): void {

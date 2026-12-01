@@ -462,7 +462,7 @@ export function soakReport(all: ReportSummary[], opts: ReportOptions): string {
   out.push(untaggedRows.length ? table(['finding', 'seeds', 'count'], untaggedRows.slice(0, 25).map(([k, e]) => [k, e.seeds.size, e.count])) : 'None.');
   if (tagged.size) {
     const listed = ranked(tagged).map(([k, e]) => `${k} ${e.seeds.size} seeds, ${e.count} findings`);
-    out.push(`Tagged, left out (${[...tagsSeen].sort().join(', ')}): ${listed.join('; ')}.`);
+    out.push(`Tagged, left out (${[...tagsSeen].sort((a, b) => a.localeCompare(b)).join(', ')}): ${listed.join('; ')}.`);
   }
   const before = runs.filter((s) => !s.findingTags).length;
   if (before) out.push(`${before} of ${runs.length} runs predate the tag record: their findings all count as untagged.`);

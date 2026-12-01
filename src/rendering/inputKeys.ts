@@ -19,6 +19,16 @@ const DIAGONAL_KEYS: Readonly<Record<string, RadialDirection>> = {
   Numpad3: 'SE', KeyN: 'SE',
 };
 
+/** The step of each diagonal wedge (dy -1 is up). */
+const DIAGONAL_STEPS: Readonly<Record<string, readonly [number, number]>> = {
+  NW: [-1, -1], NE: [1, -1], SW: [-1, 1], SE: [1, 1],
+};
+
+/** Each code paired with one step. */
+function stepEntries(codes: Iterable<string>, step: readonly [number, number]): Array<readonly [string, readonly [number, number]]> {
+  return Array.from(codes, (code) => [code, step] as const);
+}
+
 /** The wedge for each `dx,dy` pair (dy -1 is up). */
 const WEDGES: Readonly<Record<string, RadialDirection>> = {
   '0,-1': 'N', '1,-1': 'NE', '1,0': 'E', '1,1': 'SE',
@@ -111,28 +121,10 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
  * The step each fixed key moves the Look cursor: arrows, WASD, vi keys and the numpad, with
  * vi's diagonals (Y U B N). L is not here: in Look mode it closes the cursor, as X does.
  */
-export const LOOK_CURSOR_STEPS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowUp: [0, -1],
-  KeyW: [0, -1],
-  KeyK: [0, -1],
-  Numpad8: [0, -1],
-  ArrowDown: [0, 1],
-  KeyS: [0, 1],
-  KeyJ: [0, 1],
-  Numpad2: [0, 1],
-  ArrowLeft: [-1, 0],
-  KeyA: [-1, 0],
-  KeyH: [-1, 0],
-  Numpad4: [-1, 0],
-  ArrowRight: [1, 0],
-  KeyD: [1, 0],
-  Numpad6: [1, 0],
-  Numpad7: [-1, -1],
-  KeyY: [-1, -1],
-  Numpad9: [1, -1],
-  KeyU: [1, -1],
-  Numpad1: [-1, 1],
-  KeyB: [-1, 1],
-  Numpad3: [1, 1],
-  KeyN: [1, 1],
-};
+export const LOOK_CURSOR_STEPS: Readonly<Record<string, readonly [number, number]>> = Object.fromEntries([
+  ...stepEntries(UP_KEYS, [0, -1]),
+  ...stepEntries(DOWN_KEYS, [0, 1]),
+  ...stepEntries(LEFT_KEYS, [-1, 0]),
+  ...stepEntries([...RIGHT_KEYS].filter((code) => code !== 'KeyL'), [1, 0]),
+  ...Object.entries(DIAGONAL_KEYS).map(([code, dir]) => [code, DIAGONAL_STEPS[dir]] as const),
+]);

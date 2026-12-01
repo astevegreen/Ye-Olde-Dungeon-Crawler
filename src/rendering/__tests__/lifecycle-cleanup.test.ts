@@ -167,6 +167,27 @@ describe('Scene & Listener Lifecycle Cleanup', () => {
     expect(engine.onFloorChanged).toBeUndefined();
   });
 
+  it("CanvasRenderer's map pointer reads callbacks, settings and the engine as they are at each event", () => {
+    const map = new GameMap(10, 10, TILES.FLOOR);
+    const player = new Player({ id: 'p', name: 'Hero', position: { x: 1, y: 1 }, stats: { hp: 10, maxHp: 10, attack: 1, defense: 1 } });
+    const engine = new GameEngine({ map, player });
+    const renderer = new CanvasRenderer(createMockCanvas(new MockEventTarget()), engine);
+    // main.ts wires these after building the renderer; the pointer must see them, not a copy.
+    const host = (renderer as unknown as { pointerHost(): { canAct?: unknown; onOpenContainer?: unknown; mouseAimEnabled: boolean; engine: unknown } }).pointerHost();
+    const canAct = () => false;
+    const onOpenContainer = vi.fn();
+    renderer.canAct = canAct;
+    renderer.onOpenContainer = onOpenContainer;
+    renderer.mouseAimEnabled = false;
+    expect(host.canAct).toBe(canAct);
+    expect(host.onOpenContainer).toBe(onOpenContainer);
+    expect(host.mouseAimEnabled).toBe(false);
+    const next = new GameEngine({ map: new GameMap(10, 10, TILES.FLOOR), player });
+    renderer.setEngine(next);
+    expect(host.engine).toBe(next);
+    renderer.destroy();
+  });
+
   it('CanvasRenderer redraws the map, its cached art rebaked, when the browser restores the canvas, and lets go on destroy', () => {
     const map = new GameMap(10, 10, TILES.FLOOR);
     const player = new Player({ id: 'p', name: 'Hero', position: { x: 1, y: 1 }, stats: { hp: 10, maxHp: 10, attack: 1, defense: 1 } });

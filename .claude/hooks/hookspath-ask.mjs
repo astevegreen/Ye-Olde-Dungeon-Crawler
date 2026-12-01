@@ -1,8 +1,9 @@
-// PreToolUse (Bash|PowerShell): asks the owner before a command that could point git's hooks elsewhere.
-// The ask rules in .claude/settings.json match `core.hooksPath` as spelled. But git reads config keys in any case
+// PreToolUse (Bash|PowerShell): refuses a command that could point git's hooks elsewhere.
+// Permission rules match `core.hooksPath` only as spelled (and a trailing ` *` also caught the plain read), so since
+// 30 Nov 2026 no rule names the key and this hook alone guards it. Git reads config keys in any case
 // (`core.hookspath`), the shells can build a key out of pieces (`core.hooks""Path`, `core.hooks$''Path`,
 // `('core.hooks'+'Path')`, PowerShell's curly quotes and `@` splatting), and git also takes config from aliases,
-// included files, hand-edited config files and the environment. So this hook asks for:
+// included files, hand-edited config files and the environment. So this hook refuses:
 // - git config, -c or --config-env that names core.hooksPath, include.path, includeIf.<cond>.path, alias.* or
 //   help.autocorrect in any spelling, or that holds anything it can't read (quotes, escapes, `$`, `@`, brackets,
 //   globs), including a git call that a substitution or a block starts later in the line;
@@ -12,7 +13,8 @@
 //   (`rev-parse --git-path`), or into a target with a glob;
 // - include.path, includeIf, an [include] section, GIT_CONFIG_*, XDG_CONFIG_HOME, or setting HOME.
 // A plain read, `git [-C dir] config [--get] core.hooksPath` in any case, runs as before. So does every other line.
-// Input it can't parse asks.
+// Input it can't parse is refused. The reason tells Claude how to rewrite a harmless command so the hook can read
+// it. Until 30 Nov 2026 the hook asked instead, and every line it couldn't read waited for the owner's click.
 // A heredoc with a quoted delimiter (`<<'EOF'`, so the shell expands nothing in it) fed to cat, tee, python or node
 // is file content or another language, not shell: its body is left out, so a test file's `=> r?.unmount()` is not
 // taken for a redirect into a glob. The body is still checked when it names the key, a git config place or an
@@ -62,8 +64,8 @@ const GLOB = /[?*[]/;
 // A redirect into a word that holds a glob. It reads no further than the next `>`, which starts a match of its own.
 const GLOB_REDIRECT = />\s*[^\s>?*[]*[?*[]/;
 const wholeWord = (list) => new RegExp(String.raw`\b(?:${list.join('|')})\b`, 'i');
-// Commands that write to a path they are given, so a glob after one may be its target. The other writers ask only on a
-// line that names a git place.
+// Commands that write to a path they are given, so a glob after one may be its target. The other writers count only
+// on a line that names a git place.
 const COPIERS =
   'tee cp copy mv move ln install ac sc add-content set-content out-file copy-item move-item'.split(
     ' ',
@@ -321,26 +323,26 @@ export function withoutDataHeredocs(command) {
 
 // A continuation is a backslash in Bash, a backtick in PowerShell, a caret in cmd, and the hook can't tell which shell
 // reads the line (`echo x^` then `git -c alias.x=y status` is two commands in Bash), so the command is read as written
-// and joined, and either reading can ask. Two linear passes.
+// and joined, and either reading can refuse. Two linear passes.
 export function verdict(command) {
   const text = withoutDataHeredocs(command);
   return inspect(text) ?? inspect(joinLines(text));
 }
 
-// 'ask', or null to leave the command to the permission rules.
+// 'deny', or null to leave the command to the permission rules.
 function inspect(line) {
   const flat = unquoted(line);
-  if (indirect(flat) || indirect(line)) return 'ask';
-  if (touchesConfigFile(line) || writesGitPlace(line)) return 'ask';
+  if (indirect(flat) || indirect(line)) return 'deny';
+  if (touchesConfigFile(line) || writesGitPlace(line)) return 'deny';
   if (!NAMES_GIT.test(line) && !NAMES_GIT.test(flat)) return null;
-  if (ODD_CHAR.test(line)) return 'ask';
+  if (ODD_CHAR.test(line)) return 'deny';
   const plain = line.replace(SAFE_REDIRECT, ' ');
   if (KEY.test(flat)) {
-    if (UNREADABLE.test(plain)) return 'ask';
+    if (UNREADABLE.test(plain)) return 'deny';
     for (const part of plain.split(PARTS))
-      if (KEY.test(unquoted(part)) && !isRead(part)) return 'ask';
+      if (KEY.test(unquoted(part)) && !isRead(part)) return 'deny';
   }
-  return plain.split(PARTS).some(gitAsks) ? 'ask' : null;
+  return plain.split(PARTS).some(gitAsks) ? 'deny' : null;
 }
 
 async function readInput() {
@@ -357,16 +359,16 @@ if (/^hookspath-ask\.mjs$/i.test(path.basename(process.argv[1] ?? ''))) {
     const input = await readInput();
     decision = verdict(String(input.tool_input?.command ?? ''));
   } catch {
-    decision = 'ask';
+    decision = 'deny';
   }
-  if (decision === 'ask') {
+  if (decision === 'deny') {
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
-          permissionDecision: 'ask',
+          permissionDecision: 'deny',
           permissionDecisionReason:
-            "This could point git's hooks elsewhere (core.hooksPath in some spelling, git config the hook can't read, a git config file, or config from an include or the environment), which needs the owner's OK.",
+            "Refused: this could point git's hooks elsewhere (core.hooksPath in some spelling, git config the hook can't read, a git config file, or config from an include or the environment). If it doesn't change git's hook path, rewrite it so the hook can read it: write file content with the Write or Edit tool instead of a heredoc or inline script, run one command per call without cd, and read the key with plain `git config --get core.hooksPath`. Changing core.hooksPath or git's config includes is the owner's: give them the exact command.",
         },
       }),
     );

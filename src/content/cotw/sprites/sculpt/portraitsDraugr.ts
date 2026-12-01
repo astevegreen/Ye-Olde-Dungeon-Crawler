@@ -89,11 +89,13 @@ function draugrKin(f: number, kind: Kin): PrimTree {
     for (let r = 0; r < 8; r++) {
       const y0 = r * 12.4 - 3, y1 = y0 + 11;
       let x = -8 + (r % 2) * 9 + hash2(r, 1) * 5;
-      for (let c = 0; x < 100; c++) {
+      let c = 0;
+      while (x < 100) {
         const w = 13 + hash2(c, r + 7) * 10, ch = 2.2, j = (k: number): number => (hash2(c * 7 + k, r * 5) - 0.5) * 1.6;
         const x1 = x + w, d = Math.hypot(x + w / 2 - 54, ((y0 + y1) / 2 - 40) * 1.2);
         o.push(P([x + ch, y0 + j(1), x1 - ch, y0 + j(2), x1, y0 + ch, x1 + j(3) * 0.5, y1 - ch, x1 - ch, y1 + j(4) * 0.4, x + ch, y1, x, y1 - ch, x + j(5) * 0.5, y0 + ch], BD, { ink: (d < 36 ? BAND[2] + 0.08 : BAND[2] - 0.02) + hash2(r, c + 3) * 0.05 }));
         x = x1 + 1.2;
+        c++;
       }
     }
   } else if (pit) {

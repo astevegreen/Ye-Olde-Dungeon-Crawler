@@ -46,25 +46,8 @@ export class PickUpAction implements Action {
     if (!storeResult.success) {
       // If the item is a container with nested items (e.g. heavy chest), loot from inside it
       if (itemToPick instanceof Container && itemToPick.getItems().length > 0) {
-        itemToPick.markOpened();
-        const contained = itemToPick.getItems()[0];
-        const removed = itemToPick.removeItem(contained.id);
-        if (removed) {
-          const removedName = removed.displayName;
-          const subStore = this.player.inventory.storeItem(removed);
-          if (subStore.success) {
-            const cost = this.player.getActionCost(BASE_ACTION_COST);
-            this.player.consumeEnergy(cost);
-            const msg = `Took ${removedName} from ${itemToPick.displayName} (stored in ${subStore.destination}).`;
-            engine.log(msg);
-            return { success: true, cost, message: msg };
-          } else {
-            itemToPick.addItem(removed);
-            const msg = `Cannot loot from ${itemToPick.displayName}: ${subStore.reason}`;
-            engine.log(msg);
-            return { success: false, cost: 0, message: msg };
-          }
-        }
+        const looted = this.lootFromContainer(engine, itemToPick);
+        if (looted) return looted;
       }
 
       const msg = `Cannot pick up ${itemToPick.displayName}: ${storeResult.reason}`;
@@ -84,6 +67,30 @@ export class PickUpAction implements Action {
     engine.log(msg);
     notePickedUp(engine, itemToPick);
 
+    return { success: true, cost, message: msg };
+  }
+
+  /**
+   * Opens a container too heavy to carry and takes its first item instead. Returns null when
+   * that item couldn't be removed, so the caller reports the container itself as unliftable.
+   */
+  private lootFromContainer(engine: GameEngine, container: Container): ActionResult | null {
+    container.markOpened();
+    const contained = container.getItems()[0];
+    const removed = container.removeItem(contained.id);
+    if (!removed) return null;
+    const removedName = removed.displayName;
+    const subStore = this.player.inventory.storeItem(removed);
+    if (!subStore.success) {
+      container.addItem(removed);
+      const msg = `Cannot loot from ${container.displayName}: ${subStore.reason}`;
+      engine.log(msg);
+      return { success: false, cost: 0, message: msg };
+    }
+    const cost = this.player.getActionCost(BASE_ACTION_COST);
+    this.player.consumeEnergy(cost);
+    const msg = `Took ${removedName} from ${container.displayName} (stored in ${subStore.destination}).`;
+    engine.log(msg);
     return { success: true, cost, message: msg };
   }
 }

@@ -6,86 +6,56 @@ import type { RadialDirection } from './radialMenu';
  * the companion wheel. Pure lookups; no listeners and no game state.
  */
 
-function isUpKey(code: string): boolean {
-  return code === 'ArrowUp' || code === 'KeyW' || code === 'KeyK' || code === 'Numpad8';
+const UP_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'KeyW', 'KeyK', 'Numpad8']);
+const DOWN_KEYS: ReadonlySet<string> = new Set(['ArrowDown', 'KeyS', 'KeyJ', 'Numpad2']);
+const LEFT_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'KeyA', 'KeyH', 'Numpad4']);
+const RIGHT_KEYS: ReadonlySet<string> = new Set(['ArrowRight', 'KeyD', 'KeyL', 'Numpad6']);
+
+/** Keys that name a diagonal wedge outright. */
+const DIAGONAL_KEYS: Readonly<Record<string, RadialDirection>> = {
+  Numpad7: 'NW', KeyY: 'NW',
+  Numpad9: 'NE', KeyU: 'NE',
+  Numpad1: 'SW', KeyB: 'SW',
+  Numpad3: 'SE', KeyN: 'SE',
+};
+
+/** The wedge for each `dx,dy` pair (dy -1 is up). */
+const WEDGES: Readonly<Record<string, RadialDirection>> = {
+  '0,-1': 'N', '1,-1': 'NE', '1,0': 'E', '1,1': 'SE',
+  '0,1': 'S', '-1,1': 'SW', '-1,0': 'W', '-1,-1': 'NW',
+};
+
+function directDiagonal(code: string): RadialDirection | null {
+  return Object.hasOwn(DIAGONAL_KEYS, code) ? DIAGONAL_KEYS[code] : null;
 }
 
-function isDownKey(code: string): boolean {
-  return code === 'ArrowDown' || code === 'KeyS' || code === 'KeyJ' || code === 'Numpad2';
-}
-
-function isLeftKey(code: string): boolean {
-  return code === 'ArrowLeft' || code === 'KeyA' || code === 'KeyH' || code === 'Numpad4';
-}
-
-function isRightKey(code: string): boolean {
-  return code === 'ArrowRight' || code === 'KeyD' || code === 'KeyL' || code === 'Numpad6';
-}
-
-function getDirectDiagonal(code: string): RadialDirection | null {
-  switch (code) {
-    case 'Numpad7': case 'KeyY': return 'NW';
-    case 'Numpad9': case 'KeyU': return 'NE';
-    case 'Numpad1': case 'KeyB': return 'SW';
-    case 'Numpad3': case 'KeyN': return 'SE';
-    default: return null;
+/** One axis of the held keys: -1, +1, or 0 when neither or both are held and the latest key does not break the tie. */
+function axis(heldKeys: Set<string>, latestCode: string | undefined, neg: ReadonlySet<string>, pos: ReadonlySet<string>): -1 | 0 | 1 {
+  let hasNeg = false;
+  let hasPos = false;
+  for (const k of heldKeys) {
+    if (neg.has(k)) hasNeg = true;
+    if (pos.has(k)) hasPos = true;
   }
+  if (hasNeg !== hasPos) return hasNeg ? -1 : 1;
+  if (!hasNeg || latestCode === undefined) return 0;
+  if (neg.has(latestCode)) return -1;
+  if (pos.has(latestCode)) return 1;
+  return 0;
 }
 
 export function resolveRadialDirection(heldKeys: Set<string>, latestCode?: string): RadialDirection | null {
   if (latestCode) {
-    const direct = getDirectDiagonal(latestCode);
+    const direct = directDiagonal(latestCode);
     if (direct) return direct;
   }
   for (const k of heldKeys) {
-    const direct = getDirectDiagonal(k);
+    const direct = directDiagonal(k);
     if (direct) return direct;
   }
-
-  let hasUp = false;
-  let hasDown = false;
-  let hasLeft = false;
-  let hasRight = false;
-
-  for (const k of heldKeys) {
-    if (isUpKey(k)) hasUp = true;
-    if (isDownKey(k)) hasDown = true;
-    if (isLeftKey(k)) hasLeft = true;
-    if (isRightKey(k)) hasRight = true;
-  }
-
-  let vertical: 'up' | 'down' | null = null;
-  if (hasUp && hasDown) {
-    if (latestCode && isUpKey(latestCode)) vertical = 'up';
-    else if (latestCode && isDownKey(latestCode)) vertical = 'down';
-    else vertical = null;
-  } else if (hasUp) {
-    vertical = 'up';
-  } else if (hasDown) {
-    vertical = 'down';
-  }
-
-  let horizontal: 'left' | 'right' | null = null;
-  if (hasLeft && hasRight) {
-    if (latestCode && isLeftKey(latestCode)) horizontal = 'left';
-    else if (latestCode && isRightKey(latestCode)) horizontal = 'right';
-    else horizontal = null;
-  } else if (hasLeft) {
-    horizontal = 'left';
-  } else if (hasRight) {
-    horizontal = 'right';
-  }
-
-  if (vertical === 'up' && horizontal === 'right') return 'NE';
-  if (vertical === 'up' && horizontal === 'left') return 'NW';
-  if (vertical === 'down' && horizontal === 'right') return 'SE';
-  if (vertical === 'down' && horizontal === 'left') return 'SW';
-  if (vertical === 'up') return 'N';
-  if (vertical === 'down') return 'S';
-  if (horizontal === 'right') return 'E';
-  if (horizontal === 'left') return 'W';
-
-  return null;
+  const dx = axis(heldKeys, latestCode, LEFT_KEYS, RIGHT_KEYS);
+  const dy = axis(heldKeys, latestCode, UP_KEYS, DOWN_KEYS);
+  return WEDGES[`${dx},${dy}`] ?? null;
 }
 
 /** The move each arrow chords for in `ChordBuffer`, which reads the arrows' own directions. */

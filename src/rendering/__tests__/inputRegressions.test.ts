@@ -186,6 +186,24 @@ describe('R-rend-11 · hard-wired keys are positional, so a non-QWERTY layout re
 
     expect(opened).toEqual(['cursor:-1,1']);
   });
+
+  it('in Look, L closes the cursor instead of stepping east', () => {
+    const { ih, opened, look } = wiredHandler();
+    look.isOpen = true;
+    ih.handleKeyDown(press('KeyL', 'l'));
+    ih.destroy();
+
+    expect(opened).toEqual(['close-look']);
+  });
+
+  it('in Look, a key that is not a step is absorbed: no cursor move, nothing opens', () => {
+    const { ih, opened, look } = wiredHandler();
+    look.isOpen = true;
+    expect(ih.handleKeyDown(press('KeyQ', 'q'))).toBe(true);
+    ih.destroy();
+
+    expect(opened).toEqual([]);
+  });
 });
 
 describe('R-rend-12 · browser and system chords (Ctrl, Alt, Meta) never drive the hero', () => {

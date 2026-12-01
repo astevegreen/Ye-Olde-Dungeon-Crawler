@@ -187,22 +187,15 @@ describe('R-rend-11 · hard-wired keys are positional, so a non-QWERTY layout re
     expect(opened).toEqual(['cursor:-1,1']);
   });
 
-  it('in Look, L closes the cursor instead of stepping east', () => {
+  it.each([
+    ['L closes the cursor instead of stepping east', 'KeyL', ['close-look']],
+    ['a key that is not a step is absorbed: no cursor move, nothing opens', 'KeyQ', []],
+  ])('in Look, %s', (_name, code, expected) => {
     const { ih, opened, look } = wiredHandler();
     look.isOpen = true;
-    ih.handleKeyDown(press('KeyL', 'l'));
+    expect(ih.handleKeyDown(press(code, code.slice(3).toLowerCase()))).toBe(true);
     ih.destroy();
-
-    expect(opened).toEqual(['close-look']);
-  });
-
-  it('in Look, a key that is not a step is absorbed: no cursor move, nothing opens', () => {
-    const { ih, opened, look } = wiredHandler();
-    look.isOpen = true;
-    expect(ih.handleKeyDown(press('KeyQ', 'q'))).toBe(true);
-    ih.destroy();
-
-    expect(opened).toEqual([]);
+    expect(opened).toEqual(expected);
   });
 });
 

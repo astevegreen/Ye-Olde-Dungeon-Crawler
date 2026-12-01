@@ -1012,7 +1012,8 @@ export class SpellPipeline {
 
       engine.log(`The ${spell.name} arcs from ${current.name} to ${nextTarget.name} for hop ${hop}!`);
 
-      const terrain = engine.map.getTile(nextTarget.x, nextTarget.y)?.type;
+      // Laid water counts as shallow water, as for the first hit (`applyDamageEffect`).
+      const terrain = engine.surfaces.terrainAt(engine, nextTarget.x, nextTarget.y);
       const hopTaken = scaleByTargetFamily(engine, caster, nextTarget, hopDamage);
       const hopElement = damageContext ? strikeElement(engine, nextTarget, damageContext) : element;
       const result = nextTarget.takeElementalDamage(wardFirstSpell(engine, caster, nextTarget, hopTaken), hopElement, engine.affinityMatrix, terrain, {
@@ -1168,7 +1169,8 @@ export class SpellPipeline {
       }
     }
 
-    const waterSeed = path.find((p) => engine.map.getTile(p.x, p.y)?.type === 'shallow_water');
+    // Laid water or shallow water, as the guard above and the pool's own flood-fill count it.
+    const waterSeed = path.find((p) => engine.surfaces.terrainAt(engine, p.x, p.y) === 'shallow_water');
     if (!waterSeed) return;
 
     engine.surfaces.triggerElementalReaction(

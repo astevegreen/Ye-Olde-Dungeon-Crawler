@@ -267,7 +267,11 @@ export class ZapWandAction implements Action {
       undefined,
       true
     );
-    return castAction.perform(engine);
+    const result = castAction.perform(engine);
+    // A cast refused before it began (a bolt aimed at the zapper's own tile) spends no turn,
+    // so it spends no charge either, as a refused scroll stays in the pack.
+    if (!result.success && result.cost === 0) this.wand.charges += 1;
+    return result;
   }
 }
 

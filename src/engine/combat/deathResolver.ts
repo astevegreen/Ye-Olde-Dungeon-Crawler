@@ -272,10 +272,11 @@ export class DeathResolver {
     engine.removeEntity(victim);
 
     if (victim instanceof Monster && engine.currentFloor >= 1) {
-      // Exclude the companion: it's player-aligned, not a hostile the floor needs
-      // cleared of. Without this, an alive companion permanently blocks floor-clear.
+      // Exclude the companion and the hero's other allies (a summon, a risen foe): they're
+      // player-aligned, not hostiles the floor needs cleared of. Without this, a living
+      // ally permanently blocks floor-clear.
       const remainingLiving = engine.map.getAllEntities().filter(
-        (e) => e instanceof Monster && e.isAlive() && !isCompanion(e)
+        (e) => e instanceof Monster && e.isAlive() && !isCompanion(e) && e.faction !== 'player'
       );
       if (remainingLiving.length === 0 && !engine.map.isCleared) {
         engine.map.isCleared = true;

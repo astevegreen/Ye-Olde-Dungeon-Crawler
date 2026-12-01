@@ -68,6 +68,63 @@ describe('paintEffects', () => {
     expect(arcCentres(retro.calls)[0]).toEqual([5 + (4.5 - 2) * 10, 7 + (5.5 - 3) * 10]);
   });
 
+  it('a stepped flight snaps to its tile even outside retro mode, and draws no trail', () => {
+    const { ctx, calls } = recordingContext();
+    const ef = projectile({ tailHistory: [{ x: 3, y: 5, alpha: 1 }] });
+    (ef as Extract<ActiveEffect, { type: 'projectile' }>).descriptor.travelMode = 'stepped';
+    paintEffects(ctx, [ef], view, 0, false);
+    // The glow and the core only: no trail dot.
+    expect(arcCentres(calls)).toEqual([
+      [5 + (4.5 - 2) * 10, 7 + (5.5 - 3) * 10],
+      [5 + (4.5 - 2) * 10, 7 + (5.5 - 3) * 10],
+    ]);
+  });
+
+  it('a flight on a wall bounce adds a spark ring', () => {
+    const { ctx, calls } = recordingContext();
+    const ef = projectile();
+    (ef as Extract<ActiveEffect, { type: 'projectile' }>).descriptor.path[0].isReflection = true;
+    paintEffects(ctx, [ef], view, 0, true);
+    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(3);
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(1);
+  });
+
+  it('an art-less burst draws its ring, an early core flash and each particle', () => {
+    const { ctx, calls } = recordingContext();
+    paintEffects(ctx, [{
+      type: 'burst',
+      descriptor: { type: 'burst', color: 'gold', epicenter: { x: 3, y: 3 }, radius: 1, style: 'flame' } as Extract<ActiveEffect, { type: 'burst' }>['descriptor'],
+      startTime: 0,
+      durationMs: 100,
+      completed: false,
+      drawn: false,
+      particles: [
+        { x: 3, y: 3, vx: 1, vy: 0, color: 'orange', size: 2 },
+        { x: 3, y: 3, vx: 0, vy: 1, color: 'orange', size: 2 },
+      ],
+    }], view, 20, false);
+    // Ring, core, two particles.
+    expect(calls.filter((c) => c.name === 'arc')).toHaveLength(4);
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(1);
+    expect(calls.filter((c) => c.name === 'fill')).toHaveLength(3);
+  });
+
+  it('a plain chain link strokes its segments twice: the coloured arc, then the white core', () => {
+    const { ctx, calls } = recordingContext();
+    paintEffects(ctx, [{
+      type: 'chain_link',
+      descriptor: { type: 'chain_link', color: 'cyan', from: { x: 2, y: 3 }, to: { x: 4, y: 3 } } as Extract<ActiveEffect, { type: 'chain_link' }>['descriptor'],
+      startTime: 0,
+      durationMs: 100,
+      completed: false,
+      segments: [{ x: 2, y: 3 }, { x: 3, y: 4 }, { x: 4, y: 3 }],
+    }], view, 50, false);
+    expect(calls.filter((c) => c.name === 'moveTo').map((c) => c.args)).toEqual([[5, 7], [5, 7]]);
+    expect(calls.filter((c) => c.name === 'lineTo')).toHaveLength(4);
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(2);
+    expect(calls.filter((c) => c.name === '=strokeStyle').map((c) => c.args[0])).toEqual(['cyan', '#ffffff']);
+  });
+
   it('a screen flash fades from 0.4 over its duration across the whole canvas', () => {
     const { ctx, calls } = recordingContext();
     paintEffects(ctx, [{

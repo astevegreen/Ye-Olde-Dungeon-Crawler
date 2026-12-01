@@ -42,8 +42,8 @@ export function breakCurses(engine: GameEngine, actor: Entity, target?: UncurseT
   } else if (target?.itemId) {
     tryUncurse(inventory.findItemById(target.itemId));
   } else {
-    for (const worn of inventory.paperdoll.getEquippedItems()) tryUncurse(worn);
-    for (const carried of inventory.primaryPack.getItems()) tryUncurse(carried);
+    // Worn, and carried at any depth: a cursed blade in a spare satchel in the pack too.
+    for (const item of inventory.getAllCarriedItems()) tryUncurse(item);
   }
 
   if (freed.length === 0) {

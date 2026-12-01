@@ -282,8 +282,9 @@ function resolveWallSplat(
   const strBonus = Math.floor(((source ? strengthOf(source) : undefined) ?? strengthOf(target) ?? 10) / 2);
   const impactDamage = Math.max(3, remainingDist * 4 + strBonus);
 
-  // Stunned first, as before: the splat line says so, and a kill resolves after it.
-  target.statusManager.applyStatus(
+  // Stunned first, as before: the splat line says so, and a kill resolves after it. A target
+  // immune to stuns (Stalwart) is not, and the line and result say only what happened.
+  const stunned = target.statusManager.applyStatus(
     { type: WALL_SPLAT_STATUS, duration: WALL_SPLAT_STUN_DURATION },
     target.statusImmunities,
     target,
@@ -292,7 +293,8 @@ function resolveWallSplat(
 
   const { damageDealt, killed } = harm(engine, target, impactDamage, 'a wall splat', {
     by: source,
-    line: (n) => `*** WALL SPLAT! ${target.name} slams violently into ${obstacleName} for ${n} kinetic impact damage and is stunned! ***`,
+    line: (n) =>
+      `*** WALL SPLAT! ${target.name} slams violently into ${obstacleName} for ${n} kinetic impact damage${stunned ? ' and is stunned' : ''}! ***`,
   });
 
   return {
@@ -301,7 +303,7 @@ function resolveWallSplat(
     wallSplat: true,
     fellInChasm: false,
     impactDamageDealt: damageDealt,
-    stunned: true,
+    stunned,
     killed,
     newPosition: { x: target.x, y: target.y },
   };

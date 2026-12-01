@@ -33,47 +33,12 @@ export class OpenDoorAction implements Action {
     if (tile && (tile.isClosedDoor || tile.type === 'door_closed')) {
       // Check if door is locked
       if (tile.locked) {
-        if (this.entity.type === 'player') {
-          const player = engine.player;
-          // 1. Check for key in inventory
-          const items = player.inventory.getAllCarriedItems();
-          const keyItem = items.find(
-            (i: Item) => i.id === 'iron_key' || i.category === 'key' || i.name.toLowerCase().includes('key')
-          );
-
-          if (keyItem) {
-            tile.locked = false;
-            engine.map.setTile(this.x, this.y, TILES.DOOR_OPEN);
-            this.entity.consumeEnergy(BASE_ACTION_COST);
-            const msg = `You unlock the door using ${keyItem.displayName} and swing it open.`;
-            engine.log(msg);
-            return { success: true, cost: BASE_ACTION_COST, message: msg };
-          }
-
-          // 2. Lockpicking / Dexterity check
-          const lockDC = tile.lockDifficulty ?? 14;
-          const pickRoll = engine.prng.nextInt(1, 20) + Math.floor(player.dexterity / 4);
-          if (pickRoll >= lockDC) {
-            tile.locked = false;
-            engine.map.setTile(this.x, this.y, TILES.DOOR_OPEN);
-            this.entity.consumeEnergy(BASE_ACTION_COST);
-            const msg = 'You deftly pick the lock and push the door open!';
-            engine.log(msg);
-            return { success: true, cost: BASE_ACTION_COST, message: msg };
-          }
-
-          // Lockpick failed
-          this.entity.consumeEnergy(BASE_ACTION_COST);
-          const msg = `The door is locked (DC ${lockDC})! Your lockpicking attempt failed (Rolled ${pickRoll}).`;
-          engine.log(msg);
-          return { success: false, cost: BASE_ACTION_COST, message: msg };
-        } else {
-          return {
-            success: false,
-            cost: 0,
-            message: `${this.entity.name} cannot open locked doors.`,
-          };
-        }
+        if (this.entity.type === 'player') return this.unlockAsHero(engine, tile);
+        return {
+          success: false,
+          cost: 0,
+          message: `${this.entity.name} cannot open locked doors.`,
+        };
       }
 
       engine.map.setTile(this.x, this.y, TILES.DOOR_OPEN);
@@ -92,6 +57,43 @@ export class OpenDoorAction implements Action {
       cost: 0,
       message: 'There is no closed door to open there.',
     };
+  }
+
+  /** The hero opens a locked door with a carried key, else tries to pick the lock (a turn either way). */
+  private unlockAsHero(engine: GameEngine, tile: NonNullable<ReturnType<GameMap['getTile']>>): ActionResult {
+    const player = engine.player;
+    // 1. Check for key in inventory
+    const items = player.inventory.getAllCarriedItems();
+    const keyItem = items.find(
+      (i: Item) => i.id === 'iron_key' || i.category === 'key' || i.name.toLowerCase().includes('key')
+    );
+
+    if (keyItem) {
+      tile.locked = false;
+      engine.map.setTile(this.x, this.y, TILES.DOOR_OPEN);
+      this.entity.consumeEnergy(BASE_ACTION_COST);
+      const msg = `You unlock the door using ${keyItem.displayName} and swing it open.`;
+      engine.log(msg);
+      return { success: true, cost: BASE_ACTION_COST, message: msg };
+    }
+
+    // 2. Lockpicking / Dexterity check
+    const lockDC = tile.lockDifficulty ?? 14;
+    const pickRoll = engine.prng.nextInt(1, 20) + Math.floor(player.dexterity / 4);
+    if (pickRoll >= lockDC) {
+      tile.locked = false;
+      engine.map.setTile(this.x, this.y, TILES.DOOR_OPEN);
+      this.entity.consumeEnergy(BASE_ACTION_COST);
+      const msg = 'You deftly pick the lock and push the door open!';
+      engine.log(msg);
+      return { success: true, cost: BASE_ACTION_COST, message: msg };
+    }
+
+    // Lockpick failed
+    this.entity.consumeEnergy(BASE_ACTION_COST);
+    const msg = `The door is locked (DC ${lockDC})! Your lockpicking attempt failed (Rolled ${pickRoll}).`;
+    engine.log(msg);
+    return { success: false, cost: BASE_ACTION_COST, message: msg };
   }
 }
 

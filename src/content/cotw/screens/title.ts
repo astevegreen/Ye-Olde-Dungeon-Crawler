@@ -124,9 +124,11 @@ export function buildTitle(base: Scene, tint: Tint | null = nightTint): TitleSce
   // mountains: a ridge per column, lit on the slopes that face the upper left
   const ridge = (seed: number, lo: number, hi: number, step: number, env: (x: number) => number): { top: Float32Array; sm: Float32Array } => {
     const pts: Array<[number, number]> = [];
-    for (let x = -step * 2, i = 0; x <= IW + step * 2; i++) {
+    let x = -step * 2, i = 0;
+    while (x <= IW + step * 2) {
       pts.push([x, lo + (hi - lo) * hash2(i, seed) * env(x)]);
       x += step * (0.55 + hash2(i, seed + 1) * 0.9);
+      i++;
     }
     const top = new Float32Array(IW), sm = new Float32Array(IW);
     for (let x = 0, j = 0; x < IW; x++) {

@@ -17,6 +17,32 @@ export interface DeathEnvelope {
 /** Envelopes kept for the session: the latest few deaths, not every one since launch (R-dbg-14). */
 const HISTORY_LIMIT = 20;
 
+/** Synergy tags (element, aspect, category) of the hero's equipped items, duplicates kept. */
+function equippedSynergyTags(player: GameEngine['player']): string[] {
+  const synergyTags: string[] = [];
+  if (!player.inventory?.paperdoll) return synergyTags;
+  for (const equipped of player.inventory.paperdoll.getAllEquipped()) {
+    const item = equipped.item;
+    if (item.elementalAffix?.element) {
+      synergyTags.push(`element:${item.elementalAffix.element}`);
+    }
+    if (item.aspectState && item.aspectState !== 'neutral') {
+      synergyTags.push(`aspect:${item.aspectState}`);
+    }
+    if (item.category) {
+      synergyTags.push(`category:${item.category}`);
+    }
+  }
+  return synergyTags;
+}
+
+/** A monster killer's definition id (else its name), another killer's name, or an unknown hazard. */
+function killerArchetypeOf(killer: Entity | undefined): string {
+  if (killer instanceof Monster) return killer.definitionId ?? killer.name;
+  if (killer) return killer.name;
+  return 'unknown_hazard';
+}
+
 export class DeathEnvelopeTracker {
   private static latestEnvelope: DeathEnvelope | null = null;
   private static history: DeathEnvelope[] = [];
@@ -31,30 +57,8 @@ export class DeathEnvelopeTracker {
     damageType = 'physical'
   ): DeathEnvelope {
     const player = engine.player;
-
-    // Extract equipped synergy tags from paperdoll equipment
-    const synergyTags: string[] = [];
-    if (player.inventory?.paperdoll) {
-      for (const equipped of player.inventory.paperdoll.getAllEquipped()) {
-        const item = equipped.item;
-        if (item.elementalAffix?.element) {
-          synergyTags.push(`element:${item.elementalAffix.element}`);
-        }
-        if (item.aspectState && item.aspectState !== 'neutral') {
-          synergyTags.push(`aspect:${item.aspectState}`);
-        }
-        if (item.category) {
-          synergyTags.push(`category:${item.category}`);
-        }
-      }
-    }
-
-    let killerArchetype = 'unknown_hazard';
-    if (killer instanceof Monster) {
-      killerArchetype = killer.definitionId ?? killer.name;
-    } else if (killer) {
-      killerArchetype = killer.name;
-    }
+    const synergyTags = equippedSynergyTags(player);
+    const killerArchetype = killerArchetypeOf(killer);
 
     const envelope: DeathEnvelope = {
       fatalDamageType: damageType,

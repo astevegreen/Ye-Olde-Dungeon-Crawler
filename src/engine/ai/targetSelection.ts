@@ -69,10 +69,7 @@ export function findNearestHostileActor(engine: GameEngine, actor: Actor, maxRan
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
       for (const entity of engine.map.getEntitiesAt(x, y)) {
-        if (seenIds.has(entity.id) || entity === actor || !entity.isAlive()) continue;
-        seenIds.add(entity.id);
-        // A pacified foe is left be: a blow would wake it (statusHandlers.ts).
-        if (!actor.isHostileTo(entity) || entity.statusManager.hasStatus('pacified')) continue;
+        if (!isFreshTargetableFoe(actor, entity, seenIds)) continue;
         const dx = entity.x - actor.x;
         const dy = entity.y - actor.y;
         const distSq = dx * dx + dy * dy;
@@ -85,4 +82,15 @@ export function findNearestHostileActor(engine: GameEngine, actor: Actor, maxRan
   }
 
   return best;
+}
+
+/**
+ * Whether `entity` is a living foe `actor` may engage that the scan hasn't met yet; marks it met
+ * once it is past the seen, self and dead checks.
+ */
+function isFreshTargetableFoe(actor: Actor, entity: Entity, seenIds: Set<string>): boolean {
+  if (seenIds.has(entity.id) || entity === actor || !entity.isAlive()) return false;
+  seenIds.add(entity.id);
+  // A pacified foe is left be: a blow would wake it (statusHandlers.ts).
+  return actor.isHostileTo(entity) && !entity.statusManager.hasStatus('pacified');
 }

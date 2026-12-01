@@ -273,20 +273,22 @@ export class Merchant {
       return { success: false, message: `${this.name} does not deal in ${item.displayName}.` };
     }
 
-    // 1. A worn, bound item (a negative family) is not for sale until cleansed.
-    if (item.isBound()) {
-      const isEquipped = player.inventory.paperdoll.getAllEquipped().some((e) => e.item.id === item!.id);
-      if (isEquipped) {
-        return {
-          success: false,
-          message: `${item.displayName} is cursed and bound to your body! Cleanse the curse at a town temple first.`,
-        };
-      }
+    // 1. A worn item is for sale only as the hero could take it off: a bound one (a negative
+    //    family) not until cleansed, and never the worn pack, which holds everything else.
+    const equippedEntry = player.inventory.paperdoll.getAllEquipped().find((e) => e.item.id === item!.id);
+    if (equippedEntry && item.isBound()) {
+      return {
+        success: false,
+        message: `${item.displayName} is cursed and bound to your body! Cleanse the curse at a town temple first.`,
+      };
+    }
+    const takeOff: { allowed: boolean; reason?: string } = equippedEntry ? player.inventory.canTakeOff(equippedEntry.slot) : { allowed: true };
+    if (!takeOff.allowed) {
+      return { success: false, message: takeOff.reason ?? `You cannot take off ${item.displayName}.` };
     }
 
     // 2. Remove item from player inventory (paperdoll, belt, or pack)
     let removed = false;
-    const equippedEntry = player.inventory.paperdoll.getAllEquipped().find((e) => e.item.id === item!.id);
     if (equippedEntry) {
       player.inventory.paperdoll.unequip(equippedEntry.slot);
       removed = true;

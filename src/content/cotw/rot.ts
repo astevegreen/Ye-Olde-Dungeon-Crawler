@@ -12,11 +12,13 @@ import type {
 import { MovementAction, NPC, getFlag, modifyFaction, setFlag } from '../../engine';
 
 /**
- * Act II, "The Rot Below" (docs/sprint.md): a blight eats Yggdrasil's roots under floors
- * 26-49. The Sap-tappers drive silver spigots into the roots and drink the sap; the Rot is
- * what leaks, and Níðhögg gnaws behind it. Three hubs, one per stretch of Act II, each hold
- * one NPC and one choice: take the tappers' offer (tapped) or mend the root (mended). The
- * ending reads the tally of the two counters; the faction's standing is only its mirror.
+ * Act II, "The Rot Below" (its approved design: `git show d93ce6b2:docs/sprint.md`, section
+ * "Act II: The Rot Below"; the archived sprint file no longer holds it): a blight eats
+ * Yggdrasil's roots under floors 26-49. The Sap-tappers drive silver spigots into the roots and
+ * drink the sap; the Rot is what leaks, and Níðhögg gnaws behind it. Three hubs, one per
+ * stretch of Act II, each hold one NPC and one choice: take the tappers' offer (tapped) or mend
+ * the root (mended). The ending reads the tally of the two counters; the faction's standing is
+ * only its mirror.
  *
  * This file holds every Act II piece, each joined to the pack by one spread line at the end
  * of its array, so later items edit only this file.

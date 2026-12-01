@@ -69,28 +69,12 @@ export class FovManager {
   public update(map: GameMap, originX: number, originY: number, radius = 8): void {
     // 1. Demote what was visible to explored (Fog of War). Only the tiles the previous
     //    pass lit are touched, so the cost tracks the FOV area, not the map area (§6).
-    let demoted = 0;
     if (this.bulkVisible) {
-      for (let y = 0; y < this.height; y++) {
-        for (let x = 0; x < this.width; x++) {
-          if (this.visibility[y][x] === Visibility.Visible) {
-            this.visibility[y][x] = Visibility.Explored;
-            demoted++;
-          }
-        }
-      }
+      this.lastDemotedTiles = this.demoteWholeMap();
       this.bulkVisible = false;
     } else {
-      for (const packed of this.visibleTiles) {
-        const y = Math.floor(packed / this.width);
-        const x = packed - y * this.width;
-        if (this.visibility[y]?.[x] === Visibility.Visible) {
-          this.visibility[y][x] = Visibility.Explored;
-          demoted++;
-        }
-      }
+      this.lastDemotedTiles = this.demoteTrackedTiles();
     }
-    this.lastDemotedTiles = demoted;
     this.visibleTiles = [];
 
     // 2. Compute newly visible tiles using recursive shadowcasting
@@ -101,6 +85,34 @@ export class FovManager {
         this.visibleTiles.push(y * this.width + x);
       }
     });
+  }
+
+  /** Demotes every visible tile to explored after a `revealAll`; returns how many it demoted. */
+  private demoteWholeMap(): number {
+    let demoted = 0;
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (this.visibility[y][x] === Visibility.Visible) {
+          this.visibility[y][x] = Visibility.Explored;
+          demoted++;
+        }
+      }
+    }
+    return demoted;
+  }
+
+  /** Demotes the tiles the previous pass lit to explored; returns how many it demoted. */
+  private demoteTrackedTiles(): number {
+    let demoted = 0;
+    for (const packed of this.visibleTiles) {
+      const y = Math.floor(packed / this.width);
+      const x = packed - y * this.width;
+      if (this.visibility[y]?.[x] === Visibility.Visible) {
+        this.visibility[y][x] = Visibility.Explored;
+        demoted++;
+      }
+    }
+    return demoted;
   }
 
   public revealTile(x: number, y: number): void {

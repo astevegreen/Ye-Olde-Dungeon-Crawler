@@ -62,23 +62,27 @@ export class CorridorGraph {
     const visited = new Set<number>();
 
     for (const node of this.adj.keys()) {
-      if (!visited.has(node)) {
-        components++;
-        const queue = [node];
-        visited.add(node);
-        while (queue.length > 0) {
-          const curr = queue.shift()!;
-          for (const neighbor of this.adj.get(curr) ?? []) {
-            if (!visited.has(neighbor)) {
-              visited.add(neighbor);
-              queue.push(neighbor);
-            }
-          }
-        }
-      }
+      if (visited.has(node)) continue;
+      components++;
+      this.markComponent(node, visited);
     }
 
     return Math.max(0, E - V + components);
+  }
+
+  /** Adds to `visited` every node reachable from `start` (breadth-first). */
+  private markComponent(start: number, visited: Set<number>): void {
+    const queue = [start];
+    visited.add(start);
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const neighbor of this.adj.get(curr) ?? []) {
+        if (!visited.has(neighbor)) {
+          visited.add(neighbor);
+          queue.push(neighbor);
+        }
+      }
+    }
   }
 }
 

@@ -52,6 +52,11 @@ export function registerSerializeGameFn(fn: SerializeGameFn): void {
   serializeGameFn = fn;
 }
 
+/** An error's message (or the string given), with local paths scrubbed. */
+function sanitizedErrorMessage(error: Error | string): string {
+  return sanitizePaths(error instanceof Error ? error.message : String(error));
+}
+
 export class FlightRecorder {
   private buffer: FlightEvent[] = [];
   public readonly capacity: number;
@@ -632,41 +637,17 @@ export class FlightRecorder {
     const events = this.getScopedFlightLog(options.scope, options.maxEvents ?? this.capacity);
     const summary = this.generateSummary(engine, profile, resolved);
 
-    let stateSnapshot: unknown | undefined;
-    if (resolved.includeSnapshot && engine) {
-      try {
-        stateSnapshot = this.generateStateSnapshot(engine, profile) ?? undefined;
-      } catch {
-        stateSnapshot = undefined;
-      }
-    }
+    const stateSnapshot = resolved.includeSnapshot && engine ? this.snapshotOrNothing(engine, profile) : undefined;
 
-    const errorMsg = options.error
-      ? sanitizePaths(options.error instanceof Error ? options.error.message : String(options.error))
-      : undefined;
+    const errorMsg = options.error ? sanitizedErrorMessage(options.error) : undefined;
 
     const asciiMap =
       resolved.includeMap && engine
         ? this.generateAsciiMap(engine, options.mapRadius ?? 5) ?? undefined
         : undefined;
 
-    const p = engine?.player;
     const replay = resolved.includeReplay ? this.getReplayData(engine) ?? undefined : undefined;
-    const reproduction =
-      engine && p
-        ? {
-            manifestId: engine.manifest?.id ?? 'core',
-            floor: engine.currentFloor,
-            turn: engine.turnCount,
-            prngState: engine.prng ? engine.prng.getState() : undefined,
-            playerCoords: { x: p.x, y: p.y },
-            recentActions: this.getRecentActionSequence(15),
-            replay,
-            reproductionHint: this.reproductionHint(replay),
-          }
-        : replay
-          ? this.reproductionFromCheckpoint(replay)
-          : undefined;
+    const reproduction = this.reproductionContext(engine, replay);
 
     const metadata: DiagnosticPackageMetadata = {
       timestamp: now.getTime(),
@@ -713,6 +694,36 @@ export class FlightRecorder {
     const includeMap = options.includeMap ?? !lean;
     const includeReplay = options.includeReplay ?? includeSnapshot;
     return { ...options, includeSnapshot, includeMap, includeReplay };
+  }
+
+  /** The state snapshot, or nothing when there is none or taking it throws. */
+  private snapshotOrNothing(engine: GameEngine, profile: CharacterProfile | undefined): unknown {
+    try {
+      return this.generateStateSnapshot(engine, profile) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** How to reproduce the report: from the live game, else from the replay's checkpoint, else nothing. */
+  private reproductionContext(
+    engine: GameEngine | undefined,
+    replay: ReplayData | undefined
+  ): DiagnosticReproductionContext | undefined {
+    const p = engine?.player;
+    if (engine && p) {
+      return {
+        manifestId: engine.manifest?.id ?? 'core',
+        floor: engine.currentFloor,
+        turn: engine.turnCount,
+        prngState: engine.prng ? engine.prng.getState() : undefined,
+        playerCoords: { x: p.x, y: p.y },
+        recentActions: this.getRecentActionSequence(15),
+        replay,
+        reproductionHint: this.reproductionHint(replay),
+      };
+    }
+    return replay ? this.reproductionFromCheckpoint(replay) : undefined;
   }
 
   /** Reproduction details read from a checkpoint save, for reports with no live game. */

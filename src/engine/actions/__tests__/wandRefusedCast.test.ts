@@ -17,12 +17,16 @@ describe('a wand zap whose cast is refused', () => {
     const player = new Player({ id: 'hero', name: 'Hero', position: { x: 4, y: 4 } });
     const engine = new GameEngine({ map, player });
     const wand = ItemFactory.createWandOfLightning('wand-1', 3);
+    wand.identified = false;
     player.inventory.primaryPack.addItem(wand);
 
     const result = new ZapWandAction(player, wand, player.x, player.y).perform(engine);
 
     expect(result).toMatchObject({ success: false, cost: 0 });
     expect(wand.charges).toBe(3);
+    // Nor does a refused zap identify the wand or name its spell (a free identification).
+    expect(wand.identified).toBe(false);
+    expect(result.message).not.toMatch(/lightning/i);
   });
 
   it('still spends a charge on a cast that goes off', () => {

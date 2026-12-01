@@ -29,6 +29,16 @@ import type { GrimoireAxis } from '../magic/magicConfig';
 import { forgedTitle, type StatPickOutcome } from '../magic/grimoires';
 import { forgeOfferElements, forgeRefusal } from '../magic/altars';
 import { StatusHandlerRegistry } from '../status/statusHandlers';
+import type { SpellDefinition } from '../magic/types';
+
+/**
+ * A ray or cone aimed at the caster's own tile has no direction: with nothing in sight the
+ * aim cursor starts on the hero, and Enter spent the Seiðr and the turn on a "wall" there.
+ */
+function aimedAtSelf(spell: SpellDefinition, caster: { x: number; y: number }, x: number, y: number): boolean {
+  const directional = spell.targetingMode === 'ray' || spell.targetingMode === 'bounce_ray' || spell.targetingMode === 'cone' || spell.targetType === 'ray';
+  return directional && x === caster.x && y === caster.y;
+}
 
 export class CastSpellAction implements Action {
   public readonly caster: Entity;
@@ -76,10 +86,7 @@ export class CastSpellAction implements Action {
       return { success: false, cost: 0, message: `${spell.name} is in no grimoire slot. Place it in the spellbook to cast it.` };
     }
 
-    // A ray or cone aimed at the caster's own tile has no direction: with nothing in sight the
-    // aim cursor starts on the hero, and Enter spent the Seiðr and the turn on a "wall" there.
-    const directional = spell.targetingMode === 'ray' || spell.targetingMode === 'bounce_ray' || spell.targetingMode === 'cone' || spell.targetType === 'ray';
-    if (directional && this.targetX === this.caster.x && this.targetY === this.caster.y) {
+    if (aimedAtSelf(spell, this.caster, this.targetX, this.targetY)) {
       return { success: false, cost: 0, message: `${spell.name} needs a direction: aim it away from yourself.` };
     }
 
@@ -250,6 +257,12 @@ export class ZapWandAction implements Action {
       return { success: false, cost: 0, message: msg };
     }
 
+    // Refused before the zap, so the wand spends no charge and an unknown wand names nothing.
+    const { spell } = resolveCastSpell(engine, this.user, this.wand.spellId, true);
+    if (spell && aimedAtSelf(spell, this.user, this.targetX, this.targetY)) {
+      return { success: false, cost: 0, message: `The ${this.wand.displayName} needs a direction: aim it away from yourself.` };
+    }
+
     this.wand.useCharge();
     this.wand.identified = true;
     if (this.user instanceof Player) {
@@ -268,8 +281,8 @@ export class ZapWandAction implements Action {
       true
     );
     const result = castAction.perform(engine);
-    // A cast refused before it began (a bolt aimed at the zapper's own tile) spends no turn,
-    // so it spends no charge either, as a refused scroll stays in the pack.
+    // Any other cast refused before it began spends no turn, so it spends no charge either,
+    // as a refused scroll stays in the pack.
     if (!result.success && result.cost === 0) this.wand.charges += 1;
     return result;
   }

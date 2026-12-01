@@ -421,10 +421,10 @@ export class DrinkPotionAction implements Action {
           break;
         }
         case 'gain_stat': {
-          // Previously called a `modifyAttribute` method no entity defines, so the
-          // effect silently did nothing. Applies to the player's core attributes.
+          // Through the one permanent-gift path, so Constitution raises max HP and
+          // Intelligence max mana with it. Applies to the player's core attributes.
           if (this.user instanceof Player) {
-            this.user[effect.stat] += effect.amount;
+            this.user.modifyAttribute(effect.stat, effect.amount);
             messages.push(`increasing ${effect.stat} by ${effect.amount}`);
           }
           break;

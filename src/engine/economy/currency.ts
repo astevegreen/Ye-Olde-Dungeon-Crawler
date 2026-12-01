@@ -163,10 +163,12 @@ export function parseCoinItem(item: Item): { denomination: CoinDenomination; cou
     const match = lower.match(/(\d+)/);
     if (match) count = parseInt(match[1], 10);
 
+    // An abbreviation counts only as a word of its own: the "pp" in "copper" is not platinum.
+    const abbrev = (a: string) => new RegExp(`\\b${a}\\b`).test(lower);
     // Platinum is gone (Q24): an older platinum item counts as ten gold apiece.
-    if (lower.includes('platinum') || lower.includes('pp')) return { denomination: 'gold', count: count * 10 };
-    if (lower.includes('silver') || lower.includes('sp')) return { denomination: 'silver', count };
-    if (lower.includes('copper') || lower.includes('bronze') || lower.includes('cp')) return { denomination: 'copper', count };
+    if (lower.includes('platinum') || abbrev('pp')) return { denomination: 'gold', count: count * 10 };
+    if (lower.includes('silver') || abbrev('sp')) return { denomination: 'silver', count };
+    if (lower.includes('copper') || lower.includes('bronze') || abbrev('cp')) return { denomination: 'copper', count };
     return { denomination: 'gold', count }; // default gold
   }
   return null;

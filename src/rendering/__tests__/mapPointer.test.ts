@@ -100,6 +100,51 @@ describe('MapPointer', () => {
     expect(host.afterAction).toHaveBeenCalled();
   });
 
+  it('a double-click beside the hero on a container opens it and picks nothing up', async () => {
+    const { Container } = await import('../../engine');
+    const chest = Object.create(Container.prototype) as InstanceType<typeof Container>;
+    const onOpenContainer = vi.fn();
+    const host = fakeHost({ onOpenContainer });
+    host.engine.map.getItemsAt = vi.fn(() => [chest] as never[]);
+    mount(host).fire('dblclick', 6, 5);
+    expect(onOpenContainer).toHaveBeenCalledWith(chest);
+    expect(host.render).toHaveBeenCalled();
+    expect(host.engine.commandBus.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('a double-click underfoot picks nothing up while the hero may not act', () => {
+    const host = fakeHost({ canAct: () => false });
+    host.engine.map.getItemsAt = vi.fn(() => [{ id: 'a' }] as never[]);
+    mount(host).fire('dblclick', 5, 5);
+    expect(host.engine.commandBus.dispatch).not.toHaveBeenCalled();
+  });
+
+  it('a refused pickup does not refresh as after an action', () => {
+    const host = fakeHost();
+    host.engine.map.getItemsAt = vi.fn(() => [{ id: 'a' }] as never[]);
+    host.engine.commandBus.dispatch = vi.fn(() => ({ success: false }));
+    mount(host).fire('dblclick', 5, 5);
+    expect(host.afterAction).not.toHaveBeenCalled();
+  });
+
+  it('with vectoring on, moving over the map drives the arrow and redraws', () => {
+    const host = fakeHost({ mouseVectoringEnabled: true });
+    mount(host).fire('mousemove', 3, 4);
+    expect(host.mouseVectorOverlay.handleMouseMove).toHaveBeenCalled();
+    expect(host.render).toHaveBeenCalled();
+  });
+
+  it('with vectoring off, the map redraws only when the hover reaches another tile', () => {
+    const host = fakeHost();
+    host.tacticalTargetOverlay.setHoveredTile = vi.fn((x: number, y: number) => {
+      host.tacticalTargetOverlay.hoveredTile = { x, y };
+    });
+    const { fire } = mount(host);
+    fire('mousemove', 3, 4);
+    fire('mousemove', 3, 4);
+    expect(host.render).toHaveBeenCalledTimes(1);
+  });
+
   it('moving over the map hovers the tile; leaving clears it and redraws', () => {
     const host = fakeHost();
     const { fire } = mount(host);

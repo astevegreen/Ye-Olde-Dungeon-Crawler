@@ -61,7 +61,7 @@ export class TownMapGenerator {
     if (this.layout) {
       if (!rows) {
         for (const b of this.layout.buildings) {
-          buildBuilding(map, b.bounds.x1, b.bounds.y1, b.bounds.x2, b.bounds.y2, b.door.x, b.door.y, b.door.isOpen);
+          buildBuilding(map, b);
         }
       }
 
@@ -103,16 +103,9 @@ export class TownMapGenerator {
 }
 
 /** Builds a stone building with walls and an entrance door. */
-function buildBuilding(
-  map: GameMap,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  doorX: number,
-  doorY: number,
-  isOpen = false
-): void {
+function buildBuilding(map: GameMap, building: TownLayoutDefinition['buildings'][number]): void {
+  const { x1, y1, x2, y2 } = building.bounds;
+  const { x: doorX, y: doorY, isOpen = false } = building.door;
   // Exterior walls
   for (let x = x1; x <= x2; x++) {
     map.setTile(x, y1, TILES.WALL);

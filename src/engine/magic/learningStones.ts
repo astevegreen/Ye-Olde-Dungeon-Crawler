@@ -251,7 +251,7 @@ function faceRuneName(engine: GameEngine, record: StoneRecord | undefined): stri
 
 /** The rune a shard turns into: a face's element, else a drawn one. */
 function runeElement(engine: GameEngine, record: StoneRecord | undefined): string | undefined {
-  const elements = Object.keys(engine.manifest?.magic?.killRites?.essenceItems ?? {}).sort();
+  const elements = Object.keys(engine.manifest?.magic?.killRites?.essenceItems ?? {}).sort((x, y) => (x < y ? -1 : 1)); // keys are distinct
   return faceElement(engine, record) ?? (elements.length > 0 ? engine.prng.choice(elements) : undefined);
 }
 

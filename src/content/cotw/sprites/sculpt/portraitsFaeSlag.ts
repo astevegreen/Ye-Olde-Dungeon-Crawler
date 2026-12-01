@@ -179,10 +179,12 @@ export function skrattiPortrait(f: number): PrimTree {
   o.push(P(FULL, BG, { ink: BAND[1] }));
   o.push(E(48, 50, 62, 52, BG, { fl: 1, ink: BAND[2] }));
   const ice: number[] = [-1, -1];
-  for (let x = -1, i = 0; x < 98; i++) {
+  let x = -1, i = 0;
+  while (x < 98) {
     const w = 4 + hash2(i, 31) * 5, d = 3 + hash2(i, 33) * (i % 3 ? 6 : 14);
     ice.push(x, 3 + hash2(i, 35) * 2, x + w * 0.5, 3 + d, x + w, 3 + hash2(i, 37) * 2);
     x += w;
+    i++;
   }
   ice.push(97, -1);
   o.push(P(ice, BG, { ink: BAND[3] - 0.04 }));

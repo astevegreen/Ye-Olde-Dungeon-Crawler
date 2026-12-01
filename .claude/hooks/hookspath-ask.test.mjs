@@ -190,9 +190,9 @@ const PASSES = [
   '',
 ];
 
-// Each pattern's edges, so that rewriting one can't narrow or widen what the hook asks about.
+// Each pattern's edges, so that rewriting one can't narrow or widen what the hook refuses.
 const words = (s) => s.split(' ');
-// Writers whose target may be a glob, and writers that ask only on a line that names a git place.
+// Writers whose target may be a glob, and writers that count only on a line that names a git place.
 const GLOB_WRITERS = words(
   'tee cp copy mv move ln install ac sc add-content set-content out-file copy-item move-item',
 );
@@ -249,7 +249,7 @@ const EDGE_ASKS = [
     (r) => `cat .git/config ${r}`,
   ),
   'cp2>&1 .git/x', // the redirect goes with its digits, so `cp` is left
-  // next to a config file, `>&n` asks: the line splits at `&`, which leaves a bare redirect
+  // next to a config file, `>&n` is refused: the line splits at `&`, which leaves a bare redirect
   ...['2>&1', '12>&34', 'x2>&1', '2>&1>/dev/null'].map((r) => `cat .git/config ${r}`),
   // include keys, and the variables that move git's config
   'echo include.path',
@@ -365,7 +365,7 @@ const EDGE_PASSES = [
 ];
 
 for (const cmd of [...ASKS, ...EDGE_ASKS])
-  test(`asks: ${cmd}`, () => assert.equal(verdict(cmd), 'ask'));
+  test(`refuses: ${cmd}`, () => assert.equal(verdict(cmd), 'deny'));
 for (const cmd of [...PASSES, ...EDGE_PASSES])
   test(`passes: ${cmd}`, () => assert.equal(verdict(cmd), null));
 
@@ -374,30 +374,30 @@ for (const cmd of [...PASSES, ...EDGE_PASSES])
 const MANY = 100_000;
 const LONG_RUNS = [
   ['.g segments', `dd of=${'.g'.repeat(MANY)}`, null],
-  ['.g segments and a glob', `dd of=${'.g'.repeat(MANY)}*`, 'ask'],
+  ['.g segments and a glob', `dd of=${'.g'.repeat(MANY)}*`, 'deny'],
   ['redirects', `echo ${'>'.repeat(MANY)}`, null],
-  ['redirects and a glob', `echo ${'>'.repeat(MANY)}*`, 'ask'],
+  ['redirects and a glob', `echo ${'>'.repeat(MANY)}*`, 'deny'],
   ['writer words', 'cp '.repeat(MANY), null],
-  ['writer words and a glob', `${'cp '.repeat(MANY)}*`, 'ask'],
+  ['writer words and a glob', `${'cp '.repeat(MANY)}*`, 'deny'],
   ['sed options', `sed ${'-sed '.repeat(MANY)}`, null],
   ['digits', `echo ${'1'.repeat(2 * MANY)}`, null],
   ['continuations', `echo x^\n${'echo y`\n'.repeat(MANY)}`, null],
   [
     'continuations and a dangerous line',
     `${'echo y\\\n'.repeat(MANY)}git -c alias.x=y status`,
-    'ask',
+    'deny',
   ],
 ];
 
 // A trailing backslash, backtick or caret joins the next line in only one shell, and the hook can't tell which, so
 // a dangerous command is caught as written (Bash: `echo x^` ends there) and joined (cmd, PowerShell, Bash `\`).
 const CONTINUATIONS = [
-  ['Bash: caret is not a continuation', 'echo x^\ngit -c alias.x=y status', 'ask'],
-  ['Bash: backtick is not a continuation', 'echo x`\ngit -c alias.x=y status', 'ask'],
-  ['Bash: backslash joins the key', 'git config core.hooks\\\nPath /tmp/h', 'ask'],
-  ['PowerShell: backtick joins the key', 'git config core.hooks`\nPath /tmp/h', 'ask'],
-  ['cmd: caret joins the key', 'git config core.hooks^\nPath /tmp/h', 'ask'],
-  ['cmd: caret joins the command', 'git con^\nfig core.hookspath /tmp/h', 'ask'],
+  ['Bash: caret is not a continuation', 'echo x^\ngit -c alias.x=y status', 'deny'],
+  ['Bash: backtick is not a continuation', 'echo x`\ngit -c alias.x=y status', 'deny'],
+  ['Bash: backslash joins the key', 'git config core.hooks\\\nPath /tmp/h', 'deny'],
+  ['PowerShell: backtick joins the key', 'git config core.hooks`\nPath /tmp/h', 'deny'],
+  ['cmd: caret joins the key', 'git config core.hooks^\nPath /tmp/h', 'deny'],
+  ['cmd: caret joins the command', 'git con^\nfig core.hookspath /tmp/h', 'deny'],
   ['harmless, caret', 'echo a^\necho b', null],
   ['harmless, backtick', 'echo a`\necho b', null],
   ['harmless, backslash', 'ls \\\n  -la', null],
@@ -519,14 +519,14 @@ for (const [name, cmd] of HEREDOC_RUNS)
 
 const runHook = (stdin) => spawnSync(process.execPath, [HOOK], { input: stdin, encoding: 'utf8' });
 
-test('as the hook, it asks with a reason', () => {
+test('as the hook, it refuses with a reason', () => {
   const r = runHook(
     JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git config core.hookspath x' } }),
   );
   assert.equal(r.status, 0);
   const out = JSON.parse(r.stdout).hookSpecificOutput;
   assert.equal(out.hookEventName, 'PreToolUse');
-  assert.equal(out.permissionDecision, 'ask');
+  assert.equal(out.permissionDecision, 'deny');
   assert.match(out.permissionDecisionReason, /owner/);
 });
 
@@ -538,9 +538,9 @@ test('as the hook, it says nothing for a command it leaves alone', () => {
   assert.equal(r.stdout, '');
 });
 
-test('as the hook, input it cannot parse asks', () => {
+test('as the hook, input it cannot parse is refused', () => {
   for (const input of ['not json', 'null']) {
     const r = runHook(input);
-    assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'ask', input);
+    assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny', input);
   }
 });

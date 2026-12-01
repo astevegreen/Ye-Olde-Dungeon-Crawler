@@ -1169,7 +1169,8 @@ export class SpellPipeline {
       }
     }
 
-    const waterSeed = path.find((p) => engine.map.getTile(p.x, p.y)?.type === 'shallow_water');
+    // Laid water or shallow water, as the guard above and the pool's own flood-fill count it.
+    const waterSeed = path.find((p) => engine.surfaces.terrainAt(engine, p.x, p.y) === 'shallow_water');
     if (!waterSeed) return;
 
     engine.surfaces.triggerElementalReaction(

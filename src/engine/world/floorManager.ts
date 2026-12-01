@@ -3,6 +3,7 @@ import type { FovManager } from '../fov/fov-manager';
 import type { GameEngine } from '../engine';
 import { Monster } from '../entities/monster';
 import type { Position } from '../types';
+import type { MonsterDefinition } from '../bestiary/monsterDefinitions';
 import {
   selectDungeonMonsterDefinition,
   createScaledMonster,
@@ -241,11 +242,9 @@ export class FloorManager {
     ) as Monster[];
 
     // If floor has no living monsters, mark it as cleared and record turn
-    if (livingMonsters.length === 0) {
-      if (!map.isCleared) {
-        map.isCleared = true;
-        map.lastRespawnTurn = map.floorTurnCount;
-      }
+    if (livingMonsters.length === 0 && !map.isCleared) {
+      map.isCleared = true;
+      map.lastRespawnTurn = map.floorTurnCount;
     }
 
     // Only cleared floors trigger batch respawn
@@ -286,6 +285,27 @@ export class FloorManager {
       return [];
     }
 
+    const spawned = this.spawnRespawnBatch(engine, monsterCatalog, candidateTiles, spawnsToPerform);
+
+    if (spawned.length > 0) {
+      map.isCleared = false;
+      engine.log('You sense hostile presence returning to the shadowy halls...');
+    }
+
+    return spawned;
+  }
+
+  /**
+   * Spawns up to `spawnsToPerform` sleeping monsters, each on a tile drawn (and removed) from
+   * `candidateTiles`; returns the ones the map accepted.
+   */
+  private spawnRespawnBatch(
+    engine: GameEngine,
+    monsterCatalog: MonsterDefinition[],
+    candidateTiles: Position[],
+    spawnsToPerform: number
+  ): Monster[] {
+    const map = engine.map;
     const rng = () => engine.rng();
     const spawned: Monster[] = [];
 
@@ -315,11 +335,6 @@ export class FloorManager {
       if (added) {
         spawned.push(monster);
       }
-    }
-
-    if (spawned.length > 0) {
-      map.isCleared = false;
-      engine.log('You sense hostile presence returning to the shadowy halls...');
     }
 
     return spawned;

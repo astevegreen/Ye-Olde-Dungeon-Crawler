@@ -33,6 +33,15 @@ export interface DungeonFloorResult {
   secretCaches?: Position[][];
 }
 
+/** Sets every tile of the rectangle (x1, y1)..(x2, y2), bounds inclusive, to `tile`. */
+function fillRect(map: GameMap, x1: number, y1: number, x2: number, y2: number, tile: TileDefinition): void {
+  for (let y = y1; y <= y2; y++) {
+    for (let x = x1; x <= x2; x++) {
+      map.setTile(x, y, tile);
+    }
+  }
+}
+
 export class DungeonArc {
   public static readonly MAX_FLOOR = MAX_DUNGEON_FLOOR;
 
@@ -410,32 +419,16 @@ export class DungeonArc {
     const map = new GameMap(width, height);
 
     // Fill entirely with solid wall
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        map.setTile(x, y, TILES.WALL);
-      }
-    }
+    fillRect(map, 0, 0, width - 1, height - 1, TILES.WALL);
 
     // Carve South Entrance Antechamber (x: 18..26, y: 24..30)
-    for (let y = 24; y <= 30; y++) {
-      for (let x = 18; x <= 26; x++) {
-        map.setTile(x, y, TILES.FLOOR);
-      }
-    }
+    fillRect(map, 18, 24, 26, 30, TILES.FLOOR);
 
     // Carve Central Grand Hallway (x: 10..34, y: 12..23)
-    for (let y = 12; y <= 23; y++) {
-      for (let x = 10; x <= 34; x++) {
-        map.setTile(x, y, TILES.FLOOR);
-      }
-    }
+    fillRect(map, 10, 12, 34, 23, TILES.FLOOR);
 
     // Carve North Throne Dais Room (x: 12..32, y: 4..11)
-    for (let y = 4; y <= 11; y++) {
-      for (let x = 12; x <= 32; x++) {
-        map.setTile(x, y, TILES.FLOOR);
-      }
-    }
+    fillRect(map, 12, 4, 32, 11, TILES.FLOOR);
 
     // Decorative Pillars in the Grand Hall
     const pillarPositions = [

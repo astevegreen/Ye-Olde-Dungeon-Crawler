@@ -37,16 +37,27 @@ export function findTaggedEntitiesInRadius(
       const dx = x - center.x;
       const dy = y - center.y;
       if (dx * dx + dy * dy > radiusSq) continue;
-
-      for (const entity of engine.map.getEntitiesAt(x, y)) {
-        if (seenIds.has(entity.id) || !entity.isAlive()) continue;
-        if (tags.some((tag) => entity.hasTag(tag))) {
-          matches.push(entity);
-          seenIds.add(entity.id);
-        }
-      }
+      collectTaggedAt(engine, x, y, tags, seenIds, matches);
     }
   }
 
   return matches;
+}
+
+/** Appends to `matches` the living entities on (x, y) matching any of `tags` and not yet seen. */
+function collectTaggedAt(
+  engine: GameEngine,
+  x: number,
+  y: number,
+  tags: readonly string[],
+  seenIds: Set<string>,
+  matches: Entity[]
+): void {
+  for (const entity of engine.map.getEntitiesAt(x, y)) {
+    if (seenIds.has(entity.id) || !entity.isAlive()) continue;
+    if (tags.some((tag) => entity.hasTag(tag))) {
+      matches.push(entity);
+      seenIds.add(entity.id);
+    }
+  }
 }

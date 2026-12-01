@@ -110,16 +110,16 @@ export function compactFov(
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const status: 'E' | 'U' = isExploredFn(x, y) ? 'E' : 'U';
+      const status = fovStatus(isExploredFn(x, y));
       if (status === currentStatus) {
         currentCount++;
-      } else {
-        if (currentStatus !== null) {
-          rle += `${currentCount}${currentStatus}`;
-        }
-        currentStatus = status;
-        currentCount = 1;
+        continue;
       }
+      if (currentStatus !== null) {
+        rle += `${currentCount}${currentStatus}`;
+      }
+      currentStatus = status;
+      currentCount = 1;
     }
   }
 
@@ -128,6 +128,10 @@ export function compactFov(
   }
 
   return rle;
+}
+
+function fovStatus(explored: boolean): 'E' | 'U' {
+  return explored ? 'E' : 'U';
 }
 
 /**

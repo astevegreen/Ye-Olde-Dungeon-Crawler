@@ -59,21 +59,27 @@ export function pickLootTile(
   const tiles: Array<Position & { walls: number }> = [];
   for (let y = room.y1; y <= room.y2; y++) {
     for (let x = room.x1; x <= room.x2; x++) {
-      if (!isOpenFloor(map, x, y) || map.getEntityAt(x, y) || map.getItemsAt(x, y).length > 0) continue;
-      if (exclude?.has(`${x},${y}`) || isPassage(map, x, y)) continue;
-      tiles.push({ x, y, walls: blockedSides(map, x, y) });
+      if (isLootCandidate(map, x, y, exclude)) tiles.push({ x, y, walls: blockedSides(map, x, y) });
     }
   }
   if (tiles.length === 0) return null;
-  let pool = tiles;
-  if (kind === 'chest') {
-    // A corner or an alcove where there is one, else against a wall, else wherever.
-    const tucked = tiles.filter((t) => t.walls >= 2);
-    const walled = tiles.filter((t) => t.walls >= 1);
-    pool = tucked.length > 0 ? tucked : walled.length > 0 ? walled : tiles;
-  }
+  const pool = kind === 'chest' ? chestPool(tiles) : tiles;
   const pick = pool[Math.floor(rng() * pool.length)];
   return { x: pick.x, y: pick.y };
+}
+
+/** Open floor with no actor or loot on it, outside `exclude` and not in a 1-wide passage. */
+function isLootCandidate(map: GameMap, x: number, y: number, exclude: ReadonlySet<string> | undefined): boolean {
+  if (!isOpenFloor(map, x, y) || map.getEntityAt(x, y) || map.getItemsAt(x, y).length > 0) return false;
+  return !(exclude?.has(`${x},${y}`) || isPassage(map, x, y));
+}
+
+/** A corner or an alcove where there is one, else against a wall, else wherever. */
+function chestPool<T extends { walls: number }>(tiles: T[]): T[] {
+  const tucked = tiles.filter((t) => t.walls >= 2);
+  if (tucked.length > 0) return tucked;
+  const walled = tiles.filter((t) => t.walls >= 1);
+  return walled.length > 0 ? walled : tiles;
 }
 
 /**

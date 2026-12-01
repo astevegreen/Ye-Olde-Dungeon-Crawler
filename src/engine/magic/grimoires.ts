@@ -345,7 +345,7 @@ export function forgeSpellElement(state: GrimoireState, spellId: string, element
 
 /** Two elements as `forging.titles` keys them: alphabetical, joined by `+` (`cold+fire`). */
 export function forgePairKey(a: string, b: string): string {
-  return [a, b].sort().join('+');
+  return a <= b ? `${a}+${b}` : `${b}+${a}`;
 }
 
 /**

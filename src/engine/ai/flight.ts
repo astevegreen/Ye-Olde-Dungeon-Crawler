@@ -105,11 +105,15 @@ function doorToShut(engine: GameEngine, monster: Monster, threat: Position): Pos
     for (let dx = -1; dx <= 1; dx++) {
       if (dx === 0 && dy === 0) continue;
       const door = { x: monster.x + dx, y: monster.y + dy };
-      const tile = engine.map.getTile(door.x, door.y);
-      if (!tile || !(tile.isOpenDoor || tile.type === 'door_open')) continue;
-      if (engine.map.getEntityAt(door.x, door.y) || chebyshev(door, threat) <= 1) continue;
-      if (Math.hypot(door.x - threat.x, door.y - threat.y) < away) return door;
+      if (isShuttableDoor(engine, door, threat) && Math.hypot(door.x - threat.x, door.y - threat.y) < away) return door;
     }
   }
   return null;
+}
+
+/** An open door with nothing in it, and not beside the threat. */
+function isShuttableDoor(engine: GameEngine, door: Position, threat: Position): boolean {
+  const tile = engine.map.getTile(door.x, door.y);
+  if (!tile || !(tile.isOpenDoor || tile.type === 'door_open')) return false;
+  return !engine.map.getEntityAt(door.x, door.y) && chebyshev(door, threat) > 1;
 }

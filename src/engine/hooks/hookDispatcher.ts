@@ -184,23 +184,13 @@ export class HookDispatcher {
     if (entity instanceof Player) {
       const equippedItems = entity.inventory.paperdoll.getEquippedItems();
       for (const item of equippedItems) {
-        for (const h of item.hooks ?? []) {
-            if (h.event === event) {
-              out.push({ hook: h, sourceName: item.name, owner: entity });
-            }
-        }
+        pushHooksFor(item.hooks ?? [], event, item.name, entity, out);
       }
     }
 
     // B. Monster traits / hooks
     if (entity instanceof Monster) {
-      {
-        for (const h of entity.hooks) {
-          if (h.event === event) {
-            out.push({ hook: h, sourceName: entity.name, owner: entity });
-          }
-        }
-      }
+      pushHooksFor(entity.hooks, event, entity.name, entity, out);
     }
   }
 
@@ -219,6 +209,21 @@ export class HookDispatcher {
       executor(action, ctx, owner, target, summary, sourceName, description);
     } else {
       ctx.engine.log(`[HookDispatcher] Unknown primitive action type: '${action.type}'`);
+    }
+  }
+}
+
+/** Appends each of `hooks` that fires on `event`, in order, with its source and owner. */
+function pushHooksFor(
+  hooks: readonly HookDescriptor[],
+  event: HookEvent,
+  sourceName: string,
+  owner: Entity,
+  out: { hook: HookDescriptor; sourceName: string; owner: Entity }[]
+): void {
+  for (const h of hooks) {
+    if (h.event === event) {
+      out.push({ hook: h, sourceName, owner });
     }
   }
 }

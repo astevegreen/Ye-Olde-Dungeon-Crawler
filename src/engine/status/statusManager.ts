@@ -11,6 +11,19 @@ export interface StatusTickResult {
   messages: string[];
 }
 
+/** The effect `applyStatus(type, duration?, potency?)` names: a turn long when no duration is given. */
+function statusFromType(
+  type: StatusType,
+  durationOrImmunities: number | readonly StatusType[] | undefined,
+  potencyOrEntity: number | Entity | undefined
+): StatusEffect {
+  return {
+    type,
+    duration: typeof durationOrImmunities === 'number' ? durationOrImmunities : 1,
+    potency: typeof potencyOrEntity === 'number' ? potencyOrEntity : undefined,
+  };
+}
+
 export class StatusManager {
   /** Keyed by type; a stacking status's later instances by `type#n` (`StatusHandler.stacks`). */
   private effects: Map<string, StatusEffect> = new Map();
@@ -72,32 +85,13 @@ export class StatusManager {
     potencyOrEntity?: number | Entity,
     engineMaybe?: GameEngine
   ): boolean {
-    let status: StatusEffect;
-    let immunities: readonly StatusType[] = [];
-    let entity: Entity | undefined;
-    let engine: GameEngine | undefined;
+    // Both call shapes read immunities, entity and engine from the same slots.
+    const status: StatusEffect =
+      typeof statusOrType === 'string' ? statusFromType(statusOrType, durationOrImmunities, potencyOrEntity) : statusOrType;
+    const immunities: readonly StatusType[] = Array.isArray(durationOrImmunities) ? durationOrImmunities : [];
+    const entity = potencyOrEntity && typeof potencyOrEntity !== 'number' ? potencyOrEntity : undefined;
 
-    if (typeof statusOrType === 'string') {
-      status = {
-        type: statusOrType,
-        duration: typeof durationOrImmunities === 'number' ? durationOrImmunities : 1,
-        potency: typeof potencyOrEntity === 'number' ? potencyOrEntity : undefined,
-      };
-      if (Array.isArray(durationOrImmunities)) {
-        immunities = durationOrImmunities;
-      }
-      if (potencyOrEntity && typeof potencyOrEntity !== 'number') {
-        entity = potencyOrEntity;
-      }
-      engine = engineMaybe;
-    } else {
-      status = statusOrType;
-      immunities = Array.isArray(durationOrImmunities) ? durationOrImmunities : [];
-      entity = potencyOrEntity && typeof potencyOrEntity !== 'number' ? potencyOrEntity : undefined;
-      engine = engineMaybe;
-    }
-
-    return this.applyStatusDetailed(status, immunities, entity, engine).applied;
+    return this.applyStatusDetailed(status, immunities, entity, engineMaybe).applied;
   }
 
   /**

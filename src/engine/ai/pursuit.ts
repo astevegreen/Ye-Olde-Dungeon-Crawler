@@ -88,13 +88,20 @@ function searchStep(engine: GameEngine, monster: Monster, centre: Position): Pos
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       if (dx === 0 && dy === 0) continue;
-      const x = monster.x + dx;
-      const y = monster.y + dy;
-      if (Math.max(Math.abs(x - centre.x), Math.abs(y - centre.y)) > SEARCH_RADIUS) continue;
-      if (!engine.map.isPassable(x, y) || engine.map.getEntityAt(x, y) || isRevealedTrap(engine.map, x, y)) continue;
-      if (dx !== 0 && dy !== 0 && !engine.map.isPassable(monster.x + dx, monster.y) && !engine.map.isPassable(monster.x, monster.y + dy)) continue;
-      options.push({ x, y });
+      if (isSearchStepOpen(engine, monster, centre, dx, dy)) options.push({ x: monster.x + dx, y: monster.y + dy });
     }
   }
   return options.length > 0 ? options[Math.floor(engine.rng() * options.length)] : null;
+}
+
+/**
+ * Whether the step (dx, dy) stays within SEARCH_RADIUS of the centre onto a free tile with no
+ * revealed trap, and is not a diagonal squeezed between two walls.
+ */
+function isSearchStepOpen(engine: GameEngine, monster: Monster, centre: Position, dx: number, dy: number): boolean {
+  const x = monster.x + dx;
+  const y = monster.y + dy;
+  if (Math.max(Math.abs(x - centre.x), Math.abs(y - centre.y)) > SEARCH_RADIUS) return false;
+  if (!engine.map.isPassable(x, y) || engine.map.getEntityAt(x, y) || isRevealedTrap(engine.map, x, y)) return false;
+  return !(dx !== 0 && dy !== 0 && !engine.map.isPassable(monster.x + dx, monster.y) && !engine.map.isPassable(monster.x, monster.y + dy));
 }

@@ -29,7 +29,7 @@ import { itemFrameColor } from './itemFrame';
 import { itemFrameTone } from '../ui/inventory/itemTone';
 import { CanvasFXRunner } from './fxRunner';
 import type { NavigationController } from '../ui/navigation';
-import { CloseDoorAction } from '../engine';
+import { MapPointer, type MapPointerHost } from './mapPointer';
 import { MouseVectorOverlay } from './mouseVectorOverlay';
 import { RadialMenuOverlay } from './radialMenu';
 import { FloatingTextRunner } from './floatingTextRunner';
@@ -107,10 +107,8 @@ export class CanvasRenderer {
   public onFocusEntityChanged?: (entityId: string | null) => void;
   private offsetX = 0;
   private offsetY = 0;
-  private boundClickHandler?: (e: MouseEvent) => void;
-  private boundDoubleClickHandler?: (e: MouseEvent) => void;
-  private boundMouseMoveHandler?: (e: MouseEvent) => void;
-  private boundMouseLeaveHandler?: () => void;
+  /** The mouse on the map: aim, step, strike, travel, hover and double-click pickup. */
+  private readonly pointer: MapPointer;
   private readonly boundContextRestored = (): void => this.redrawAfterGpuReset();
   private cachedChasmGradVisible?: CanvasGradient;
   private cachedChasmGradDim?: CanvasGradient;
@@ -202,207 +200,51 @@ export class CanvasRenderer {
     // The map draws on demand, so a canvas the browser restores after a GPU reset stays blank until redrawn.
     canvas.addEventListener('contextrestored', this.boundContextRestored);
 
-    // Register click event on canvas using ViewportManager coordinate transform
-    this.boundClickHandler = (e: MouseEvent) => {
-      const { x: clickX, y: clickY } = this.viewport.clientToVirtual(e.clientX, e.clientY);
-
-      // Mouse aiming: a click on the map fires at the tile clicked.
-      if (this.targetingOverlay.mode === 'reticle') {
-        const aimed = this.mouseAimEnabled ? this.mapTileAt(clickX, clickY) : null;
-        if (aimed) {
-          this.targetingOverlay.aimAt(aimed.x, aimed.y, this.engine);
-          this.onAimFire?.();
-        }
-        return;
-      }
-
-
-
-
-
-      // Direct Canvas Mouse Vectoring or Click-to-Move Pathfinding on dungeon floor
-      if (
-        clickY >= this.topBarHeight &&
-        clickY < this.viewport.virtualHeight &&
-        !this.inspectOverlay.isOpen &&
-        !this.targetingOverlay.isOpen
-      ) {
-        const worldCoords = this.camera.screenToWorld(
-          clickX,
-          clickY,
-          this.cellSize,
-          this.offsetX,
-          this.offsetY
-        );
-        if (worldCoords) {
-          if (this.canAct && !this.canAct()) return;
-          const p = this.engine.player;
-          const isAdjacent =
-            Math.abs(worldCoords.x - p.x) <= 1 &&
-            Math.abs(worldCoords.y - p.y) <= 1 &&
-            (worldCoords.x !== p.x || worldCoords.y !== p.y);
-
-          // If adjacent open door, smart-close it
-          if (isAdjacent) {
-            const clickedTile = this.engine.map.getTile(worldCoords.x, worldCoords.y);
-            if (clickedTile && (clickedTile.isOpenDoor || clickedTile.type === 'door_open')) {
-              this.engine.handlePlayerAction(new CloseDoorAction(p, worldCoords.x, worldCoords.y));
-              this.afterAction();
-              return;
-            }
-          }
-
-          // Direct Canvas Mouse Vectoring: immediate single step or melee strike
-          const vectorResult = this.mouseVectorOverlay.handleClick(
-            clickX,
-            clickY,
-            this.engine,
-            this.camera,
-            this.cellSize,
-            this.offsetX,
-            this.offsetY,
-            this.mouseVectoringEnabled
-          );
-          if (vectorResult.handled && vectorResult.action) {
-            this.engine.handlePlayerAction(vectorResult.action);
-            this.afterAction();
-            return;
-          }
-
-          // Distant Click Navigation: automated pathfinding
-          if (this.navigationController) {
-            this.navigationController.navigatePlayerTo(worldCoords.x, worldCoords.y, {
-              onStep: () => this.afterAction(),
-              onComplete: () => this.afterAction(),
-              onCancel: () => this.afterAction(),
-            });
-            return;
-          }
-        }
-      }
-    };
-    this.canvas.addEventListener('click', this.boundClickHandler);
-
-    // Register mousemove event on canvas for tooltips and hover ring
-    this.boundMouseMoveHandler = (e: MouseEvent) => {
-      const { x: mouseX, y: mouseY } = this.viewport.clientToVirtual(e.clientX, e.clientY);
-
-      // Mouse aiming: the reticle follows the pointer over the map.
-      if (this.targetingOverlay.mode === 'reticle' && this.mouseAimEnabled) {
-        const aimed = this.mapTileAt(mouseX, mouseY);
-        if (aimed && this.targetingOverlay.aimAt(aimed.x, aimed.y, this.engine)) this.render();
-      }
-
-      const worldCoords = this.camera.screenToWorld(
-        mouseX,
-        mouseY,
-        this.cellSize,
-        this.offsetX,
-        this.offsetY
-      );
-
-      const hoverBefore = this.tacticalTargetOverlay.hoveredTile;
-      if (
-        !this.shopOverlay.isOpen &&
-        !this.inspectOverlay.isOpen &&
-        !this.targetingOverlay.isOpen &&
-        !this.mapOverlay.isOpen &&
-        mouseY >= this.topBarHeight &&
-        mouseY < this.viewport.virtualHeight &&
-        worldCoords
-      ) {
-        this.tacticalTargetOverlay.setHoveredTile(worldCoords.x, worldCoords.y);
-      } else {
-        this.tacticalTargetOverlay.clearHover();
-      }
-      // The hover card, brackets and sidebar highlight are drawn by `render()`: redraw when
-      // the pointer reaches another tile, whether or not vectoring is on (R-rend-6).
-      const hoverAfter = this.tacticalTargetOverlay.hoveredTile;
-      const hoverMoved = hoverBefore?.x !== hoverAfter?.x || hoverBefore?.y !== hoverAfter?.y;
-
-      if (
-        this.mouseVectoringEnabled &&
-        !this.shopOverlay.isOpen &&
-        !this.inspectOverlay.isOpen &&
-        !this.targetingOverlay.isOpen &&
-        mouseY >= this.topBarHeight &&
-        mouseY < this.viewport.virtualHeight
-      ) {
-        this.mouseVectorOverlay.handleMouseMove(
-          mouseX,
-          mouseY,
-          this.engine,
-          this.camera,
-          this.cellSize,
-          this.offsetX,
-          this.offsetY
-        );
-        this.render();
-      } else {
-        this.mouseVectorOverlay.handleMouseLeave();
-        if (hoverMoved) this.render();
-      }
-    };
-    this.canvas.addEventListener('mousemove', this.boundMouseMoveHandler);
-
-    this.boundMouseLeaveHandler = () => {
-      this.mouseVectorOverlay.handleMouseLeave();
-      this.tacticalTargetOverlay.clearHover();
-      this.render();
-    };
-    this.canvas.addEventListener('mouseleave', this.boundMouseLeaveHandler);
-
-    this.boundDoubleClickHandler = (e: MouseEvent) => {
-      const { x: clickX, y: clickY } = this.viewport.clientToVirtual(e.clientX, e.clientY);
-
-      // Universal double-click on canvas floor: ground loot pick-up
-      if (
-        clickY >= this.topBarHeight &&
-        clickY < this.viewport.virtualHeight &&
-        !this.inspectOverlay.isOpen &&
-        !this.targetingOverlay.isOpen
-      ) {
-        const worldCoords = this.camera.screenToWorld(
-          clickX,
-          clickY,
-          this.cellSize,
-          this.offsetX,
-          this.offsetY
-        );
-        if (worldCoords) {
-          const p = this.engine.player;
-          const isCurrent = worldCoords.x === p.x && worldCoords.y === p.y;
-          const isAdjacent = Math.abs(worldCoords.x - p.x) <= 1 && Math.abs(worldCoords.y - p.y) <= 1;
-
-          // Double-clicking an adjacent or current tile with a container opens it directly
-          if (isAdjacent || isCurrent) {
-            const tileItems = this.engine.map.getItemsAt(worldCoords.x, worldCoords.y);
-            const container = tileItems.find((it) => it instanceof Container) as Container | undefined;
-            if (container && this.onOpenContainer) {
-              this.onOpenContainer(container);
-              this.render();
-              return;
-            }
-          }
-
-          if (isCurrent && (!this.canAct || this.canAct())) {
-            const groundItems = this.engine.map.getItemsAt(p.x, p.y);
-            if (groundItems.length > 0) {
-              const itemToPick = groundItems[groundItems.length - 1];
-              const res = this.engine.commandBus.dispatch({ type: 'pickup_item', payload: { itemId: itemToPick.id } });
-              if (res.success) {
-                this.afterAction();
-                return;
-              }
-            }
-          }
-        }
-      }
-    };
-    this.canvas.addEventListener('dblclick', this.boundDoubleClickHandler);
+    this.pointer = new MapPointer(canvas, this.pointerHost());
 
     this.viewport.attachResizeListener(() => this.resize());
     this.resize();
+  }
+
+  /** The pointer's live view of this renderer: the engine, layout and settings as they are at each event. */
+  private pointerHost(): MapPointerHost {
+    const r = this;
+    return {
+      get engine() {
+        return r.engine;
+      },
+      viewport: r.viewport,
+      get frame() {
+        return { camera: r.camera, cellSize: r.cellSize, offsetX: r.offsetX, offsetY: r.offsetY, topBarHeight: r.topBarHeight };
+      },
+      targetingOverlay: r.targetingOverlay,
+      inspectOverlay: r.inspectOverlay,
+      shopOverlay: r.shopOverlay,
+      mapOverlay: r.mapOverlay,
+      mouseVectorOverlay: r.mouseVectorOverlay,
+      tacticalTargetOverlay: r.tacticalTargetOverlay,
+      get mouseAimEnabled() {
+        return r.mouseAimEnabled;
+      },
+      get mouseVectoringEnabled() {
+        return r.mouseVectoringEnabled;
+      },
+      get navigationController() {
+        return r.navigationController;
+      },
+      get canAct() {
+        return r.canAct;
+      },
+      get onAimFire() {
+        return r.onAimFire;
+      },
+      get onOpenContainer() {
+        return r.onOpenContainer;
+      },
+      mapTileAt: (vx, vy) => r.mapTileAt(vx, vy),
+      render: () => r.render(),
+      afterAction: () => r.afterAction(),
+    };
   }
 
   private hookEngineEvents(): void {
@@ -423,18 +265,7 @@ export class CanvasRenderer {
   }
 
   public destroy(): void {
-    if (this.canvas && this.boundClickHandler) {
-      this.canvas.removeEventListener('click', this.boundClickHandler);
-    }
-    if (this.canvas && this.boundDoubleClickHandler) {
-      this.canvas.removeEventListener('dblclick', this.boundDoubleClickHandler);
-    }
-    if (this.canvas && this.boundMouseMoveHandler) {
-      this.canvas.removeEventListener('mousemove', this.boundMouseMoveHandler);
-    }
-    if (this.canvas && this.boundMouseLeaveHandler) {
-      this.canvas.removeEventListener('mouseleave', this.boundMouseLeaveHandler);
-    }
+    this.pointer.detach();
     this.canvas?.removeEventListener('contextrestored', this.boundContextRestored);
     this.viewport.destroy();
     if (this.engine) {

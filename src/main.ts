@@ -19,8 +19,6 @@ import {
   CURRENT_SCHEMA_VERSION,
   flightRecorder,
   GameEngine,
-  getActiveTitle,
-  getRenownTotal,
   resolveManaTerms,
   getSpell,
   Leaderboard,
@@ -38,7 +36,6 @@ import {
   loadReplayState,
   replayActionTrail,
   isGameEvent,
-  Monster,
   PotionItem,
   DrinkPotionAction,
   MovementAction,
@@ -123,7 +120,7 @@ import './ui/styles/title.css';
 import './ui/styles/diagnostics.css';
 import { QuickSpellsBar } from './ui/quickSpellsBar';
 import { PotionRow } from './ui/potionRow';
-import { ActionLogGroups, classifyLogLine, CriticalLineTracker, collapseByAction, runText, type LogRun } from './ui/logClassifier';
+import { ActionLogGroups, CriticalLineTracker, collapseByAction, type LogRun } from './ui/logClassifier';
 import { CombatSidebar } from './ui/sidebar/combatSidebar';
 import { ConsoleExtras } from './ui/console/consoleExtras';
 import { FirstTimeHints } from './ui/hints/firstTimeHints';
@@ -140,8 +137,10 @@ import type { ContextAction } from './ui/console/consoleModel';
 import { SettingsManager } from './ui/settings/settingsManager';
 import { KeybindModal } from './ui/settings/keybindModal';
 import { MainMenu } from './ui/menus/mainMenu';
-import { isBenignResizeObserverError, isOpaqueScriptError } from './ui/opaqueScriptError';
 import { catalogForPack, type CommandId } from './main/commandCatalog';
+import { CombatTextTracker } from './main/combatText';
+import { installGlobalErrorHandlers } from './main/globalErrorHandlers';
+import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
 
 declare global {
   interface ImportMetaEnv {
@@ -753,57 +752,13 @@ window.addEventListener('DOMContentLoaded', () => {
     renderer?.render();
   });
 
-  /**
-   * The hero's square above the map: name, depth, level with experience, renown,
-   * and a badge when attribute points wait to be spent. Stats and conditions live
-   * in the sidebar; there is no turn counter.
-   */
   function updateHeaderInfo(): void {
-    if (!activeEngine) return;
-    const p = activeEngine.player;
-    const heroName = activeProfile?.name || p.name || 'Hero';
-    const title = getActiveTitle(activeEngine);
-    const renown = getRenownTotal(activeEngine);
-    const xpText = p.isAtLevelCap ? `${brand.xpName} at its height` : `${p.xp}/${p.xpToNextLevel} ${brand.xpName}`;
-    const where = activeEngine.currentFloor === 0 ? brand.townName : `Floor ${activeEngine.currentFloor}`;
-
-    const setText = (id: string, text: string) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = text;
-    };
-    setText('header-name', heroName);
-    setText('header-floor', where);
-    setText('header-level', `Lvl ${p.level}`);
-    setText('header-renown', title ? title : `Renown ${renown}`);
-    const fill = document.getElementById('header-xp-fill');
-    if (fill) fill.style.width = p.isAtLevelCap ? '100%' : `${Math.min(100, Math.round((p.xp / Math.max(1, p.xpToNextLevel)) * 100))}%`;
-
-    const portrait = document.getElementById('hud-portrait');
-    if (portrait) {
-      portrait.title = [
-        title ? `${heroName}, ${title}` : heroName,
-        activeEngine.currentFloor === 0 ? `Town: ${brand.townName}` : `Floor ${activeEngine.currentFloor}`,
-        p.isAtLevelCap ? `Level ${p.level} — ${xpText}` : `Level ${p.level} — ${xpText} to level ${p.level + 1}`,
-        `Renown ${renown}`,
-      ].join('\n');
-    }
-
-    const alloc = document.getElementById('btn-alloc-points');
-    const unspent = p.unspentStatPoints ?? 0;
-    if (alloc) {
-      alloc.hidden = unspent <= 0;
-      alloc.textContent = `+${unspent}`;
-    }
+    if (activeEngine) renderHeaderInfo(activeEngine, activeProfile?.name || activeEngine.player.name || 'Hero', brand);
   }
 
   // Remembers which failed result it already showed: the engine's result is read-only here (§7.2).
   const pipelineErrorReporter = createPipelineErrorReporter((message) => diagnosticModal.showError(message));
-  let lastObservedPlayerHp: number | null = null;
-  // Last seen HP and tile of each monster, so a killing blow (the monster is already off
-  // the map by render time) can still show its number where the monster fell.
-  const knownMonsters = new Map<string, { hp: number; x: number; y: number }>();
-  /** Entities that took a critical blow since the last floating-text pass (`damage_dealt`). */
-  const criticalTargets = new Set<string>();
+  const combatText = new CombatTextTracker();
   const criticalLines = new CriticalLineTracker();
   // The action each log line came from: the HUD observes after every action, so a line one
   // action writes several times shows once with its count, in every view of the log.
@@ -837,122 +792,13 @@ window.addEventListener('DOMContentLoaded', () => {
     renderer.fxRunner.playMelee(kind, { x: target.x, y: target.y }, [target.x - attacker.x, target.y - attacker.y]);
   }
 
-  function updateCombatFloatingText(engine: GameEngine): void {
-    if (!renderer) return;
-
-    // 1. Player damage & heal
-    if (lastObservedPlayerHp !== null) {
-      if (engine.player.hp > lastObservedPlayerHp) {
-        renderer.floatingTextRunner.spawnHeal(
-          engine.player.x,
-          engine.player.y,
-          engine.player.hp - lastObservedPlayerHp
-        );
-      } else if (engine.player.hp < lastObservedPlayerHp) {
-        renderer.floatingTextRunner.spawnDamage(
-          engine.player.x,
-          engine.player.y,
-          lastObservedPlayerHp - engine.player.hp,
-          { isPlayer: true, isCrit: criticalTargets.has(engine.player.id) }
-        );
-      }
-    }
-    lastObservedPlayerHp = engine.player.hp;
-
-    // 2. Monster damage and crits (killing blows are shown from `entity_killed`)
-    const livingMonsterIds = new Set<string>();
-    for (const entity of engine.map.getAllEntities()) {
-      if (entity instanceof Monster) {
-        livingMonsterIds.add(entity.id);
-        const prev = knownMonsters.get(entity.id);
-        if (prev && entity.hp < prev.hp) {
-          renderer.floatingTextRunner.spawnDamage(entity.x, entity.y, prev.hp - entity.hp, {
-            isPlayer: false,
-            isCrit: criticalTargets.has(entity.id),
-          });
-        }
-        knownMonsters.set(entity.id, { hp: entity.hp, x: entity.x, y: entity.y });
-      }
-    }
-
-    for (const id of knownMonsters.keys()) {
-      if (!livingMonsterIds.has(id)) {
-        knownMonsters.delete(id);
-      }
-    }
-    criticalTargets.clear();
-  }
-
-  function recordKnownMonsters(engine: GameEngine): void {
-    knownMonsters.clear();
-    for (const entity of engine.map.getAllEntities()) {
-      if (entity instanceof Monster) knownMonsters.set(entity.id, { hp: entity.hp, x: entity.x, y: entity.y });
-    }
-  }
-
-  function updateGothicConsole(engine: GameEngine): void {
-    const healthTextEl = document.getElementById('health-orb-text');
-    const healthFillEl = document.getElementById('health-orb-fill');
-    const manaTextEl = document.getElementById('mana-orb-text');
-    const manaFillEl = document.getElementById('mana-orb-fill');
-
-    const p = engine.player;
-    if (healthTextEl) {
-      healthTextEl.textContent = `${p.hp}/${p.maxHp}`;
-    }
-    if (healthFillEl) {
-      const pct = p.maxHp > 0 ? Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100))) : 0;
-      healthFillEl.style.height = `${pct}%`;
-    }
-
-    if (manaTextEl) {
-      manaTextEl.textContent = `${p.mana}/${p.maxMana}`;
-    }
-    if (manaFillEl) {
-      const pct = p.maxMana > 0 ? Math.max(0, Math.min(100, Math.round((p.mana / p.maxMana) * 100))) : 0;
-      manaFillEl.style.height = `${pct}%`;
-    }
-  }
-
   function updateMessageLog(engine: GameEngine): void {
-    const streamEl = document.getElementById('log-messages-stream');
-    if (!streamEl) return;
-
-    const historyKey = document.getElementById('log-history-key');
-    const label = messageLogKey() ?? '';
-    if (historyKey && historyKey.textContent !== label) {
-      historyKey.textContent = label;
-      historyKey.style.display = label ? '' : 'none';
-    }
-
-    // The last six lines as shown: a line repeated in a row, or by one action, is one line with its count.
-    const runs = collapseByAction(engine.messages, logGroups.observe(engine.messages)).slice(-6);
-    if (runs.length === 0) {
-      streamEl.innerHTML = '<div class="log-line log-line-muted">Explore the dungeon.</div>';
-      return;
-    }
-
-    streamEl.innerHTML = '';
-    const total = runs.length;
-    for (let i = 0; i < total; i++) {
-      const { message: msg, count } = runs[i];
-      const lineEl = document.createElement('div');
-      lineEl.className = 'log-line';
-
-      if (i === total - 1) {
-        lineEl.classList.add('log-line-newest');
-      } else if (i === total - 2) {
-        lineEl.classList.add('log-line-recent');
-      } else {
-        lineEl.classList.add('log-line-muted');
-      }
-
-      const line = classifyLogLine(msg, engine.player.name, criticalLines.set);
-      if (line.tone !== 'plain') lineEl.classList.add(`log-line-${line.tone}`, 'log-line-toned');
-      lineEl.textContent = runText(line.text, count);
-      streamEl.appendChild(lineEl);
-    }
-    streamEl.scrollTop = streamEl.scrollHeight;
+    renderMessageLog(
+      engine,
+      () => collapseByAction(engine.messages, logGroups.observe(engine.messages)),
+      () => messageLogKey() ?? '',
+      criticalLines.set
+    );
   }
 
   /** Shows an action's isolated pipeline failure, once (ARCHITECTURE.md §4). */
@@ -976,8 +822,10 @@ window.addEventListener('DOMContentLoaded', () => {
     const engine = activeEngine;
     if (engine) {
       step('auto-pickup', () => checkAutoPickup(engine));
-      step('floating text', () => updateCombatFloatingText(engine));
-      step('console', () => updateGothicConsole(engine));
+      step('floating text', () => {
+        if (renderer) combatText.update(engine, renderer.floatingTextRunner);
+      });
+      step('console', () => renderVitalOrbs(engine));
       step('message log', () => updateMessageLog(engine));
       step('spell offers', () => {
         const next = engine.player.pendingSpellOffers.find((id) => !shownOffers.has(id));
@@ -1359,44 +1207,11 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   // Global uncaught error & rejection crash safety (HR-6)
-  const onGlobalError = (event: ErrorEvent) => {
-    if (isOpaqueScriptError(event)) {
-      flightRecorder.recordWarning('Opaque "Script error." from a script outside the game', {
-        type: 'opaque-script-error',
-        source: event.filename,
-      });
-      return;
-    }
-    if (isBenignResizeObserverError(event)) {
-      flightRecorder.recordWarning('ResizeObserver deferred a notification to the next frame', {
-        type: 'resize-observer-loop',
-      });
-      return;
-    }
-    const err = event.error || new Error(String(event.message));
-    flightRecorder.recordError(err, { source: event.filename, lineno: event.lineno, colno: event.colno });
-    // Archive the log off the synchronous quota; failure here must never mask the crash.
-    void bulkArchive
-      .archiveFlightLog(`crash-${flightRecorder.getEvents().length}-${err.name}`, flightRecorder.getEvents())
-      .catch(() => undefined);
-    sessionGuard.end(); // reported through the crash dialog, not as a freeze
-    diagnosticModal.showCrash(err);
-  };
-
-  const onGlobalUnhandledRejection = (event: PromiseRejectionEvent) => {
-    const reason = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
-    flightRecorder.recordError(reason, { type: 'unhandledrejection' });
-    sessionGuard.end();
-    diagnosticModal.showCrash(reason);
-  };
-
-  window.addEventListener('error', onGlobalError);
-  window.addEventListener('unhandledrejection', onGlobalUnhandledRejection);
-
-  window.__teardownGlobalErrorHandlers = () => {
-    window.removeEventListener('error', onGlobalError);
-    window.removeEventListener('unhandledrejection', onGlobalUnhandledRejection);
-  };
+  window.__teardownGlobalErrorHandlers = installGlobalErrorHandlers(window, {
+    bulkArchive,
+    endSession: () => sessionGuard.end(),
+    showCrash: (err) => diagnosticModal.showCrash(err),
+  });
 
   /** A save the storage refused (a full quota): recorded and told, never fatal (R-stor-9). */
   function reportSaveFailure(err: Error, label: string): void {
@@ -1593,10 +1408,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
     firstTimeHints.clear();
     logGroups.reset();
-    lastObservedPlayerHp = engine.player.hp;
+    combatText.reset(engine);
     lastAutoPickupTile = `${engine.currentFloor}:${engine.player.x},${engine.player.y}`;
-    recordKnownMonsters(engine);
-    updateGothicConsole(engine);
+    renderVitalOrbs(engine);
     updateMessageLog(engine);
 
     engine.onGameEvent = (event: GameEvent) => {
@@ -1604,20 +1418,13 @@ window.addEventListener('DOMContentLoaded', () => {
       if (isGameEvent(event, 'damage_dealt')) {
         playMeleeBlow(engine, event, event.critical ? 'crit' : 'hit');
         if (event.critical) {
-          if (event.targetId) criticalTargets.add(event.targetId);
+          if (event.targetId) combatText.markCritical(event.targetId);
           criticalLines.markNewest(engine.messages);
         }
       } else if (isGameEvent(event, 'attack_missed')) {
         playMeleeBlow(engine, event, 'miss');
       } else if (isGameEvent(event, 'entity_killed')) {
-        const fallen = event.targetId ? knownMonsters.get(event.targetId) : undefined;
-        if (fallen && event.targetId) {
-          renderer?.floatingTextRunner.spawnDamage(fallen.x, fallen.y, fallen.hp, {
-            killed: true,
-            isCrit: criticalTargets.has(event.targetId),
-          });
-          knownMonsters.delete(event.targetId);
-        }
+        if (event.targetId) combatText.showKill(event.targetId, renderer?.floatingTextRunner);
       } else if (event.type === 'player_leveled_up') {
         renderer?.floatingTextRunner.spawnText(engine.player.x, engine.player.y, 'LEVEL UP! ★', {
           role: 'gold',

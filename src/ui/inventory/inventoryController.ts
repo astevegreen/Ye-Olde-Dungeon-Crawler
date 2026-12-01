@@ -16,7 +16,6 @@ import { column3Options, packOptions, slotOptions, type MenuHost } from './inven
 import { arrowStep, splitAmountAfterKey, stepFocusIndex } from './inventoryNav';
 import type { ContainerNavEntry, ContextMenuState, DragState, ItemPanel, ItemSource, SplitState } from './inventoryTypes';
 
-export { cellLabel } from './itemGroups';
 
 /**
  * The inventory's state and rules, without any drawing: what is selected and focused,

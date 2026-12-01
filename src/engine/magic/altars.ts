@@ -277,8 +277,9 @@ function rollGamble(
 ): string {
   const gamble = altar.gamble!;
   const roll = engine.prng.nextInt(1, 100);
-  const unknown = gamble.spellPool.filter((id) => !player.spellsKnown.includes(id) && spellDef(engine, id));
   const state = player.grimoireState;
+  // A spell forgotten this run, the offering just burned among them, is never learned again.
+  const unknown = gamble.spellPool.filter((id) => !player.spellsKnown.includes(id) && !state?.forgotten.includes(id) && spellDef(engine, id));
   const slots = state ? state.placements.filter((p) => !isSlotDoubled(state, p)) : [];
 
   if (roll <= 40 && unknown.length > 0) {

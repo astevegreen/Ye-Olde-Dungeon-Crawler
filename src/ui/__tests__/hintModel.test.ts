@@ -3,6 +3,7 @@ import { GameEngine, GameMap, TILES, Player, Item, Container, Monster, ProfileMa
 import { hintFlag, hintsMetByEvent, hintsMetByState, itemHintFlag, itemHintsMet, resolveHintText, unseenHints } from '../hints/hintModel';
 import { FirstTimeHints } from '../hints/firstTimeHints';
 import { cotwManifest } from '../../content/cotw';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { ACTION_METADATA } from '../settings/settingsManager';
 
 function buildEngine(manifest: Record<string, unknown> = {}) {
@@ -267,38 +268,18 @@ describe('first-time hints', () => {
   });
 });
 
-/** Just enough DOM for the hint card: elements that hold children, text and listeners. */
-class HintEl {
-  public className = '';
-  public hidden = false;
-  public textContent = '';
-  public type = '';
-  public title = '';
-  public children: unknown[] = [];
-  setAttribute(): void {}
-  append(...children: unknown[]): void {
-    this.children.push(...children);
-  }
-  replaceChildren(...children: unknown[]): void {
-    this.children = children;
-  }
-  addEventListener(): void {}
-}
-
 describe('FirstTimeHints', () => {
-  let originalDocument: unknown;
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = { createElement: () => new HintEl() };
+    installDom();
   });
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('records a hint as seen once it is on screen, so those queued behind it outlive a quit or load (R-ui-17)', () => {
     const engine = buildEngine({ firstTimeHints: HINTS });
     const hints = new FirstTimeHints({ keyFor: () => undefined, enabled: () => true });
-    const [, text, next] = (hints.element as unknown as HintEl).children as HintEl[];
+    const [, text, next] = Array.from(hints.element.children) as HTMLElement[];
     const seen = (id: 'altar' | 'story' | 'factionStanding') => engine.player.tutorialFlags[hintFlag(id)] === true;
 
     hints.offer(engine, ['altar', 'story', 'factionStanding']);
@@ -322,7 +303,7 @@ describe('FirstTimeHints', () => {
   it("queues an item's first-pickup hint behind the others, once, and records it when shown", () => {
     const engine = buildEngine({ firstTimeHints: HINTS, items: [RUNE] });
     const hints = new FirstTimeHints({ keyFor: () => undefined, enabled: () => true });
-    const [head, text, next] = (hints.element as unknown as HintEl).children as HintEl[];
+    const [head, text, next] = Array.from(hints.element.children) as HTMLElement[];
 
     hints.offer(engine, ['altar']);
     hints.offerItems(engine, ['rune_a']);
@@ -331,7 +312,7 @@ describe('FirstTimeHints', () => {
     expect(engine.player.tutorialFlags[itemHintFlag('rune_a')]).toBeUndefined();
     hints.dismiss();
     expect(text.textContent).toBe('It hums.');
-    expect((head.children[0] as HintEl).children).toContain(' Rune A');
+    expect(head.children[0].textContent).toContain(' Rune A');
     expect(engine.player.tutorialFlags[itemHintFlag('rune_a')]).toBe(true);
   });
 
@@ -339,7 +320,7 @@ describe('FirstTimeHints', () => {
     const engine = buildEngine({ firstTimeHints: { unidentified: { title: 'Unknown things', text: 'Ask the sage.' } } });
     let enabled = false;
     const hints = new FirstTimeHints({ keyFor: () => undefined, enabled: () => enabled });
-    const [, text] = (hints.element as unknown as HintEl).children as HintEl[];
+    const [, text] = Array.from(hints.element.children) as HTMLElement[];
     expect(hints.hasUnseen(engine)).toBe(true);
     hints.offer(engine, ['unidentified']);
     expect(hints.element.hidden).toBe(true);
@@ -360,7 +341,7 @@ describe('FirstTimeHints', () => {
   it("offers a pack's own hint once, on the event its showOn names, and never after it was shown", () => {
     const engine = buildEngine({ firstTimeHints: { 'test:thing': THING } });
     const hints = new FirstTimeHints({ keyFor: () => undefined, enabled: () => true });
-    const [, text] = (hints.element as unknown as HintEl).children as HintEl[];
+    const [, text] = Array.from(hints.element.children) as HTMLElement[];
     const event: GameEvent = { type: 'test:thing_happened', turn: 1 };
 
     hints.offer(engine, hintsMetByEvent(engine, { type: 'test:other', turn: 1 }));

@@ -1,21 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { LearningStoneCard } from '../learningStoneCard';
 import type { LearningStoneCard as StoneCardData } from '../../engine';
-
-// No DOM library: a scrim stub holding the markup.
-class FakeScrim {
-  id = '';
-  className = '';
-  innerHTML = '';
-  style: Record<string, string> = {};
-  appendChild(): void {}
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): never[] {
-    return [];
-  }
-}
 
 const data = (over: Partial<StoneCardData> = {}): StoneCardData => ({
   stoneName: 'Broken Stone',
@@ -32,7 +18,8 @@ const data = (over: Partial<StoneCardData> = {}): StoneCardData => ({
 const key = (k: string) => ({ key: k, preventDefault: () => {} }) as unknown as KeyboardEvent;
 
 describe('LearningStoneCard', () => {
-  const scrim = new FakeScrim();
+  let doc: Document;
+  const html = () => (doc.querySelector('.ui-scrim') as HTMLElement).innerHTML;
   let read: Array<string | null>;
   let closed: number;
   const make = () => new LearningStoneCard({ onRead: (id) => read.push(id), onClose: () => closed++ });
@@ -40,24 +27,19 @@ describe('LearningStoneCard', () => {
   beforeEach(() => {
     read = [];
     closed = 0;
-    scrim.innerHTML = '';
-    (globalThis as any).document = {
-      getElementById: () => null,
-      createElement: () => scrim,
-      body: { appendChild: () => {} },
-    };
+    doc = installDom();
   });
   afterEach(() => {
-    delete (globalThis as any).document;
+    removeDom();
   });
 
   it('shows both faces to read, the rune, and Not now', () => {
     make().open(data());
-    expect(scrim.innerHTML).toContain('Read Firebolt');
-    expect(scrim.innerHTML).toContain('Read Phase Door');
-    expect(scrim.innerHTML).toContain('Take Fire Rune');
-    expect(scrim.innerHTML).toContain('Not now');
-    expect(scrim.innerHTML).not.toContain('less for the rest');
+    expect(html()).toContain('Read Firebolt');
+    expect(html()).toContain('Read Phase Door');
+    expect(html()).toContain('Take Fire Rune');
+    expect(html()).toContain('Not now');
+    expect(html()).not.toContain('less for the rest');
   });
 
   it('reads a face by its number key, and closes', () => {
@@ -79,14 +61,14 @@ describe('LearningStoneCard', () => {
 
   it('says what a shortcut saves', () => {
     make().open(data({ shortcut: true, costShare: 0.9 }));
-    expect(scrim.innerHTML).toContain('10% less for the rest of this run');
-    expect(scrim.innerHTML).toContain('The shard sings');
+    expect(html()).toContain('10% less for the rest of this run');
+    expect(html()).toContain('The shard sings');
   });
 
   it('with no spell left, offers only the rune', () => {
     make().open(data({ faces: [] }));
-    expect(scrim.innerHTML).not.toContain('Read ');
-    expect(scrim.innerHTML).toContain('no spell left');
-    expect(scrim.innerHTML).toContain('Take Fire Rune');
+    expect(html()).not.toContain('Read ');
+    expect(html()).toContain('no spell left');
+    expect(html()).toContain('Take Fire Rune');
   });
 });

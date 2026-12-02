@@ -74,9 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Soak-shaped unit tests (`src/engine/__tests__/chaosSimulation.test.ts` and its kind) move to the `tooling` Vitest
   project (`vite.config.ts:13-15`), so `npm test` stays fast. Off the sprint (was K10): the tooling project runs at
   commit only when tooling changed, which likely loosens a gate. [27 Nov 2026, sprint planning-day pass]
-- The 19 hand-built fake DOMs in the UI tests could share happy-dom, a real DOM where the fakes miss `classList`,
-  focus and events. Off the sprint (was K11): it is a new dev dependency, which the sprint forbids.
-  [6 Nov 2026, test-suite audit]
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
   specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
   plan without a sprint. [28 Nov 2026, sprint archive]

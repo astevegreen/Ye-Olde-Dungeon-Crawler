@@ -1,40 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { QuickSpellsBar } from '../quickSpellsBar';
 import { GameEngine, GameMap, TILES, Player } from '../../engine';
-
-// No DOM library is installed, so this stubs just
-// what QuickSpellsBar touches: slot buttons and the name span it fills by selector.
-class FakeSlot {
-  className = '';
-  title = '';
-  innerHTML = '';
-  hidden = false;
-  dataset: Record<string, string> = {};
-  style: Record<string, string> & { setProperty?: (k: string, v: string) => void; removeProperty?: (k: string) => void } = Object.assign({} as Record<string, string>, {
-    setProperty: (k: string, v: string) => {
-      this.style[k] = v;
-    },
-    removeProperty: (k: string) => {
-      delete this.style[k];
-    },
-  });
-  readonly nameEl = { textContent: '' };
-  readonly classList = {
-    toggle: (name: string, on: boolean) => {
-      const names = new Set(this.className.split(' ').filter(Boolean));
-      if (on) names.add(name);
-      else names.delete(name);
-      this.className = [...names].join(' ');
-    },
-  };
-  type = '';
-  addEventListener(): void {}
-  setAttribute(): void {}
-  appendChild(): void {}
-  querySelector(selector: string) {
-    return selector === '.slot-badge-name' ? this.nameEl : null;
-  }
-}
 
 function buildEngine(quickSpells: string[]) {
   const map = new GameMap(10, 10, TILES.FLOOR);
@@ -57,40 +24,43 @@ function buildEngine(quickSpells: string[]) {
 }
 
 describe('QuickSpellsBar', () => {
-  const created: FakeSlot[] = [];
+  let parent: HTMLElement;
+  /** A bar's slot buttons, once it is mounted on the page. */
+  let slots: () => HTMLButtonElement[];
 
   beforeEach(() => {
-    created.length = 0;
-    (globalThis as any).document = {
-      createElement: () => {
-        const el = new FakeSlot();
-        created.push(el);
-        return el;
-      },
-    };
+    const doc = installDom();
+    parent = doc.createElement('div');
+    doc.body.appendChild(parent);
+    slots = () => Array.from(parent.querySelectorAll('button'));
   });
 
   afterEach(() => {
-    delete (globalThis as any).document;
+    removeDom();
   });
 
-  const slots = () => created.slice(1); // created[0] is the bar container
+  /** A bar mounted on the page, so its slots can be found by selector. */
+  const makeBar = () => {
+    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    bar.mount(parent);
+    return bar;
+  };
 
   it('shows filled slots under their full names, plus a single "+ Spell" slot', () => {
-    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    const bar = makeBar();
     bar.update(buildEngine(['test:arrow', 'test:nova']));
 
     const s = slots();
     expect(s).toHaveLength(10);
-    expect(s[0].nameEl.textContent).toBe('Magic Arrow');
-    expect(s[1].nameEl.textContent).toBe('Frost Nova Of The North');
+    expect(s[0].querySelector('.slot-badge-name')?.textContent).toBe('Magic Arrow');
+    expect(s[1].querySelector('.slot-badge-name')?.textContent).toBe('Frost Nova Of The North');
     expect(s[2].hidden).toBe(false);
     expect(s[2].className).toContain('quick-spell-slot-add');
     expect(s.slice(3).every((slot) => slot.hidden)).toBe(true);
   });
 
   it('marks a spell you cannot afford and says why in its tooltip', () => {
-    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    const bar = makeBar();
     bar.update(buildEngine(['test:arrow', 'test:nova']));
 
     const nova = slots()[1];
@@ -99,7 +69,7 @@ describe('QuickSpellsBar', () => {
   });
 
   it('keeps a spell on its own key when earlier keys are empty', () => {
-    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    const bar = makeBar();
     const engine = buildEngine([]);
     engine.player.quickSpells[4] = 'test:arrow';
     bar.update(engine);
@@ -112,7 +82,7 @@ describe('QuickSpellsBar', () => {
   });
 
   it('marks the cued slot with its key and verb, through redraws, until the cue clears', () => {
-    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    const bar = makeBar();
     const engine = buildEngine(['test:arrow', 'test:nova']);
     bar.setCue(0);
     bar.update(engine);
@@ -145,7 +115,7 @@ describe('QuickSpellsBar', () => {
     } as any;
     const engine = new GameEngine({ map, player, manifest });
     ['test:bolt', 'test:own', 'test:shade', 'test:plain'].forEach((id, i) => (player.quickSpells[i] = id));
-    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    const bar = makeBar();
     bar.update(engine);
     const s = slots();
 
@@ -154,18 +124,18 @@ describe('QuickSpellsBar', () => {
     expect(s[1].innerHTML).toContain('data-rune="test:own"');
     expect(s[2].innerHTML).not.toContain('data-rune');
     // The pack's element color, else the spell's own color, else the role default.
-    expect(s[0].style['--slot-tone']).toBe('#ff0000');
-    expect(s[2].style['--slot-tone']).toBe('#123456');
-    expect(s[3].style['--slot-tone']).toBeUndefined();
+    expect(s[0].style.getPropertyValue('--slot-tone')).toBe('#ff0000');
+    expect(s[2].style.getPropertyValue('--slot-tone')).toBe('#123456');
+    expect(s[3].style.getPropertyValue('--slot-tone')).toBe('');
     // The "+ Spell" slot after them carries no tone.
     expect(s[4].className).toContain('quick-spell-slot-add');
-    expect(s[4].style['--slot-tone']).toBeUndefined();
+    expect(s[4].style.getPropertyValue('--slot-tone')).toBe('');
   });
   it('under the three grimoires, a spell in no slot shows as unplaced and not castable', () => {
     const engine = buildEngine(['test:arrow']);
     Object.defineProperty(engine.player, 'grimoireSystem', { value: {} });
     engine.diagnostics.resolvedCasts = () => [];
-    const bar = new QuickSpellsBar({ onTriggerSlot: () => {}, onOpenSpellbook: () => {} });
+    const bar = makeBar();
     bar.update(engine);
     const first = slots()[0];
 

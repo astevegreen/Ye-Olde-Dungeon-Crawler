@@ -101,3 +101,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   in a row on 2 Dec, three of them on a quiet host, so it is not only load. Y40's and Y39's pushes skipped it with the
   owner's OK ("Yes, skip it for these two"), running every other pre-push step by hand: pick a shorter WebKit soak or a
   bigger limit before the next push. [2 Dec 2026, decisions-tooling]
+- Y39 (happy-dom for the UI tests' fake pages) is done: approved by the owner on 1 Dec ("I approve all the recommendations
+  from the decisions for owner."), 29 UI test files on `tests/setup/happyDom.ts`, `ws` overridden to `^8.23.1` for
+  GHSA-37g9-w4hg-h9qr. Left on purpose: `platform.test.ts` stubs `document.execCommand` and `createElement` to
+  inject failures, and about 11 `src/rendering` tests stub `document` only for canvas contexts, neither a fake page.
+  [2 Dec 2026, decisions-tooling]

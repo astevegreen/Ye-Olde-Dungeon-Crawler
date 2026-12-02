@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { runFlags } from './scripts/lib/gate-playwright-flags';
 
 // Support custom `--video` command-line flag (e.g. `npx playwright test -- --video` or `npm run test:e2e -- --video`).
 // Supports `--video`, `--video=on`, `--video=retain-on-failure`, `--video=on-first-retry`, and VIDEO env var.
@@ -19,14 +20,9 @@ if (recordVideo !== 'off') {
   console.log(`[playwright.config.ts] Video recording ENABLED (video: "${recordVideo}")`);
 }
 
-// The recording demo and the soak run only when asked for, outside every gate.
-const isRecordingRun =
-  process.argv.some((arg) => arg.includes('gameplay-record') || arg.includes('@record')) ||
-  !!process.env.RECORD_DURATION_MS;
-
-const isSoakRun =
-  process.argv.some((arg) => arg.includes('soak') || arg.includes('@soak')) ||
-  process.env.SOAK === '1';
+// The recording demo and the soak run only when asked for, outside every gate. Folder names
+// don't count: a worktree called `*soak*` once ran the soak in every push (scripts/lib/gate-playwright-flags.ts).
+const { isRecordingRun, isSoakRun } = runFlags(process.argv, process.env);
 
 // Local runs use Chromium only; CI and the pre-push hook (PW_ALL_BROWSERS=1) add Firefox and
 // WebKit, so nothing reaches origin untested in them.

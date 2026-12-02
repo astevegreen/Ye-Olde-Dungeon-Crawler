@@ -10,6 +10,16 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 - Finish an item: delete its bullet in the same commit.
 - A decision only the owner can make goes to the owner as a question, not here.
 
+## Owner decisions (1 Dec 2026)
+The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
+`2026-12-02-0006-lane1-overnight-questions.md`): "I approve all the recommendations from the decisions for owner."
+- Kept as built, no change: trap and surface kills count as the hero's (Y28, `combat/deathResolver.ts`); passive
+  Perception 15 finds secret doors (Y29, `actions/movement.ts`); a refused cast costs nothing (Y30); a delayed
+  Rockfall never hits its caster (Y36). Done: Y31-Y35 (look-alike stacks split, +N on gauntlets, bracers and cloaks,
+  borrowed effects at their own strength, the lent-chain 16 and burst 10 pinned, the max-HP burn floor on base).
+- Y37: soak deaths are mostly `out_of_potions`; the potion-supply study is reported to the owner, and caster or
+  potion tuning waits for their say-so. [1 Dec 2026, owner decisions]
+
 ## Engine
 - `src/engine/world/floorManager.ts:239-247` `checkClearedFloorRespawn` runs its own clear check and counts the
   companion, summons and risen allies as living monsters (clear mark and density limit), while `DeathResolver` now
@@ -31,9 +41,8 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
   radius 1 but the default is 2; the Essence Siphon line (`combat/deathResolver.ts:166`) reports full gains at near-full
   HP or mana; `items/inventory-manager.ts:211-213` calls a weight in grams "stones"; `items/modifiers.ts:206` says
   `isEnchanted()` counts +N, which `item.ts:318-321` doesn't. [1 Dec 2026, overnight audit]
-- `src/engine/items/stacking.ts:47-59` `canStack` compares quality, +N and affix of identified items but not their
-  family, so a merge would drop one; and its `splitItemStack` coin branch (`:96-102`) can never run, and would mint
-  coins if it did. Neither is reachable in cotw today. [1 Dec 2026, overnight audit, items]
+- `src/engine/items/stacking.ts` `splitItemStack`'s coin branch can never run, and would mint coins if it did; not
+  reachable in cotw today. [1 Dec 2026, overnight audit, items]
 - Dead or misnamed: `items/item.ts:247-249` `displayName` checks categories 'wand', 'potion', 'scroll' that those
   classes never set; `items/container.ts:343` `isAncestorOf` checks the opposite of its name (logic correct); a worn
   purse sold straight through `Merchant` keeps its coins (`sell_item` already refuses non-empty containers).

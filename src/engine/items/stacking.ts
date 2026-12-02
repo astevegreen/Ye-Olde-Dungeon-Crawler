@@ -19,7 +19,8 @@ export function isStackable(item: Item): boolean {
 
 /**
  * Determines whether two items can merge into a single stack.
- * Items must be stackable and possess matching identity, enchantment, affix, and quality.
+ * Items must be stackable and possess matching identity, enchantment, affix, families and quality,
+ * known or not.
  */
 export function canStack(a: Item, b: Item): boolean {
   if (!isStackable(a) || !isStackable(b)) return false;
@@ -39,12 +40,11 @@ export function canStack(a: Item, b: Item): boolean {
   // Must share identical identified status
   if (a.identified !== b.identified) return false;
 
-  if (!a.identified) {
-    // Unidentified items stack if they share the same unidentified appearance
-    return a.unidentifiedName === b.unidentifiedName;
-  }
+  // Unidentified items must share their look as well; a look-alike with a different hidden
+  // identity stays its own pile, so a merge never erases it (owner, Y31).
+  if (!a.identified && a.unidentifiedName !== b.unidentifiedName) return false;
 
-  // Identified items must match base/definition identity and properties
+  // Items must match base/definition identity and properties
   const idA = a.definitionId ?? a.name;
   const idB = b.definitionId ?? b.name;
   if (idA !== idB) return false;
@@ -56,7 +56,9 @@ export function canStack(a: Item, b: Item): boolean {
   const affixB = b.elementalAffix?.name;
   if (affixA !== affixB) return false;
 
-  return true;
+  const familiesA = a.modifiers.map((m) => m.id).join('|');
+  const familiesB = b.modifiers.map((m) => m.id).join('|');
+  return familiesA === familiesB;
 }
 
 /**

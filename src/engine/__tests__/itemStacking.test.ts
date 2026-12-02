@@ -183,6 +183,8 @@ describe('look-alike unidentified items (owner, Y31)', () => {
     const family = { id: 'keen', name: 'Keen', alignment: 'blessed', category: 'enhancement' } as never;
     expect(canStack(vial('a'), vial('b', { modifiers: [family] }))).toBe(false);
     expect(canStack(vial('a', { modifiers: [family] }), vial('b', { modifiers: [family] }))).toBe(true);
+    // Known items keep their family apart too.
+    expect(canStack(vial('a', { identified: true }), vial('b', { identified: true, modifiers: [family] }))).toBe(false);
   });
 
   it('a split of a pile with a family merges back into it', () => {

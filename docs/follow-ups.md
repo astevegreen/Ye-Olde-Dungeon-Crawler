@@ -44,6 +44,15 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 ## Content (cotw pack)
 
 ## Presentation
+- `src/main/combatText.ts` `CombatTextTracker.reset` doesn't clear its critical-hit targets, so a critical marked
+  just before a new game or load can colour the next run's first number on a reused id (carried over unchanged from
+  `main.ts` in #139). [1 Dec 2026, overnight lane 2, main.ts split]
+- `src/main/hudReadouts.ts` (header, vital orbs, message log, moved out of `main.ts` in #139) has no unit tests.
+  [1 Dec 2026, overnight lane 2, reviewer on #139]
+- `src/main.ts` `launchGame` is still about 740 lines after #139; the next seams are the save/load wiring and the
+  modal callbacks. [1 Dec 2026, overnight lane 2, queue item 1 part B, not reached]
+- Colour literals: the palette ratchet stands at 20 (`ui-palette-baseline.json`); lowering it (lane 2 queue item 4)
+  was not reached. [1 Dec 2026, overnight lane 2]
 
 ## Tests, gates and tooling
 - `.claude/settings.local.json` is tracked and still holds broad one-off grants (`npm run *`, `npx tsx *`, `npx tsc *`,
@@ -65,6 +74,8 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 - `scripts/__tests__/hookspathAsk.test.ts` spawns a ~4 s node:test suite under Vitest's 5 s limit, so the commit gate
   goes red on it whenever the host is loaded (and `docReferences.test.ts` once hit 30 s): give it its own time-out.
   A rail file, so it gets the rail audit. [1 Dec 2026, overnight lane, seven red gates]
+- The e2e story-milestones test "mana orb … floating text" failed once in a Chromium gates run and passed alone
+  and on every later run: a timing flake to pin down. [1 Dec 2026, overnight lane 2]
 - The pre-push WebKit soak spec (`e2e/soak.spec.ts:146`) runs ~14.5 min against Chromium's ~7 under load and hits the
   870 s time-out; its Playwright retry then dies in 0.2 s on "Tracing has been already started", so `--retries=1` never
   reruns it. [1 Dec 2026, overnight lane, four red pushes]

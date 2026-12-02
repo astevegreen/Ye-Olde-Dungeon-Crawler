@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, type MockInstance } from 'vitest';
-import { InventoryController, cellLabel } from '../inventory/inventoryController';
+import { InventoryController } from '../inventory/inventoryController';
+import { cellLabel } from '../inventory/itemGroups';
 import { Companion, Container, GameEngine, GameMap, Item, Player, PotionItem } from '../../engine';
 
 const key = (code: string, shiftKey = false) => ({ code, key: code, shiftKey, preventDefault: () => {} }) as unknown as KeyboardEvent;

@@ -7,14 +7,9 @@ import { purseFill } from '../purseFill';
 import { layoutZoom } from '../uiScale';
 import { FRAME_LEGEND, itemFrameClass, itemToneClass } from './itemTone';
 import { itemDetailHtml } from './itemDetail';
-import {
-  BACKPACK_FILTERS,
-  type BackpackFilter,
-  type DisplayItemGroup,
-  InventoryController,
-  type ItemPanel,
-  cellLabel,
-} from './inventoryController';
+import { InventoryController } from './inventoryController';
+import { BACKPACK_FILTERS, type BackpackFilter, type DisplayItemGroup, cellLabel } from './itemGroups';
+import type { ItemPanel } from './inventoryTypes';
 
 /** Things the inventory draws that live in src/rendering, which src/ui may not import. */
 export interface InventoryTabOptions {

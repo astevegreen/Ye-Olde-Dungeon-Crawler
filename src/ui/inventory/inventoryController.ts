@@ -11,6 +11,11 @@ import {
   WandItem,
 } from '../../engine';
 import { ItemInspector, type InspectorSource } from './itemInspector';
+import { type BackpackFilter, type DisplayItemGroup, groupItemsForDisplay, matchesFilter } from './itemGroups';
+import { column3Options, packOptions, slotOptions, type MenuHost } from './inventoryMenus';
+import { arrowStep, splitAmountAfterKey, stepFocusIndex } from './inventoryNav';
+import type { ContainerNavEntry, ContextMenuState, DragState, ItemPanel, ItemSource, SplitState } from './inventoryTypes';
+
 
 /**
  * The inventory's state and rules, without any drawing: what is selected and focused,
@@ -20,142 +25,7 @@ import { ItemInspector, type InspectorSource } from './itemInspector';
  * the Rune of Return), exactly as the canvas inventory did.
  */
 
-/** A keyboard panel. The inspector is the fourth stop of Tab but holds no items. */
-export type ItemPanel = 'paperdoll' | 'backpack' | 'ground';
-/** Where an item shown in the inventory lives. */
-export type ItemSource = 'paperdoll' | 'backpack' | 'ground' | 'container' | 'companion';
-export type BackpackFilter = 'all' | 'gear' | 'consumable' | 'magic' | 'valuable';
-export const BACKPACK_FILTERS: BackpackFilter[] = ['all', 'gear', 'consumable', 'magic', 'valuable'];
 export const SORT_MODES: ContainerSortMode[] = ['category', 'value', 'tier', 'weight', 'bulk', 'name'];
-
-export interface ContainerNavEntry {
-  container: Container;
-  source: 'backpack' | 'ground' | 'paperdoll';
-  title: string;
-}
-
-/** Items that stack in one cell: same kind, same identification and quality. */
-export interface DisplayItemGroup {
-  leadItem: Item;
-  items: Item[];
-  totalQuantity: number;
-  totalWeight: number;
-  displayName: string;
-}
-
-export interface MenuOption {
-  label: string;
-  run(): void;
-}
-
-export interface ContextMenuState {
-  item: Item;
-  source: ItemSource;
-  options: MenuOption[];
-  /** Viewport position the menu opens at. */
-  x: number;
-  y: number;
-}
-
-export interface SplitState {
-  item: Item;
-  maxQuantity: number;
-  amount: number;
-  /** 'drop' asks how many of the stack to drop (all of it allowed); 'split' how many to take off. */
-  mode?: 'split' | 'drop';
-}
-
-export interface DragState {
-  item: Item;
-  source: ItemSource;
-  slotId?: string;
-}
-
-/**
- * The short label a cell has room for: the part of the name that tells items apart
- * ("Potion of Healing (3x)" -> "Healing", quantity 3). The icon already shows it is a
- * potion; the inspector and the hover card carry the full name. Only a one-word kind
- * ("Potion", "Scroll", "Wand") is dropped: an equipment name ("Heartwood Longsword +4 of
- * Lightning") keeps its start, which is what tells two blades apart.
- */
-export function cellLabel(displayName: string): { name: string; quantity: number } {
-  const stack = /^(.*)\s\((\d+)x\)$/.exec(displayName);
-  const base = stack ? stack[1] : displayName;
-  const quantity = stack ? Number(stack[2]) : 1;
-  const ofIndex = base.indexOf(' of ');
-  const oneWordKind = ofIndex > 0 && !/\s/.test(base.slice(0, ofIndex));
-  const name = oneWordKind ? base.slice(ofIndex + 4).replace(/^the\s+/i, '') : base;
-  return { name: name || base, quantity };
-}
-
-export function groupItemsForDisplay(items: readonly Item[]): DisplayItemGroup[] {
-  const groups: DisplayItemGroup[] = [];
-  const keyToGroup = new Map<string, DisplayItemGroup>();
-
-  for (const item of items) {
-    if (item instanceof Container) {
-      groups.push({ leadItem: item, items: [item], totalQuantity: item.quantity, totalWeight: item.weight, displayName: item.displayName });
-      continue;
-    }
-
-    let key: string;
-    if (!item.identified) {
-      const baseName = item.canBeIdentified() ? (item.unidentifiedName || item.name) : item.displayName;
-      key = `unidentified_${item.category}_${baseName}_${item.junk ? 'junk' : ''}`;
-    } else {
-      const cleanName = item.displayName.replace(/\s\(\d+x\)$/, '');
-      key = `identified_${item.category}_${cleanName}_${item.quality}_${item.enchantmentLevel}_${item.junk ? 'junk' : ''}`;
-    }
-
-    const existing = keyToGroup.get(key);
-    if (existing) {
-      existing.items.push(item);
-      existing.totalQuantity += item.quantity;
-      existing.totalWeight += item.weight;
-      const baseClean = existing.leadItem.displayName.replace(/\s\(\d+x\)$/, '');
-      existing.displayName = existing.totalQuantity > 1 ? `${baseClean} (${existing.totalQuantity}x)` : baseClean;
-    } else {
-      const baseClean = item.displayName.replace(/\s\(\d+x\)$/, '');
-      const group: DisplayItemGroup = {
-        leadItem: item,
-        items: [item],
-        totalQuantity: item.quantity,
-        totalWeight: item.weight,
-        displayName: item.quantity > 1 ? `${baseClean} (${item.quantity}x)` : baseClean,
-      };
-      keyToGroup.set(key, group);
-      groups.push(group);
-    }
-  }
-  return groups;
-}
-
-function matchesFilter(item: Item, filter: BackpackFilter): boolean {
-  switch (filter) {
-    case 'gear':
-      return ['weapon', 'shield', 'armor', 'helmet', 'boots', 'ring', 'amulet'].includes(item.category);
-    case 'consumable':
-      return (
-        ['consumable', 'potion', 'scroll', 'wand'].includes(item.category) ||
-        item instanceof PotionItem ||
-        item instanceof ScrollItem ||
-        item instanceof WandItem
-      );
-    // A scroll, wand or rune is magic by its kind; an unknown piece of gear shows nothing of
-    // its family, +N, quality or true worth until it is identified.
-    case 'magic':
-      return (
-        item instanceof ScrollItem ||
-        item instanceof WandItem ||
-        item instanceof RuneOfReturnItem ||
-        (item.identified && (item.modifiers.length > 0 || item.quality === 'artifact' || (item.enchantmentLevel ?? 0) > 0))
-      );
-    case 'valuable':
-      return item.knownValue >= 50 || (item.identified && item.quality === 'artifact') || item.id.includes('coin') || item.id.includes('gem') || item.id.includes('gold');
-    default:
-      return true;
-  }
-}
 
 export class InventoryController {
   public engine?: GameEngine;
@@ -179,6 +49,21 @@ export class InventoryController {
   public onDismiss?: () => void;
   /** Opens the aiming reticle for a wand; true when it took the Zap. Without it, or on false, the wand zaps untargeted. */
   public onAimWand?: (wand: WandItem) => boolean;
+
+  /** What the context-menu builders (inventoryMenus.ts) read and call. */
+  private readonly menuHost: MenuHost = {
+    engine: () => this.engine,
+    inspector: this.inspector,
+    activeContainer: () => this.activeContainer,
+    column3Source: () => this.column3Source(),
+    slotsFor: (item) => this.slotsFor(item),
+    dispatch: (cmd) => this.dispatch(cmd),
+    zapWand: (wand) => this.zapWand(wand),
+    takeFromColumn3: (item) => this.takeFromColumn3(item),
+    pushContainer: (container, source) => this.pushContainer(container, source),
+    openSplitDialog: (item) => this.openSplitDialog(item),
+    openDropDialog: (item) => this.openDropDialog(item),
+  };
 
   constructor() {
     // The inspector's "Open" actions open the container here, in the third column.
@@ -456,83 +341,6 @@ export class InventoryController {
 
   // ---- Context menu ------------------------------------------------------------------------
 
-  /** A worn item's menu. The worn pack never comes off, so it offers neither Unequip nor Drop. */
-  private slotOptions(item: Item, slotId: string): MenuOption[] {
-    const inspect: MenuOption = { label: 'Inspect', run: () => { this.inspector.setFocus('paperdoll'); this.inspector.select(item, 'paperdoll', slotId); } };
-    if (item === this.engine?.player.inventory.primaryPack) return [inspect];
-    return [
-      { label: 'Unequip', run: () => { this.dispatch({ type: 'unequip_item', payload: { slot: slotId as EquipmentSlot } }); this.inspector.clearSelection(); } },
-      inspect,
-      { label: 'Drop', run: () => { this.dispatch({ type: 'drop_item', payload: { item, source: 'paperdoll', slot: slotId as EquipmentSlot } }); this.inspector.clearSelection(); } },
-    ];
-  }
-
-  private packOptions(item: Item): MenuOption[] {
-    const engine = this.engine;
-    const options: MenuOption[] = [];
-    const done = () => this.inspector.clearSelection();
-    if (item instanceof Container) {
-      options.push({ label: 'Open', run: () => this.pushContainer(item, 'backpack') });
-    } else if (item instanceof PotionItem) {
-      options.push({ label: 'Drink', run: () => { this.dispatch({ type: 'drink_potion', payload: { itemId: item.id } }); done(); } });
-    } else if (item instanceof ScrollItem) {
-      options.push({ label: 'Read', run: () => { this.dispatch({ type: 'read_scroll', payload: { itemId: item.id } }); done(); } });
-    } else if (item instanceof WandItem) {
-      options.push({ label: 'Zap', run: () => { this.zapWand(item); done(); } });
-    } else if (this.slotsFor(item).length > 0) {
-      options.push({ label: 'Equip', run: () => { this.dispatch({ type: 'equip_item', payload: { itemId: item.id } }); done(); } });
-    }
-    if (item.quantity > 1) options.push({ label: 'Split stack…', run: () => this.openSplitDialog(item) });
-    if (engine?.companion) {
-      options.push({ label: 'Give to companion', run: () => { this.dispatch({ type: 'transfer_to_companion', payload: { itemId: item.id } }); done(); } });
-    }
-    const container = this.activeContainer;
-    if (container) {
-      options.push({ label: 'Put in container', run: () => { this.dispatch({ type: 'store_container', payload: { container, item } }); done(); } });
-    }
-    options.push({ label: item.junk ? 'Not junk' : 'Mark as junk', run: () => { this.dispatch({ type: 'mark_junk', payload: { itemId: item.id } }); done(); } });
-    options.push({
-      label: 'Drop',
-      run: () => {
-        if (item.quantity > 1) {
-          this.openDropDialog(item);
-          return;
-        }
-        this.dispatch({ type: 'drop_item', payload: { item, source: 'pack' } });
-        done();
-      },
-    });
-    options.push({ label: 'Inspect', run: () => { this.inspector.setFocus('backpack'); this.inspector.select(item, 'backpack', undefined, container); } });
-    return options;
-  }
-
-  private column3Options(item: Item): MenuOption[] {
-    const source = this.column3Source();
-    const options: MenuOption[] = [];
-    if (source === 'companion') {
-      options.push({ label: 'Take back', run: () => this.takeFromColumn3(item) });
-    } else {
-      if (item instanceof Container) options.push({ label: 'Open', run: () => this.pushContainer(item, 'ground') });
-      const label = source === 'container' ? 'Take' : 'Pick up';
-      options.push({
-        label,
-        run: () => {
-          if (source === 'container' && this.activeContainer) this.dispatch({ type: 'loot_container', payload: { container: this.activeContainer, item } });
-          else this.dispatch({ type: 'pickup_item', payload: { itemId: item.id } });
-          this.inspector.clearSelection();
-        },
-      });
-    }
-    options.push({
-      label: 'Inspect',
-      run: () => {
-        this.inspector.setFocus('ground');
-        this.inspector.select(item, source === 'companion' ? 'companion' : source, undefined, this.activeContainer);
-      },
-    });
-    return options;
-  }
-
   /** Right-click on a cell or a worn slot. */
   public openContextMenu(target: { panel: 'backpack' | 'ground'; index: number } | { slotIndex: number }, x: number, y: number): void {
     const engine = this.engine;
@@ -541,15 +349,15 @@ export class InventoryController {
       const slot = engine.player.inventory.paperdoll.getSlotDefinitions()[target.slotIndex];
       const item = slot ? engine.player.inventory.paperdoll.getItem(slot.id) : null;
       if (!slot || !item) return;
-      this.contextMenu = { item, source: 'paperdoll', options: this.slotOptions(item, slot.id), x, y };
+      this.contextMenu = { item, source: 'paperdoll', options: slotOptions(this.menuHost, item, slot.id), x, y };
     } else {
       const group = this.groups(target.panel)[target.index];
       if (!group) return;
       const item = group.leadItem;
       this.contextMenu =
         target.panel === 'backpack'
-          ? { item, source: 'backpack', options: this.packOptions(item), x, y }
-          : { item, source: this.column3Source(), options: this.column3Options(item), x, y };
+          ? { item, source: 'backpack', options: packOptions(this.menuHost, item), x, y }
+          : { item, source: this.column3Source(), options: column3Options(this.menuHost, item), x, y };
     }
     this.changed();
   }
@@ -787,14 +595,13 @@ export class InventoryController {
 
     // The split dialog and the context menu are on top: they take their keys first.
     if (this.splitDialog) {
-      if (code === 'Escape') this.splitDialog = null;
-      else if (code === 'ArrowLeft' || code === 'ArrowDown') this.splitDialog.amount = Math.max(1, this.splitDialog.amount - 1);
-      else if (code === 'ArrowRight' || code === 'ArrowUp') this.splitDialog.amount = Math.min(this.splitMax(this.splitDialog), this.splitDialog.amount + 1);
-      else if (code === 'PageDown') this.splitDialog.amount = Math.max(1, this.splitDialog.amount - 10);
-      else if (code === 'PageUp') this.splitDialog.amount = Math.min(this.splitMax(this.splitDialog), this.splitDialog.amount + 10);
-      else if (code === 'Enter') {
+      if (code === 'Escape') {
+        this.splitDialog = null;
+      } else if (code === 'Enter') {
         this.confirmSplit();
         return true;
+      } else {
+        this.splitDialog.amount = splitAmountAfterKey(code, this.splitDialog.amount, this.splitMax(this.splitDialog));
       }
       return done();
     }
@@ -831,19 +638,13 @@ export class InventoryController {
 
     // Arrows move inside the focused panel: one slot in the paperdoll list, one cell or
     // one row in the grids. A row step off the grid's edge stays put.
-    const arrow = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 } as Record<string, number>)[code];
+    const arrow = arrowStep(code);
     if (arrow !== undefined) {
       const panel = this.inspector.focusedPanel;
       const count = this.focusCount();
       if (panel === 'inspector' || count === 0) return done();
-      const isRow = Math.abs(arrow) === 2;
       const rowStep = panel === 'backpack' || panel === 'ground' ? this.gridColumns[panel] : 1;
-      const current = this.inspector.focusedIndex;
-      let next = current + (isRow ? Math.sign(arrow) * rowStep : arrow);
-      if (isRow && (next < 0 || next >= count)) {
-        next = arrow > 0 && Math.floor(current / rowStep) < Math.floor((count - 1) / rowStep) ? count - 1 : current;
-      }
-      this.inspector.focusedIndex = Math.max(0, Math.min(count - 1, next));
+      this.inspector.focusedIndex = stepFocusIndex(this.inspector.focusedIndex, arrow, count, rowStep);
       this.selectFocused();
       return done();
     }

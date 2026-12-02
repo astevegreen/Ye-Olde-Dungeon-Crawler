@@ -91,3 +91,7 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
   ones engine words or atlas keys, so neither shrinks. [1 Dec 2026, overnight allowlist audit]
 
 ## Docs
+- The pre-push WebKit soak (`e2e/soak.spec.ts:146`) took about 14.5 min against its 870 s limit and timed out four times
+  in a row on 2 Dec, three of them on a quiet host, so it is not only load. Y40's and Y39's pushes skipped it with the
+  owner's OK ("Yes, skip it for these two"), running every other pre-push step by hand: pick a shorter WebKit soak or a
+  bigger limit before the next push. [2 Dec 2026, decisions-tooling]

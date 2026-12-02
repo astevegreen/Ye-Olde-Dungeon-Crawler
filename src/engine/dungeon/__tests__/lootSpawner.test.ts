@@ -242,3 +242,20 @@ describe('createScaledItem keeps the definition predicate', () => {
     expect(createScaledItem({ ...def!, predicate }, 'gated', 1, () => 0.5).predicate).toEqual(predicate);
   });
 });
+
+describe('which drops roll a +N (owner, Y32)', () => {
+  const def = (category: string): ItemDefinition => ({ id: `test-${category}`, name: category, category, weight: 10, bulk: 10, value: 100 }) as ItemDefinition;
+  // Floor 30 with a middling roll: +3 on anything that can be enchanted.
+  const scaled = (category: string) => createScaledItem(def(category), `i-${category}`, 30, () => 0.5);
+
+  it('gauntlets, bracers and cloaks roll one as the other armour slots do', () => {
+    for (const category of ['armor', 'helmet', 'boots', 'shield', 'gauntlets', 'bracers', 'cloak']) {
+      expect(scaled(category).enchantmentLevel, category).toBe(3);
+      expect(scaled(category).stats.defenseBonus, category).toBe(3);
+    }
+  });
+
+  it('amulets and rings never do', () => {
+    for (const category of ['amulet', 'ring']) expect(scaled(category).enchantmentLevel, category).toBe(0);
+  });
+});

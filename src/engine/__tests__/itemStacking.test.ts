@@ -167,3 +167,28 @@ describe('Item Stacking & Multi-Selection Engine', () => {
     });
   });
 });
+
+describe('look-alike unidentified items (owner, Y31)', () => {
+  const vial = (id: string, extra: Partial<ConstructorParameters<typeof Item>[0]> = {}) =>
+    new Item({ id, definitionId: 'arrow', name: 'Arrow', unidentifiedName: 'Odd Arrow', category: 'consumable', weight: 1, bulk: 1, identified: false, ...extra });
+
+  it('stack when their hidden identity matches as well as their look', () => {
+    expect(canStack(vial('a'), vial('b'))).toBe(true);
+  });
+
+  it('stay apart when a hidden +N, affix, family or definition differs', () => {
+    expect(canStack(vial('a'), vial('b', { enchantmentLevel: 2 }))).toBe(false);
+    expect(canStack(vial('a'), vial('b', { elementalAffix: { element: 'fire', bonusDamage: 5, name: 'of Fire' } }))).toBe(false);
+    expect(canStack(vial('a'), vial('b', { definitionId: 'bolt' }))).toBe(false);
+    const family = { id: 'keen', name: 'Keen', alignment: 'blessed', category: 'enhancement' } as never;
+    expect(canStack(vial('a'), vial('b', { modifiers: [family] }))).toBe(false);
+    expect(canStack(vial('a', { modifiers: [family] }), vial('b', { modifiers: [family] }))).toBe(true);
+  });
+
+  it('a split of a pile with a family merges back into it', () => {
+    const family = { id: 'keen', name: 'Keen', alignment: 'blessed', category: 'enhancement' } as never;
+    const pile = vial('a', { modifiers: [family], quantity: 3 });
+    const part = splitItemStack(pile, 1, 'a-1');
+    expect(canStack(pile, part)).toBe(true);
+  });
+});

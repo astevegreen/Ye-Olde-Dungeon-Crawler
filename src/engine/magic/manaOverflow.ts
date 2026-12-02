@@ -180,7 +180,8 @@ function applyOutcome(
       return { message: format(outcome.message), damageToCaster: 0 };
     }
     case 'max_hp_burn': {
-      if (player && player.maxHp - outcome.amount >= outcome.minMaxHp) {
+      // The floor guards the base max HP the burn writes, not the worn total above it.
+      if (player && player.baseMaxHpValue - outcome.amount >= outcome.minMaxHp) {
         player.maxHp = player.baseMaxHpValue - outcome.amount;
         player.hp = Math.min(player.hp, player.maxHp);
         values.maxHp = player.maxHp;

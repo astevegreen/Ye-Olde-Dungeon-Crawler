@@ -249,3 +249,45 @@ describe('Ginnungagap / Mana Overflow System', () => {
     expect(player.voidDebt).toBe(0);
   });
 });
+
+describe('the max-HP burn’s floor (owner, Y35)', () => {
+  const overflow = {
+    debtName: 'Void Debt',
+    tiers: [
+      {
+        minDebt: 1,
+        label: 'Burn',
+        color: '#000',
+        burstRadius: 1,
+        burstDurationMs: 100,
+        outcomes: [{ kind: 'max_hp_burn', weight: 1, amount: 1, minMaxHp: 5, fallbackDamage: 3, message: 'burn', fallbackMessage: 'scorch' }],
+      },
+    ],
+  };
+
+  /** A hero with `base` max HP of their own, and 10 more from what they wear. */
+  function wornHero(base: number): { engine: GameEngine; hero: Player } {
+    const hero = new Player({ position: { x: 5, y: 5 }, stats: { hp: base, maxHp: base, attack: 5, defense: 2 } });
+    Object.defineProperty(hero, 'maxHp', {
+      configurable: true,
+      get: () => hero.baseMaxHpValue + 10,
+      set: (value: number) => Reflect.set(Object.getPrototypeOf(Player.prototype), 'maxHp', value, hero),
+    });
+    const manifest = { id: 'burn_pack', name: 'Burn', version: '1.0.0', description: '', dungeonFloors: 1, spells: [], monsters: [], items: [], magic: { overflow } };
+    const engine = new GameEngine({ map: new GameMap(10, 10, TILES.FLOOR), player: hero, manifest: manifest as any, seed: 3 });
+    return { engine, hero };
+  }
+
+  it('never burns base max HP below the floor, however much is worn above it', () => {
+    const { engine, hero } = wornHero(5);
+    const result = ManaOverflowManager.evaluateOverflow(engine, hero, 5);
+    expect(hero.baseMaxHpValue).toBe(5);
+    expect(result.damageToCaster).toBe(3);
+  });
+
+  it('burns base max HP that stays at or above the floor', () => {
+    const { engine, hero } = wornHero(6);
+    ManaOverflowManager.evaluateOverflow(engine, hero, 5);
+    expect(hero.baseMaxHpValue).toBe(5);
+  });
+});

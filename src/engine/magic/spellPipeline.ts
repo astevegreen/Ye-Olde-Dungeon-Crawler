@@ -364,7 +364,9 @@ export class SpellPipeline {
       default:
         targets = hit.filter((t) => t !== caster && t.isAlive());
     }
-    const lent: EffectContext = { ...ctx, targets };
+    // Borrowed effects land at their own strength: neither the slot's Power nor what borrowing
+    // adds to the cast's own effect reaches them (owner, Y33).
+    const lent: EffectContext = { ...ctx, targets, powerMultiplier: 1 };
     for (const effect of lends.effects) EffectPrimitiveRegistry.dispatch(effect, lent);
   }
 

@@ -2,135 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GameEngine, GameMap, Item, Merchant, NPC, Player } from '../../engine';
 import { ShopDialog } from '../shop/shopDialog';
 import { focusMark, restoreFocus } from '../keepFocus';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /**
  * The shop redraws itself with `innerHTML` after every trade, list switch and row click,
  * which removed the focused control and dropped focus on the page body, outside the dialog.
- * Vitest runs without a DOM here, so this stand-in turns the dialog's markup into flat
- * elements with their attributes, enough for the shop's selectors and focus.
+ * These run on a happy-dom page (tests/setup/happyDom.ts), which has real focus and selectors.
  */
-class FakeEl {
-  public parent: FakeEl | null = null;
-  public children: FakeEl[] = [];
-  public style: Record<string, string> = {};
-  public tabIndex = 0;
-  public scrollTop = 0;
-  private readonly attrs = new Map<string, string>();
-
-  constructor(
-    public readonly tagName: string,
-    private readonly doc: FakeDoc
-  ) {}
-
-  get id(): string {
-    return this.attrs.get('id') ?? '';
-  }
-  set id(v: string) {
-    this.attrs.set('id', v);
-  }
-  get className(): string {
-    return this.attrs.get('class') ?? '';
-  }
-  set className(v: string) {
-    this.attrs.set('class', v);
-  }
-  get dataset(): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const [k, v] of this.attrs) if (k.startsWith('data-')) out[k.slice(5).replace(/-(\w)/g, (_, c: string) => c.toUpperCase())] = v;
-    return out;
-  }
-  get isConnected(): boolean {
-    return this === this.doc.body || (this.parent?.isConnected ?? false);
-  }
-
-  set innerHTML(html: string) {
-    for (const kid of this.children) {
-      kid.parent = null;
-      if (this.doc.activeElement === kid) this.doc.activeElement = this.doc.body; // as a browser does
-    }
-    this.children = [];
-    for (const [, tag, attrText] of html.matchAll(/<([a-z][\w-]*)\b([^>]*)>/gi)) {
-      const el = new FakeEl(tag.toLowerCase(), this.doc);
-      for (const [, name, value] of attrText.matchAll(/([^\s=/]+)(?:="([^"]*)")?/g)) el.setAttribute(name, value ?? '');
-      this.appendChild(el);
-    }
-  }
-
-  public appendChild(el: FakeEl): void {
-    el.parent = this;
-    this.children.push(el);
-  }
-  public getAttributeNames(): string[] {
-    return [...this.attrs.keys()];
-  }
-  public getAttribute(name: string): string | null {
-    return this.attrs.get(name) ?? null;
-  }
-  public hasAttribute(name: string): boolean {
-    return this.attrs.has(name);
-  }
-  public setAttribute(name: string, value: string): void {
-    this.attrs.set(name, value);
-  }
-  public contains(other: FakeEl | null): boolean {
-    for (let el = other; el; el = el.parent) if (el === this) return true;
-    return false;
-  }
-  public addEventListener(): void {}
-  public clicks = 0;
-  public click(): void {
-    this.clicks++;
-  }
-  public focus(): void {
-    if (this.isConnected && !this.hasAttribute('disabled')) this.doc.activeElement = this;
-  }
-
-  /** Tag, `#id`, `.class`, `[attr]` and `[attr="value"]` compounds, comma-separated, or `*`. */
-  private matches(selector: string): boolean {
-    return selector.split(',').some((part) => {
-      const sel = part.trim();
-      if (sel === '*') return true;
-      const tag = /^[a-z]+/i.exec(sel)?.[0];
-      if (tag && tag.toLowerCase() !== this.tagName) return false;
-      const classes = this.className.split(/\s+/);
-      const plain = sel.replace(/\[[^\]]*\]/g, '');
-      for (const [, kind, name] of plain.matchAll(/([#.])([\w-]+)/g)) {
-        if (kind === '#' && this.id !== name) return false;
-        if (kind === '.' && !classes.includes(name)) return false;
-      }
-      for (const [, name, value] of sel.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)) {
-        if (!this.hasAttribute(name) || (value !== undefined && this.getAttribute(name) !== value)) return false;
-      }
-      return true;
-    });
-  }
-  public querySelectorAll(selector: string): FakeEl[] {
-    const out: FakeEl[] = [];
-    const walk = (el: FakeEl) => {
-      for (const kid of el.children) {
-        if (kid.matches(selector)) out.push(kid);
-        walk(kid);
-      }
-    };
-    walk(this);
-    return out;
-  }
-  public querySelector(selector: string): FakeEl | null {
-    return this.querySelectorAll(selector)[0] ?? null;
-  }
-}
-
-class FakeDoc {
-  public readonly body: FakeEl = new FakeEl('body', this);
-  public activeElement: FakeEl | null = this.body;
-  public getElementById(id: string): FakeEl | null {
-    return this.body.querySelector(`#${id}`);
-  }
-  public createElement(tag: string): FakeEl {
-    return new FakeEl(tag, this);
-  }
-}
-
 const key = (k: string) => ({ key: k, code: k, repeat: false, preventDefault: () => {} }) as unknown as KeyboardEvent;
 
 function ware(id: string, name: string): Item {
@@ -138,13 +16,12 @@ function ware(id: string, name: string): Item {
 }
 
 describe('Shop focus across redraws', () => {
-  let doc: FakeDoc;
+  let doc: Document;
   let engine: GameEngine;
   let shop: ShopDialog;
 
   beforeEach(() => {
-    doc = new FakeDoc();
-    vi.stubGlobal('document', doc);
+    doc = installDom();
     // Each read of the clock moves it on a second, past the trading keys' arming delay (R-ui-7).
     let now = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
@@ -161,13 +38,13 @@ describe('Shop focus across redraws', () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    removeDom();
     vi.restoreAllMocks();
   });
 
-  const scrim = () => shop.root as unknown as FakeEl;
+  const scrim = () => shop.root as HTMLElement;
   const el = (selector: string) => {
-    const found = scrim().querySelector(selector);
+    const found = scrim().querySelector<HTMLElement>(selector);
     expect(found, selector).not.toBeNull();
     return found!;
   };
@@ -242,10 +119,10 @@ describe('Shop focus across redraws', () => {
     const root = doc.createElement('div');
     doc.body.appendChild(root);
     root.innerHTML = '<button data-act="heal"></button><button class="shop-choice is-selected" data-choice="0"></button>';
-    root.querySelector('[data-act="heal"]')!.focus();
-    const mark = focusMark(root as unknown as HTMLElement);
+    root.querySelector<HTMLElement>('[data-act="heal"]')!.focus();
+    const mark = focusMark(root);
     root.innerHTML = '<button data-act="heal" disabled></button><button class="shop-choice is-selected" data-choice="0"></button>';
-    restoreFocus(root as unknown as HTMLElement, mark, '.shop-choice.is-selected');
+    restoreFocus(root, mark, '.shop-choice.is-selected');
     expect(doc.activeElement?.getAttribute('data-choice')).toBe('0');
   });
 });
@@ -256,14 +133,13 @@ describe('Shop focus across redraws', () => {
  * press and every auto-repeat, past the arming and repeat guard (R6-4).
  */
 describe('Service panel: Enter or Space on a focused button', () => {
-  let doc: FakeDoc;
+  let doc: Document;
   let engine: GameEngine;
   let shop: ShopDialog;
   let now: number;
 
   beforeEach(() => {
-    doc = new FakeDoc();
-    vi.stubGlobal('document', doc);
+    doc = installDom();
     now = 0;
     vi.spyOn(Date, 'now').mockImplementation(() => (now += 1000));
     engine = new GameEngine({
@@ -278,11 +154,17 @@ describe('Service panel: Enter or Space on a focused button', () => {
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    removeDom();
     vi.restoreAllMocks();
   });
 
-  const scrim = () => shop.root as unknown as FakeEl;
+  const scrim = () => shop.root as HTMLElement;
+  /** Counts the clicks an element gets from now on. */
+  const clickCounter = (target: Element) => {
+    let n = 0;
+    target.addEventListener('click', () => n++);
+    return () => n;
+  };
   const press = (k: string, repeat = false) => {
     const event = { key: k, code: k === ' ' ? 'Space' : k, repeat, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
     shop.handleKeyDown(event as unknown as KeyboardEvent, engine);
@@ -290,7 +172,7 @@ describe('Service panel: Enter or Space on a focused button', () => {
   };
 
   it('keeps focus on the rebuilt offer button, and swallows Enter and Space so the browser does not click it', () => {
-    const btn = scrim().querySelector('[data-act]');
+    const btn = scrim().querySelector<HTMLElement>('[data-act]');
     expect(btn).not.toBeNull();
     btn!.focus();
     // A redraw (as after a click on Choose) puts focus back on the rebuilt button...
@@ -302,33 +184,33 @@ describe('Service panel: Enter or Space on a focused button', () => {
   });
 
   it('presses the focused button once per key press, never on an auto-repeat', () => {
-    const btn = scrim().querySelector('[data-act]')!;
+    const btn = scrim().querySelector<HTMLElement>('[data-act]')!;
+    const clicks = clickCounter(btn);
     btn.focus();
     press('Enter');
-    expect(btn.clicks).toBe(1);
+    expect(clicks()).toBe(1);
     expect(press('Enter', true).defaultPrevented).toBe(true);
     expect(press(' ', true).defaultPrevented).toBe(true);
-    expect(btn.clicks).toBe(1);
+    expect(clicks()).toBe(1);
   });
 
   it('holds Enter back in the first moment after the dialog opened', () => {
     vi.mocked(Date.now).mockImplementation(() => now); // the clock stands still
-    const btn = scrim().querySelector('[data-act]')!;
+    const btn = scrim().querySelector<HTMLElement>('[data-act]')!;
+    const clicks = clickCounter(btn);
     btn.focus();
     expect(press('Enter').defaultPrevented).toBe(true);
-    expect(btn.clicks).toBe(0);
+    expect(clicks()).toBe(0);
   });
 
   it('presses nothing when focus is on the dialog itself or outside it', () => {
-    const btn = scrim().querySelector('[data-act]')!;
-    scrim().focus();
-    press('Enter');
     const other = doc.createElement('button');
     doc.body.appendChild(other);
+    const counts = [scrim().querySelector('[data-act]')!, scrim(), other].map(clickCounter);
+    scrim().focus();
+    press('Enter');
     other.focus();
     press('Enter');
-    expect(btn.clicks).toBe(0);
-    expect(scrim().clicks).toBe(0);
-    expect(other.clicks).toBe(0);
+    expect(counts.map((count) => count())).toEqual([0, 0, 0]);
   });
 });

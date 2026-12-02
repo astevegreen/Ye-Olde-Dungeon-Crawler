@@ -2,48 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Leaderboard, MemoryStorage, type HallOfFameEntry } from '../../engine';
 import { resolveBranding } from '../branding';
 import { HallOfLegendsDialog } from '../hallOfLegendsDialog';
-
-// The tests run under node, so the dialog renders into a stand-in scrim whose innerHTML
-// is the dialog's markup, as in the shop dialog's test.
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public innerHTML = '';
-  public tabIndex = 0;
-  public focused = false;
-  public listeners: Record<string, (e: unknown) => void> = {};
-  appendChild(): void {}
-  addEventListener(type: string, fn: (e: unknown) => void): void {
-    this.listeners[type] = fn;
-  }
-  focus(): void {
-    this.focused = true;
-  }
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): never[] {
-    return [];
-  }
-}
-
-class MockDocument {
-  public scrim: MockElement | null = null;
-  getElementById(id: string): MockElement | null {
-    if (id === 'app') {
-      const app = new MockElement();
-      app.appendChild = (el?: unknown) => {
-        this.scrim = el as MockElement;
-      };
-      return app;
-    }
-    return this.scrim && this.scrim.id === id ? this.scrim : null;
-  }
-  createElement(): MockElement {
-    return new MockElement();
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 const champion = (over: Partial<HallOfFameEntry>): HallOfFameEntry => ({
   id: 'run-1',
@@ -62,30 +21,30 @@ const champion = (over: Partial<HallOfFameEntry>): HallOfFameEntry => ({
 });
 
 describe('HallOfLegendsDialog', () => {
-  let originalDocument: unknown;
-  let doc: MockDocument;
+  let doc: Document;
 
   beforeEach(() => {
-    originalDocument = (globalThis as { document?: unknown }).document;
-    doc = new MockDocument();
-    (globalThis as { document?: unknown }).document = doc;
+    doc = installDom();
+    doc.body.innerHTML = '<div id="app"></div>';
   });
 
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    removeDom();
   });
+
+  const scrim = (): HTMLElement | null => doc.getElementById('valhalla-modal');
 
   const open = (champions: HallOfFameEntry[]) => {
     const leaderboard = new Leaderboard(new MemoryStorage());
     champions.forEach((c) => leaderboard.recordRun(c));
     const hall = new HallOfLegendsDialog({ leaderboard, branding: resolveBranding(), onShare: () => {}, onImport: () => {} });
     hall.open();
-    return { hall, html: doc.scrim?.innerHTML ?? '' };
+    return { hall, html: scrim()?.innerHTML ?? '' };
   };
 
   it('opens in the shared dialog frame under the pack-neutral hall name', () => {
     const { hall, html } = open([]);
-    expect(doc.scrim?.id).toBe('valhalla-modal');
+    expect(scrim()?.id).toBe('valhalla-modal');
     expect(html).toContain('class="ui-dialog');
     expect(html).toContain(resolveBranding().hallOfFameName);
     expect(hall.isOpen).toBe(true);
@@ -95,11 +54,15 @@ describe('HallOfLegendsDialog', () => {
 
   it('holds focus and closes on Escape, which goes no further', () => {
     const { hall } = open([]);
-    expect(doc.scrim?.focused).toBe(true);
+    expect(doc.activeElement).toBe(scrim());
+    let reached = false; // a key the dialog let through to the page
+    doc.body.addEventListener('keydown', () => {
+      reached = true;
+    });
     const key = (k: string) => {
-      const e = { key: k, stopped: false, preventDefault() {}, stopPropagation() { this.stopped = true; } };
-      doc.scrim?.listeners.keydown(e);
-      return e;
+      reached = false;
+      scrim()?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      return { stopped: !reached };
     };
     expect(key('a').stopped).toBe(false);
     expect(hall.isOpen).toBe(true);

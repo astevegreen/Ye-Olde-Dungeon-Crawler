@@ -1,20 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { SpellOfferCard, type SpellOffer } from '../spellOfferCard';
-
-// No DOM library: a scrim stub holding the markup and recording the listeners the card binds.
-class FakeScrim {
-  id = '';
-  className = '';
-  innerHTML = '';
-  style: Record<string, string> = {};
-  appendChild(): void {}
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): never[] {
-    return [];
-  }
-}
 
 const offer: SpellOffer = {
   id: 'frost_nova',
@@ -28,35 +14,31 @@ const offer: SpellOffer = {
 };
 
 describe('SpellOfferCard', () => {
-  const scrim = new FakeScrim();
+  let doc: Document;
+  const html = () => (doc.querySelector('.ui-scrim') as HTMLElement).innerHTML;
   beforeEach(() => {
-    scrim.innerHTML = '';
-    (globalThis as any).document = {
-      getElementById: () => null,
-      createElement: () => scrim,
-      body: { appendChild: () => {} },
-    };
+    doc = installDom();
   });
   afterEach(() => {
-    delete (globalThis as any).document;
+    removeDom();
   });
 
   it('with no free slot, offers each known spell to forget and a Not now, and no Learn it', () => {
     const card = new SpellOfferCard({ onLearn: () => {}, onForgetAndLearn: () => {}, onClose: () => {} });
     card.open(offer);
     expect(card.isOpen).toBe(true);
-    expect(scrim.innerHTML).toContain('Learn Frost Nova?');
-    expect(scrim.innerHTML).toContain('data-forget-pick="arrow"');
-    expect(scrim.innerHTML).toContain('data-forget-pick="spark"');
-    expect(scrim.innerHTML).toContain('Not now');
-    expect(scrim.innerHTML).not.toContain('spell-offer-learn');
+    expect(html()).toContain('Learn Frost Nova?');
+    expect(html()).toContain('data-forget-pick="arrow"');
+    expect(html()).toContain('data-forget-pick="spark"');
+    expect(html()).toContain('Not now');
+    expect(html()).not.toContain('spell-offer-learn');
   });
 
   it('with a free slot, offers Learn it and no forgetting', () => {
     const card = new SpellOfferCard({ onLearn: () => {}, onForgetAndLearn: () => {}, onClose: () => {} });
     card.open({ ...offer, canPlace: true });
-    expect(scrim.innerHTML).toContain('spell-offer-learn');
-    expect(scrim.innerHTML).not.toContain('data-forget-pick');
+    expect(html()).toContain('spell-offer-learn');
+    expect(html()).not.toContain('data-forget-pick');
   });
 
   it('Escape is Not now: it closes and reports it', () => {

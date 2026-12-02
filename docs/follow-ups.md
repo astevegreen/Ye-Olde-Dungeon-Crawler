@@ -74,9 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Soak-shaped unit tests (`src/engine/__tests__/chaosSimulation.test.ts` and its kind) move to the `tooling` Vitest
   project (`vite.config.ts:13-15`), so `npm test` stays fast. Off the sprint (was K10): the tooling project runs at
   commit only when tooling changed, which likely loosens a gate. [27 Nov 2026, sprint planning-day pass]
-- The 19 hand-built fake DOMs in the UI tests could share happy-dom, a real DOM where the fakes miss `classList`,
-  focus and events. Off the sprint (was K11): it is a new dev dependency, which the sprint forbids.
-  [6 Nov 2026, test-suite audit]
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
   specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
   plan without a sprint. [28 Nov 2026, sprint archive]
@@ -104,3 +101,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   in a row on 2 Dec, three of them on a quiet host, so it is not only load. Y40's and Y39's pushes skipped it with the
   owner's OK ("Yes, skip it for these two"), running every other pre-push step by hand: pick a shorter WebKit soak or a
   bigger limit before the next push. [2 Dec 2026, decisions-tooling]
+- Y39 (happy-dom for the UI tests' fake pages) is done: approved by the owner on 1 Dec ("I approve all the recommendations
+  from the decisions for owner."), 29 UI test files on `tests/setup/happyDom.ts`, `ws` overridden to `^8.23.1` for
+  GHSA-37g9-w4hg-h9qr. Left on purpose: `platform.test.ts` stubs `document.execCommand` and `createElement` to
+  inject failures, and about 11 `src/rendering` tests stub `document` only for canvas contexts, neither a fake page.
+  [2 Dec 2026, decisions-tooling]

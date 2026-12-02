@@ -1,35 +1,31 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InventoryTab } from '../inventory/inventoryTab';
 import { Companion, GameEngine, GameMap, Item, Player } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
-
-// Under node the tab renders into a stand-in element whose innerHTML is the markup;
-// querySelector finds nothing, so only the markup is checked here.
-class MockElement {
-  public innerHTML = '';
-  querySelector(): null {
-    return null;
-  }
-}
 
 describe('InventoryTab', () => {
   let engine: GameEngine;
   let player: Player;
   let tab: InventoryTab;
-  let el: MockElement;
+  let el: HTMLElement;
 
   const state = (): GameState =>
     ({ engine, worldState: engine.worldState, player: engine.player, map: engine.map }) as unknown as GameState;
 
   beforeEach(() => {
+    el = installDom().createElement('div');
     player = new Player({ id: 'hero', name: 'Hero', position: { x: 5, y: 5 } });
     engine = new GameEngine({ map: GameMap.createBoxRoom(10, 10), player });
     player.inventory.paperdoll.equip(new Item({ id: 'helm', name: 'Iron Helm', category: 'helmet', slot: 'head', weight: 1500, bulk: 400 }), 'head');
     player.inventory.primaryPack.addItem(new Item({ id: 'rope', name: 'Coil of Rope', category: 'misc', weight: 2500, bulk: 900 }));
     tab = new InventoryTab();
-    el = new MockElement();
-    tab.mount(el as unknown as HTMLElement);
+    tab.mount(el);
     tab.onActivate(state());
+  });
+
+  afterEach(() => {
+    removeDom();
   });
 
   it('names every paperdoll slot in full, weighs in kg, and shows no stats strip', () => {
@@ -63,7 +59,7 @@ describe('InventoryTab', () => {
 
     const asked: string[] = [];
     const drawn = new InventoryTab({ hasPortrait: (who) => (asked.push(who.name), true) });
-    drawn.mount(el as unknown as HTMLElement);
+    drawn.mount(el);
     drawn.onActivate(state());
     expect(el.innerHTML).not.toContain(portrait);
     drawn.controller.setColumn3View('companion');

@@ -13,196 +13,21 @@ import {
 } from '../../engine';
 import { DiagnosticModal, type DiagnosticInputContext } from '../diagnostic-modal';
 import { ModalStackManager } from '../modalStack';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public _innerHTML = '';
-  public textContent = '';
-  public value = '';
-  public attributes: Record<string, string> = {};
-  public children: MockElement[] = [];
-  public parentElement: MockElement | null = null;
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  get innerHTML(): string {
-    return this._innerHTML;
-  }
-
-  set innerHTML(val: string) {
-    this._innerHTML = val;
-    this.textContent = val.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    this.children = [];
-    this.parseInnerElements(val);
-  }
-
-  private parseInnerElements(html: string): void {
-    const tagRegex = /<([a-zA-Z0-9-]+)\s*([^>]*)>([^<]*)(?:<\/\1>)?/g;
-    let match;
-    while ((match = tagRegex.exec(html)) !== null) {
-      const attrString = match[2];
-      const el = new MockElement();
-      el.parentElement = this;
-
-      if (match[3]) {
-        el.textContent = match[3].trim();
-      }
-
-      const idMatch = /id="([^"]+)"/.exec(attrString);
-      if (idMatch) {
-        el.id = idMatch[1];
-      }
-
-      const classMatch = /class="([^"]+)"/.exec(attrString);
-      if (classMatch) {
-        el.className = classMatch[1];
-      }
-
-      const valueMatch = /value="([^"]*)"/.exec(attrString);
-      if (valueMatch) {
-        el.value = valueMatch[1];
-      }
-
-      const dataRegex = /data-([a-zA-Z0-9-]+)="([^"]+)"/g;
-      let dataMatch;
-      while ((dataMatch = dataRegex.exec(attrString)) !== null) {
-        el.setAttribute(`data-${dataMatch[1]}`, dataMatch[2]);
-      }
-
-      this.children.push(el);
-    }
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attributes[name] ?? null;
-  }
-
-  setAttribute(name: string, value: string): void {
-    this.attributes[name] = value;
-  }
-
-  classList = {
-    add: (cls: string) => {
-      if (!this.className.includes(cls)) {
-        this.className = (this.className + ' ' + cls).trim();
-      }
-    },
-    remove: (cls: string) => {
-      this.className = this.className.replace(cls, '').trim();
-    },
-    contains: (cls: string) => this.className.includes(cls),
-  };
-
-  appendChild(child: MockElement): void {
-    this.children.push(child);
-    child.parentElement = this;
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void): void {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void): void {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  click(): void {
-    this.dispatchEvent({ type: 'click' });
-  }
-
-  dispatchEvent(event: { type: string; target?: any }): void {
-    if (!event.target) {
-      event.target = this;
-    }
-    const listeners = this.eventListeners.get(event.type);
-    if (listeners) {
-      const copy = Array.from(listeners);
-      copy.forEach((l) => l(event));
-    }
-  }
-
-  closest(selector: string): MockElement | null {
-    const dataMatch = /\[data-([a-zA-Z0-9-]+)\]/.exec(selector);
-    if (dataMatch) {
-      if (this.getAttribute(`data-${dataMatch[1]}`)) return this;
-      return this.parentElement?.closest(selector) ?? null;
-    }
-    return this;
-  }
-
-  querySelector(selector: string): MockElement | null {
-    const all = this.querySelectorAll(selector);
-    return all.length > 0 ? all[0] : null;
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    const results: MockElement[] = [];
-
-    if (selector.startsWith('#')) {
-      const targetId = selector.slice(1);
-      const found = this.findChildById(targetId);
-      if (found) return [found];
-      return [];
-    }
-
-    if (selector.startsWith('.')) {
-      const cls = selector.slice(1).split(' ')[0].replace(/\[.*\]/, '');
-      this.findChildrenByClass(cls, results);
-      return results;
-    }
-
-    const dataMatch = /\[data-([a-zA-Z0-9-]+)\]/.exec(selector);
-    if (dataMatch) {
-      this.findChildrenWithAttr(`data-${dataMatch[1]}`, results);
-      return results;
-    }
-
-    return results;
-  }
-
-  public findChildById(id: string): MockElement | null {
-    if (this.id === id) return this;
-    for (const c of this.children) {
-      const f = c.findChildById(id);
-      if (f) return f;
-    }
-    return null;
-  }
-
-  private findChildrenByClass(cls: string, res: MockElement[]): void {
-    if (this.className.includes(cls)) res.push(this);
-    for (const c of this.children) {
-      c.findChildrenByClass(cls, res);
-    }
-  }
-
-  private findChildrenWithAttr(attr: string, res: MockElement[]): void {
-    if (this.getAttribute(attr) !== null) res.push(this);
-    for (const c of this.children) {
-      c.findChildrenWithAttr(attr, res);
-    }
-  }
-}
-
-class MockDocument {
-  public body: MockElement = new MockElement();
-
-  getElementById(id: string): MockElement | null {
-    return this.body.findChildById(id);
-  }
-
-  createElement(_tag: string): MockElement {
-    return new MockElement();
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    return this.body.querySelectorAll(selector);
-  }
-}
+const byId = (id: string) => document.getElementById(id) as HTMLInputElement | null;
+/** The tab's text, one space between its text nodes, so a label and its value read "Sleeping 1". */
+const tabText = () => {
+  const words: string[] = [];
+  const walker = document.createTreeWalker(byId('diagnostic-tab-content')!, 4 /* NodeFilter.SHOW_TEXT */);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) words.push(node.textContent ?? '');
+  return words.join(' ').replace(/\s+/g, ' ');
+};
+const allOf = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector));
+const typeInto = (input: HTMLInputElement, value: string) => {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+};
 
 function makeKey(code: string, key?: string, shiftKey = false): KeyboardEvent {
   return {
@@ -214,8 +39,6 @@ function makeKey(code: string, key?: string, shiftKey = false): KeyboardEvent {
 }
 
 describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
-  let originalDocument: any;
-  let mockDoc: MockDocument;
   let engine: GameEngine;
   let player: Player;
   let map: GameMap;
@@ -244,50 +67,19 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       lootTable: []
     });
     
-    originalDocument = (globalThis as any).document;
-    mockDoc = new MockDocument();
-    (globalThis as any).document = mockDoc;
-
-    // Pre-populate container elements
-    const diagModalEl = new MockElement();
-    diagModalEl.id = 'diagnostic-modal';
-    mockDoc.body.appendChild(diagModalEl);
-
-    const tabStrip = new MockElement();
-    tabStrip.id = 'diagnostic-tab-strip';
-    diagModalEl.appendChild(tabStrip);
-
-    const btnSim = new MockElement();
-    btnSim.id = 'tab-btn-simulation';
-    btnSim.setAttribute('data-tab', 'simulation');
-    tabStrip.appendChild(btnSim);
-
-    const btnActor = new MockElement();
-    btnActor.id = 'tab-btn-actor';
-    btnActor.setAttribute('data-tab', 'actor');
-    tabStrip.appendChild(btnActor);
-
-    const btnPipe = new MockElement();
-    btnPipe.id = 'tab-btn-pipeline';
-    btnPipe.setAttribute('data-tab', 'pipeline');
-    tabStrip.appendChild(btnPipe);
-
-    const btnTriage = new MockElement();
-    btnTriage.id = 'tab-btn-triage';
-    btnTriage.setAttribute('data-tab', 'triage');
-    tabStrip.appendChild(btnTriage);
-
-    const tabContent = new MockElement();
-    tabContent.id = 'diagnostic-tab-content';
-    diagModalEl.appendChild(tabContent);
-
-    const closeBtn = new MockElement();
-    closeBtn.id = 'btn-diag-close';
-    diagModalEl.appendChild(closeBtn);
-
-    const toast = new MockElement();
-    toast.id = 'diagnostic-toast';
-    diagModalEl.appendChild(toast);
+    // Pre-populate the page the modal draws into
+    installDom().body.innerHTML =
+      '<div id="diagnostic-modal">' +
+      '<div id="diagnostic-tab-strip">' +
+      '<button id="tab-btn-simulation" data-tab="simulation"></button>' +
+      '<button id="tab-btn-actor" data-tab="actor"></button>' +
+      '<button id="tab-btn-pipeline" data-tab="pipeline"></button>' +
+      '<button id="tab-btn-triage" data-tab="triage"></button>' +
+      '</div>' +
+      '<div id="diagnostic-tab-content"></div>' +
+      '<button id="btn-diag-close"></button>' +
+      '<div id="diagnostic-toast"></div>' +
+      '</div>';
 
     // Setup pure engine
     map = new GameMap(30, 30, TILES.FLOOR);
@@ -342,7 +134,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
   afterEach(() => {
     modal.close();
     flightRecorder.clear();
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   afterAll(() => {
@@ -463,7 +255,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('simulation');
 
-      const content = mockDoc.getElementById('diagnostic-tab-content')?.textContent ?? '';
+      const content = tabText();
       expect(content).toContain('Floor 3');
       expect(content).toContain('30 × 30');
       expect(content).toContain('Sleeping 1');
@@ -474,7 +266,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('actor');
 
-      let content = mockDoc.getElementById('diagnostic-tab-content')?.textContent ?? '';
+      let content = tabText();
       expect(content).toContain('Ragnar');
       expect(content).toContain('50 / 50');
       expect(content).toContain('Strength (STR) 14');
@@ -496,7 +288,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       player.statusManager.applyStatus('poison', 10, 2);
 
       modal.renderCurrentTab();
-      content = mockDoc.getElementById('diagnostic-tab-content')?.textContent ?? '';
+      content = tabText();
 
       expect(content).toContain('Heavy Sword');
       expect(content).toContain('Blessed Radiance');
@@ -508,7 +300,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('pipeline');
 
-      const content = mockDoc.getElementById('diagnostic-tab-content')?.textContent ?? '';
+      const content = tabText();
       expect(content).toContain('READY (ACCEPTING INPUTS)');
       expect(content).toContain('ArrowUp');
       expect(content).toContain('40ms');
@@ -521,16 +313,16 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('pipeline');
 
-      let content = mockDoc.getElementById('diagnostic-tab-content')?.textContent ?? '';
+      let content = tabText();
       expect(content).toContain('LOCKED (ACTIVE ANIMATION / RESOLUTION IN PROGRESS)');
 
       // Click quick unlock button
-      const quickUnlock = mockDoc.getElementById('btn-pipeline-quick-unlock');
+      const quickUnlock = byId('btn-pipeline-quick-unlock');
       expect(quickUnlock).not.toBeNull();
       quickUnlock?.click();
 
       expect(inputLocked).toBe(false);
-      content = mockDoc.getElementById('diagnostic-tab-content')?.textContent ?? '';
+      content = tabText();
       expect(content).toContain('READY (ACCEPTING INPUTS)');
     });
 
@@ -539,7 +331,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const stepBtn = mockDoc.getElementById('btn-triage-step-tick');
+      const stepBtn = byId('btn-triage-step-tick');
       expect(stepBtn).not.toBeNull();
       stepBtn?.click();
 
@@ -554,7 +346,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const godBtn = mockDoc.getElementById('btn-triage-toggle-god');
+      const godBtn = byId('btn-triage-toggle-god');
       expect(godBtn).not.toBeNull();
 
       godBtn?.click();
@@ -576,7 +368,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const revealBtn = mockDoc.getElementById('btn-triage-reveal-map');
+      const revealBtn = byId('btn-triage-reveal-map');
       expect(revealBtn).not.toBeNull();
       revealBtn?.click();
 
@@ -587,7 +379,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const spawnBtns = mockDoc.querySelectorAll('.btn-spawn-item');
+      const spawnBtns = allOf('.btn-spawn-item');
       expect(spawnBtns.length).toBeGreaterThan(0);
 
       // Spawn healing potion
@@ -601,7 +393,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.setActiveTab('triage');
 
       const initialCount = map.getAllEntities().length;
-      const spawnMobBtns = mockDoc.querySelectorAll('.btn-spawn-monster');
+      const spawnMobBtns = allOf('.btn-spawn-monster');
       expect(spawnMobBtns.length).toBeGreaterThan(0);
 
       spawnMobBtns[0].click();
@@ -615,19 +407,19 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
 
       const initialTurns = engine.turnCount;
 
-      const step10Btn = mockDoc.getElementById('btn-triage-step-10');
+      const step10Btn = byId('btn-triage-step-10');
       expect(step10Btn).not.toBeNull();
       step10Btn?.click();
       expect(engine.turnCount).toBe(initialTurns + 10);
 
-      const step50Btn = mockDoc.getElementById('btn-triage-step-50');
+      const step50Btn = byId('btn-triage-step-50');
       expect(step50Btn).not.toBeNull();
       step50Btn?.click();
       expect(engine.turnCount).toBe(initialTurns + 60);
 
-      const stepInput = mockDoc.getElementById('input-triage-step-turns');
+      const stepInput = byId('input-triage-step-turns');
       if (stepInput) stepInput.value = '7';
-      const stepCustomBtn = mockDoc.getElementById('btn-triage-step-custom');
+      const stepCustomBtn = byId('btn-triage-step-custom');
       expect(stepCustomBtn).not.toBeNull();
       stepCustomBtn?.click();
       expect(engine.turnCount).toBe(initialTurns + 67);
@@ -640,21 +432,21 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       expect(engine.currentFloor).toBe(3);
 
       // Next floor
-      const nextBtn = mockDoc.getElementById('btn-triage-next-floor');
+      const nextBtn = byId('btn-triage-next-floor');
       expect(nextBtn).not.toBeNull();
       nextBtn?.click();
       expect(engine.currentFloor).toBe(4);
 
       // Prev floor
-      const prevBtn = mockDoc.getElementById('btn-triage-prev-floor');
+      const prevBtn = byId('btn-triage-prev-floor');
       expect(prevBtn).not.toBeNull();
       prevBtn?.click();
       expect(engine.currentFloor).toBe(3);
 
       // Jump to floor 4
-      const jumpInput = mockDoc.getElementById('input-triage-jump-floor');
+      const jumpInput = byId('input-triage-jump-floor');
       if (jumpInput) jumpInput.value = '4';
-      const jumpBtn = mockDoc.getElementById('btn-triage-jump-floor');
+      const jumpBtn = byId('btn-triage-jump-floor');
       expect(jumpBtn).not.toBeNull();
       jumpBtn?.click();
       expect(engine.currentFloor).toBe(4);
@@ -671,7 +463,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
         if (stairDownPos) break;
       }
       expect(stairDownPos).not.toBeNull();
-      const stairsDownBtn = mockDoc.getElementById('btn-triage-stairs-down');
+      const stairsDownBtn = byId('btn-triage-stairs-down');
       expect(stairsDownBtn).not.toBeNull();
       stairsDownBtn?.click();
       expect(player.x).toBe(stairDownPos!.x);
@@ -689,7 +481,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
         if (stairUpPos) break;
       }
       expect(stairUpPos).not.toBeNull();
-      const stairsUpBtn = mockDoc.getElementById('btn-triage-stairs-up');
+      const stairsUpBtn = byId('btn-triage-stairs-up');
       expect(stairsUpBtn).not.toBeNull();
       stairsUpBtn?.click();
       expect(player.x).toBe(stairUpPos!.x);
@@ -705,7 +497,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const healBtn = mockDoc.getElementById('btn-triage-heal-mana');
+      const healBtn = byId('btn-triage-heal-mana');
       expect(healBtn).not.toBeNull();
       healBtn?.click();
 
@@ -720,7 +512,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const clearStatusBtn = mockDoc.getElementById('btn-triage-clear-status');
+      const clearStatusBtn = byId('btn-triage-clear-status');
       expect(clearStatusBtn).not.toBeNull();
       clearStatusBtn?.click();
 
@@ -735,7 +527,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
 
       modal.open();
       modal.setActiveTab('triage');
-      mockDoc.getElementById('btn-triage-kill-visible')?.click();
+      byId('btn-triage-kill-visible')?.click();
 
       expect(orc.isAlive()).toBe(false);
     });
@@ -744,7 +536,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       const before = player.level;
       modal.open();
       modal.setActiveTab('triage');
-      mockDoc.getElementById('btn-triage-grant-level')?.click();
+      byId('btn-triage-grant-level')?.click();
       expect(player.level).toBe(before + 1);
     });
 
@@ -756,7 +548,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
 
       modal.open();
       modal.setActiveTab('triage');
-      mockDoc.getElementById('btn-triage-identify-all')?.click();
+      byId('btn-triage-identify-all')?.click();
 
       expect(ring.identified).toBe(true);
     });
@@ -765,16 +557,16 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       const outfit = vi.spyOn(engine.diagnostics, 'outfitForFloor');
       modal.open();
       modal.setActiveTab('triage');
-      mockDoc.getElementById('btn-triage-outfit-floor')?.click();
+      byId('btn-triage-outfit-floor')?.click();
       expect(outfit).toHaveBeenCalledWith(Math.max(1, engine.currentFloor));
     });
 
     it('sets the PRNG state', () => {
       modal.open();
       modal.setActiveTab('triage');
-      const input = mockDoc.getElementById('input-triage-prng');
+      const input = byId('input-triage-prng');
       if (input) input.value = '12345';
-      mockDoc.getElementById('btn-triage-set-prng')?.click();
+      byId('btn-triage-set-prng')?.click();
       expect(engine.prng.getState()).toBe(12345);
     });
 
@@ -783,9 +575,9 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.setLoadReportStateHandler(handler);
       modal.open();
       modal.setActiveTab('triage');
-      const input = mockDoc.getElementById('input-triage-report');
+      const input = byId('input-triage-report');
       if (input) input.value = '{"stateSnapshot":{}}';
-      mockDoc.getElementById('btn-triage-load-report')?.click();
+      byId('btn-triage-load-report')?.click();
       expect(handler).toHaveBeenCalledWith('{"stateSnapshot":{}}', true);
     });
 
@@ -796,7 +588,7 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const revealSecretsBtn = mockDoc.getElementById('btn-triage-reveal-secrets');
+      const revealSecretsBtn = byId('btn-triage-reveal-secrets');
       expect(revealSecretsBtn).not.toBeNull();
       revealSecretsBtn?.click();
 
@@ -809,30 +601,28 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const itemSearch = mockDoc.getElementById('input-item-search');
+      const itemSearch = byId('input-item-search');
       expect(itemSearch).not.toBeNull();
 
       if (itemSearch) {
-        itemSearch.value = 'Dagger';
-        itemSearch.dispatchEvent({ type: 'input' });
+        typeInto(itemSearch, 'Dagger');
       }
 
-      const itemContainer = mockDoc.getElementById('container-item-list');
+      const itemContainer = byId('container-item-list');
       const itemButtons = itemContainer?.querySelectorAll('.btn-spawn-item') ?? [];
       expect(itemButtons.length).toBeGreaterThan(0);
       for (const btn of itemButtons) {
-        expect(btn.textContent).toContain('Dagger');
+        expect(btn.textContent ?? '').toContain('Dagger');
       }
 
       // Filter by category pill 'armor'
-      const armorPills = mockDoc.querySelectorAll('.btn-item-filter-pill');
+      const armorPills = allOf('.btn-item-filter-pill');
       const armorBtn = armorPills.find((p) => p.getAttribute('data-cat') === 'armor');
       expect(armorBtn).toBeDefined();
       armorBtn?.click();
 
       if (itemSearch) {
-        itemSearch.value = '';
-        itemSearch.dispatchEvent({ type: 'input' });
+        typeInto(itemSearch, '');
       }
 
       const armorButtons = itemContainer?.querySelectorAll('.btn-spawn-item') ?? [];
@@ -843,19 +633,18 @@ describe('DiagnosticModal - Categorized Sub-Menus & Triage Tool', () => {
       modal.open();
       modal.setActiveTab('triage');
 
-      const monsterSearch = mockDoc.getElementById('input-monster-search');
+      const monsterSearch = byId('input-monster-search');
       expect(monsterSearch).not.toBeNull();
 
       if (monsterSearch) {
-        monsterSearch.value = 'goblin';
-        monsterSearch.dispatchEvent({ type: 'input' });
+        typeInto(monsterSearch, 'goblin');
       }
 
-      const mobContainer = mockDoc.getElementById('container-monster-list');
+      const mobContainer = byId('container-monster-list');
       const mobButtons = mobContainer?.querySelectorAll('.btn-spawn-monster') ?? [];
       expect(mobButtons.length).toBeGreaterThan(0);
       for (const btn of mobButtons) {
-        expect(btn.textContent.toLowerCase()).toContain('goblin');
+        expect((btn.textContent ?? '').toLowerCase()).toContain('goblin');
       }
     });
   });

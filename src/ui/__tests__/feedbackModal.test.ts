@@ -15,123 +15,7 @@ import { ModalStackManager } from '../modalStack';
 import { cotwManifest } from '../../content/cotw';
 import * as platform from '../platform';
 import { expandCompressedReplay } from '../replayCodec';
-
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public _innerHTML = '';
-  public textContent = '';
-  public value = '';
-  public checked = true;
-  public placeholder = '';
-  public attributes: Record<string, string> = {};
-  public children: MockElement[] = [];
-  public parentElement: MockElement | null = null;
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  get innerHTML(): string {
-    return this._innerHTML;
-  }
-
-  set innerHTML(val: string) {
-    this._innerHTML = val;
-    this.children = [];
-    this.parseInnerElements(val);
-  }
-
-  private parseInnerElements(html: string): void {
-    const tagRegex = /<([a-zA-Z0-9-]+)\s*([^>]*)>/g;
-    let match;
-    while ((match = tagRegex.exec(html)) !== null) {
-      const attrString = match[2];
-      const el = new MockElement();
-      el.parentElement = this;
-
-      const idMatch = /id="([^"]+)"/.exec(attrString);
-      if (idMatch) {
-        el.id = idMatch[1];
-      }
-
-      const classMatch = /class="([^"]+)"/.exec(attrString);
-      if (classMatch) {
-        el.className = classMatch[1];
-      }
-
-      this.children.push(el);
-    }
-  }
-
-  focus(): void {}
-
-  setAttribute(name: string, value: string): void {
-    this.attributes[name] = value;
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attributes[name] ?? null;
-  }
-
-  classList = {
-    add: (...classes: string[]) => {
-      for (const cls of classes) {
-        if (!this.className.includes(cls)) {
-          this.className = (this.className + ' ' + cls).trim();
-        }
-      }
-    },
-    remove: (...classes: string[]) => {
-      for (const cls of classes) {
-        this.className = this.className.replace(new RegExp(`\\b${cls}\\b`, 'g'), '').trim();
-      }
-    },
-    contains: (cls: string) => this.className.includes(cls),
-  };
-
-  appendChild(child: MockElement): void {
-    this.children.push(child);
-    child.parentElement = this;
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void): void {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void): void {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  dispatchEvent(event: { type: string }): void {
-    const listeners = this.eventListeners.get(event.type);
-    if (listeners) {
-      Array.from(listeners).forEach((l) => l(event));
-    }
-  }
-
-  click(): void {
-    this.dispatchEvent({ type: 'click' });
-  }
-
-  querySelector(selector: string): MockElement | null {
-    if (selector.startsWith('#')) {
-      const id = selector.slice(1);
-      return this.findChildById(id);
-    }
-    return this.children[0] ?? null;
-  }
-
-  public findChildById(id: string): MockElement | null {
-    if (this.id === id) return this;
-    for (const c of this.children) {
-      const f = c.findChildById(id);
-      if (f) return f;
-    }
-    return null;
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 // The global toast keeps its container across files and removes each toast on a 4 s timer,
 // which outlives this file and fires against whatever document the next file stubs.
@@ -142,50 +26,11 @@ describe('FeedbackModal (Headless)', () => {
   let engine: GameEngine;
   let profile: CharacterProfile;
   let modalStack: ModalStackManager;
-  let originalDocument: any;
-  let elementMap: Map<string, MockElement>;
-
-  let originalWindow: any;
 
   beforeEach(() => {
     flightRecorder.clear();
 
-    elementMap = new Map();
-    originalDocument = (globalThis as any).document;
-    originalWindow = (globalThis as any).window;
-
-    (globalThis as any).window = {
-      open: vi.fn(),
-      setTimeout: (fn: () => void) => fn(),
-    };
-
-    const mockDoc = {
-      elements: elementMap,
-      getElementById: (id: string) => {
-        if (elementMap.has(id)) return elementMap.get(id);
-        for (const root of elementMap.values()) {
-          const found = root.findChildById(id);
-          if (found) return found;
-        }
-        return null;
-      },
-      createElement: (_tag: string) => {
-        return new MockElement();
-      },
-      body: {
-        contains: () => true,
-        appendChild: (el: MockElement) => {
-          if (el.id) elementMap.set(el.id, el);
-          const indexChildren = (node: MockElement) => {
-            if (node.id) elementMap.set(node.id, node);
-            node.children.forEach(indexChildren);
-          };
-          indexChildren(el);
-        },
-      },
-    };
-
-    (globalThis as any).document = mockDoc;
+    installDom();
 
     const map = new GameMap(10, 10, TILES.FLOOR);
     const player = new Player({
@@ -220,9 +65,8 @@ describe('FeedbackModal (Headless)', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
-    (globalThis as any).window = originalWindow;
     vi.restoreAllMocks();
+    removeDom();
   });
 
   it('opens and registers with modal stack', () => {
@@ -230,8 +74,8 @@ describe('FeedbackModal (Headless)', () => {
     expect(modal.isOpen).toBe(true);
     expect(modalStack.top()?.id).toBe('feedback-modal');
 
-    const titleInput = (globalThis as any).document.getElementById('feedback-input-title') as MockElement;
-    const descTextarea = (globalThis as any).document.getElementById('feedback-textarea-desc') as MockElement;
+    const titleInput = document.getElementById('feedback-input-title') as HTMLInputElement;
+    const descTextarea = document.getElementById('feedback-textarea-desc') as HTMLTextAreaElement;
 
     expect(titleInput.value).toBe('Test Bug');
     expect(descTextarea.value).toBe('Testing something broke');
@@ -239,13 +83,13 @@ describe('FeedbackModal (Headless)', () => {
 
   it('switches between bug and feature modes, toggling telemetry display', () => {
     modal.open();
-    const telemetryPanel = (globalThis as any).document.getElementById('feedback-telemetry-panel') as MockElement;
+    const telemetryPanel = document.getElementById('feedback-telemetry-panel') as HTMLElement;
     expect(telemetryPanel.style.display).toBe('block');
 
     modal.switchType('feature');
     expect(telemetryPanel.style.display).toBe('none');
 
-    const descLabel = (globalThis as any).document.getElementById('feedback-desc-label');
+    const descLabel = document.getElementById('feedback-desc-label');
     expect(descLabel?.textContent).toContain('Feature Proposal');
 
     modal.switchType('bug');
@@ -276,18 +120,18 @@ describe('FeedbackModal (Headless)', () => {
   // alongside InputHandler's (which also routes to the stack top) — that pair delivered
   // every key to handleKeyDown twice.
   it('takes keys through its own element, once, without a window listener', () => {
-    const addWindowListener = vi.fn();
-    (globalThis as any).window.addEventListener = addWindowListener;
+    const addWindowListener = vi.spyOn(window, 'addEventListener');
     const handleSpy = vi.spyOn(modal, 'handleKeyDown');
     modal.open();
 
-    const el = (globalThis as any).document.getElementById('feedback-modal') as MockElement;
-    const esc = { type: 'keydown', key: 'Escape', preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    const el = document.getElementById('feedback-modal') as HTMLElement;
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const stopPropagation = vi.spyOn(esc, 'stopPropagation');
     el.dispatchEvent(esc);
 
     expect(addWindowListener).not.toHaveBeenCalledWith('keydown', expect.anything());
     expect(handleSpy).toHaveBeenCalledTimes(1);
-    expect(esc.stopPropagation).toHaveBeenCalled();
+    expect(stopPropagation).toHaveBeenCalled();
     expect(modal.isOpen).toBe(false);
     expect(modalStack.isEmpty()).toBe(true);
   });
@@ -295,8 +139,8 @@ describe('FeedbackModal (Headless)', () => {
   it('submits once on Ctrl+Enter through its own element', () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     modal.open();
-    const el = (globalThis as any).document.getElementById('feedback-modal') as MockElement;
-    el.dispatchEvent({ type: 'keydown', key: 'Enter', ctrlKey: true, preventDefault: vi.fn(), stopPropagation: vi.fn() } as any);
+    const el = document.getElementById('feedback-modal') as HTMLElement;
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
     expect(openSpy).toHaveBeenCalledTimes(1);
     expect(modal.isOpen).toBe(false);
   });
@@ -308,7 +152,7 @@ describe('FeedbackModal (Headless)', () => {
     modal.open();
     modalStack.closeAll();
 
-    const el = (globalThis as any).document.getElementById('feedback-modal') as MockElement;
+    const el = document.getElementById('feedback-modal') as HTMLElement;
     expect(el.style.display).toBe('none');
     expect(modal.isOpen).toBe(false);
     expect(closed).toHaveBeenCalledTimes(1);
@@ -446,14 +290,14 @@ describe('FeedbackModal (Headless)', () => {
   });
 
   it("keeps the player's log and replay choices through a category change or a tab switch (R-ui-13)", () => {
-    const doc = (globalThis as any).document;
+    const doc = document;
     modal.open({ category: 'Crash / Freeze' });
-    const replay = doc.getElementById('feedback-check-snapshot') as MockElement;
-    const log = doc.getElementById('feedback-check-log') as MockElement;
-    const select = doc.getElementById('feedback-select-category') as MockElement;
+    const replay = doc.getElementById('feedback-check-snapshot') as HTMLInputElement;
+    const log = doc.getElementById('feedback-check-log') as HTMLInputElement;
+    const select = doc.getElementById('feedback-select-category') as HTMLSelectElement;
     const pick = (category: string) => {
       select.value = category;
-      select.dispatchEvent({ type: 'change' });
+      select.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
     // Untouched, the boxes follow the category.
@@ -464,7 +308,7 @@ describe('FeedbackModal (Headless)', () => {
 
     // Once the player unticks one, neither a category nor a tab puts it back.
     replay.checked = false;
-    replay.dispatchEvent({ type: 'change' });
+    replay.dispatchEvent(new Event('change', { bubbles: true }));
     pick('Combat & Spells');
     modal.switchType('feature');
     modal.switchType('bug');
@@ -562,18 +406,17 @@ describe('FeedbackModal (Headless)', () => {
       expect(payload.body).not.toContain('paste the copied report');
       expect(payload.report).toContain('## 5. Replay Data');
       expect(payload.screenshot).toBe('data:image/png;base64,AAAA');
-      vi.unstubAllGlobals();
     });
 
     it('says sent reports are public on both tabs, outside the panel the Feature tab hides (R-ui-12)', () => {
       const m = relayModal();
-      const doc = (globalThis as any).document;
+      const doc = document;
       m.open({ type: 'feature' });
-      const note = doc.getElementById('feedback-public-note') as MockElement | null;
+      const note = doc.getElementById('feedback-public-note');
       expect(note?.textContent).toContain('public GitHub issues');
       expect(note?.style.display).not.toBe('none');
       // After the panel and its buttons in the markup, so hiding the panel can't hide it.
-      const html = (doc.getElementById('feedback-modal') as MockElement).innerHTML;
+      const html = doc.getElementById('feedback-modal')!.innerHTML;
       expect(html.indexOf('id="feedback-public-note"')).toBeGreaterThan(html.indexOf('id="btn-feedback-screenshot"'));
       m.switchType('bug');
       expect(note?.textContent).toContain('public GitHub issues');
@@ -582,18 +425,18 @@ describe('FeedbackModal (Headless)', () => {
     it('sends the game view only while its box, ticked by default, stays ticked, and says so (R-ui-14)', async () => {
       const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ ok: true, number: 13, url: 'u' }), { status: 201 }));
       vi.stubGlobal('fetch', fetchSpy);
-      const doc = (globalThis as any).document;
+      const doc = document;
       const m = relayModal();
       m.open({ category: 'Items & Inventory', subject: 'Lost ring' });
-      const box = doc.getElementById('feedback-check-screenshot') as MockElement;
-      const includes = () => (doc.getElementById('feedback-scope-desc') as MockElement).textContent;
-      const notice = () => (doc.getElementById('feedback-public-note') as MockElement).textContent;
+      const box = doc.getElementById('feedback-check-screenshot') as HTMLInputElement;
+      const includes = () => doc.getElementById('feedback-scope-desc')!.textContent;
+      const notice = () => doc.getElementById('feedback-public-note')!.textContent;
       expect(box.checked).toBe(true);
       expect(includes()).toContain('picture of the game view');
       expect(notice()).toContain('picture of the game view');
 
       box.checked = false;
-      box.dispatchEvent({ type: 'change' });
+      box.dispatchEvent(new Event('change', { bubbles: true }));
       expect(notice()).not.toContain('picture of the game view');
       m.submitToGitHub();
       await vi.waitFor(() => expect(m.isOpen).toBe(false));
@@ -603,7 +446,6 @@ describe('FeedbackModal (Headless)', () => {
       // Ticked again for the next report.
       m.open({ category: 'Items & Inventory', subject: 'Again' });
       expect(box.checked).toBe(true);
-      vi.unstubAllGlobals();
     });
 
     it('falls back to GitHub on the next press when the relay is unreachable', async () => {
@@ -614,13 +456,12 @@ describe('FeedbackModal (Headless)', () => {
       const m = relayModal();
       m.open({ category: 'Other', subject: 'Odd' });
       m.submitToGitHub();
-      await vi.waitFor(() => expect((globalThis as any).document.getElementById('btn-feedback-submit')?.textContent).toContain('GitHub instead'));
+      await vi.waitFor(() => expect(document.getElementById('btn-feedback-submit')?.textContent).toContain('GitHub instead'));
       expect(m.isOpen).toBe(true);
       expect(openSpy).not.toHaveBeenCalled();
 
       m.submitToGitHub();
       expect(openSpy).toHaveBeenCalledOnce();
-      vi.unstubAllGlobals();
     });
   });
 });

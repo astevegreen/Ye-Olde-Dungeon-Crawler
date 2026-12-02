@@ -3,88 +3,7 @@ import { RuneOfReturnDiscoveryModal } from '../runeOfReturnDiscoveryModal';
 import { CharacterTab } from '../characterMenu/characterTab';
 import { GameEngine, GameMap, Player } from '../../engine';
 import { RuneOfReturnItem } from '../../engine';
-
-class MockElement {
-  public id: string = '';
-  public className: string = '';
-  public style: Record<string, string> = {};
-  public innerHTML: string = '';
-  public textContent: string = '';
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  appendChild(el: MockElement) {
-    if (el.id) {
-      (globalThis as any).document?.elements?.set(el.id, el);
-    }
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void) {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void) {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  querySelector(selector: string): MockElement | null {
-    const list = this.querySelectorAll(selector);
-    return list.length > 0 ? list[0] : null;
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    const matches: MockElement[] = [];
-    if (selector.startsWith('#')) {
-      const targetId = selector.slice(1);
-      if (this.innerHTML.includes(`id="${targetId}"`)) {
-        const el = new MockElement();
-        el.id = targetId;
-        matches.push(el);
-      }
-    } else if (selector.startsWith('.')) {
-      const cls = selector.slice(1);
-      const regex = new RegExp(`class="[^"]*${cls}[^"]*"`, 'g');
-      while (regex.exec(this.innerHTML) !== null) {
-        const el = new MockElement();
-        el.className = cls;
-        matches.push(el);
-      }
-    } else if (selector.includes('data-track')) {
-      const matchesTracks = this.innerHTML.matchAll(/data-track="([^"]+)"/g);
-      for (const m of matchesTracks) {
-        const el = new MockElement();
-        el.id = m[1];
-        matches.push(el);
-      }
-    }
-    return matches;
-  }
-}
-
-class MockDocument {
-  public elements: Map<string, MockElement> = new Map();
-  public body: MockElement = new MockElement();
-
-  constructor() {
-    const app = new MockElement();
-    app.id = 'app';
-    this.elements.set('app', app);
-  }
-
-  getElementById(id: string): MockElement | null {
-    if (this.elements.has(id)) {
-      return this.elements.get(id)!;
-    }
-    return null;
-  }
-
-  createElement(_tag: string): MockElement {
-    const el = new MockElement();
-    return el;
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 function makeKey(key: string, code?: string): KeyboardEvent {
   return {
@@ -95,15 +14,12 @@ function makeKey(key: string, code?: string): KeyboardEvent {
 }
 
 describe('RuneOfReturnDiscoveryModal & the Rune of Return ranks', () => {
-  let mockDoc: MockDocument;
-  let originalDocument: any;
+  let doc: Document;
   let engine: GameEngine;
   let rune: RuneOfReturnItem;
 
   beforeEach(() => {
-    mockDoc = new MockDocument();
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = mockDoc;
+    doc = installDom();
 
     const map = new GameMap(10, 10);
     const player = new Player({ position: { x: 5, y: 5 } });
@@ -133,14 +49,14 @@ describe('RuneOfReturnDiscoveryModal & the Rune of Return ranks', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   describe('RuneOfReturnDiscoveryModal', () => {
     it('initializes in closed state and sets up DOM element', () => {
       const modal = new RuneOfReturnDiscoveryModal();
       expect(modal.isOpen).toBe(false);
-      const el = mockDoc.getElementById('rune-of-return-discovery-modal');
+      const el = doc.getElementById('rune-of-return-discovery-modal');
       expect(el).not.toBeNull();
       expect(el?.style.display).toBe('none');
     });
@@ -150,7 +66,7 @@ describe('RuneOfReturnDiscoveryModal & the Rune of Return ranks', () => {
       modal.open(engine);
       expect(modal.isOpen).toBe(true);
 
-      const el = mockDoc.getElementById('rune-of-return-discovery-modal');
+      const el = doc.getElementById('rune-of-return-discovery-modal');
       expect(el?.style.display).toBe('flex');
       expect(el?.innerHTML).toContain('Relic discovered');
       expect(el?.innerHTML).toContain('The Rune of Return');
@@ -186,10 +102,10 @@ describe('RuneOfReturnDiscoveryModal & the Rune of Return ranks', () => {
   });
 
   describe('Rune of Return ranks on the Character tab', () => {
-    const openTab = (): { tab: CharacterTab; container: MockElement } => {
+    const openTab = (): { tab: CharacterTab; container: HTMLElement } => {
       const tab = new CharacterTab();
-      const container = new MockElement();
-      tab.mount(container as unknown as HTMLElement);
+      const container = doc.createElement('div');
+      tab.mount(container);
       tab.onActivate({
         engine,
         worldState: engine.worldState,
@@ -263,16 +179,8 @@ describe('RuneOfReturnDiscoveryModal & the Rune of Return ranks', () => {
     it('marks the ranks when opened from a "rune tree" entry point', () => {
       const tab = new CharacterTab();
       tab.focusRuneSection();
-      const container = new MockElement();
-      const marked: string[] = [];
-      container.querySelector = (selector: string) => {
-        const el = new MockElement();
-        el.className = selector.slice(1);
-        marked.push(selector);
-        Object.defineProperty(el, 'className', { set: (v: string) => marked.push(v), get: () => 'ch-rune' });
-        return el;
-      };
-      tab.mount(container as unknown as HTMLElement);
+      const container = doc.createElement('div');
+      tab.mount(container);
       tab.onActivate({
         engine,
         worldState: engine.worldState,
@@ -282,7 +190,7 @@ describe('RuneOfReturnDiscoveryModal & the Rune of Return ranks', () => {
         turnCount: engine.turnCount,
         manifest: engine.manifest,
       });
-      expect(marked).toEqual(['.ch-rune', 'ch-rune ui-glow']);
+      expect(container.querySelector('.ch-rune')?.className).toBe('ui-card ch-rune ui-glow');
     });
   });
 });

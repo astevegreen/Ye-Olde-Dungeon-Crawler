@@ -2,57 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SagaShareModal } from '../sagaShareModal';
 import { Leaderboard, type HallOfFameEntry } from '../../engine';
 import { MemoryStorage } from '../../engine';
-
-class MockElement {
-  public id: string = '';
-  public className: string = '';
-  public style: Record<string, string> = {};
-  public innerHTML: string = '';
-  public value: string = '';
-  public textContent: string = '';
-  public disabled: boolean = false;
-  public hidden: boolean = false;
-  public attributes: Record<string, string> = {};
-  setAttribute(name: string, value: string) {
-    this.attributes[name] = value;
-  }
-  public classList = {
-    add: (c: string) => {
-      if (!this.className.includes(c)) this.className += ` ${c}`;
-    },
-    remove: (c: string) => {
-      this.className = this.className.replace(new RegExp(`\\b${c}\\b`, 'g'), '').trim();
-    },
-  };
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  appendChild(el: MockElement) {
-    if (el.id) {
-      (globalThis as any).document?.elements?.set(el.id, el);
-    }
-  }
-
-  remove() {}
-
-  focus() {
-    (globalThis as any).document.activeElement = this;
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void) {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void) {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('SagaShareModal (Headless)', () => {
-  let originalDocument: any;
-  let elementMap: Map<string, MockElement>;
+  let doc: Document;
   let leaderboard: Leaderboard;
 
   const testEntry: HallOfFameEntry = {
@@ -71,35 +24,12 @@ describe('SagaShareModal (Headless)', () => {
   };
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    elementMap = new Map();
-
-    const mockDoc = {
-      elements: elementMap,
-      getElementById: (id: string) => {
-        if (!elementMap.has(id)) {
-          const el = new MockElement();
-          el.id = id;
-          elementMap.set(id, el);
-        }
-        return elementMap.get(id);
-      },
-      createElement: (_tag: string) => {
-        return new MockElement();
-      },
-      body: {
-        appendChild: (el: MockElement) => {
-          if (el.id) elementMap.set(el.id, el);
-        },
-      },
-    };
-
-    (globalThis as any).document = mockDoc;
+    doc = installDom();
     leaderboard = new Leaderboard(new MemoryStorage());
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('initializes in closed state and creates modal DOM elements', () => {
@@ -109,17 +39,18 @@ describe('SagaShareModal (Headless)', () => {
   });
 
   it('takes its own Escape, and hands focus back to what opened it', () => {
-    const doc = (globalThis as any).document;
-    const hall = new MockElement();
+    const hall = doc.createElement('button');
+    doc.body.appendChild(hall);
     hall.focus();
     const modal = new SagaShareModal({ leaderboard });
     modal.openImport();
     const scrim = doc.getElementById('saga-share-modal');
     expect(doc.activeElement).toBe(scrim);
 
-    const e = { key: 'Escape', preventDefault: vi.fn(), stopPropagation: vi.fn() };
-    for (const fn of scrim.eventListeners.get('keydown')) fn(e);
-    expect(e.stopPropagation).toHaveBeenCalled();
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    const stop = vi.spyOn(e, 'stopPropagation');
+    scrim!.dispatchEvent(e);
+    expect(stop).toHaveBeenCalled();
     expect(modal.isOpen).toBe(false);
     expect(doc.activeElement).toBe(hall);
   });
@@ -130,8 +61,8 @@ describe('SagaShareModal (Headless)', () => {
 
     expect(modal.isOpen).toBe(true);
 
-    const codeInput = (globalThis as any).document.getElementById('saga-code-input');
-    const urlInput = (globalThis as any).document.getElementById('saga-url-input');
+    const codeInput = doc.getElementById('saga-code-input') as HTMLInputElement;
+    const urlInput = doc.getElementById('saga-url-input') as HTMLInputElement;
 
     expect(codeInput.value.startsWith('SAGA1_')).toBe(true);
     expect(urlInput.value).toContain('?saga=SAGA1_');
@@ -139,15 +70,15 @@ describe('SagaShareModal (Headless)', () => {
 
   it('each tab shows its own section and footer buttons', () => {
     const modal = new SagaShareModal({ leaderboard });
-    const el = (id: string) => (globalThis as any).document.getElementById(id);
+    const el = (id: string) => doc.getElementById(id) as HTMLElement;
     modal.openImport();
-    expect(el('tab-saga-import').attributes['aria-selected']).toBe('true');
+    expect(el('tab-saga-import').getAttribute('aria-selected')).toBe('true');
     expect(el('saga-import-section').style.display).toBe('flex');
     expect(el('saga-share-section').style.display).toBe('none');
     expect(el('btn-saga-inscribe').hidden).toBe(false);
     expect(el('btn-saga-share-close').hidden).toBe(true);
     modal.switchTab('share');
-    expect(el('tab-saga-share').attributes['aria-selected']).toBe('true');
+    expect(el('tab-saga-share').getAttribute('aria-selected')).toBe('true');
     expect(el('btn-saga-inscribe').hidden).toBe(true);
     expect(el('btn-saga-copy-epitaph').hidden).toBe(false);
   });

@@ -2,174 +2,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MainMenu } from '../menus/mainMenu';
 import { SaveSlotModal } from '../saveSlotModal';
 import type { CharacterProfile } from '../../engine';
-
-class MockElement {
-  public id: string = '';
-  public className: string = '';
-  public textContent: string = '';
-  public disabled: boolean = false;
-  public style: Record<string, string> = {};
-  public innerHTML: string = '';
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-  public children: MockElement[] = [];
-  public parentElement: MockElement | null = null;
-  public attributes: Map<string, string> = new Map();
-  public tabIndex = 0;
-
-  focus(): void {}
-
-  setAttribute(name: string, value: string) {
-    this.attributes.set(name, value);
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attributes.get(name) ?? null;
-  }
-
-  appendChild(el: MockElement) {
-    el.parentElement = this;
-    this.children.push(el);
-    if (el.id) {
-      (globalThis as any).document?.elements?.set(el.id, el);
-    }
-  }
-
-  removeChild(el: MockElement) {
-    const idx = this.children.indexOf(el);
-    if (idx >= 0) {
-      this.children.splice(idx, 1);
-      el.parentElement = null;
-    }
-  }
-
-  contains(el: MockElement): boolean {
-    if (this === el) return true;
-    return this.children.some((c) => c.contains(el));
-  }
-
-  remove() {
-    this.parentElement?.removeChild(this);
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void) {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void) {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  click() {
-    const listeners = this.eventListeners.get('click');
-    if (listeners) {
-      for (const listener of Array.from(listeners)) {
-        listener({ currentTarget: this });
-      }
-    }
-  }
-
-  querySelector(selector: string): MockElement | null {
-    const list = this.querySelectorAll(selector);
-    return list.length > 0 ? list[0] : null;
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    const matches: MockElement[] = [];
-
-    const checkElement = (el: MockElement) => {
-      let matched = false;
-      if (selector.startsWith('#')) {
-        const targetId = selector.slice(1);
-        if (el.id === targetId || el.innerHTML.includes(`id="${targetId}"`)) {
-          matched = true;
-        }
-      } else if (selector.startsWith('.')) {
-        const cls = selector.slice(1);
-        if (el.className.includes(cls) || el.innerHTML.includes(`class="[^"]*${cls}[^"]*"`)) {
-          matched = true;
-        }
-      } else if (selector.includes('[')) {
-        matched = true;
-      }
-
-      if (matched) {
-        matches.push(el);
-      }
-      for (const child of el.children) {
-        checkElement(child);
-      }
-    };
-
-    // If innerHTML parsed
-    if (selector.startsWith('#')) {
-      const targetId = selector.slice(1);
-      const doc = (globalThis as any).document as MockDocument;
-      if (doc?.elements?.has(targetId)) {
-        return [doc.elements.get(targetId)!];
-      }
-      if (this.innerHTML.includes(`id="${targetId}"`)) {
-        const el = new MockElement();
-        el.id = targetId;
-        doc?.elements?.set(targetId, el);
-        matches.push(el);
-      }
-    } else if (selector.startsWith('.')) {
-      const cls = selector.slice(1);
-      if (this.innerHTML.includes(cls)) {
-        const el = new MockElement();
-        el.className = cls;
-        matches.push(el);
-      }
-    }
-
-    return matches;
-  }
-}
-
-class MockDocument {
-  public elements: Map<string, MockElement> = new Map();
-  public body: MockElement = new MockElement();
-
-  constructor() {
-    const app = new MockElement();
-    app.id = 'app';
-    this.elements.set('app', app);
-    this.body.appendChild(app);
-  }
-
-  getElementById(id: string): MockElement | null {
-    if (this.elements.has(id)) {
-      return this.elements.get(id)!;
-    }
-    for (const el of Array.from(this.elements.values())) {
-      if (el.innerHTML.includes(`id="${id}"`)) {
-        const child = new MockElement();
-        child.id = id;
-        this.elements.set(id, child);
-        return child;
-      }
-    }
-    return null;
-  }
-
-  createElement(_tag: string): MockElement {
-    return new MockElement();
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('Menu Streamlining & Save/Load UX', () => {
-  let mockDoc: MockDocument;
-  let originalDocument: any;
+  let mockDoc: Document;
   let mockProfileManager: any;
   let mockAutosaveManager: any;
 
   beforeEach(() => {
-    mockDoc = new MockDocument();
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = mockDoc;
+    mockDoc = installDom();
+    const app = mockDoc.createElement('div');
+    app.id = 'app';
+    mockDoc.body.appendChild(app);
 
     mockProfileManager = {
       listProfiles: vi.fn().mockReturnValue([]),
@@ -185,7 +29,7 @@ describe('Menu Streamlining & Save/Load UX', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('renders top-level Continue, Load Game, New Game, and Settings buttons', () => {
@@ -207,9 +51,9 @@ describe('Menu Streamlining & Save/Load UX', () => {
 
     menu.show();
 
-    const continueBtn = mockDoc.getElementById('btn-menu-continue');
-    const loadBtn = mockDoc.getElementById('btn-menu-load');
-    const newGameBtn = mockDoc.getElementById('btn-menu-new-game');
+    const continueBtn = mockDoc.getElementById('btn-menu-continue') as HTMLButtonElement | null;
+    const loadBtn = mockDoc.getElementById('btn-menu-load') as HTMLElement | null;
+    const newGameBtn = mockDoc.getElementById('btn-menu-new-game') as HTMLElement | null;
     const settingsBtn = mockDoc.getElementById('btn-menu-settings');
 
     expect(continueBtn).toBeTruthy();
@@ -258,7 +102,7 @@ describe('Menu Streamlining & Save/Load UX', () => {
 
     menu.show();
 
-    const continueBtn = mockDoc.getElementById('btn-menu-continue');
+    const continueBtn = mockDoc.getElementById('btn-menu-continue') as HTMLButtonElement | null;
     expect(continueBtn?.disabled).toBe(false);
     expect(continueBtn?.textContent).toContain('Sven the Bold');
     expect(continueBtn?.textContent).toContain('F3');

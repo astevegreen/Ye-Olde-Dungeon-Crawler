@@ -5,34 +5,14 @@ import { COTW_MAGIC } from '../../content/cotw/magic';
 import { COTW_GRIMOIRES } from '../../content/cotw/grimoires';
 import { COTW_SPELLS } from '../../content/cotw/spells';
 import { AltarModal } from '../altarModal';
-
-// Node tests: the modal draws into a stand-in scrim whose innerHTML is its markup.
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public innerHTML = '';
-  appendChild(): void {}
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): never[] {
-    return [];
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('AltarModal', () => {
-  let originalDocument: unknown;
-  let scrim: MockElement;
+  let scrim: HTMLElement;
   let engine: GameEngine;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    scrim = new MockElement();
-    (globalThis as any).document = {
-      getElementById: (id: string) => (id === 'altar-modal-overlay' ? scrim : null),
-      createElement: () => scrim,
-    };
+    installDom();
     const player = new Player({
       id: 'hero',
       name: 'Hero',
@@ -54,13 +34,14 @@ describe('AltarModal', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
     vi.restoreAllMocks();
   });
 
   const open = (altarId: string) => {
     const modal = new AltarModal();
     modal.open(engine, getAltarDefinition(engine, altarId)!, () => {}, () => {});
+    scrim = document.getElementById('altar-modal-overlay')!;
     return modal;
   };
 

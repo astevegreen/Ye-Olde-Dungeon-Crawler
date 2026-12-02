@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { getCarriedPotionKinds, potionKindKey, resolvePotionSlots, POTION_ROW_SLOT_COUNT, PotionPicker } from '../potionRow';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { GameEngine, GameMap, TILES, Player, PotionItem, Item, serializeGame, deserializeGame } from '../../engine';
 
 function buildEngine() {
@@ -98,38 +99,39 @@ describe('resolvePotionSlots', () => {
 
 /**
  * The picker arms its outside-click listener a tick after it opens, so the click that
- * opened it can't close it (fuzz audit A-29). Vitest runs without a DOM here, so the
- * document is the least of one the picker touches, counting its mousedown listeners.
+ * opened it can't close it (fuzz audit A-29). These run on a happy-dom page,
+ * counting the document's mousedown listeners.
  */
 describe('PotionPicker', () => {
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
+    removeDom();
   });
 
-  function fakePage() {
+  /** Counts the mousedown listeners the document holds, through its own add and remove. */
+  function page() {
+    const doc = installDom();
     const mousedown = new Set<unknown>();
-    const el = (): unknown => ({
-      style: {},
-      classList: { toggle: () => false },
-      append: () => undefined,
-      appendChild: () => undefined,
-      addEventListener: () => undefined,
-      remove: () => undefined,
-      contains: () => false,
-    });
-    vi.stubGlobal('document', {
-      createElement: el,
-      addEventListener: (type: string, fn: unknown) => type === 'mousedown' && mousedown.add(fn),
-      removeEventListener: (type: string, fn: unknown) => type === 'mousedown' && mousedown.delete(fn),
-    });
-    const anchor = { parentElement: el(), offsetLeft: 0, offsetTop: 0 } as unknown as HTMLElement;
+    const add = doc.addEventListener.bind(doc);
+    const remove = doc.removeEventListener.bind(doc);
+    doc.addEventListener = ((type: string, fn: never, opts?: never) => {
+      if (type === 'mousedown') mousedown.add(fn);
+      add(type, fn, opts);
+    }) as typeof doc.addEventListener;
+    doc.removeEventListener = ((type: string, fn: never, opts?: never) => {
+      if (type === 'mousedown') mousedown.delete(fn);
+      remove(type, fn, opts);
+    }) as typeof doc.removeEventListener;
+    const parent = doc.createElement('div');
+    doc.body.appendChild(parent);
+    const anchor = doc.createElement('button');
+    parent.appendChild(anchor);
     return { mousedown, anchor };
   }
 
   it('listens for a click outside only once its opening tick has passed, until it closes', () => {
     vi.useFakeTimers();
-    const { mousedown, anchor } = fakePage();
+    const { mousedown, anchor } = page();
     const picker = new PotionPicker(() => undefined);
 
     picker.open(buildEngine(), 0, anchor);
@@ -143,7 +145,7 @@ describe('PotionPicker', () => {
 
   it('closed before that tick, it never starts listening', () => {
     vi.useFakeTimers();
-    const { mousedown, anchor } = fakePage();
+    const { mousedown, anchor } = page();
     const picker = new PotionPicker(() => undefined);
 
     picker.open(buildEngine(), 0, anchor);

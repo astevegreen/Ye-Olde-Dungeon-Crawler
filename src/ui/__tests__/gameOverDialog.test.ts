@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { GameOverDialog, type GameOverView } from '../gameOverDialog';
 import { epitaphHtml } from '../epitaph';
 import type { HallOfFameEntry } from '../../engine';
@@ -7,36 +8,6 @@ const ann: HallOfFameEntry = {
   id: 'ann', heroName: '<Ann>', gender: 'female', status: 'fallen', epitaph: 'Slain by Ogre on Floor 3', level: 4,
   deepestFloor: 3, turns: 1234, xp: 900, goldCp: 350, score: 1200, date: Date.UTC(2026, 9, 2),
 };
-
-// The tests run under node, so the dialog renders into a stand-in scrim whose innerHTML
-// is the dialog's markup, as in the shop dialog's test.
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public innerHTML = '';
-  appendChild(): void {}
-  querySelector(): null {
-    return null;
-  }
-}
-
-class MockDocument {
-  public scrim: MockElement | null = null;
-  getElementById(id: string): MockElement | null {
-    if (id === 'app') {
-      const app = new MockElement();
-      app.appendChild = (el?: unknown) => {
-        this.scrim = el as MockElement;
-      };
-      return app;
-    }
-    return this.scrim && this.scrim.id === id ? this.scrim : null;
-  }
-  createElement(): MockElement {
-    return new MockElement();
-  }
-}
 
 const noop = () => {};
 const view = (over: Partial<GameOverView> = {}): GameOverView => ({
@@ -49,30 +20,34 @@ const view = (over: Partial<GameOverView> = {}): GameOverView => ({
 });
 
 describe('GameOverDialog', () => {
-  let originalDocument: unknown;
-  let doc: MockDocument;
+  let doc: Document;
 
   beforeEach(() => {
-    originalDocument = (globalThis as { document?: unknown }).document;
-    doc = new MockDocument();
-    (globalThis as { document?: unknown }).document = doc;
+    doc = installDom();
+    doc.body.innerHTML = '<div id="app"></div>';
   });
 
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    removeDom();
   });
+
+  /** The scrim of the dialog opened last (each `open` builds a new dialog). */
+  const scrim = (): HTMLElement | null => {
+    const all = doc.querySelectorAll<HTMLElement>('#game-over-modal');
+    return all[all.length - 1] ?? null;
+  };
 
   const open = (v: GameOverView) => {
     const dialog = new GameOverDialog({ onLoadAutosave: noop, onShare: noop, onExport: noop, onReport: noop, onReturn: noop });
     dialog.show(v);
-    return { dialog, html: doc.scrim?.innerHTML ?? '' };
+    return { dialog, html: scrim()?.innerHTML ?? '' };
   };
 
   it('shows in the shared dialog frame, on the scrim the e2e tests look for', () => {
     const { dialog } = open(view());
-    expect(doc.scrim?.id).toBe('game-over-modal');
-    expect(doc.scrim?.className).toBe('ui-scrim');
-    expect(doc.scrim?.innerHTML).toContain('class="ui-dialog');
+    expect(scrim()?.id).toBe('game-over-modal');
+    expect(scrim()?.className).toBe('ui-scrim');
+    expect(scrim()?.innerHTML).toContain('class="ui-dialog');
     expect(dialog.isOpen).toBe(true);
     dialog.hide();
     expect(dialog.isOpen).toBe(false);

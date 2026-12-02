@@ -1,110 +1,25 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { ModalStackManager, type UIModal } from '../modalStack';
 
 /**
  * The stack keeps keyboard focus inside the top dialog (ARCHITECTURE.md §6): the soak's
  * chaos runs found focus left on a HUD button behind the potion picker, the character
  * menu, the shop, the choice and the diagnostics dialogs, and Tab walking out of them.
- * Vitest runs without a DOM here, so this is the least of one the stack touches.
+ * These run on a happy-dom page (tests/setup/happyDom.ts).
  */
-class FakeEl {
-  public parent: FakeEl | null = null;
-  public children: FakeEl[] = [];
-  public shown = true;
-  public attached = true;
-  public tabIndex = 0;
-  public style: Record<string, string> = {};
-  private readonly attrs = new Map<string, string>();
-  public readonly tag: string;
-
-  /** `button` makes it a <button>; a tag name gives that element (`div`, `input`, ...). */
-  constructor(
-    public readonly name: string,
-    private readonly doc: FakeDoc,
-    kind: boolean | string = false
-  ) {
-    this.tag = kind === true ? 'button' : kind === false ? 'div' : kind;
-  }
-
-  public add(...kids: FakeEl[]): this {
-    for (const k of kids) {
-      k.parent = this;
-      this.children.push(k);
-    }
-    return this;
-  }
-
-  public get isConnected(): boolean {
-    return this.attached && (this.parent ? this.parent.isConnected : true);
-  }
-
-  public getClientRects(): unknown[] {
-    let el: FakeEl | null = this;
-    while (el) {
-      if (!el.shown) return [];
-      el = el.parent;
-    }
-    return this.isConnected ? [{}] : [];
-  }
-
-  public contains(other: FakeEl | null): boolean {
-    for (let el = other; el; el = el.parent) if (el === this) return true;
-    return false;
-  }
-
-  /** Honours the selector the stack passes (its FOCUSABLE list), as far as that list goes. */
-  public querySelectorAll(selector: string): FakeEl[] {
-    const out: FakeEl[] = [];
-    const walk = (el: FakeEl) => {
-      for (const k of el.children) {
-        if (k.matches(selector)) out.push(k);
-        walk(k);
-      }
-    };
-    walk(this);
-    return out;
-  }
-
-  /** `tag`, `[attr]` and `[attr="v"]`, each with any `:not(...)` of those, comma-separated. */
-  public matches(selector: string): boolean {
-    return selector.split(',').some((part) => {
-      const m = /^\s*([a-z]+)?((?:\[[^\]]+\])*)((?::not\([^)]*\))*)\s*$/i.exec(part);
-      if (!m) throw new Error(`FakeEl cannot match '${part}'`);
-      const [, tag, attrs, nots] = m;
-      if (tag && tag !== this.tag) return false;
-      if (!(attrs.match(/\[[^\]]+\]/g) ?? []).every((a) => this.hasAttr(a))) return false;
-      return !(nots.match(/:not\(([^)]*)\)/g) ?? []).some((n) => this.matches(n.slice(5, -1)));
-    });
-  }
-
-  private hasAttr(clause: string): boolean {
-    const [, name, value] = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(clause)!;
-    return this.attrs.has(name) && (value === undefined || this.attrs.get(name) === value);
-  }
-
-  public hasAttribute(name: string): boolean {
-    return this.attrs.has(name);
-  }
-
-  public setAttribute(name: string, value = ''): void {
-    this.attrs.set(name, value);
-  }
-
-  public focus(): void {
-    this.doc.activeElement = this;
-  }
-
-  public blur(): void {
-    if (this.doc.activeElement === this) this.doc.activeElement = this.doc.body;
-  }
+/** An element of the page: `button` makes a <button>, a tag name gives that element. Its `id` is its name. */
+function el(doc: Document, id: string, kind: boolean | string = false): HTMLElement {
+  const e = doc.createElement(kind === true ? 'button' : kind === false ? 'div' : kind);
+  e.id = id;
+  return e;
 }
 
-class FakeDoc {
-  public activeElement: FakeEl | null = null;
-  public readonly body: FakeEl = new FakeEl('body', this);
-}
+const show = (e: HTMLElement, shown: boolean): void => {
+  e.style.display = shown ? '' : 'none';
+};
 
-function dialog(id: string, root: FakeEl | null): UIModal & { showing: boolean } {
+function dialog(id: string, root: HTMLElement | null): UIModal & { showing: boolean } {
   return {
     id,
     showing: true,
@@ -117,51 +32,38 @@ function dialog(id: string, root: FakeEl | null): UIModal & { showing: boolean }
     handleKeyDown: () => false,
     close() {
       this.showing = false;
-      if (root) root.shown = false;
+      if (root) show(root, false);
     },
-    focusRoot: () => root as unknown as HTMLElement,
+    focusRoot: () => root as HTMLElement,
   };
 }
 
-function tab(shift = false): KeyboardEvent & { prevented: boolean } {
-  const e = {
-    key: 'Tab',
-    code: 'Tab',
-    shiftKey: shift,
-    prevented: false,
-    get defaultPrevented() {
-      return this.prevented;
-    },
-    preventDefault() {
-      this.prevented = true;
-    },
-  };
-  return e as unknown as KeyboardEvent & { prevented: boolean };
+function tab(shift = false): KeyboardEvent {
+  return new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', shiftKey: shift, cancelable: true });
 }
 
 describe('Modal stack focus', () => {
-  let doc: FakeDoc;
-  let hudButton: FakeEl;
+  let doc: Document;
+  let hudButton: HTMLElement;
   let stack: ModalStackManager;
 
   beforeEach(() => {
-    doc = new FakeDoc();
-    vi.stubGlobal('document', doc);
-    hudButton = new FakeEl('hud-button', doc, true);
-    doc.body.add(hudButton);
+    doc = installDom();
+    hudButton = el(doc, 'hud-button', true);
+    doc.body.appendChild(hudButton);
     hudButton.focus();
     stack = new ModalStackManager();
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    removeDom();
   });
 
-  function makeRoot(name: string, ...rows: string[]): { root: FakeEl; rows: FakeEl[] } {
-    const root = new FakeEl(name, doc);
-    const rowEls = rows.map((r) => new FakeEl(r, doc, true));
-    root.add(...rowEls);
-    doc.body.add(root);
+  function makeRoot(name: string, ...rows: string[]): { root: HTMLElement; rows: HTMLElement[] } {
+    const root = el(doc, name);
+    const rowEls = rows.map((r) => el(doc, r, true));
+    root.append(...rowEls);
+    doc.body.appendChild(root);
     return { root, rows: rowEls };
   }
 
@@ -187,7 +89,7 @@ describe('Modal stack focus', () => {
   });
 
   it('drops focus from the closed dialog when nothing had it before (WebKit clicks)', () => {
-    doc.activeElement = doc.body; // WebKit doesn't focus a clicked button
+    (doc.activeElement as HTMLElement).blur(); // WebKit doesn't focus a clicked button
     const { root, rows } = makeRoot('menu', 'row-1');
     stack.push(dialog('character-menu', root));
     rows[0].focus();
@@ -197,8 +99,8 @@ describe('Modal stack focus', () => {
 
   it("doesn't take focus back from something that took it since", () => {
     const { root } = makeRoot('picker', 'row-1');
-    const field = new FakeEl('search-field', doc, true);
-    doc.body.add(field);
+    const field = el(doc, 'search-field', true);
+    doc.body.appendChild(field);
     stack.push(dialog('potion-picker', root));
     field.focus();
     stack.pop();
@@ -219,10 +121,10 @@ describe('Modal stack focus', () => {
 
   it('focuses a dialog drawn just after it was pushed (push, then open)', async () => {
     const { root } = makeRoot('diagnostics', 'tab-1');
-    root.shown = false;
+    show(root, false);
     stack.push(dialog('diagnostic-modal', root));
     expect(doc.activeElement).toBe(hudButton);
-    root.shown = true; // what the caller's open() does right after the push
+    show(root, true); // what the caller's open() does right after the push
     await Promise.resolve();
     expect(doc.activeElement).toBe(root);
   });
@@ -230,8 +132,8 @@ describe('Modal stack focus', () => {
   it('focuses a dialog whose element is only built after the push (first shop visit)', async () => {
     // The soak's player seed 1 walked into the bank: the shop builds its scrim the first
     // time it opens, after it pushes itself, and focus stayed on the HUD's "Esc Menu".
-    let built: FakeEl | null = null;
-    stack.push({ ...dialog('shop', null), focusRoot: () => built as unknown as HTMLElement });
+    let built: HTMLElement | null = null;
+    stack.push({ ...dialog('shop', null), focusRoot: () => built as HTMLElement });
     built = makeRoot('shop-dialog', 'leave').root; // what open() does right after the push
     await Promise.resolve();
     expect(doc.activeElement).toBe(built);
@@ -242,8 +144,8 @@ describe('Modal stack focus', () => {
     stack.push(dialog('shop', root));
     const forward = [tab(), tab(), tab(), tab()].map((e) => {
       stack.handleKeyDown(e);
-      expect(e.prevented).toBe(true);
-      return doc.activeElement?.name;
+      expect(e.defaultPrevented).toBe(true);
+      return doc.activeElement?.id;
     });
     expect(forward).toEqual(['buy', 'sell', 'leave', 'buy']);
     stack.handleKeyDown(tab(true));
@@ -251,25 +153,25 @@ describe('Modal stack focus', () => {
   });
 
   it('Tab skips disabled controls and tabindex -1, and stops on any other tabindex', () => {
-    const root = new FakeEl('shop', doc);
-    const buy = new FakeEl('buy', doc, true);
-    const off = new FakeEl('off', doc, true);
-    off.setAttribute('disabled');
-    const muted = new FakeEl('muted', doc);
+    const root = el(doc, 'shop');
+    const buy = el(doc, 'buy', true);
+    const off = el(doc, 'off', true);
+    off.setAttribute('disabled', '');
+    const muted = el(doc, 'muted');
     muted.setAttribute('tabindex', '-1');
-    const field = new FakeEl('field', doc, 'input');
-    field.setAttribute('disabled');
-    const note = new FakeEl('note', doc);
+    const field = el(doc, 'field', 'input');
+    field.setAttribute('disabled', '');
+    const note = el(doc, 'note');
     note.setAttribute('tabindex', '0');
-    const plain = new FakeEl('plain', doc);
-    const leave = new FakeEl('leave', doc, true);
-    root.add(buy, off, muted, field, note, plain, leave);
-    doc.body.add(root);
+    const plain = el(doc, 'plain');
+    const leave = el(doc, 'leave', true);
+    root.append(buy, off, muted, field, note, plain, leave);
+    doc.body.appendChild(root);
     stack.push(dialog('shop', root));
 
     const visited = [tab(), tab(), tab(), tab()].map((e) => {
       stack.handleKeyDown(e);
-      return doc.activeElement?.name;
+      return doc.activeElement?.id;
     });
 
     expect(visited).toEqual(['buy', 'note', 'leave', 'buy']);
@@ -277,7 +179,7 @@ describe('Modal stack focus', () => {
 
   it("skips controls that aren't shown", () => {
     const { root, rows } = makeRoot('shop', 'buy', 'hidden', 'leave');
-    rows[1].shown = false;
+    show(rows[1], false);
     stack.push(dialog('shop', root));
     stack.handleKeyDown(tab());
     stack.handleKeyDown(tab());
@@ -302,7 +204,7 @@ describe('Modal stack focus', () => {
     expect(doc.activeElement).toBe(hudButton);
     const e = tab();
     stack.handleKeyDown(e);
-    expect(e.prevented).toBe(true);
+    expect(e.defaultPrevented).toBe(true);
     expect(doc.activeElement).toBe(hudButton);
   });
 });

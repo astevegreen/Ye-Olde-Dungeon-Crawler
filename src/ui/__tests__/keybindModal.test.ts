@@ -1,134 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { KeybindModal } from '../settings/keybindModal';
 import { SettingsManager, ACTION_METADATA } from '../settings/settingsManager';
 import { InputHandler } from '../../rendering/input-handler';
 import { GameEngine, GameMap, MemoryStorage, Player, TILES } from '../../engine';
-
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public innerHTML = '';
-  public textContent = '';
-  public checked = false;
-  public value = '';
-  public tabIndex = 0;
-  public attributes: Record<string, string> = {};
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-  public children: MockElement[] = [];
-
-  focus(): void {
-    (globalThis as any).document.activeElement = this;
-  }
-
-  blur(): void {
-    (globalThis as any).document.activeElement = (globalThis as any).document.body;
-  }
-
-  contains(el: unknown): boolean {
-    return el === this || this.children.some((c) => c.contains(el));
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attributes[name] ?? null;
-  }
-
-  setAttribute(name: string, value: string): void {
-    this.attributes[name] = value;
-  }
-
-  classList = {
-    add: (cls: string) => {
-      if (!this.className.includes(cls)) {
-        this.className = (this.className + ' ' + cls).trim();
-      }
-    },
-    remove: (cls: string) => {
-      this.className = this.className.replace(cls, '').trim();
-    },
-    contains: (cls: string) => this.className.includes(cls),
-  };
-
-  appendChild(child: MockElement): void {
-    this.children.push(child);
-    if (child.id) {
-      (globalThis as any).document?.elements?.set(child.id, child);
-    }
-  }
-
-  remove(): void {
-    if (this.id) {
-      (globalThis as any).document?.elements?.delete(this.id);
-    }
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void): void {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void): void {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  dispatchEvent(event: { type: string }): void {
-    const listeners = this.eventListeners.get(event.type);
-    if (listeners) {
-      listeners.forEach((l) => l(event));
-    }
-  }
-
-  querySelector(selector: string): MockElement | null {
-    const all = this.querySelectorAll(selector);
-    return all.length > 0 ? all[0] : null;
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    const results: MockElement[] = [];
-
-    // Search by ID
-    if (selector.startsWith('#')) {
-      const targetId = selector.slice(1);
-      const fromDoc = (globalThis as any).document?.getElementById(targetId);
-      if (fromDoc) return [fromDoc];
-      if (this.innerHTML.includes(`id="${targetId}"`)) {
-        const el = new MockElement();
-        el.id = targetId;
-        (globalThis as any).document?.elements?.set(targetId, el);
-        return [el];
-      }
-    }
-
-    // Search by class
-    if (selector.startsWith('.')) {
-      const cls = selector.slice(1).split('.')[0];
-      const regex = new RegExp(`class="[^"]*${cls}[^"]*"`, 'g');
-      while (regex.exec(this.innerHTML) !== null) {
-        const el = new MockElement();
-        el.className = cls;
-        results.push(el);
-      }
-    }
-
-    return results;
-  }
-}
-
-class MockDocument {
-  public elements: Map<string, MockElement> = new Map();
-  public body: MockElement = new MockElement();
-  public activeElement: MockElement | null = this.body;
-
-  getElementById(id: string): MockElement | null {
-    return this.elements.get(id) ?? null;
-  }
-
-  createElement(_tag: string): MockElement {
-    return new MockElement();
-  }
-}
 
 function makeKey(code: string, repeat = false): KeyboardEvent {
   return {
@@ -141,22 +16,13 @@ function makeKey(code: string, repeat = false): KeyboardEvent {
 }
 
 describe('KeybindModal', () => {
-  let mockDoc: MockDocument;
-  let originalDocument: any;
-  let originalWindow: any;
+  let doc: Document;
   let storage: MemoryStorage;
   let settingsManager: SettingsManager;
   let modal: KeybindModal;
 
   beforeEach(() => {
-    mockDoc = new MockDocument();
-    originalDocument = (globalThis as any).document;
-    originalWindow = (globalThis as any).window;
-    (globalThis as any).document = mockDoc;
-    (globalThis as any).window = {
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    };
+    doc = installDom();
 
     storage = new MemoryStorage();
     settingsManager = new SettingsManager(storage);
@@ -165,8 +31,7 @@ describe('KeybindModal', () => {
 
   afterEach(() => {
     modal.close();
-    (globalThis as any).document = originalDocument;
-    (globalThis as any).window = originalWindow;
+    removeDom();
   });
 
   it('implements UIModal interface with id "settings"', () => {
@@ -188,7 +53,7 @@ describe('KeybindModal', () => {
 
   it('contains the required movement mode explanations in rendered HTML', () => {
     modal.open();
-    const modalEl = mockDoc.getElementById('settings-keybind-modal');
+    const modalEl = doc.getElementById('settings-keybind-modal');
     expect(modalEl).not.toBeNull();
 
     const html = modalEl!.innerHTML;
@@ -217,55 +82,25 @@ describe('KeybindModal', () => {
   });
 });
 
-class MockWindow {
-  public listeners: Map<string, Set<(e: any) => void>> = new Map();
-
-  addEventListener(type: string, listener: (e: any) => void): void {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
-    this.listeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e: any) => void): void {
-    this.listeners.get(type)?.delete(listener);
-  }
-
-  dispatchEvent(event: { type: string; [key: string]: any }): void {
-    for (const listener of Array.from(this.listeners.get(event.type) ?? [])) listener(event);
-  }
-
-  listenerCount(type: string): number {
-    return this.listeners.get(type)?.size ?? 0;
-  }
-}
-
-/** A keydown on `target`, dispatched as the DOM does: `target`'s own listeners first, then
- *  the window's (InputHandler's) unless one of them stopped propagation. */
+/** A keydown on `target`, dispatched as the DOM does: `target`'s own listeners first, then it
+ *  bubbles to the window (InputHandler's) unless one of them stopped propagation. */
 function press(
-  target: MockElement,
-  win: MockWindow,
+  target: EventTarget,
   code: string,
   mods: { shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean } = {}
 ) {
-  let stopped = false;
-  const e = {
-    type: 'keydown',
-    code,
-    key: code,
-    repeat: false,
-    shiftKey: false,
-    ctrlKey: false,
-    altKey: false,
-    metaKey: false,
-    ...mods,
-    target,
-    preventDefault: vi.fn(),
-    stopPropagation: vi.fn(() => {
-      stopped = true;
-    }),
-  };
+  const e = new KeyboardEvent('keydown', { code, key: code, repeat: false, bubbles: true, cancelable: true, ...mods });
+  const stop = vi.spyOn(e, 'stopPropagation');
   target.dispatchEvent(e);
-  if (!stopped) win.dispatchEvent(e);
-  return e;
+  return { event: e, stopPropagation: stop };
+}
+
+/** Presses the "add key" button of the first action's row, as a click. */
+function clickAdd(doc: Document): HTMLElement {
+  const list = doc.getElementById('settings-keybind-list')!;
+  const addButton = Array.from(list.children[0].children[1].children).at(-1) as HTMLElement;
+  addButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  return addButton;
 }
 
 /**
@@ -275,10 +110,8 @@ function press(
  * capture-phase window listener plus the stack delivered every key it didn't stop twice.
  */
 describe('KeybindModal input', () => {
-  let mockDoc: MockDocument;
-  let win: MockWindow;
-  let originalDocument: unknown;
-  let originalWindow: unknown;
+  let doc: Document;
+  let keydownListeners: number; // window keydown listeners added and not yet removed
   let engine: GameEngine;
   let input: InputHandler;
   let settingsManager: SettingsManager;
@@ -287,12 +120,18 @@ describe('KeybindModal input', () => {
   let onToggleDiagnostics: ReturnType<typeof vi.fn<() => void>>;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    originalWindow = (globalThis as any).window;
-    mockDoc = new MockDocument();
-    win = new MockWindow();
-    (globalThis as any).document = mockDoc;
-    (globalThis as any).window = win;
+    doc = installDom();
+    keydownListeners = 0;
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation((type: string, ...rest: unknown[]) => {
+      if (type === 'keydown') keydownListeners++;
+      (add as (...a: unknown[]) => void)(type, ...rest);
+    });
+    vi.spyOn(window, 'removeEventListener').mockImplementation((type: string, ...rest: unknown[]) => {
+      if (type === 'keydown') keydownListeners--;
+      (remove as (...a: unknown[]) => void)(type, ...rest);
+    });
 
     engine = new GameEngine({
       map: new GameMap(10, 10, TILES.FLOOR),
@@ -310,18 +149,17 @@ describe('KeybindModal input', () => {
   afterEach(() => {
     modal.close();
     input.destroy();
-    (globalThis as any).document = originalDocument;
-    (globalThis as any).window = originalWindow;
+    removeDom();
   });
 
-  const overlay = () => mockDoc.getElementById('settings-keybind-modal')!;
+  const overlay = () => doc.getElementById('settings-keybind-modal')!;
 
   it('adds no window keydown listener, holds focus, and holds one stack entry', () => {
     modal.open();
     modal.open();
 
-    expect(win.listenerCount('keydown')).toBe(1); // InputHandler's
-    expect(mockDoc.activeElement).toBe(overlay());
+    expect(keydownListeners).toBe(1); // InputHandler's
+    expect(doc.activeElement).toBe(overlay());
     expect(input.modalStack.getStackIds()).toEqual(['settings']);
   });
 
@@ -330,7 +168,7 @@ describe('KeybindModal input', () => {
     const handle = vi.spyOn(modal, 'handleKeyDown');
     const turn = engine.turnCount;
 
-    const e = press(overlay(), win, 'ArrowRight');
+    const e = press(overlay(), 'ArrowRight');
 
     expect(handle).toHaveBeenCalledTimes(1);
     expect(e.stopPropagation).toHaveBeenCalled();
@@ -342,7 +180,7 @@ describe('KeybindModal input', () => {
     modal.open();
     const handle = vi.spyOn(modal, 'handleKeyDown');
 
-    press(mockDoc.body, win, 'KeyW');
+    press(doc.body, 'KeyW');
 
     expect(handle).toHaveBeenCalledTimes(1);
     expect(modal.isOpen).toBe(true);
@@ -351,16 +189,16 @@ describe('KeybindModal input', () => {
   it('binds a key InputHandler would claim, pressed right after the list re-renders', () => {
     modal.open();
     const action = ACTION_METADATA.find((m) => m.category === 'Locomotion')!;
-    const list = mockDoc.getElementById('settings-keybind-list')!;
-    const addButton = list.children[0].children[1].children.at(-1)!;
+    const list = doc.getElementById('settings-keybind-list')!;
+    const addButton = Array.from(list.children[0].children[1].children).at(-1) as HTMLElement;
 
     // The browser focuses the clicked button; the re-render then removes it.
     addButton.focus();
-    addButton.dispatchEvent({ type: 'click', stopPropagation: vi.fn() } as any);
-    expect(mockDoc.activeElement).toBe(overlay());
+    addButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(doc.activeElement).toBe(overlay());
 
     // V opens the radial menu in play; here it binds, moving off that action.
-    press(overlay(), win, 'KeyV');
+    press(overlay(), 'KeyV');
 
     expect(settingsManager.getCodesForAction(action.id)).toContain('KeyV');
     expect(input.radialMenuOverlay?.isOpen ?? false).toBe(false);
@@ -369,18 +207,16 @@ describe('KeybindModal input', () => {
   it('refuses a key the game answers before its bindings, and keeps listening', () => {
     modal.open();
     const action = ACTION_METADATA.find((m) => m.category === 'Locomotion')!;
-    const list = mockDoc.getElementById('settings-keybind-list')!;
-    const addButton = list.children[0].children[1].children.at(-1)!;
-    addButton.dispatchEvent({ type: 'click', stopPropagation: vi.fn() } as any);
+    clickAdd(doc);
 
     // F2 opens Diagnostics before anything reads the bindings: movement can't have it.
-    press(overlay(), win, 'F2');
+    press(overlay(), 'F2');
     expect(settingsManager.getCodesForAction(action.id)).not.toContain('F2');
     expect(onToggleDiagnostics).not.toHaveBeenCalled();
-    expect(mockDoc.getElementById('settings-status')?.textContent).toContain('F2 opens Diagnostics');
+    expect(doc.getElementById('settings-status')?.textContent).toContain('F2 opens Diagnostics');
 
     // Still listening: the next key binds.
-    press(overlay(), win, 'KeyV');
+    press(overlay(), 'KeyV');
     expect(settingsManager.getCodesForAction(action.id)).toContain('KeyV');
   });
 
@@ -388,18 +224,17 @@ describe('KeybindModal input', () => {
   function listenOnFirstMove(): string {
     modal.open();
     const action = ACTION_METADATA.find((m) => m.category === 'Locomotion')!;
-    const list = mockDoc.getElementById('settings-keybind-list')!;
-    list.children[0].children[1].children.at(-1)!.dispatchEvent({ type: 'click', stopPropagation: vi.fn() } as any);
+    clickAdd(doc);
     return action.id;
   }
-  const status = () => mockDoc.getElementById('settings-status')?.textContent ?? '';
+  const status = () => doc.getElementById('settings-status')?.textContent ?? '';
 
   it('binds a Shift chord as the chord, not the Shift key that starts it (R-ui-8)', () => {
     const actionId = listenOnFirstMove();
 
-    press(overlay(), win, 'ShiftLeft', { shiftKey: true });
+    press(overlay(), 'ShiftLeft', { shiftKey: true });
     expect(settingsManager.getCodesForAction(actionId)).not.toContain('ShiftLeft');
-    press(overlay(), win, 'KeyV', { shiftKey: true });
+    press(overlay(), 'KeyV', { shiftKey: true });
 
     expect(settingsManager.getCodesForAction(actionId)).toContain('Shift+KeyV');
     expect(settingsManager.getActionForCode('KeyV')).toBe('radial_menu');
@@ -410,20 +245,20 @@ describe('KeybindModal input', () => {
     const actionId = listenOnFirstMove();
 
     for (const mod of ['ctrlKey', 'altKey', 'metaKey'] as const) {
-      press(overlay(), win, 'ControlLeft', { [mod]: true });
-      press(overlay(), win, 'KeyV', { [mod]: true });
+      press(overlay(), 'ControlLeft', { [mod]: true });
+      press(overlay(), 'KeyV', { [mod]: true });
       expect(settingsManager.getCodesForAction(actionId)).not.toContain('KeyV');
       expect(status()).toMatch(/Ctrl, Alt and Cmd/);
     }
 
-    press(overlay(), win, 'KeyV');
+    press(overlay(), 'KeyV');
     expect(settingsManager.getCodesForAction(actionId)).toContain('KeyV');
   });
 
   it('refuses a Shift chord on a key the game answers first, as it refuses the key (R-ui-8)', () => {
     const actionId = listenOnFirstMove();
 
-    press(overlay(), win, 'KeyC', { shiftKey: true });
+    press(overlay(), 'KeyC', { shiftKey: true });
     expect(settingsManager.getCodesForAction(actionId)).not.toContain('Shift+KeyC');
     expect(status()).toContain('C closes a door');
   });
@@ -431,7 +266,7 @@ describe('KeybindModal input', () => {
   it('closes on Escape once: hidden, off the stack, onClose once', () => {
     modal.open();
 
-    press(overlay(), win, 'Escape');
+    press(overlay(), 'Escape');
 
     expect(modal.isOpen).toBe(false);
     expect(overlay().style.display).toBe('none');

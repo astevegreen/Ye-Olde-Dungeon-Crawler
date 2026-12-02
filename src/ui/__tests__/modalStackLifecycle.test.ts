@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { GameEngine } from '../../engine';
 import { GameMap } from '../../engine';
 import { Player } from '../../engine';
@@ -11,84 +12,12 @@ import { ModalStackManager } from '../modalStack';
 import { registerSpells, activateRegistries, SpellRegistry } from '../../engine';
 import type { GameContentManifest, SpellDefinition } from '../../engine';
 
-class MockElement {
-  public id: string = '';
-  public className: string = '';
-  public style: Record<string, string> = {};
-  public innerHTML: string = '';
-  public dataset: Record<string, string> = {};
-  public children: MockElement[] = [];
-  public parentElement: MockElement | null = null;
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  appendChild(el: MockElement) {
-    this.children.push(el);
-    el.parentElement = this;
-    if (el.id) {
-      (globalThis as any).document?.elements?.set(el.id, el);
-    }
-  }
-
-  removeChild(el: MockElement) {
-    const idx = this.children.indexOf(el);
-    if (idx >= 0) {
-      this.children.splice(idx, 1);
-      el.parentElement = null;
-    }
-  }
-
-  contains(el: MockElement): boolean {
-    return this.children.includes(el);
-  }
-
-  setAttribute(name: string, val: string) {
-    if (name === 'id') this.id = val;
-    if (name === 'class') this.className = val;
-  }
-
-  querySelector() { return null; }
-  querySelectorAll() { return []; }
-
-  addEventListener(type: string, listener: (e?: any) => void) {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void) {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  focus() {}
-  blur() {}
-  replaceWith() {}
-}
-
-if (typeof (globalThis as any).KeyboardEvent === 'undefined') {
-  afterAll(() => {
-    delete (globalThis as any).KeyboardEvent;
-  });
-  (globalThis as any).KeyboardEvent = class {
-    public code: string;
-    public key: string;
-    public prevented = false;
-    public stopped = false;
-    constructor(_type: string, init?: any) {
-      this.code = init?.code ?? '';
-      this.key = init?.key ?? '';
-    }
-    preventDefault() { this.prevented = true; }
-    stopPropagation() { this.stopped = true; }
-  };
-}
-
 describe('Modal Stack Lifecycle & UI Ground Status Polish', () => {
   let engine: GameEngine;
   let map: GameMap;
   let player: Player;
   let modalStack: ModalStackManager;
-  let origDocument: any;
+  let doc: Document;
 
   const testManifest: GameContentManifest = {
     id: 'test_manifest',
@@ -155,20 +84,10 @@ describe('Modal Stack Lifecycle & UI Ground Status Polish', () => {
   };
 
   beforeEach(() => {
-    origDocument = (globalThis as any).document;
-    const elements = new Map<string, MockElement>();
-    const body = new MockElement();
-    const canvas = new MockElement();
+    doc = installDom();
+    const canvas = doc.createElement('canvas');
     canvas.id = 'game-canvas';
-    elements.set('game-canvas', canvas);
-
-    (globalThis as any).document = {
-      elements,
-      body,
-      createElement: () => new MockElement(),
-      getElementById: (id: string) => elements.get(id) ?? null,
-      activeElement: null,
-    };
+    doc.body.appendChild(canvas);
 
     map = new GameMap(30, 30, TILES.FLOOR);
     player = new Player({
@@ -190,7 +109,7 @@ describe('Modal Stack Lifecycle & UI Ground Status Polish', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = origDocument;
+    removeDom();
   });
 
   afterAll(() => {
@@ -271,7 +190,7 @@ describe('Modal Stack Lifecycle & UI Ground Status Polish', () => {
     /** The tab on a stub container, as the character menu shows it. */
     const openSpellbook = (options: ConstructorParameters<typeof SpellbookTab>[0] = {}): SpellbookTab => {
       const tab = new SpellbookTab(options);
-      tab.mount({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] } as unknown as HTMLElement);
+      tab.mount(doc.createElement('div'));
       tab.onActivate({ engine, worldState: engine.worldState, player, map: engine.map, currentFloor: engine.currentFloor, turnCount: engine.turnCount, manifest: engine.manifest });
       return tab;
     };
@@ -368,7 +287,7 @@ describe('Modal Stack Lifecycle & UI Ground Status Polish', () => {
           modalStack.push(targetingOverlay);
         },
       });
-      tab.mount({ innerHTML: '', querySelector: () => null, querySelectorAll: () => [] } as unknown as HTMLElement);
+      tab.mount(doc.createElement('div'));
       tab.onActivate({ engine, worldState: engine.worldState, player, map: engine.map, currentFloor: engine.currentFloor, turnCount: engine.turnCount, manifest: engine.manifest });
 
       // Enter casts

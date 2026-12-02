@@ -7,117 +7,7 @@ import { ModalStackManager } from '../modalStack';
 import { InputHandler } from '../../rendering/input-handler';
 import { GameEngine, Player, GameMap } from '../../engine';
 import { SpellbookTab } from '../characterMenu/spellbookTab';
-
-class MockElement {
-  public id: string = '';
-  public className: string = '';
-  public style: Record<string, string> = {};
-  public innerHTML: string = '';
-  public textContent: string = '';
-  public disabled: boolean = false;
-  public parentElement: MockElement | null = null;
-  public children: MockElement[] = [];
-  public attributes: Record<string, string> = {};
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  setAttribute(name: string, value: string): void {
-    this.attributes[name] = value;
-  }
-
-  getAttribute(name: string): string | null {
-    return this.attributes[name] ?? null;
-  }
-
-  appendChild(el: MockElement): MockElement {
-    el.parentElement = this;
-    this.children.push(el);
-    if (el.id) {
-      (globalThis as any).document?.elements?.set(el.id, el);
-    }
-    return el;
-  }
-
-  removeChild(el: MockElement): MockElement {
-    const idx = this.children.indexOf(el);
-    if (idx >= 0) {
-      this.children.splice(idx, 1);
-      el.parentElement = null;
-    }
-    return el;
-  }
-
-  addEventListener(type: string, listener: (e?: any) => void): void {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  public clientWidth: number = 0;
-  public clientHeight: number = 0;
-  public mockRect: { left: number; top: number; width: number; height: number } | null = null;
-
-  getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
-    return this.mockRect ?? { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight };
-  }
-
-  contains(el: MockElement): boolean {
-    if (this === el) return true;
-    for (const child of this.children) {
-      if (child === el || child.contains(el)) return true;
-    }
-    return false;
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void): void {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  querySelector(selector: string): MockElement | null {
-    const list = this.querySelectorAll(selector);
-    return list.length > 0 ? list[0] : null;
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    const matches: MockElement[] = [];
-    if (selector.startsWith('#')) {
-      const targetId = selector.slice(1);
-      const found = (globalThis as any).document?.elements?.get(targetId);
-      if (found) matches.push(found);
-    } else if (selector.startsWith('.')) {
-      const cls = selector.slice(1);
-      for (const child of this.children) {
-        if (child.className.includes(cls)) matches.push(child);
-        matches.push(...child.querySelectorAll(selector));
-      }
-    } else if (selector === 'button' || selector.includes('button')) {
-      for (const child of this.children) {
-        matches.push(child);
-        matches.push(...child.querySelectorAll(selector));
-      }
-    }
-    return matches;
-  }
-}
-
-class MockDocument {
-  public elements: Map<string, MockElement> = new Map();
-  public body: MockElement = new MockElement();
-
-  constructor() {
-    const app = new MockElement();
-    app.id = 'app';
-    this.elements.set('app', app);
-  }
-
-  getElementById(id: string): MockElement | null {
-    return this.elements.get(id) ?? null;
-  }
-
-  createElement(_tag: string): MockElement {
-    return new MockElement();
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 class MockTab implements MenuTab {
   public id: string;
@@ -207,11 +97,9 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
   let tab3: MockTab;
   let menu: CharacterMenuModal;
   let engine: GameEngine;
-  let originalDocument: any;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = new MockDocument();
+    installDom().body.innerHTML = '<div id="app"></div>';
 
     engine = createTestEngine();
     modalStack = new ModalStackManager();
@@ -223,7 +111,7 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('pushes and pops correctly on ModalStackManager', () => {
@@ -347,19 +235,19 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
   });
 
   it("marks a codex tab's page so the pack's codex material applies to it alone (Q16, Q62, tracker 4.8)", () => {
-    const doc = (globalThis as any).document;
+    const doc = document;
     (tab2 as MenuTab).material = 'codex';
     menu.open('character');
-    const body = doc.getElementById('character-menu-tab-content');
+    const body = doc.getElementById('character-menu-tab-content')!;
     expect(body.className.split(' ')).toContain('is-codex');
     menu.activateTab('inventory');
     expect(body.className.split(' ')).not.toContain('is-codex');
   });
 
   it('fills the window for every tab, the inventory included', () => {
-    const doc = (globalThis as any).document;
+    const doc = document;
     const overlay = doc.getElementById('character-menu-modal');
-    const win = overlay?.querySelector('.character-menu-window');
+    const win = overlay?.querySelector<HTMLElement>('.character-menu-window');
     menu.open('character');
     menu.activateTab('inventory');
     // The stylesheet sizes the window (full window less the margin); nothing inline.
@@ -378,11 +266,11 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
     });
     menu.open('character');
 
-    const doc = (globalThis as any).document;
+    const doc = document;
     const win = doc.getElementById('character-menu-modal')?.querySelector('.character-menu-window');
     const nav = win?.querySelector('.character-menu-tabs');
     const footer = win?.querySelector('.cm-foot');
-    const tabHtml = nav?.children.map((c: MockElement) => c.innerHTML).join('');
+    const tabHtml = Array.from(nav?.children ?? []).map((c) => c.innerHTML).join('');
     expect(tabHtml).toContain('<span class="ui-key">E</span><span>Character</span><span class="cm-badge">+9</span>');
     expect(tabHtml).toContain('<span class="ui-key">I</span><span>Inventory</span>');
     expect(footer?.innerHTML).toContain('plan a point');
@@ -395,7 +283,7 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
     engine.log('You identify the Cursed Ring.');
     menu.open('character');
 
-    const doc = (globalThis as any).document;
+    const doc = document;
     const recent = doc.getElementById('character-menu-modal')?.querySelector('.cm-recent');
     expect(recent?.innerHTML).toContain('You identify the Cursed Ring.');
     expect(recent?.innerHTML).toContain(`HP ${engine.player.hp}/${engine.player.maxHp}`);
@@ -451,15 +339,13 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
 });
 
 describe('CharacterTab stat allocation and attribute milestone surfacing', () => {
-  let originalDocument: any;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = new MockDocument();
+    installDom().body.innerHTML = '<div id="app"></div>';
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('renders attributes, derived stats, and surfaces attribute milestones', () => {
@@ -484,7 +370,7 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
     engine.player.unspentStatPoints = 2;
 
     const charTab = new CharacterTab();
-    const container = new MockElement() as unknown as HTMLElement;
+    const container = document.createElement('div');
     charTab.mount(container);
 
     const state = createMockGameState(engine);
@@ -535,7 +421,7 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
     engine.player.unspentStatPoints = 0;
 
     const charTab = new CharacterTab();
-    const container = new MockElement() as unknown as HTMLElement;
+    const container = document.createElement('div');
     charTab.mount(container);
     charTab.onActivate(createMockGameState(engine));
 
@@ -548,15 +434,13 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
 });
 
 describe('InputHandler legacy keybind routing to Consolidated Character Menu', () => {
-  let originalDocument: any;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = new MockDocument();
+    installDom().body.innerHTML = '<div id="app"></div>';
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('opens expected tab for each legacy hotkey', () => {

@@ -2,57 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GameEngine, GameMap, Player, TILES, type CharacterProfile, type ProfileManager } from '../../engine';
 import { InputHandler } from '../../rendering/input-handler';
 import { SaveQuitModal } from '../saveQuitModal';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
-class MockEventTarget {
-  public listeners: Map<string, Set<(e: any) => void>> = new Map();
-
-  addEventListener(type: string, listener: (e: any) => void): void {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
-    this.listeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e: any) => void): void {
-    this.listeners.get(type)?.delete(listener);
-  }
-
-  dispatchEvent(event: { type: string; [key: string]: any }): void {
-    for (const listener of Array.from(this.listeners.get(event.type) ?? [])) listener(event);
-  }
-
-  listenerCount(type: string): number {
-    return this.listeners.get(type)?.size ?? 0;
-  }
-}
-
-class MockElement extends MockEventTarget {
-  public id = '';
-  public className = '';
-  public innerHTML = '';
-  public textContent = '';
-  public style: Record<string, string> = {};
-  private readonly children = new Map<string, MockElement>();
-
-  querySelector(selector: string): MockElement {
-    if (!this.children.has(selector)) this.children.set(selector, new MockElement());
-    return this.children.get(selector)!;
-  }
-
-  click(): void {
-    this.dispatchEvent({ type: 'click' });
-  }
-
-  remove(): void {}
-}
-
-const keydown = (code: string, key = code) => ({
-  type: 'keydown',
-  code,
-  key,
-  repeat: false,
-  target: null,
-  preventDefault: vi.fn(),
-  stopPropagation: vi.fn(),
-});
+const keydown = (code: string, key = code) => new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true });
 
 /**
  * Save & Quit opens only in game, so it takes keys only through the modal stack, which
@@ -60,9 +12,9 @@ const keydown = (code: string, key = code) => ({
  * was a second path that delivered every key to handleKeyDown twice.
  */
 describe('SaveQuitModal input', () => {
-  let win: MockEventTarget;
-  let originalWindow: unknown;
-  let originalDocument: unknown;
+  let win: Window;
+  let doc: Document;
+  let keydownListeners: Set<unknown>;
   let input: InputHandler;
   let engine: GameEngine;
   let modal: SaveQuitModal;
@@ -70,16 +22,20 @@ describe('SaveQuitModal input', () => {
   const profile = { id: 'hero', name: 'Hero' } as CharacterProfile;
 
   beforeEach(() => {
-    originalWindow = (globalThis as any).window;
-    originalDocument = (globalThis as any).document;
-    win = new MockEventTarget();
-    (globalThis as any).window = win;
-    let modalEl: MockElement | null = null;
-    (globalThis as any).document = {
-      getElementById: (id: string) => (modalEl?.id === id ? modalEl : null),
-      createElement: () => new MockElement(),
-      body: { appendChild: (el: MockElement) => (modalEl = el) },
-    };
+    doc = installDom();
+    win = window;
+    // Counts the keydown listeners on the window, through its own add and remove.
+    keydownListeners = new Set();
+    const add = win.addEventListener.bind(win);
+    const remove = win.removeEventListener.bind(win);
+    win.addEventListener = ((type: string, fn: never, opts?: never) => {
+      if (type === 'keydown') keydownListeners.add(fn);
+      add(type, fn, opts);
+    }) as typeof win.addEventListener;
+    win.removeEventListener = ((type: string, fn: never, opts?: never) => {
+      if (type === 'keydown') keydownListeners.delete(fn);
+      remove(type, fn, opts);
+    }) as typeof win.removeEventListener;
 
     engine = new GameEngine({
       map: new GameMap(10, 10, TILES.FLOOR),
@@ -100,21 +56,20 @@ describe('SaveQuitModal input', () => {
 
   afterEach(() => {
     input.destroy();
-    (globalThis as any).window = originalWindow;
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   const openAsMainDoes = () => {
     modal.open(engine, profile);
     input.modalStack.push(modal);
   };
-  const overlay = () => (globalThis as any).document.getElementById('save-quit-modal') as MockElement;
+  const overlay = () => doc.getElementById('save-quit-modal') as HTMLElement;
 
   it('holds one stack entry and adds no window keydown listener of its own', () => {
     openAsMainDoes();
 
     expect(input.modalStack.getStackIds()).toEqual(['save-quit']);
-    expect(win.listenerCount('keydown')).toBe(1); // InputHandler's
+    expect(keydownListeners.size).toBe(1); // InputHandler's
   });
 
   it('delivers each key to handleKeyDown once and keeps it from the simulation', () => {
@@ -144,7 +99,7 @@ describe('SaveQuitModal input', () => {
   it('resumes once when the Resume button closes it', () => {
     openAsMainDoes();
 
-    overlay().querySelector('#btn-savequit-resume').click();
+    overlay().querySelector<HTMLElement>('#btn-savequit-resume')!.click();
 
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(input.modalStack.isEmpty()).toBe(true);
@@ -168,7 +123,7 @@ describe('SaveQuitModal input', () => {
       });
       openAsMainDoes();
 
-      overlay().querySelector(button).click();
+      overlay().querySelector<HTMLElement>(button)!.click();
 
       expect(seen).toHaveLength(1);
       expect(seen[0]).toMatchObject({ stack: [], open: false });

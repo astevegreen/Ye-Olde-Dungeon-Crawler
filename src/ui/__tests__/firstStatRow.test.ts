@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { GrimoireSystemConfig } from '../../engine';
 import { fillFirstStatRow } from '../firstStatRow';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /** The `#first-stat-row` element of `index.html`, as written. */
 function firstStatRowMarkup(): string {
@@ -11,21 +12,12 @@ function firstStatRowMarkup(): string {
   return html.slice(start, html.indexOf('</div>', start));
 }
 
-class FakeOption {
-  value = '';
-  textContent = '';
-  title = '';
-  selected = false;
-}
-
-function fakeRow() {
-  const options: FakeOption[] = [];
-  const row = { hidden: true } as HTMLElement;
-  const select = {
-    innerHTML: 'stale',
-    appendChild: (o: FakeOption) => options.push(o),
-  } as unknown as HTMLSelectElement;
-  vi.stubGlobal('document', { createElement: () => new FakeOption() });
+function realRow() {
+  const doc = installDom();
+  doc.body.innerHTML = '<div id="first-stat-row" hidden><select id="first-stat-select"></select></div>';
+  const row = doc.getElementById('first-stat-row') as HTMLElement;
+  const select = doc.getElementById('first-stat-select') as HTMLSelectElement;
+  const options = () => [...select.querySelectorAll('option')];
   return { row, select, options };
 }
 
@@ -38,6 +30,10 @@ const config = {
 } as unknown as GrimoireSystemConfig;
 
 describe('the hero-creation first-stat row', () => {
+  afterEach(() => {
+    removeDom();
+  });
+
   it('labels its select as a spell choice and hints what it grows', () => {
     const markup = firstStatRowMarkup();
     expect(markup).toMatch(/<label[^>]*for="first-stat-select"[^>]*>First spell stat<\/label>/);
@@ -46,18 +42,19 @@ describe('the hero-creation first-stat row', () => {
   });
 
   it('stays hidden, and offers no select, for a pack without grimoires', () => {
-    const { row, select, options } = fakeRow();
+    const { row, select, options } = realRow();
     expect(fillFirstStatRow(row, select, undefined)).toBeUndefined();
     expect(row.hidden).toBe(true);
-    expect(options).toHaveLength(0);
+    expect(options()).toHaveLength(0);
   });
 
   it('shows for a pack with grimoires, each option titled with its own description and power preselected', () => {
-    const { row, select, options } = fakeRow();
+    const { row, select, options } = realRow();
+    select.innerHTML = '<option>stale</option>';
     expect(fillFirstStatRow(row, select, config)).toBe(select);
     expect(row.hidden).toBe(false);
-    expect(select.innerHTML).toBe('');
-    expect(options.map((o) => [o.value, o.textContent, o.title, o.selected])).toEqual([
+    expect(options()).toHaveLength(2); // the stale option is gone
+        expect(options().map((o) => [o.value, o.textContent, o.title, o.selected])).toEqual([
       ['reach', 'Reach', 'Spells fly further.', false],
       ['might', 'Might', 'Spells hit harder.', true],
     ]);

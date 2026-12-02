@@ -18,41 +18,10 @@ import { COTW_PACTS } from '../../content/cotw/pacts';
 import { COTW_GRIMOIRES } from '../../content/cotw/grimoires';
 import { cotwManifest } from '../../content/cotw';
 import { ShopDialog } from '../shop/shopDialog';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { servicePanelFor, servicePanelHtml, type ShopAction } from '../shop/shopPanels';
 
-// The tests run under node, so the dialog renders into a stand-in scrim whose
-// innerHTML is the dialog's markup; querySelector finds nothing, as with the
-// other dialog tests.
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public innerHTML = '';
-  appendChild(): void {}
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): never[] {
-    return [];
-  }
-}
-
-class MockDocument {
-  public overlay: MockElement | null = null;
-  getElementById(id: string): MockElement | null {
-    if (id === 'app') {
-      const app = new MockElement();
-      app.appendChild = (el?: unknown) => {
-        this.overlay = el as MockElement;
-      };
-      return app;
-    }
-    return this.overlay && this.overlay.id === id ? this.overlay : null;
-  }
-  createElement(): MockElement {
-    return new MockElement();
-  }
-}
+// These run on a happy-dom page (tests/setup/happyDom.ts): the dialog renders into the real #app.
 
 const key = (k: string, repeat = false) => ({ key: k, code: k, repeat, preventDefault: () => {} }) as unknown as KeyboardEvent;
 
@@ -79,15 +48,15 @@ function ware(id: string, name: string): Item {
 }
 
 describe('ShopDialog', () => {
-  let originalDocument: unknown;
-  let doc: MockDocument;
+  let doc: Document;
   let engine: GameEngine;
   let dispatch: MockInstance<GameEngine['commandBus']['dispatch']>;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    doc = new MockDocument();
-    (globalThis as any).document = doc;
+    doc = installDom();
+    const app = doc.createElement('div');
+    app.id = 'app';
+    doc.body.appendChild(app);
     now = 0;
     tick = 1000;
     vi.spyOn(Date, 'now').mockImplementation(() => (now += tick));
@@ -96,11 +65,11 @@ describe('ShopDialog', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
     vi.restoreAllMocks();
   });
 
-  const html = () => doc.overlay?.innerHTML ?? '';
+  const html = () => doc.getElementById('shop-dialog')?.innerHTML ?? '';
   const commandTypes = () => dispatch.mock.calls.map((c) => (c[0] as { type: string }).type);
 
   // Each offer's key must reach its own command, so a swapped wiring fails here.
@@ -747,10 +716,6 @@ describe('ShopDialog', () => {
 
     const shop = new ShopDialog();
     shop.open(npc('sage'), null, e);
-    // A picker button the stand-in scrim hands to the binder, so a click can be made.
-    const clicks: Array<() => void> = [];
-    const swift = { dataset: { restatAxis: 'x', restatStat: 'swift' }, addEventListener: (_: string, fn: () => void) => clicks.push(fn) };
-    doc.overlay!.querySelectorAll = ((sel: string) => (sel === '[data-restat-stat]' ? [swift] : [])) as never;
     for (let i = 0; i < 3; i++) shop.handleKeyDown(key('ArrowRight'), e);
     expect(shop.serviceView).toBe('grimoires');
     expect(html()).toContain('data-restat-grimoire="mani"');
@@ -758,7 +723,7 @@ describe('ShopDialog', () => {
     shop.handleKeyDown(key('g'), e);
     expect(sent).not.toHaveBeenCalled();
 
-    clicks.at(-1)!();
+    doc.querySelector<HTMLElement>('[data-restat-stat="swift"][data-restat-axis="x"]')!.click();
     expect(html()).toContain('<b>Swift</b>');
     expect(html()).toContain(formatCurrency(330));
     shop.handleKeyDown(key('g'), e);

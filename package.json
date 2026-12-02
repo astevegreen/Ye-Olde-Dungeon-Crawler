@@ -42,6 +42,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
+    "happy-dom": "^21.0.4",
     "knip": "^6.47.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
@@ -54,5 +55,8 @@
   "allowScripts": {
     "esbuild": false,
     "workerd": false
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

@@ -1,40 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ControlsPrimer, type ControlsPrimerOptions } from '../controlsPrimer';
-
-/** Just enough of the DOM for the primer's scrim: it renders into `innerHTML`. */
-interface FakeElement {
-  id: string;
-  className: string;
-  innerHTML: string;
-  style: Record<string, string>;
-  querySelector: () => null;
-  appendChild: () => void;
-}
-
-function fakeElement(): FakeElement {
-  return { id: '', className: '', innerHTML: '', style: {}, querySelector: () => null, appendChild: () => {} };
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('the controls primer names the hero’s magic', () => {
-  let created: FakeElement[];
-
   beforeEach(() => {
-    created = [];
-    const body = fakeElement();
-    vi.stubGlobal('document', {
-      body,
-      getElementById: () => null,
-      createElement: () => {
-        const el = fakeElement();
-        created.push(el);
-        return el;
-      },
-    });
+    installDom();
   });
 
   afterEach(() => {
-    vi.unstubAllGlobals();
+    removeDom();
   });
+
+  const primerHtml = () => document.getElementById('controls-primer')!.innerHTML;
 
   function render(overrides: Partial<ControlsPrimerOptions> = {}): string {
     const primer = new ControlsPrimer({
@@ -47,7 +24,7 @@ describe('the controls primer names the hero’s magic', () => {
       ...overrides,
     });
     primer.open();
-    return created[0].innerHTML;
+    return primerHtml();
   }
 
   it('names the known spells, the spell resource and the Spellbook key, as rebound', () => {
@@ -73,7 +50,7 @@ describe('the controls primer names the hero’s magic', () => {
     });
     spells = ['Late Spell'];
     primer.open();
-    expect(created[0].innerHTML).toContain('Late Spell');
+    expect(primerHtml()).toContain('Late Spell');
   });
 
   it('keeps the potion keys', () => {

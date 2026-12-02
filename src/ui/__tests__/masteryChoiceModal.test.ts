@@ -1,47 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { MasteryChoiceModal } from '../masteryChoiceModal';
 import { GameEngine, GameMap, Player } from '../../engine';
-
-class MockElement {
-  public id = '';
-  public className = '';
-  public style: Record<string, string> = {};
-  public innerHTML = '';
-  appendChild(): void {}
-  querySelector(): null {
-    return null;
-  }
-  querySelectorAll(): never[] {
-    return [];
-  }
-}
-
-class MockDocument {
-  public overlay: MockElement | null = null;
-  getElementById(id: string): MockElement | null {
-    if (id === 'app') {
-      const app = new MockElement();
-      app.appendChild = (el?: unknown) => {
-        this.overlay = el as MockElement;
-      };
-      return app;
-    }
-    return this.overlay && this.overlay.id === id ? this.overlay : null;
-  }
-  createElement(): MockElement {
-    return new MockElement();
-  }
-}
 
 const key = (k: string, code = k) => ({ key: k, code, preventDefault: () => {} }) as unknown as KeyboardEvent;
 
 describe('MasteryChoiceModal', () => {
-  let originalDocument: unknown;
   let engine: GameEngine;
 
   beforeEach(() => {
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = new MockDocument();
+    installDom().body.innerHTML = '<div id="app"></div>';
     // Since Q7 "A" only a monster family's mastery offers a perk: two one-member families.
     const manifest = {
       id: 'test',
@@ -67,7 +35,7 @@ describe('MasteryChoiceModal', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   const openWith = (...ids: string[]) => {

@@ -6,72 +6,14 @@ import { Player } from '../../engine';
 import { GameMap } from '../../engine';
 import { TILES } from '../../engine';
 import type { ChoiceDefinition } from '../../engine';
-
-class MockElement {
-  public id: string = '';
-  public style: Record<string, string> = {};
-  public innerHTML: string = '';
-  public eventListeners: Map<string, Set<(e?: any) => void>> = new Map();
-
-  addEventListener(type: string, listener: (e?: any) => void) {
-    if (!this.eventListeners.has(type)) {
-      this.eventListeners.set(type, new Set());
-    }
-    this.eventListeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e?: any) => void) {
-    this.eventListeners.get(type)?.delete(listener);
-  }
-
-  click() {
-    const listeners = this.eventListeners.get('click');
-    if (listeners) {
-      for (const listener of Array.from(listeners)) {
-        listener();
-      }
-    }
-  }
-}
-
-class MockDocument {
-  public elements: Map<string, MockElement> = new Map();
-  public body = {
-    appendChild: (el: MockElement) => {
-      if (el.id) this.elements.set(el.id, el);
-    },
-  };
-
-  getElementById(id: string): MockElement | null {
-    if (this.elements.has(id)) {
-      return this.elements.get(id)!;
-    }
-    for (const el of this.elements.values()) {
-      if (el.innerHTML.includes(`id="${id}"`)) {
-        const child = new MockElement();
-        child.id = id;
-        this.elements.set(id, child);
-        return child;
-      }
-    }
-    return null;
-  }
-
-  createElement(_tag: string): MockElement {
-    return new MockElement();
-  }
-}
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('ChoiceModal UI Component', () => {
-  let mockDoc: MockDocument;
-  let originalDocument: any;
   let engine: GameEngine;
   let player: Player;
 
   beforeEach(() => {
-    mockDoc = new MockDocument();
-    originalDocument = (globalThis as any).document;
-    (globalThis as any).document = mockDoc;
+    installDom();
 
     const map = new GameMap(10, 10, TILES.FLOOR);
     player = new Player({
@@ -82,7 +24,7 @@ describe('ChoiceModal UI Component', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).document = originalDocument;
+    removeDom();
   });
 
   it('renders modal with title, narrative text, and options', () => {
@@ -112,7 +54,7 @@ describe('ChoiceModal UI Component', () => {
     modal.open(choice, engine, onSelect, onCancel);
 
     expect(modal.isOpen).toBe(true);
-    const overlay = mockDoc.getElementById('choice-modal-overlay');
+    const overlay = document.getElementById('choice-modal-overlay');
     expect(overlay).not.toBeNull();
     expect(overlay?.style.display).toBe('flex');
     expect(overlay?.innerHTML).toContain('Ancient Altar of Tyr');
@@ -120,14 +62,14 @@ describe('ChoiceModal UI Component', () => {
     expect(overlay?.innerHTML).toContain('Desecrate for Dark Power');
 
     // Clicking an option only highlights it
-    const optRow = mockDoc.getElementById('choice-opt-purify');
+    const optRow = document.getElementById('choice-opt-purify');
     expect(optRow).not.toBeNull();
     optRow?.click();
     expect(onSelect).not.toHaveBeenCalled();
     expect(modal.isOpen).toBe(true);
 
     // The Confirm button locks it in
-    mockDoc.getElementById('btn-choice-confirm')?.click();
+    document.getElementById('btn-choice-confirm')?.click();
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith('purify');
     expect(modal.isOpen).toBe(false);
@@ -145,7 +87,7 @@ describe('ChoiceModal UI Component', () => {
 
     modal.open(choice, seidr, vi.fn());
 
-    const html = mockDoc.getElementById('choice-modal-overlay')?.innerHTML ?? '';
+    const html = document.getElementById('choice-modal-overlay')?.innerHTML ?? '';
     expect(html).toContain('Spells cost 20% less Seidr.');
     expect(html).not.toContain('{mana}');
   });
@@ -175,7 +117,7 @@ describe('ChoiceModal UI Component', () => {
 
     modal.open(choice, engine, vi.fn(), vi.fn());
 
-    const overlay = mockDoc.getElementById('choice-modal-overlay');
+    const overlay = document.getElementById('choice-modal-overlay');
     expect(overlay?.innerHTML).toContain('Requires 10 Temple Standing');
     expect(overlay?.innerHTML).toContain('choice-option-disabled');
   });
@@ -196,7 +138,7 @@ describe('ChoiceModal UI Component', () => {
 
     modal.open(choice, engine, onSelect, onCancel);
 
-    const cancelBtn = mockDoc.getElementById('btn-choice-cancel');
+    const cancelBtn = document.getElementById('btn-choice-cancel');
     expect(cancelBtn).not.toBeNull();
     cancelBtn?.click();
 
@@ -206,36 +148,7 @@ describe('ChoiceModal UI Component', () => {
   });
 });
 
-class MockWindow {
-  public listeners: Map<string, Set<(e: any) => void>> = new Map();
-
-  addEventListener(type: string, listener: (e: any) => void): void {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
-    this.listeners.get(type)!.add(listener);
-  }
-
-  removeEventListener(type: string, listener: (e: any) => void): void {
-    this.listeners.get(type)?.delete(listener);
-  }
-
-  dispatchEvent(event: { type: string; [key: string]: any }): void {
-    for (const listener of Array.from(this.listeners.get(event.type) ?? [])) listener(event);
-  }
-
-  listenerCount(type: string): number {
-    return this.listeners.get(type)?.size ?? 0;
-  }
-}
-
-const keydown = (code: string, key = code) => ({
-  type: 'keydown',
-  code,
-  key,
-  repeat: false,
-  target: null,
-  preventDefault: vi.fn(),
-  stopPropagation: vi.fn(),
-});
+const keydown = (code: string, key = code) => new KeyboardEvent('keydown', { code, key, repeat: false, cancelable: true });
 
 /**
  * A choice opens only in game, so it takes keys only through the modal stack, which
@@ -244,9 +157,7 @@ const keydown = (code: string, key = code) => ({
  * Escape pop closed every choice — even one that cannot be cancelled — without onCancel.
  */
 describe('ChoiceModal input through the modal stack', () => {
-  let win: MockWindow;
-  let originalWindow: unknown;
-  let originalDocument: unknown;
+  let keydownListeners: number;
   let input: InputHandler;
   let engine: GameEngine;
   let modal: ChoiceModal;
@@ -266,11 +177,14 @@ describe('ChoiceModal input through the modal stack', () => {
   });
 
   beforeEach(() => {
-    originalWindow = (globalThis as any).window;
-    originalDocument = (globalThis as any).document;
-    win = new MockWindow();
-    (globalThis as any).window = win;
-    (globalThis as any).document = new MockDocument();
+    installDom();
+    // Counts the window keydown listeners added from here on (InputHandler's, built below).
+    keydownListeners = 0;
+    const addListener = window.addEventListener.bind(window);
+    vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, ...rest: unknown[]) => {
+      if (type === 'keydown') keydownListeners++;
+      (addListener as (...a: unknown[]) => void)(type, ...rest);
+    }) as typeof window.addEventListener);
 
     engine = new GameEngine({
       map: new GameMap(10, 10, TILES.FLOOR),
@@ -289,8 +203,8 @@ describe('ChoiceModal input through the modal stack', () => {
 
   afterEach(() => {
     input.destroy();
-    (globalThis as any).window = originalWindow;
-    (globalThis as any).document = originalDocument;
+    vi.restoreAllMocks();
+    removeDom();
   });
 
   const openAsMainDoes = (cancelable: boolean) => {
@@ -298,21 +212,21 @@ describe('ChoiceModal input through the modal stack', () => {
     (modal as any).openedAt = 0; // past the open debounce
     input.modalStack.push(modal);
   };
-  const overlay = () => (globalThis as any).document.getElementById('choice-modal-overlay') as MockElement;
+  const overlay = () => document.getElementById('choice-modal-overlay') as HTMLElement;
 
   it('holds one stack entry and adds no window keydown listener of its own', () => {
     openAsMainDoes(true);
 
     expect(input.modalStack.getStackIds()).toEqual(['choice']);
-    expect(win.listenerCount('keydown')).toBe(1); // InputHandler's
+    expect(keydownListeners).toBe(1); // InputHandler's
   });
 
   it('ignores number keys, so number-pad movement cannot pick an option', () => {
     openAsMainDoes(true);
     const handle = vi.spyOn(modal, 'handleKeyDown');
 
-    win.dispatchEvent(keydown('Digit2', '2'));
-    win.dispatchEvent(keydown('Numpad1', '1'));
+    window.dispatchEvent(keydown('Digit2', '2'));
+    window.dispatchEvent(keydown('Numpad1', '1'));
 
     expect(handle).toHaveBeenCalledTimes(2);
     expect(onSelect).not.toHaveBeenCalled();
@@ -321,7 +235,7 @@ describe('ChoiceModal input through the modal stack', () => {
 
   it('opens with the first option highlighted, so Enter alone confirms it', () => {
     openAsMainDoes(true);
-    win.dispatchEvent(keydown('Enter'));
+    window.dispatchEvent(keydown('Enter'));
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith('left');
   });
@@ -329,17 +243,17 @@ describe('ChoiceModal input through the modal stack', () => {
   it('swallows keys in flight when it opens', () => {
     modal.open(choice(true), engine, onSelect, onCancel);
     input.modalStack.push(modal);
-    win.dispatchEvent(keydown('ArrowDown'));
-    win.dispatchEvent(keydown('Enter'));
+    window.dispatchEvent(keydown('ArrowDown'));
+    window.dispatchEvent(keydown('Enter'));
     expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('moves focus with the arrows and selects the focused option on Enter', () => {
     openAsMainDoes(true);
 
-    win.dispatchEvent(keydown('ArrowDown'));
+    window.dispatchEvent(keydown('ArrowDown'));
     expect(onSelect).not.toHaveBeenCalled();
-    win.dispatchEvent(keydown('Enter'));
+    window.dispatchEvent(keydown('Enter'));
 
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith('right');
@@ -349,7 +263,7 @@ describe('ChoiceModal input through the modal stack', () => {
   it('cancels a cancelable choice on Escape through its onCancel, once', () => {
     openAsMainDoes(true);
 
-    win.dispatchEvent(keydown('Escape'));
+    window.dispatchEvent(keydown('Escape'));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onSelect).not.toHaveBeenCalled();
@@ -361,14 +275,14 @@ describe('ChoiceModal input through the modal stack', () => {
   it('keeps a choice that cannot be cancelled open on Escape', () => {
     openAsMainDoes(false);
 
-    win.dispatchEvent(keydown('Escape'));
+    window.dispatchEvent(keydown('Escape'));
 
     expect(onCancel).not.toHaveBeenCalled();
     expect(modal.isOpen).toBe(true);
     expect(overlay().style.display).toBe('flex');
     expect(input.modalStack.getStackIds()).toEqual(['choice']);
 
-    win.dispatchEvent(keydown('Enter'));
+    window.dispatchEvent(keydown('Enter'));
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith('left');
     expect(input.modalStack.isEmpty()).toBe(true);
@@ -379,8 +293,8 @@ describe('ChoiceModal input through the modal stack', () => {
     const turn = engine.turnCount;
     const pos = { x: engine.player.x, y: engine.player.y };
 
-    win.dispatchEvent(keydown('KeyL', 'l'));
-    win.dispatchEvent(keydown('Period', '.'));
+    window.dispatchEvent(keydown('KeyL', 'l'));
+    window.dispatchEvent(keydown('Period', '.'));
 
     expect(engine.turnCount).toBe(turn);
     expect({ x: engine.player.x, y: engine.player.y }).toEqual(pos);

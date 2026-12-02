@@ -17,8 +17,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   Perception 15 finds secret doors (Y29, `actions/movement.ts`); a refused cast costs nothing (Y30); a delayed
   Rockfall never hits its caster (Y36). Done: Y31-Y35 (look-alike stacks split, +N on gauntlets, bracers and cloaks,
   borrowed effects at their own strength, the lent-chain 16 and burst 10 pinned, the max-HP burn floor on base).
-- Y37: soak deaths are mostly `out_of_potions`; the potion-supply study is reported to the owner, and caster or
-  potion tuning waits for their say-so. [1 Dec 2026, owner decisions]
+- Y37: soak deaths were mostly `out_of_potions`, so the player bot (`e2e/soak/playerBot.ts`) now makes a town trip when
+  its flasks run low, buys from both shops, and drinks earlier under a burst. The owner on 1 Dec: "I meant
+  recommendations from the sessions as well." Over seeds 1-18 on the same game commit, `out_of_potions` deaths went from
+  10 to 6 and the median deepest floor from 8 to 9 (unpaired, run under machine load). Casters, potion supply and shop
+  stock stay as they are and wait for the owner's say-so. [2 Dec 2026, decisions-tooling]
 
 ## Engine
 - `src/engine/world/floorManager.ts:239-247` `checkClearedFloorRespawn` runs its own clear check and counts the

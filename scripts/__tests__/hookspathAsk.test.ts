@@ -8,7 +8,8 @@ const ROOT = path.resolve(__dirname, '../..');
 // .claude/hooks/hookspath-ask.mjs is one copy of a hook the root keeps identical in YODC, the course and flashcards,
 // with its node:test suite beside it; this runs that suite in vitest.
 describe('hookspath-ask', () => {
-  it('passes its own suite', () => {
+  // About 4 s alone, so under a loaded host the 5 s default fails it; the nested suite gets room.
+  it('passes its own suite', { timeout: 60_000 }, () => {
     const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '.claude/hooks/hookspath-ask.test.mjs'], { cwd: ROOT, encoding: 'utf8' });
     expect(run.stdout.split('\n').filter((l) => l.startsWith('not ok'))).toEqual([]);
     expect(run.status).toBe(0);

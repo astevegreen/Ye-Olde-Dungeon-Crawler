@@ -80,9 +80,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
   specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
   plan without a sprint. [28 Nov 2026, sprint archive]
-- `scripts/__tests__/hookspathAsk.test.ts` spawns a ~4 s node:test suite under Vitest's 5 s limit, so the commit gate
-  goes red on it whenever the host is loaded (and `docReferences.test.ts` once hit 30 s): give it its own time-out.
-  A rail file, so it gets the rail audit. [1 Dec 2026, overnight lane, seven red gates]
 - The e2e story-milestones test "mana orb … floating text" failed once in a Chromium gates run and passed alone
   and on every later run: a timing flake to pin down. [1 Dec 2026, overnight lane 2]
 - The pre-push WebKit soak spec (`e2e/soak.spec.ts:146`) runs ~14.5 min against Chromium's ~7 under load and hits the
@@ -103,3 +100,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   ones engine words or atlas keys, so neither shrinks. [1 Dec 2026, overnight allowlist audit]
 
 ## Docs
+- The pre-push WebKit soak (`e2e/soak.spec.ts:146`) took about 14.5 min against its 870 s limit and timed out four times
+  in a row on 2 Dec, three of them on a quiet host, so it is not only load. Y40's and Y39's pushes skipped it with the
+  owner's OK ("Yes, skip it for these two"), running every other pre-push step by hand: pick a shorter WebKit soak or a
+  bigger limit before the next push. [2 Dec 2026, decisions-tooling]

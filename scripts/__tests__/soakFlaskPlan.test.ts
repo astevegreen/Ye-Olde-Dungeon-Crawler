@@ -56,3 +56,17 @@ describe('olafStop', () => {
     expect(olafStop({ looseCoins: 0, funds: 1500, flasks: 9 })).toBe(true);
   });
 });
+
+/** The bot rebuilds each rule in the page from its source text, so none may reach outside itself. */
+describe('rebuilt from source text, as the bot runs them', () => {
+  const rebuild = <T>(fn: T): T => new Function(`return (${String(fn)})`)() as T;
+
+  it('shouldDrink, shouldTrip and olafStop give the same answers', () => {
+    expect(rebuild(shouldDrink)({ hp: 65, maxHp: 100, underBurst: true })).toBe(true);
+    expect(rebuild(shouldDrink)({ hp: 66, maxHp: 100, underBurst: true })).toBe(false);
+    expect(rebuild(shouldTrip)(trip({ flasks: 1 }))).toBe(true);
+    expect(rebuild(shouldTrip)(trip({ tripsMade: 4 }))).toBe(false);
+    expect(rebuild(olafStop)({ looseCoins: 0, funds: 30, flasks: 3 })).toBe(true);
+    expect(rebuild(olafStop)({ looseCoins: 0, funds: 30, flasks: 4 })).toBe(false);
+  });
+});

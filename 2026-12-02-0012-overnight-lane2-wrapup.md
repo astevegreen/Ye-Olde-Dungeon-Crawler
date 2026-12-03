@@ -28,3 +28,4 @@ Complete
 ## Verification
 - #151: CI 11/11 green on e3161a98; Pages deploy of 2dd86981 green.
 - #152: CI 11/11 green on 815ef8e.
+Resumed: 2026-12-03 12:25 UTC

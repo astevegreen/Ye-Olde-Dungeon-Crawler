@@ -108,7 +108,7 @@ describe('Adversarial Audit Remediations Regression Suite', () => {
 
     const result = invManager.equipFromPack('leather-1');
     expect(result.success).toBe(false);
-    expect(result.reason).toMatch(/weight limit exceeded/i);
+    expect(result.reason).toMatch(/weight limit exceeded by 17999g/i);
     // Heavy plate must remain safely equipped, leather must remain in pack
     expect(invManager.paperdoll.getItem('torso')?.id).toBe('plate-1');
     expect(invManager.primaryPack.hasItem('leather-1')).toBe(true);

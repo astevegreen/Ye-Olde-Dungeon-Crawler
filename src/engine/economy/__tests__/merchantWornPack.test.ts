@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { Player } from '../../entities/player';
 import { ItemFactory } from '../../items/factory';
 import { Merchant } from '../merchant';
+import { Container } from '../../items/container';
+import { CoinItem } from '../currency';
 
 const hero = () =>
   new Player({
@@ -38,5 +40,19 @@ describe('Merchant.sellItem and what the hero wears', () => {
     expect(res.success).toBe(true);
     expect(player.inventory.paperdoll.getItem('head')).toBeNull();
     expect(merchant.stock).toContain(helm);
+  });
+
+  it('refuses a worn purse that still holds coins, whoever asks', () => {
+    const player = hero();
+    const purse = new Container({ id: 'purse-x', name: 'Purse', category: 'container', slot: 'purse', containerType: 'purse', weight: 50, bulk: 50, maxWeightCapacity: 100000, maxBulkCapacity: 100000, identified: true, value: 20 });
+    player.inventory.paperdoll.equip(purse, 'purse');
+    purse.addItem(new CoinItem({ id: 'g', denomination: 'gold', count: 5 }));
+    const merchant = shop();
+
+    const res = merchant.sellItem(player, purse.id);
+
+    expect(res).toMatchObject({ success: false, message: 'Empty the Purse before selling it.' });
+    expect(player.inventory.paperdoll.getItem('purse')).toBe(purse);
+    expect(merchant.stock).not.toContain(purse);
   });
 });

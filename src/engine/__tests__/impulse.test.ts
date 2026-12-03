@@ -174,4 +174,30 @@ describe('Positional Impulse Physics & Wall Splats', () => {
     expect(result.impactDamageDealt).toBeGreaterThan(0);
     expect(target.statusManager.hasStatus('stunned')).toBe(true);
   });
+
+  it('leaves a target that clings to the ledge on the brink, not in the chasm (landing on its tile)', () => {
+    target.maxHp = 400;
+    target.hp = 400;
+    map.setTile(8, 5, TILES.CHASM);
+    engine.surfaces.setSurface(7, 5, 'fire', 8, 5);
+
+    const result = applyImpulse(engine, player, target, 1, 0, 3);
+
+    expect(result).toMatchObject({ pushed: true, distanceTraveled: 1, fellInChasm: false, killed: false, newPosition: { x: 7, y: 5 } });
+    expect(map.getEntityAt(7, 5)).toBe(target);
+    // 200 for the fall, and the fire it was left in.
+    expect(result.impactDamageDealt).toBe(200);
+    expect(target.hp).toBeLessThan(200);
+  });
+
+  it('does not count a target that clings where it stood as pushed', () => {
+    target.maxHp = 400;
+    target.hp = 400;
+    map.setTile(7, 5, TILES.CHASM);
+
+    const result = applyImpulse(engine, player, target, 1, 0, 3);
+
+    expect(result).toMatchObject({ pushed: false, distanceTraveled: 0, fellInChasm: false });
+    expect(target.hp).toBe(200);
+  });
 });

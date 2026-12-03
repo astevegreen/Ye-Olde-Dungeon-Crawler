@@ -203,7 +203,7 @@ export function isModifierHoly(mod: ItemModifier): boolean {
   return mod.category === 'holy';
 }
 
-/** The Enchanted family only: `Item.isEnchanted()` also counts +N and elemental affixes. */
+/** The Enchanted family only: `Item.isEnchanted()` also counts elemental affixes, never a plain +N. */
 export function isModifierEnchantedCategory(mod: ItemModifier): boolean {
   return mod.category === 'enchanted';
 }

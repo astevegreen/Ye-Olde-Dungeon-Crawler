@@ -10,6 +10,7 @@ import {
   isEligibleDungeonMonster,
 } from '../dungeon/spawner';
 import { SpawnSiteFilter } from '../dungeon/spawnSites';
+import { livingFloorMonsters } from './floorPopulation';
 
 export interface DungeonFloorRecord {
   floorNumber: number;
@@ -237,9 +238,7 @@ export class FloorManager {
     }
 
     const map = engine.map;
-    const livingMonsters = map.getAllEntities().filter(
-      (e) => e instanceof Monster && e.isAlive()
-    ) as Monster[];
+    const livingMonsters = livingFloorMonsters(map);
 
     // If floor has no living monsters, mark it as cleared and record turn
     if (livingMonsters.length === 0 && !map.isCleared) {

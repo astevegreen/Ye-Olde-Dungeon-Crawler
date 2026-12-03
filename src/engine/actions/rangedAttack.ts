@@ -85,20 +85,16 @@ export class RangedAttackAction implements Action {
         };
       }
 
-      pack.removeItem(ammoItem.id);
-      engine.log(`Consumed 1x ${ammoItem.displayName}.`);
+      this.attacker.inventory.consumeOne(ammoItem.id);
+      engine.log(`Consumed 1x ${ammoItem.unitDisplayName}.`);
     } else if (rangedConfig.consumesSelf && this.attacker instanceof Player) {
-      // Consumable projectile (e.g. throwing dagger, javelin)
-      const mainHand = this.attacker.inventory.paperdoll.getItem('mainHand');
-      if (mainHand === weapon) {
-        this.attacker.inventory.paperdoll.unequip('mainHand');
-      } else {
-        this.attacker.inventory.primaryPack.removeItem(weapon.id);
-      }
-      engine.log(`Threw ${weapon.displayName}!`);
+      // Consumable projectile (e.g. throwing dagger, javelin): one of a stack, worn or packed
+      this.attacker.inventory.consumeOne(weapon.id);
+      engine.log(`Threw ${weapon.unitDisplayName}!`);
     }
 
-    // Trace ballistic trajectory
+    // Trace ballistic trajectory. The shot stops at the first living creature, friend or foe, as rays do: the owner
+    // kept this on 3 Dec 2026, so an ally in the line of fire is a positioning matter, not a bug.
     const rayResult = traceProjectile(
       engine.map,
       this.attacker.x,
@@ -134,9 +130,10 @@ export class RangedAttackAction implements Action {
         if (roll <= hitChance) {
           const baseDmg = rangedConfig.baseDamage ?? (weapon.stats?.attackBonus ?? 4);
           const enchantBonus = weapon.enchantmentLevel ?? 0;
-          let damage = Math.max(1, baseDmg + enchantBonus + dexBonus.damage + sumWorn(this.attacker, 'rangedDamageBonus') - Math.floor(targetDefense / 2));
+          const rawDamage = Math.max(1, baseDmg + enchantBonus + dexBonus.damage + sumWorn(this.attacker, 'rangedDamageBonus') - Math.floor(targetDefense / 2));
 
-          target.takeDamage(damage);
+          // What the target really lost, after what it wears and suffers.
+          let damage = target.takeDamage(rawDamage).damageDealt;
 
           let affixMsg = '';
           if (weapon.elementalAffix) {
@@ -146,14 +143,14 @@ export class RangedAttackAction implements Action {
               weapon.elementalAffix.element,
               affinity
             );
-            if (elResult.finalDamage > 0) {
-              target.takeDamage(elResult.finalDamage);
-              damage += elResult.finalDamage;
-              affixMsg = ` (+${elResult.finalDamage} ${weapon.elementalAffix.element} damage)`;
+            const dealt = elResult.finalDamage > 0 ? target.takeDamage(elResult.finalDamage).damageDealt : 0;
+            if (dealt > 0) {
+              damage += dealt;
+              affixMsg = ` (+${dealt} ${weapon.elementalAffix.element} damage)`;
             }
           }
 
-          const msg = `${this.attacker.name} fires ${weapon.displayName} hitting ${target.name} for ${damage} damage!${affixMsg}`;
+          const msg = `${this.attacker.name} fires ${weapon.unitDisplayName} hitting ${target.name} for ${damage} damage!${affixMsg}`;
           engine.log(msg);
 
           flightRecorder.record({
@@ -168,7 +165,7 @@ export class RangedAttackAction implements Action {
 
           return { success: true, cost, message: msg };
         } else {
-          const missMsg = `${this.attacker.name} fires ${weapon.displayName} at ${target.name} but misses!`;
+          const missMsg = `${this.attacker.name} fires ${weapon.unitDisplayName} at ${target.name} but misses!`;
           engine.log(missMsg);
 
           flightRecorder.record({
@@ -188,7 +185,7 @@ export class RangedAttackAction implements Action {
       return { success: true, cost, message: wallMsg };
     }
 
-    const openMsg = `${this.attacker.name} fires ${weapon.displayName} into the open air.`;
+    const openMsg = `${this.attacker.name} fires ${weapon.unitDisplayName} into the open air.`;
     engine.log(openMsg);
     return { success: true, cost, message: openMsg };
   }

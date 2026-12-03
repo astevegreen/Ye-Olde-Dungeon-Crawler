@@ -30,7 +30,7 @@ export function revealTrap(engine: GameEngine, trap: TrapInstance, message: stri
 }
 
 /**
- * Searches the 8 adjacent tiles and current tile (radius 1) for secret doors and hidden traps.
+ * Searches every tile within `radius` (2 by default) for secret doors and hidden traps.
  * Perception rolls are governed by the hero's Intelligence.
  */
 export class SearchAction implements Action {

@@ -26,6 +26,7 @@ import { productAgainst } from '../compendium/familyPerks';
 import { dropTile } from '../dungeon/itemPlacement';
 import { setOffEndings } from '../status/endings';
 import { raiseSlain } from '../magic/raise';
+import { livingFloorMonsters } from '../world/floorPopulation';
 
 /** Pact and Plunderer gold multipliers: a coin pile's worth is its count. */
 function applyGoldMultiplier(item: Item, goldMult: number): void {
@@ -151,10 +152,14 @@ export class DeathResolver {
         if (hasMasteryPerk(engine, victim.definitionId, 'essence_siphon')) {
           const hpGain = Math.max(2, Math.round(killer.maxHp * 0.10));
           const manaGain = Math.max(2, Math.round((killer.maxMana ?? 20) * 0.10));
-          killer.heal(hpGain);
-          if (typeof killer.mana === 'number' && typeof killer.maxMana === 'number') {
-            killer.mana = Math.min(killer.maxMana, killer.mana + manaGain);
-          }
+          // The line tells what was really restored, so nothing at full HP or mana.
+          const healed = killer.heal(hpGain);
+          const restored = killer.restoreMana(manaGain);
+          const gains = [
+            healed > 0 ? `+${healed} HP` : '',
+            restored > 0 ? `+${restored} ${resolveManaTerms(engine.manifest).name}` : '',
+            '+Energy refund',
+          ].filter(Boolean);
           killer.gainEnergy(Math.round(BASE_ACTION_COST * 0.5));
           engine.recordVisualEffects([
             {
@@ -163,7 +168,7 @@ export class DeathResolver {
               durationMs: 150,
             },
           ]);
-          engine.log(`*** ESSENCE SIPHON! You draw in ${victim.name}'s vitality (+${hpGain} HP, +${manaGain} ${resolveManaTerms(engine.manifest).name}, +Energy refund)! ***`);
+          engine.log(`*** ESSENCE SIPHON! You draw in ${victim.name}'s vitality (${gains.join(', ')})! ***`);
         }
 
         // 2. Trophy Hunter: 35% chance to harvest rare anatomical trophy/reagent
@@ -272,13 +277,7 @@ export class DeathResolver {
     engine.removeEntity(victim);
 
     if (victim instanceof Monster && engine.currentFloor >= 1) {
-      // Exclude the companion and the hero's other allies (a summon, a risen foe): they're
-      // player-aligned, not hostiles the floor needs cleared of. Without this, a living
-      // ally permanently blocks floor-clear.
-      const remainingLiving = engine.map.getAllEntities().filter(
-        (e) => e instanceof Monster && e.isAlive() && !isCompanion(e) && e.faction !== 'player'
-      );
-      if (remainingLiving.length === 0 && !engine.map.isCleared) {
+      if (livingFloorMonsters(engine.map).length === 0 && !engine.map.isCleared) {
         engine.map.isCleared = true;
         engine.map.lastRespawnTurn = engine.map.floorTurnCount;
         engine.log('The floor is clear of monsters... for now.');

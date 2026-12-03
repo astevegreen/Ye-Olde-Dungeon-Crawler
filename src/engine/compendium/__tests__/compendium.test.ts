@@ -221,6 +221,18 @@ describe('Slayer Compendium & Progressive Monster Mastery', () => {
     expect(player.energy).toBe(100);
   });
 
+  it('reports only the HP and mana Essence Siphon really restored', () => {
+    const player = new Player({ id: 'player', name: 'Hero', position: { x: 1, y: 1 }, stats: { hp: 49, maxHp: 50, attack: 10, defense: 2 }, mana: 30, maxMana: 30 });
+    const { manifest, compendium } = familyWithPerk('wraith', 'essence_siphon');
+    const monster = new Monster({ id: 'm-full', definitionId: 'wraith', name: 'Wraith', position: { x: 1, y: 2 }, stats: { hp: 5, maxHp: 10, attack: 2, defense: 0 } });
+    const engine = new GameEngine({ map: new GameMap(10, 10), player, compendium, manifest });
+    engine.addEntity(monster);
+
+    DeathResolver.resolveDeath(engine, player, monster);
+
+    expect(engine.messages.find((m) => m.includes('ESSENCE SIPHON'))).toContain('(+1 HP, +Energy refund)');
+  });
+
   it('drops anatomical trophy with Trophy Hunter perk', () => {
     const map = new GameMap(10, 10);
     const player = new Player({

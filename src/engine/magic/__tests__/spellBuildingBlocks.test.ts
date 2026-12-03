@@ -150,3 +150,15 @@ describe('spell building blocks: costs and cast time', () => {
     expect(engine.handlePlayerAction(new CastSpellAction(hero, 'blood_bolt', 6, 5)).cost).toBe(100);
   });
 });
+
+describe('spell building blocks: a pull over a chasm', () => {
+  it('drops a target that clings once, and leaves it on the brink', () => {
+    const { engine, hero } = setup();
+    const target = foe(engine, 'giant', 8);
+    engine.map.setTile(6, 5, TILES.CHASM);
+    engine.updateFov();
+    const pull: SpellDefinition = { ...spell('forge_bolt'), id: 'test_pull', range: 10, effects: [{ type: 'pull', distance: 5 }] };
+    SpellPipeline.executeSpell(engine, pull, hero, { x: 8, y: 5 }, undefined, 100);
+    expect({ x: target.x, hp: target.hp }).toEqual({ x: 7, hp: 250 });
+  });
+});

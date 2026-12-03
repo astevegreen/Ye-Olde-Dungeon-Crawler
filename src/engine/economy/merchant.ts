@@ -1,4 +1,5 @@
 import type { Item } from '../items/item';
+import { Container } from '../items/container';
 import type { Player } from '../entities/player';
 import {
   formatCurrency,
@@ -285,6 +286,11 @@ export class Merchant {
     const takeOff: { allowed: boolean; reason?: string } = equippedEntry ? player.inventory.canTakeOff(equippedEntry.slot) : { allowed: true };
     if (!takeOff.allowed) {
       return { success: false, message: takeOff.reason ?? `You cannot take off ${item.displayName}.` };
+    }
+
+    // A container would go with everything in it, as a junk one did (R-econ-19).
+    if (item instanceof Container && item.itemCount > 0) {
+      return { success: false, message: `Empty the ${item.displayName} before selling it.` };
     }
 
     // 2. Remove item from player inventory (paperdoll, belt, or pack)

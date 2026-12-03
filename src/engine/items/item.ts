@@ -244,6 +244,8 @@ export class Item {
     const qtyTag = this.quantity > 1 ? ` (${this.quantity}x)` : '';
     if (!this.identified) {
       let unId = this.unidentifiedName;
+      // The engine's own wands, potions and scrolls are 'consumable', but a pack may give a plain Item these categories
+      // (the fixture pack's potion), so this check is live.
       const isObfuscatedAlias =
         (this.category === 'wand' || this.category === 'potion' || this.category === 'scroll') &&
         this.unidentifiedName !== this.name;

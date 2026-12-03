@@ -21,6 +21,9 @@ Complete
 ## Decisions
 - Second look answered `retry` (agy quota out) on #143, #149 and #151; merged on reviewer + CI with the owner's 30 Nov note in each PR — owner: "second reviews are a bonus benefit rather than a hard requirement."
 - Merged by hand after green CI: `main`'s required checks could not be confirmed (API 403), so auto-merge stayed off.
+- Remove the `before-tree` capture copy — owner, 3 Dec: "2: yes to all,". Its junction and files were already gone; the empty folder was removed.
+- happy-dom for the UI tests — owner, 3 Dec: "2: yes to all,". Already merged in #155.
+- Longer time-out for `hookspathAsk.test.ts` — owner, 3 Dec: "2: yes to all,". Already merged in #154.
 
 ## Dead ends
 - Sonar's duplication on #143 was two near-identical new tests, not the moved tables. Fold same-shape tests into `it.each` up front.

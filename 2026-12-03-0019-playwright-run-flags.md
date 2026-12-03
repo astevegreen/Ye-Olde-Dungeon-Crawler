@@ -33,3 +33,4 @@ Sonnet 5.5 at medium thinking: the change is written and tested; Next is running
 ## Waiting on
 - Gemini quota, Thu 3 Dec 08:27 — the rail audit cannot run before it
 - Root session `local_7acc68bc-3107-4431-9f5c-76b11f09867b` — it messages when to resume; this session cannot wake itself
+Resumed: 2026-12-03 01:00 UTC

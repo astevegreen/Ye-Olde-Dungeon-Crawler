@@ -93,7 +93,8 @@ export class RangedAttackAction implements Action {
       engine.log(`Threw ${weapon.unitDisplayName}!`);
     }
 
-    // Trace ballistic trajectory
+    // Trace ballistic trajectory. The shot stops at the first living creature, friend or foe, as rays do: the owner
+    // kept this on 3 Dec 2026, so an ally in the line of fire is a positioning matter, not a bug.
     const rayResult = traceProjectile(
       engine.map,
       this.attacker.x,

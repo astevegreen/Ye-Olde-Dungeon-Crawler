@@ -17,8 +17,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   Perception 15 finds secret doors (Y29, `actions/movement.ts`); a refused cast costs nothing (Y30); a delayed
   Rockfall never hits its caster (Y36). Done: Y31-Y35 (look-alike stacks split, +N on gauntlets, bracers and cloaks,
   borrowed effects at their own strength, the lent-chain 16 and burst 10 pinned, the max-HP burn floor on base).
-- Y37: soak deaths are mostly `out_of_potions`; the potion-supply study is reported to the owner, and caster or
-  potion tuning waits for their say-so. [1 Dec 2026, owner decisions]
+- Y37: soak deaths were mostly `out_of_potions`, so the player bot (`e2e/soak/playerBot.ts`) now makes a town trip when
+  its flasks run low, buys from both shops, and drinks earlier under a burst. The owner on 1 Dec: "I meant
+  recommendations from the sessions as well." Over seeds 1-18 on the same game commit, `out_of_potions` deaths went from
+  10 to 6 and the median deepest floor from 8 to 9 (unpaired, run under machine load). Casters, potion supply and shop
+  stock stay as they are and wait for the owner's say-so. [2 Dec 2026, decisions-tooling]
 
 ## Engine
 - `src/engine/world/floorManager.ts:239-247` `checkClearedFloorRespawn` runs its own clear check and counts the
@@ -79,9 +82,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   plan without a sprint. [28 Nov 2026, sprint archive]
 - The e2e story-milestones test "mana orb … floating text" failed once in a Chromium gates run and passed alone
   and on every later run: a timing flake to pin down. [1 Dec 2026, overnight lane 2]
-- The pre-push WebKit soak spec (`e2e/soak.spec.ts:146`) runs ~14.5 min against Chromium's ~7 under load and hits the
-  870 s time-out; its Playwright retry then dies in 0.2 s on "Tracing has been already started", so `--retries=1` never
-  reruns it. [1 Dec 2026, overnight lane, four red pushes]
+- The soak runs in the pre-push hook when it should not: `playwright.config.ts:27-29` sets `isSoakRun` when any argv
+  entry contains "soak", and the Playwright path inside a worktree named `*soak*` does (42 tests listed there, 41
+  without `soak.spec.ts` elsewhere). WebKit then plays the 1500-action soak: cut off at 22.0 min (1320 s) against
+  Chromium 4.5 and Firefox 4.8, reason unknown (it stopped mid-run at `keyboard.press`), and its Playwright retry dies in
+  0.2 s on "Tracing has been already started" (`soak.spec.ts:198`), so `--retries=1` never reruns it. Fix `isSoakRun`
+  (and check `isRecordingRun`) to ignore folder paths, in its own rail-audited PR; then see whether WebKit still crawls
+  when soaked on purpose. [2 Dec 2026, Y37 push; the owner: "Proceed as recommended"]
 - Soak player bot, two caster stalls in 18 seeds: seed 1 (floor 11) pressed `KeyS` (search) for 1477 actions on one
   tile at full HP, with `trapCrossings` 0, so the walled-in escape never fired (load `1/save-4300.txt` to tell a
   closed pocket from unreachable stairs); seed 4 (floor 6) looped `G`, `I`, `Tab`, `ArrowRight` x5, `D`, `Escape` x2
@@ -97,10 +104,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   ones engine words or atlas keys, so neither shrinks. [1 Dec 2026, overnight allowlist audit]
 
 ## Docs
-- The pre-push WebKit soak (`e2e/soak.spec.ts:146`) took about 14.5 min against its 870 s limit and timed out four times
-  in a row on 2 Dec, three of them on a quiet host, so it is not only load. Y40's and Y39's pushes skipped it with the
-  owner's OK ("Yes, skip it for these two"), running every other pre-push step by hand: pick a shorter WebKit soak or a
-  bigger limit before the next push. [2 Dec 2026, decisions-tooling]
 - Y39 (happy-dom for the UI tests' fake pages) is done: approved by the owner on 1 Dec ("I approve all the recommendations
   from the decisions for owner."), 29 UI test files on `tests/setup/happyDom.ts`, `ws` overridden to `^8.23.1` for
   GHSA-37g9-w4hg-h9qr. Left on purpose: `platform.test.ts` stubs `document.execCommand` and `createElement` to

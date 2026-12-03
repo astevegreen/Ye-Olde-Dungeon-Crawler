@@ -88,7 +88,7 @@ export interface SoakSummary {
   stuckEpisodes?: number;
   /** The player bot's gear (Q40): pieces put on, bought and sold, the trip home, and the
    *  hero's attack and defense when the run ended. */
-  gear?: { equips: number; purchases: number; sales: number; townTrip: string; attack: number; defense: number };
+  gear?: { equips: number; purchases: number; sales: number; townTrip: string; townTrips?: number; attack: number; defense: number };
   /** The player bot's telemetry: potions, telegraphs, services, points, and why it died. */
   bot?: BotTelemetry;
   /** Magic in play (P-36, `magicTap.ts`), for every lens. */

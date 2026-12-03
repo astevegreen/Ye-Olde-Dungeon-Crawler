@@ -6,6 +6,7 @@ import type { BoundKeys } from './oracles';
 import type { DispatchedAction } from './policies';
 import { lineOfFire } from './lineOfFire';
 import { healReserve, shouldHeal } from './healPlan';
+import { olafStop, shouldDrink, shouldTrip } from './flaskPlan';
 import { escapeLanding, shouldEscape } from './escapePlan';
 import { telegraphChoice, telegraphExit } from './telegraphExit';
 import { quickBarMove } from './quickBarPlan';
@@ -17,6 +18,10 @@ const LINE_OF_FIRE_SRC = lineOfFire.toString();
 /** The heal decision and the damage-spell reserve (healPlan.ts), as source text like `lineOfFire`. */
 const SHOULD_HEAL_SRC = shouldHeal.toString();
 const HEAL_RESERVE_SRC = healReserve.toString();
+/** When to drink a flask, go back to town for more, and stop at Olaf (flaskPlan.ts). */
+const SHOULD_DRINK_SRC = shouldDrink.toString();
+const SHOULD_TRIP_SRC = shouldTrip.toString();
+const OLAF_STOP_SRC = olafStop.toString();
 /** When to cast the escape spell (escapePlan.ts). */
 const SHOULD_ESCAPE_SRC = shouldEscape.toString();
 /** Where an aimed escape lands (escapePlan.ts). */
@@ -104,8 +109,13 @@ export interface PlayerBotState {
   shopDone: string[];
   /** Decisions spent inside the open shop this visit (a cap against loops). */
   shopDecisions: number;
-  /** The one trip back to town to spend dungeon gold (SOAK_SHOP_FLOOR, default 4). */
-  trip: 'none' | 'up' | 'down' | 'done';
+  /** A trip back to town to spend dungeon gold, when `shouldTrip` (flaskPlan.ts) says so. Back below the floor it
+   *  left from it reads 'none' again; `trips` counts them. */
+  trip: 'none' | 'up' | 'down';
+  /** The floor the current trip left from; the way back down stops past it. */
+  tripFloor: number;
+  /** Trips started so far. */
+  trips: number;
   equips: number;
   purchases: number;
   sales: number;
@@ -313,6 +323,8 @@ export function getBotState(page: Page, actionIndex: number): PlayerBotState {
       shopDone: [],
       shopDecisions: 0,
       trip: 'none',
+      tripFloor: 0,
+      trips: 0,
       equips: 0,
       purchases: 0,
       sales: 0,
@@ -510,7 +522,9 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       useKind: 'antidote' | 'phase' | null;
       shopDone: string[];
       shopDecisions: number;
-      trip: 'none' | 'up' | 'down' | 'done';
+      trip: 'none' | 'up' | 'down';
+      tripFloor: number;
+      trips: number;
       shopFloor: number;
       serviceTried: string[];
       statPresses: number;
@@ -525,6 +539,9 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       lineOfFireSrc: string;
       shouldHealSrc: string;
       healReserveSrc: string;
+      shouldDrinkSrc: string;
+      shouldTripSrc: string;
+      olafStopSrc: string;
       shouldEscapeSrc: string;
       escapeLandingSrc: string;
       telegraphExitSrc: string;
@@ -1420,6 +1437,10 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       // When to heal, and what a damage spell leaves for one (healPlan.ts, rebuilt from source).
       const shouldHealFn = new Function(`return (${args.shouldHealSrc})`)() as typeof shouldHeal;
       const healReserveFn = new Function(`return (${args.healReserveSrc})`)() as typeof healReserve;
+      // Flasks: when to drink, when to restock, whether Olaf is a stop (flaskPlan.ts, rebuilt from source).
+      const shouldDrinkFn = new Function(`return (${args.shouldDrinkSrc})`)() as typeof shouldDrink;
+      const shouldTripFn = new Function(`return (${args.shouldTripSrc})`)() as typeof shouldTrip;
+      const olafStopFn = new Function(`return (${args.olafStopSrc})`)() as typeof olafStop;
       const escapeCast = () => castables.find((c) => c.type === 'movement' && (c.sp.targetType === 'self' || c.sp.targetingMode === 'self'));
       const shouldEscapeFn = new Function(`return (${args.shouldEscapeSrc})`)() as typeof shouldEscape;
       const escapeLandingFn = new Function(`return (${args.escapeLandingSrc})`)() as typeof escapeLanding;
@@ -1821,7 +1842,8 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
               p.hp < p.maxHp * 0.75 ||
               snapshot.poisoned,
           ],
-          ['npc-olaf', looseCoins > 0 || funds() >= 1500],
+          // Olaf also sells flasks (Y37, flaskPlan.ts).
+          ['npc-olaf', olafStopFn({ looseCoins, funds: funds(), flasks: healingCarriedCount })],
           ['npc-banker', holdsSmallCoins || looseCoins > 0],
           ['npc-gunther', true],
           ['npc-astrid', true],
@@ -1911,7 +1933,10 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
             : null;
         if (escapeNow) return escapeNow;
         if (heal) return castAt(heal, 'heal');
-        if (p.hp <= Math.max(p.maxHp * 0.45, 12)) {
+        // Y37: a flask heals 20, a burst can take more than that, so with two foes beside the hero or a
+        // telegraphed blow on its tile the drink comes earlier, before the killing blow rather than after.
+        const underBurst = adjHostiles.length >= 2 || snapshot.onTelegraph;
+        if (shouldDrinkFn({ hp: p.hp, maxHp: p.maxHp, underBurst })) {
           const potKey = findHealingPotionKey();
           if (potKey) return { action: { type: 'key' as const, key: potKey }, curPos, curTurn, curFloor, potion: true };
         }
@@ -2119,7 +2144,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
             if (step) return { action: { type: 'key' as const, key: stepToKey(step.x - p.x, step.y - p.y) }, curPos, curTurn, curFloor };
           }
         }
-        if (args.trip === 'down' && curFloor <= args.shopFloor) {
+        if (args.trip === 'down' && curFloor <= args.tripFloor) {
           const down = findStairs('down');
           if (down) {
             if (p.x === down.x && p.y === down.y) return { action: { type: 'key' as const, key: 'Enter' }, curPos, curTurn, curFloor };
@@ -2327,7 +2352,8 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
 
         if ((!frontierStep || timeout) && seenStairsDown) {
           // Done with this floor: at the shopping floor, with money to spend, go home first.
-          if (args.trip === 'none' && curFloor === args.shopFloor && funds() >= 800) {
+          // Or when the flasks run low (flaskPlan.ts).
+          if (shouldTripFn({ floor: curFloor, trip: args.trip, tripsMade: args.trips, flasks: healingCarriedCount, funds: funds(), shopFloor: args.shopFloor })) {
             return { action: { type: 'key' as const, key: 'Space' }, curPos, curTurn, curFloor, tripUp: true };
           }
           if (p.x === seenStairsDown.x && p.y === seenStairsDown.y) {
@@ -2385,6 +2411,8 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       shopDone: state.shopDone,
       shopDecisions: state.shopDecisions,
       trip: state.trip,
+      tripFloor: state.tripFloor,
+      trips: state.trips,
       shopFloor: Number(process.env.SOAK_SHOP_FLOOR ?? 4),
       serviceTried: state.serviceTried,
       statPresses: state.statPresses,
@@ -2399,6 +2427,9 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       lineOfFireSrc: LINE_OF_FIRE_SRC,
       shouldHealSrc: SHOULD_HEAL_SRC,
       healReserveSrc: HEAL_RESERVE_SRC,
+      shouldDrinkSrc: SHOULD_DRINK_SRC,
+      shouldTripSrc: SHOULD_TRIP_SRC,
+      olafStopSrc: OLAF_STOP_SRC,
       shouldEscapeSrc: SHOULD_ESCAPE_SRC,
       escapeLandingSrc: ESCAPE_LANDING_SRC,
       telegraphExitSrc: TELEGRAPH_EXIT_SRC,
@@ -2545,10 +2576,13 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
         console.log(`[soak:player] Back in town to shop, turn ${curTurn}`);
       }
     }
-    if (state.trip === 'down' && curFloor > Number(process.env.SOAK_SHOP_FLOOR ?? 4)) state.trip = 'done';
+    // Back below the floor the trip left from: the trip is over, and a later one may start.
+    if (state.trip === 'down' && curFloor > state.tripFloor) state.trip = 'none';
   }
   if (evalResult.tripUp && state.trip === 'none') {
     state.trip = 'up';
+    state.tripFloor = curFloor;
+    state.trips++;
     console.log(`[soak:player] Heading back to town to shop from floor ${curFloor}, turn ${curTurn}`);
   }
   if (evalResult.equipTried) {
@@ -2626,7 +2660,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
   (page as any).__playerStuckEpisodes = state.stuckEpisodes;
   (page as any).__playerOverburdenedCount = state.overburdenedEpisodes;
   (page as any).__playerItemsDropped = state.droppedItemsCount;
-  (page as any).__playerGear = { equips: state.equips, purchases: state.purchases, sales: state.sales, townTrip: state.trip };
+  (page as any).__playerGear = { equips: state.equips, purchases: state.purchases, sales: state.sales, townTrip: state.trip, townTrips: state.trips };
   (page as any).__playerTelemetry = tel;
   (page as any).__playerNpcsMet = state.npcsMet;
 

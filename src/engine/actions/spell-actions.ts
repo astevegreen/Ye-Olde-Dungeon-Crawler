@@ -271,6 +271,10 @@ export class ZapWandAction implements Action {
       engine.log(`${this.user.name} zaps the ${this.wand.displayName}!`);
     }
 
+    // Known while it casts, so a wand of an inventory spell never picks itself as the unknown item.
+    const wasIdentified = this.wand.identified;
+    this.wand.identified = true;
+
     // Cast wand's spell directly with 0 mana cost
     const castAction = new CastSpellAction(
       this.user,
@@ -286,8 +290,8 @@ export class ZapWandAction implements Action {
     // Nor does it tell what an unknown wand is.
     if (!result.success && result.cost === 0) {
       this.wand.charges += 1;
-    } else if (!this.wand.identified) {
-      this.wand.identified = true;
+      this.wand.identified = wasIdentified;
+    } else if (!wasIdentified) {
       engine.log(`It proves to be the ${this.wand.displayName}.`);
     }
     return result;

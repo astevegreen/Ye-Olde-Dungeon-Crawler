@@ -114,4 +114,16 @@ describe('pack surface and gas behaviours', () => {
     expect(player.x).toBe(8);
     expect(engine.messages.slice(before)).not.toContain('gale');
   });
+
+  it('a slide that only clings at a chasm edge stays, so the gas on that tile acts', () => {
+    const { engine, map, player } = setup({ gases: { gale: { enter: { line: 'gale' } } } });
+    map.setTile(4, 3, TILES.CHASM);
+    player.maxHp = 300;
+    player.hp = 300;
+    engine.surfaces.setSurface(3, 3, 'ice_sheet', 5);
+    engine.surfaces.setGas(3, 3, 'gale', 5);
+    expect(engine.surfaces.handleEntityStep(player, 3, 3, 1, 0, engine).slid).toBe(false);
+    expect({ x: player.x, y: player.y, hp: player.hp }).toEqual({ x: 3, y: 3, hp: 150 });
+    expect(engine.messages).toContain('gale');
+  });
 });

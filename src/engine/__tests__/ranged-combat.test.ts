@@ -252,4 +252,29 @@ describe('Physical Ranged Combat & Ammunition Pipeline', () => {
     const result = new RangedAttackAction(player, monster.x, monster.y).perform(engine);
     expect(result.message).toContain('for 0 damage');
   });
+
+  it('throws one of a stack from the pack, when given as the weapon', () => {
+    const { engine, player, monster } = setupArena();
+    const stack = javelins(2);
+    player.inventory.primaryPack.addItem(stack);
+    new RangedAttackAction(player, monster.x, monster.y, stack).perform(engine);
+    expect(player.inventory.primaryPack.getItem('jav')?.quantity).toBe(1);
+  });
+
+  it('adds the elemental damage dealt to the line, and drops it when none was', () => {
+    const shoot = (invulnerable: boolean) => {
+      const { engine, player, monster } = setupArena();
+      engine.rng = () => 0;
+      monster.maxHp = 500;
+      monster.hp = 500;
+      monster.isInvulnerable = invulnerable;
+      const bow = new Item({ id: 'bow', name: 'Bow', category: 'weapon', slot: 'mainHand', weight: 1200, bulk: 3000, identified: true, rangedConfig: { range: 8, baseDamage: 8 }, elementalAffix: { element: 'fire', bonusDamage: 5, name: 'of Fire' } });
+      player.inventory.paperdoll.equip(bow, 'mainHand');
+      const message = new RangedAttackAction(player, monster.x, monster.y).perform(engine).message!;
+      return { message, lost: 500 - monster.hp };
+    };
+    const hit = shoot(false);
+    expect(hit.message).toContain(`for ${hit.lost} damage! (+5 fire damage)`);
+    expect(shoot(true).message).not.toContain('fire damage');
+  });
 });

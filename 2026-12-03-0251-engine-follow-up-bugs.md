@@ -36,3 +36,4 @@ Opus at medium thinking — engine code, with only the second look's findings le
 
 ## Waiting on
 - Second-look quota — Gemini back Thu 3 Dec 08:27, Claude models Tue 8 Dec 20:08; it unblocks the push
+Resumed: 2026-12-03 11:40 UTC

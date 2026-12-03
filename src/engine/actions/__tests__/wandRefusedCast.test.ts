@@ -4,12 +4,14 @@ import { TILES } from '../../grid/tile';
 import { Player } from '../../entities/player';
 import { GameEngine } from '../../engine';
 import { ItemFactory } from '../../items/factory';
+import { WandItem } from '../../items/consumables';
 import { ZapWandAction } from '../spell-actions';
 import { useTestSpells } from '../../__fixtures__/testHelpers';
 
 describe('a wand zap whose cast is refused', () => {
   useTestSpells([
     { id: 'lightning_bolt', name: 'Lightning Bolt', school: 'Combat', manaCost: 10, element: 'lightning', range: 12, basePower: 16, areaOfEffect: 0, reflects: true, targetType: 'ray', targetingMode: 'bounce_ray', description: '', effects: [{ type: 'damage', amount: 16, element: 'lightning' }] },
+    { id: 'reap', name: 'Reap', school: 'Combat', manaCost: 10, element: 'physical', range: 12, basePower: 16, areaOfEffect: 0, reflects: false, targetType: 'ray', targetingMode: 'ray', maxTargetHpPercent: 0.2, description: '', effects: [{ type: 'damage', amount: 16, element: 'physical' }] },
   ]);
 
   it('keeps its charge when the bolt is aimed at the zapper (no direction, no turn spent)', () => {
@@ -40,5 +42,36 @@ describe('a wand zap whose cast is refused', () => {
 
     expect(result.success).toBe(true);
     expect(wand.charges).toBe(2);
+  });
+
+  const setup = (spellId = 'lightning_bolt', charges = 3) => {
+    const player = new Player({ id: 'hero', name: 'Hero', position: { x: 4, y: 4 } });
+    const engine = new GameEngine({ map: new GameMap(12, 12, TILES.FLOOR), player });
+    const wand = new WandItem({ id: 'w', name: 'Wand of Lightning', unidentifiedName: 'Gnarled Wand', spellId, charges, identified: false });
+    player.inventory.primaryPack.addItem(wand);
+    return { player, engine, wand };
+  };
+
+  it('names an empty unknown wand only by its look', () => {
+    const { player, engine, wand } = setup('lightning_bolt', 0);
+    const result = new ZapWandAction(player, wand, 8, 4).perform(engine);
+    expect(result.message).toContain('Gnarled Wand is depleted');
+    expect(engine.messages.join()).not.toContain('Wand of Lightning');
+  });
+
+  it('leaves the wand unknown and charged when the cast is refused after the zap', () => {
+    const { player, engine, wand } = setup('reap');
+    const result = new ZapWandAction(player, wand, 8, 4).perform(engine);
+    expect(result).toMatchObject({ success: false, cost: 0 });
+    expect(wand).toMatchObject({ charges: 3, identified: false });
+    expect(engine.messages.join()).not.toContain('Wand of Lightning');
+  });
+
+  it('identifies and names the wand once its cast goes off', () => {
+    const { player, engine, wand } = setup();
+    expect(new ZapWandAction(player, wand, 8, 4).perform(engine).success).toBe(true);
+    expect(wand.identified).toBe(true);
+    expect(engine.messages).toContain('You zap the Gnarled Wand!');
+    expect(engine.messages).toContain('It proves to be the Wand of Lightning (2/3 charges).');
   });
 });

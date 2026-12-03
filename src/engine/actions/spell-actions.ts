@@ -252,7 +252,8 @@ export class ZapWandAction implements Action {
 
   public perform(engine: GameEngine): ActionResult {
     if (!this.wand.canZap()) {
-      const msg = `The ${this.wand.name} is depleted of charges and produces only a faint fizzle.`;
+      const name = this.wand.identified ? this.wand.name : this.wand.unidentifiedName;
+      const msg = `The ${name} is depleted of charges and produces only a faint fizzle.`;
       engine.log(msg);
       return { success: false, cost: 0, message: msg };
     }
@@ -264,7 +265,6 @@ export class ZapWandAction implements Action {
     }
 
     this.wand.useCharge();
-    this.wand.identified = true;
     if (this.user instanceof Player) {
       engine.log(`You zap the ${this.wand.displayName}!`);
     } else {
@@ -283,7 +283,13 @@ export class ZapWandAction implements Action {
     const result = castAction.perform(engine);
     // Any other cast refused before it began spends no turn, so it spends no charge either,
     // as a refused scroll stays in the pack.
-    if (!result.success && result.cost === 0) this.wand.charges += 1;
+    // Nor does it tell what an unknown wand is.
+    if (!result.success && result.cost === 0) {
+      this.wand.charges += 1;
+    } else if (!this.wand.identified) {
+      this.wand.identified = true;
+      engine.log(`It proves to be the ${this.wand.displayName}.`);
+    }
     return result;
   }
 }
@@ -397,8 +403,8 @@ export class DrinkPotionAction implements Action {
             for (const s of afflictions) this.user.statusManager.removeStatus(s.type);
             messages.push(afflictions.length ? `purging ${afflictions.map((s) => s.type).join(', ')}` : 'finding nothing to purge');
           } else {
-            this.user.statusManager.removeStatus(effect.status);
-            messages.push(`purging ${effect.status}`);
+            const purged = this.user.statusManager.removeStatus(effect.status);
+            messages.push(purged ? `purging ${effect.status}` : `finding no ${effect.status} to purge`);
           }
           break;
         }

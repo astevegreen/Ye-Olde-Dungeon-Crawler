@@ -78,11 +78,13 @@ export function applyConsequences(
       }
       case 'applyBuff':
       case 'applyStatus': {
-        player.statusManager.applyStatus({
-          type: c.statusType,
-          duration: c.duration,
-          potency: c.potency,
-        });
+        // Through the hero, as every other path: immunities refuse it, `onApply` runs.
+        player.statusManager.applyStatus(
+          { type: c.statusType, duration: c.duration, potency: c.potency },
+          [],
+          player,
+          engine
+        );
         break;
       }
       case 'recordMilestone': {

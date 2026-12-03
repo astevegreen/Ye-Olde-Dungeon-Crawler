@@ -23,6 +23,7 @@ export interface ImpulseResult {
   pushed: boolean;
   distanceTraveled: number;
   wallSplat: boolean;
+  /** It went over the edge; one that clings to the ledge did not. */
   fellInChasm: boolean;
   triggeredTrap?: string;
   impactDamageDealt: number;
@@ -158,11 +159,13 @@ function travel(
           by: source,
           line: (n) => `*** ${target.name} resists the abyss but suffers ${n} crushing fall damage clinging to the chasm ledge! ***`,
         });
+        // It hangs on the brink, where the push left it: not in the chasm, not a tile further.
         return {
-          pushed: true,
-          distanceTraveled: distanceTraveled + 1,
+          pushed: distanceTraveled > 0,
+          distanceTraveled,
           wallSplat: false,
-          fellInChasm: true,
+          fellInChasm: false,
+          triggeredTrap: triggeredTrapType,
           impactDamageDealt: damageDealt,
           stunned: false,
           killed,

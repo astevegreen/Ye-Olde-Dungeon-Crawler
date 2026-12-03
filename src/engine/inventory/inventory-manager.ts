@@ -210,7 +210,7 @@ export class InventoryManager {
           success: false,
           reason: `Pack cannot hold displaced equipment (weight limit exceeded by ${
             this.primaryPack.containedWeight() + netWeightChange - this.primaryPack.maxWeightCapacity
-          } stones).`,
+          }g).`,
         };
       }
 

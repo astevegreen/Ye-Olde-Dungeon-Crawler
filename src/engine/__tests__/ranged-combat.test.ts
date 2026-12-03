@@ -220,4 +220,36 @@ describe('Physical Ranged Combat & Ammunition Pipeline', () => {
     expect(result.success).toBe(true);
     expect(result.message).toContain('hits the wall');
   });
+
+  const javelins = (quantity: number) =>
+    new Item({ id: 'jav', name: 'Javelin', category: 'weapon', slot: 'mainHand', weight: 1000, bulk: 1000, quantity, identified: true, rangedConfig: { range: 8, consumesSelf: true, baseDamage: 6 } });
+
+  it('spends one arrow of a stack, and one thrown weapon of a stack', () => {
+    const { engine, player, monster } = setupArena();
+    monster.maxHp = 500;
+    monster.hp = 500;
+    const bow = new Item({ id: 'bow', name: 'Bow', category: 'weapon', slot: 'mainHand', weight: 1200, bulk: 3000, identified: true, rangedConfig: { range: 8, ammoType: 'arrow', baseDamage: 8 } });
+    const arrows = new Item({ id: 'arrows', name: 'Iron Arrow', category: 'misc', weight: 5, bulk: 5, quantity: 12, identified: true });
+    player.inventory.primaryPack.addItem(arrows);
+    player.inventory.paperdoll.equip(bow, 'mainHand');
+    new RangedAttackAction(player, monster.x, monster.y).perform(engine);
+    expect(player.inventory.primaryPack.getItem('arrows')?.quantity).toBe(11);
+    expect(engine.messages).toContain('Consumed 1x Iron Arrow.');
+
+    player.inventory.paperdoll.unequip('mainHand');
+    const stack = javelins(3);
+    player.inventory.paperdoll.equip(stack, 'mainHand');
+    new RangedAttackAction(player, monster.x, monster.y).perform(engine);
+    expect(player.inventory.paperdoll.getItem('mainHand')).toBe(stack);
+    expect(stack.quantity).toBe(2);
+  });
+
+  it('logs the damage the target really took', () => {
+    const { engine, player, monster } = setupArena();
+    engine.rng = () => 0;
+    monster.isInvulnerable = true;
+    player.inventory.paperdoll.equip(javelins(1), 'mainHand');
+    const result = new RangedAttackAction(player, monster.x, monster.y).perform(engine);
+    expect(result.message).toContain('for 0 damage');
+  });
 });

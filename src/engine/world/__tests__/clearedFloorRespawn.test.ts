@@ -134,4 +134,20 @@ describe('FloorManager.checkClearedFloorRespawn backoff', () => {
     expect(quarter.length).toBeGreaterThan(0);
     expect(quarter.every((m) => m.xpValue === 10)).toBe(true);
   });
+
+  it('counts the hero’s own side neither against the clear mark nor the density limit', () => {
+    const { engine } = makeEngine([makeDef()]);
+    const floorManager = new FloorManager({ clearedRespawnInterval: INTERVAL, maxBatchSpawns: 3, densityLimit: 2 });
+    for (let i = 0; i < 2; i++) {
+      engine.addEntity(
+        new Monster({ id: `ally-${i}`, name: 'Risen', position: { x: 6 + i, y: 5 }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 }, faction: 'player' })
+      );
+    }
+
+    floorManager.checkClearedFloorRespawn(engine);
+    expect(engine.map.isCleared).toBe(true);
+
+    engine.map.floorTurnCount += INTERVAL;
+    expect(floorManager.checkClearedFloorRespawn(engine)).toHaveLength(2);
+  });
 });

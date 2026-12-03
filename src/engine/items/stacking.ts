@@ -78,6 +78,7 @@ export function mergeItemStacks(target: Item, source: Item): boolean {
 /**
  * Splits a specified amount from an item stack.
  * Decrements the original stack and returns a new Item clone, `splitId`, with the split quantity.
+ * Coins are refused: a pile's amount is its `count`, its quantity always 1.
  */
 export function splitItemStack(item: Item, amount: number, splitId: string): Item {
   const currentQty = item.quantity ?? 1;
@@ -95,13 +96,6 @@ export function splitItemStack(item: Item, amount: number, splitId: string): Ite
     cloned = new PotionItem({ ...config, potionType: item.potionType, potency: item.potency, effects: [...item.effects] });
   } else if (item instanceof ScrollItem) {
     cloned = new ScrollItem({ ...config, spellId: item.spellId });
-  } else if (item instanceof CoinItem) {
-    cloned = new CoinItem({
-      id: splitId,
-      denomination: item.denomination,
-      count: amount,
-    });
-    cloned.quantity = amount;
   } else {
     cloned = new Item(config);
   }

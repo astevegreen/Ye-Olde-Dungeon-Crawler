@@ -24,32 +24,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   stock stay as they are and wait for the owner's say-so. [2 Dec 2026, decisions-tooling]
 
 ## Engine
-- `src/engine/world/floorManager.ts:239-247` `checkClearedFloorRespawn` runs its own clear check and counts the
-  companion, summons and risen allies as living monsters (clear mark and density limit), while `DeathResolver` now
-  skips every faction-'player' monster (#146): share one filter. [1 Dec 2026, overnight audit, combat]
-- `src/engine/combat/impulse.ts:150-170`: a target that clings at a chasm edge (the hero, a 200+ HP boss) returns
-  `fellInChasm: true` and one tile too many, so `applyImpulse` skips `landOn` and the landing tile's trap; check
-  `spellPipeline.ts:1056`, which reads `fellInChasm`, first. [1 Dec 2026, overnight audit, combat]
-- `src/engine/actions/choiceAction.ts:79-86`: the `applyStatus`/`applyBuff` consequences call `applyStatus` without the
-  entity or engine, so immunities and the handler's `onApply` are skipped (cotw uses it for haste only).
-  [1 Dec 2026, overnight audit, combat]
-- `src/engine/actions/rangedAttack.ts:137-156`: the log shows damage before mitigation, the projectile hits whatever
-  stands in the way, friend or foe, and `pack.removeItem(ammo.id)` may take a whole stack while logging "Consumed 1x"
-  (no cotw item has a `rangedConfig` yet). [1 Dec 2026, overnight audit, combat]
-- `src/engine/actions/spell-actions.ts` `ZapWandAction`: the "depleted" refusal names the wand by `this.wand.name`,
-  so an unknown empty wand shows its true name; and a cast refused after the zap (unknown spell, a reap's target
-  check, no inventory target) still identifies the wand while the charge comes back (no shipping wand reaches it).
-  [1 Dec 2026, overnight audit, review of #146]
-- Wording: `spell-actions.ts` `cure_status` logs "purging X" when the drinker had no X; the `SearchAction` doc says
-  radius 1 but the default is 2; the Essence Siphon line (`combat/deathResolver.ts:166`) reports full gains at near-full
-  HP or mana; `items/inventory-manager.ts:211-213` calls a weight in grams "stones"; `items/modifiers.ts:206` says
-  `isEnchanted()` counts +N, which `item.ts:318-321` doesn't. [1 Dec 2026, overnight audit]
-- `src/engine/items/stacking.ts` `splitItemStack`'s coin branch can never run, and would mint coins if it did; not
-  reachable in cotw today. [1 Dec 2026, overnight audit, items]
-- Dead or misnamed: `items/item.ts:247-249` `displayName` checks categories 'wand', 'potion', 'scroll' that those
-  classes never set; `items/container.ts:343` `isAncestorOf` checks the opposite of its name (logic correct); a worn
-  purse sold straight through `Merchant` keeps its coins (`sell_item` already refuses non-empty containers).
-  [1 Dec 2026, overnight audit, items]
+- `src/engine/world/floorManager.ts` `simulateCatchUp` leaves only `engine.companion` out of the monsters it scales up and
+  counts for density; a summon or risen ally left on the floor is not. `livingFloorMonsters` (`world/floorPopulation.ts`)
+  is the filter; check first whether allies stay behind on a floor change. [2 Dec 2026, engine bugs from follow-ups]
 - About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
   17; `npm run sonar:issues -- --files <path>` lists them per file. [1 Dec 2026, overnight Sonar sweep]
 
@@ -82,13 +59,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   plan without a sprint. [28 Nov 2026, sprint archive]
 - The e2e story-milestones test "mana orb … floating text" failed once in a Chromium gates run and passed alone
   and on every later run: a timing flake to pin down. [1 Dec 2026, overnight lane 2]
-- The soak runs in the pre-push hook when it should not: `playwright.config.ts:27-29` sets `isSoakRun` when any argv
-  entry contains "soak", and the Playwright path inside a worktree named `*soak*` does (42 tests listed there, 41
-  without `soak.spec.ts` elsewhere). WebKit then plays the 1500-action soak: cut off at 22.0 min (1320 s) against
-  Chromium 4.5 and Firefox 4.8, reason unknown (it stopped mid-run at `keyboard.press`), and its Playwright retry dies in
-  0.2 s on "Tracing has been already started" (`soak.spec.ts:198`), so `--retries=1` never reruns it. Fix `isSoakRun`
-  (and check `isRecordingRun`) to ignore folder paths, in its own rail-audited PR; then see whether WebKit still crawls
-  when soaked on purpose. [2 Dec 2026, Y37 push; the owner: "Proceed as recommended"]
+- Whether WebKit crawls when soaked on purpose: its 1500-action soak was cut off at 22.0 min (1320 s) against Chromium 4.5
+  and Firefox 4.8, reason unknown (it stopped mid-run at `keyboard.press`). #157 ended the accidental soak in the
+  pre-push hook. Its Playwright retry also dies in 0.2 s on "Tracing has been already started" (`soak.spec.ts:197`
+  against `trace: 'on-first-retry'`), so `--retries=1` never reruns it. [2 Dec 2026, Y37 push]
 - Soak player bot, two caster stalls in 18 seeds: seed 1 (floor 11) pressed `KeyS` (search) for 1477 actions on one
   tile at full HP, with `trapCrossings` 0, so the walled-in escape never fired (load `1/save-4300.txt` to tell a
   closed pocket from unreachable stairs); seed 4 (floor 6) looped `G`, `I`, `Tab`, `ArrowRight` x5, `D`, `Escape` x2

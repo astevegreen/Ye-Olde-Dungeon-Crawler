@@ -193,4 +193,10 @@ describe('look-alike unidentified items (owner, Y31)', () => {
     const part = splitItemStack(pile, 1, 'a-1');
     expect(canStack(pile, part)).toBe(true);
   });
+
+  it('refuses to split a coin pile, whose amount is its count', () => {
+    const coins = new CoinItem({ id: 'g', denomination: 'gold', count: 50 });
+    expect(() => splitItemStack(coins, 10, 'g-1')).toThrow();
+    expect(coins.count).toBe(50);
+  });
 });

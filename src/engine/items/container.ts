@@ -125,7 +125,7 @@ export class Container extends Item {
     }
 
     // 2. Prevent circular nesting
-    if (item instanceof Container && this.isAncestorOf(item)) {
+    if (item instanceof Container && this.isNestedIn(item)) {
       return { allowed: false, reason: 'Cannot create circular container nesting.' };
     }
 
@@ -340,12 +340,13 @@ export class Container extends Item {
     });
   }
 
-  private isAncestorOf(potentialChild: Container): boolean {
-    for (const child of potentialChild.getItems()) {
+  /** Whether this container sits inside `outer`, at any depth. */
+  private isNestedIn(outer: Container): boolean {
+    for (const child of outer.getItems()) {
       if (child.id === this.id) {
         return true;
       }
-      if (child instanceof Container && this.isAncestorOf(child)) {
+      if (child instanceof Container && this.isNestedIn(child)) {
         return true;
       }
     }

@@ -29,6 +29,9 @@ Root's overnight usage push, YODC lane 1 (brief §3 in C:\Antigravity\reviews\20
 ## Next
 1. Complete
 
+## Decisions
+- Owner, 4 Dec: "Approve all except 5-- let it roll on both armor and jewelry". So 1, 2, 3 and 9 stay as they are; 4 splits unidentified stacks by hidden identity; 5 lets lootSpawner roll +N on gauntlets, bracers, cloaks, amulets and rings; 6 drops slot Power from borrowed effects; 7 pins basePower||16 and ||10 with a test; 8 checks the max_hp_burn floor against base maxHp; 10 looks at potion supply before caster tuning.
+
 ## Dead ends
 - An audit of src/engine/ai, status, surfaces and pacts (worktree lane1-g, branch claude/audit-engine-ai) stopped on the weekly limit before any edit. It is not started.
 - Pushing from the soak worktree: the WebKit soak spec timed out five times. The likely cause is the 18 seeds of output under .prompts/soak. Push from a clean worktree.

@@ -248,14 +248,16 @@ describe('which drops roll a +N (owner, Y32)', () => {
   // Floor 30 with a middling roll: +3 on anything that can be enchanted.
   const scaled = (category: string) => createScaledItem(def(category), `i-${category}`, 30, () => 0.5);
 
-  it('gauntlets, bracers and cloaks roll one as the other armour slots do', () => {
-    for (const category of ['armor', 'helmet', 'boots', 'shield', 'gauntlets', 'bracers', 'cloak']) {
+  it('gauntlets, bracers, cloaks, amulets and rings roll one as the other armour slots do (owner, 4 Dec)', () => {
+    for (const category of ['armor', 'helmet', 'boots', 'shield', 'gauntlets', 'bracers', 'cloak', 'amulet', 'ring']) {
       expect(scaled(category).enchantmentLevel, category).toBe(3);
       expect(scaled(category).stats.defenseBonus, category).toBe(3);
     }
   });
 
-  it('amulets and rings never do', () => {
-    for (const category of ['amulet', 'ring']) expect(scaled(category).enchantmentLevel, category).toBe(0);
+  it('only weapons roll an elemental affix', () => {
+    const sure = (category: string) => createScaledItem(def(category), `i-${category}`, 30, () => 0);
+    expect(sure('weapon').elementalAffix).toBeDefined();
+    for (const category of ['amulet', 'ring', 'armor']) expect(sure(category).elementalAffix, category).toBeUndefined();
   });
 });

@@ -17,6 +17,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   Perception 15 finds secret doors (Y29, `actions/movement.ts`); a refused cast costs nothing (Y30); a delayed
   Rockfall never hits its caster (Y36). Done: Y31-Y35 (look-alike stacks split, +N on gauntlets, bracers and cloaks,
   borrowed effects at their own strength, the lent-chain 16 and burst 10 pinned, the max-HP burn floor on base).
+  On 4 Dec the owner widened Y32 to jewellery: "let it roll on both armor and jewelry" (`dungeon/lootSpawner.ts`).
 - Y37: soak deaths were mostly `out_of_potions`, so the player bot (`e2e/soak/playerBot.ts`) now makes a town trip when
   its flasks run low, buys from both shops, and drinks earlier under a burst. The owner on 1 Dec: "I meant
   recommendations from the sessions as well." Over seeds 1-18 on the same game commit, `out_of_potions` deaths went from

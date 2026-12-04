@@ -24,9 +24,9 @@ const DEFAULT_LOOT_RATES: Required<LootRatesDefinition> = {
 
 const ratesOf = (rates?: LootRatesDefinition): Required<LootRatesDefinition> => ({ ...DEFAULT_LOOT_RATES, ...rates });
 
-/** The categories a dropped item may roll a +N (and, for weapons, an affix) on: weapons and every armour slot. */
+/** The categories a dropped item may roll a +N (and, for weapons, an affix) on: weapons, every armour slot and jewellery. */
 const ENCHANTABLE_CATEGORIES: ReadonlySet<ItemCategory> = new Set<ItemCategory>([
-  'weapon', 'armor', 'shield', 'helmet', 'boots', 'gauntlets', 'bracers', 'cloak',
+  'weapon', 'armor', 'shield', 'helmet', 'boots', 'gauntlets', 'bracers', 'cloak', 'amulet', 'ring',
 ]);
 
 /**
@@ -85,7 +85,7 @@ export function createScaledItem(
   rng: () => number,
   families?: ItemFamilyConfig
 ): Item {
-  // Jewellery (amulets, rings) never rolls a +N: its worth is its worn effect (owner, Y32).
+  // Jewellery rolls a +N as armour does, on defence (owner, 4 Dec, overruling Y32).
   const isEquipment = ENCHANTABLE_CATEGORIES.has(def.category);
 
   const enchantmentLevel = isEquipment ? calculateEnchantmentLevel(currentFloor, rng) : 0;

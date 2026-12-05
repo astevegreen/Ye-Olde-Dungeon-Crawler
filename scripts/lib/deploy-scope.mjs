@@ -20,7 +20,7 @@ export const NON_SHIPPING = [
   /^src\/.+\.test\.ts$/,
   /^e2e\/soak\//,
   /^e2e\/(?:soak|gameplay-record)\.spec\.ts$/,
-  /^(?:knip\.json|\.gitignore|\.gitattributes|\.editorconfig)$/,
+  /^(?:knip\.json|eslint\.config\.js|eslint-suppressions\.json|\.gitignore|\.gitattributes|\.editorconfig)$/,
 ];
 
 // `files`: the paths the push changed, or null when they could not be listed (a new branch, a force-push).

@@ -22,8 +22,9 @@
     "ci:watch": "tsx scripts/watch-ci.ts",
     "sonar": "tsx scripts/sonar.ts",
     "sonar:issues": "tsx scripts/sonar-issues.ts",
-    "lint": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json && npm run check:engine-purity && npm run check:engine-encapsulation && npm run check:engine-creep && npm run check:ui-palette && npm run knip",
+    "lint": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json && npm run check:engine-purity && npm run check:engine-encapsulation && npm run check:engine-creep && npm run check:ui-palette && npm run knip && npm run lint:sonar",
     "knip": "knip",
+    "lint:sonar": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "gate-stamp": "tsx scripts/gate-stamp.ts",
     "gates": "npm run --silent gate-stamp -- run --force lint test tooling && npm run sim && npm run validate:schema && npm run build && npx playwright test",
     "check:engine-purity": "tsx scripts/check-engine-purity.ts",
@@ -40,8 +41,12 @@
     "relay:deploy": "wrangler deploy --config relay/wrangler.toml"
   },
   "devDependencies": {
+    "@babel/core": "^8.1.5",
+    "@babel/eslint-parser": "^8.1.5",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
+    "eslint": "^10.16.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
     "happy-dom": "^21.0.4",
     "knip": "^6.47.0",
     "tsx": "^4.23.15",

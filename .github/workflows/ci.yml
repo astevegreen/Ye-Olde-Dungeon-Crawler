@@ -18,9 +18,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether the pull request changes docs alone (scripts/lib/pr-scope.mjs). Rails, code and a manual run get the full
+  # gates; a docs-only pull request runs only the doc-reference test, and `gates` still reports, so the required
+  # check passes.
+  changes:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Decide whether this pull request is docs only
+        id: scope
+        # A merge commit (HEAD^2) lists its own diff; anything else lists nothing, which is the full run. A git that
+        # fails ends the step, and `gates` then takes the full run too.
+        run: |
+          files=''
+          if git rev-parse -q --verify 'HEAD^2' > /dev/null; then files=$(git diff --name-only --no-renames 'HEAD^1' HEAD); fi
+          printf '%s\n' "$files" | node scripts/pr-scope.mjs
+
   gates:
+    needs: changes
+    # `gates` is the required check, so it runs, and reports, even when `changes` failed: then it takes the full run.
+    if: ${{ !cancelled() }}
     timeout-minutes: 30
     runs-on: ubuntu-latest
+    env:
+      DOCS_ONLY: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +63,7 @@ jobs:
         run: npm ci
 
       - name: Run Quality Gates
+        if: env.DOCS_ONLY != 'true'
         run: |
           npm run lint
           npm test
@@ -42,4 +71,10 @@ jobs:
           npm run validate:schema
 
       - name: Build static bundles
+        if: env.DOCS_ONLY != 'true'
         run: npm run build
+
+      # Docs only: the one test that reads the docs (section and P-ID references, relative links, root markdown).
+      - name: Check doc references (docs only)
+        if: env.DOCS_ONLY == 'true'
+        run: npx vitest run scripts/__tests__/docReferences.test.ts

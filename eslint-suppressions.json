@@ -1,0 +1,2344 @@
+{
+  ".claude/hooks/handoff-nudge.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-inverted-boolean-check": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  ".claude/hooks/shell-reader.mjs": {
+    "consistent-this": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/regex-complexity": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 3
+    },
+    "sonarjs/updated-loop-counter": {
+      "count": 7
+    }
+  },
+  ".claude/hooks/typecheck.mjs": {
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
+  ".claude/skills/handoff/notes.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "e2e/gameplay-record.spec.ts": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 12
+    }
+  },
+  "e2e/gameplay.spec.ts": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 4
+    }
+  },
+  "e2e/prologue.spec.ts": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 3
+    },
+    "sonarjs/no-skipped-tests": {
+      "count": 1
+    }
+  },
+  "e2e/soak.spec.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
+  "e2e/soak/magicTap.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "e2e/soak/oddSpellPlan.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "e2e/soak/oracles.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/duplicates-in-character-class": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "e2e/soak/playerBot.ts": {
+    "consistent-this": {
+      "count": 1
+    },
+    "sonarjs/code-eval": {
+      "count": 16
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 9
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    },
+    "sonarjs/no-nested-functions": {
+      "count": 2
+    }
+  },
+  "e2e/soak/quickBarPlan.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "e2e/soak/soakFlags.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    }
+  },
+  "e2e/soak/telegraphExit.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "e2e/story-milestones.spec.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 7
+    },
+    "sonarjs/no-skipped-tests": {
+      "count": 1
+    }
+  },
+  "e2e/whole-run.spec.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 4
+    },
+    "sonarjs/no-skipped-tests": {
+      "count": 1
+    }
+  },
+  "relay/src/__tests__/relay.test.ts": {
+    "sonarjs/no-dead-store": {
+      "count": 1
+    }
+  },
+  "relay/src/relay.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/agentWiring.test.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/commitMsg.test.ts": {
+    "sonarjs/file-permissions": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/gateStamp.test.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/soakEscapePlan.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 2
+    }
+  },
+  "scripts/__tests__/soakFlaskPlan.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/soakHealPlan.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 2
+    }
+  },
+  "scripts/__tests__/soakLineOfFire.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/soakNpcMeet.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 3
+    }
+  },
+  "scripts/__tests__/soakQuickBarPlan.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/soakReport.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "scripts/__tests__/soakTelegraphExit.test.ts": {
+    "sonarjs/code-eval": {
+      "count": 2
+    }
+  },
+  "scripts/__tests__/sonarIssues.test.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/balance-report.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 2
+    }
+  },
+  "scripts/capture/diff.mjs": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "scripts/capture/map-scene.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 2
+    }
+  },
+  "scripts/capture/menus.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 1
+    }
+  },
+  "scripts/capture/play.mjs": {
+    "sonarjs/no-fixed-wait-in-tests": {
+      "count": 1
+    }
+  },
+  "scripts/check-engine-creep.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/concise-regex": {
+      "count": 1
+    }
+  },
+  "scripts/check-engine-encapsulation.ts": {
+    "sonarjs/bitwise-operators": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/regex-complexity": {
+      "count": 1
+    }
+  },
+  "scripts/check-engine-purity.ts": {
+    "sonarjs/regex-complexity": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "scripts/check-ui-palette.ts": {
+    "sonarjs/regex-complexity": {
+      "count": 2
+    }
+  },
+  "scripts/deploy-scope.mjs": {
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
+  "scripts/eval/reviewer-eval.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 3
+    }
+  },
+  "scripts/gate-stamp.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/headless-sim.ts": {
+    "consistent-this": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "scripts/lib/agy.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/lib/deploy-scope.mjs": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/lib/gate-stamp.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
+  "scripts/lib/gemini-api.mjs": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/lib/second-look.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 2
+    }
+  },
+  "scripts/lib/soak-report.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/lib/sonar-findings.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "scripts/map-stack.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/replay-report.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "scripts/second-look.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/soak.mjs": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "scripts/sonar.ts": {
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
+  "scripts/validate-schema.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "scripts/watch-ci.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/allySprites.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/bossSprites.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/coinage.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/cotwRegressions.test.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/__tests__/familySprites.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/fixtureSprites.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/heroSprite.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/hostageRitual.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/itemDescriptions.test.ts": {
+    "sonarjs/regex-complexity": {
+      "count": 2
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/itemDistribution.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/itemSprites.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/lootVolume.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/monsterRoster.test.ts": {
+    "sonarjs/constructor-for-side-effects": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/narrativeProgression.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/nornicReliquaries.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/__tests__/portraitsAndScreens.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/spellFx.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/townStages.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/uiPixelIcons.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/__tests__/vaultPlacement.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "src/content/cotw/burning.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/darkness.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/fx/arcane.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/fx/blood.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/fx/fire.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/fx/frost.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/fx/holy.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/fx/lightning.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/fx/melee.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/fx/pen.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/fx/poison.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/hostageRitual.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/ironClans.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/lair.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/narrative.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/prologue.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/screens/death.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 19
+    }
+  },
+  "src/content/cotw/screens/paint.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/screens/ragnarok.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 14
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/screens/title.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 7
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 23
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/screens/victory.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    }
+  },
+  "src/content/cotw/sprites/sculpt/aura.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/draugr.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    }
+  },
+  "src/content/cotw/sprites/sculpt/goblin.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    }
+  },
+  "src/content/cotw/sprites/sculpt/hero.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    }
+  },
+  "src/content/cotw/sprites/sculpt/huldra.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/kit.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 6
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitKit.ts": {
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsBound.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsBrutes.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsConstructs.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsDrakes.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsDraugr.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 7
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsDwarves.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsFaeSlag.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsFiends.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 3
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsForge.ts": {
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsFrostFire.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsGiants.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsGoblins.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsHiddenFolk.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsIronwoodHel.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsKennel.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsMaw.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsRot.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsTempleGate.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsTraders.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsVermin.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsVillagers.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsWalkingDead.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsWitches.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsWolves.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 12
+    },
+    "sonarjs/no-unenclosed-multiline-block": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/portraitsWorldBark.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/content/cotw/sprites/sculpt/runestone.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    }
+  },
+  "src/content/cotw/sprites/sculpt/weapons.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/sprites/sculpt/wolf.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/content/cotw/terrain/kit.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    }
+  },
+  "src/content/cotw/townLayout.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/engine/__tests__/auditRemediations.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/__tests__/chaosSimulation.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/collisionSolver.test.ts": {
+    "consistent-this": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/combatLoggerCulling.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    }
+  },
+  "src/engine/__tests__/companionSystem.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/__tests__/crawlerSubsystems.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/dungeon-strategies.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/dungeon.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/equipment-slot-layout.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    }
+  },
+  "src/engine/__tests__/ground-container-loot.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/inventoryRegressions.test.ts": {
+    "sonarjs/constructor-for-side-effects": {
+      "count": 2
+    }
+  },
+  "src/engine/__tests__/itemRegressions.test.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/itemStacking.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/pacts.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/registryContracts.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/__tests__/worldState.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/actions/actionPipeline.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/autoRest.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/choiceAction.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/combat.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 6
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/disarm.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-dead-store": {
+      "count": 2
+    }
+  },
+  "src/engine/actions/door.ts": {
+    "sonarjs/no-identical-functions": {
+      "count": 2
+    }
+  },
+  "src/engine/actions/inventory-actions.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/movement.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-dead-store": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/rangedAttack.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/search.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/actions/spell-actions.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/engine/advisory/__tests__/advisory.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/ai/__tests__/piercingSnipe.test.ts": {
+    "sonarjs/no-floating-point-equality": {
+      "count": 1
+    }
+  },
+  "src/engine/ai/__tests__/rallyAndCall.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/ai/aiRegistry.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "src/engine/ai/behaviorTree.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-identical-functions": {
+      "count": 1
+    }
+  },
+  "src/engine/ai/intent.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/ai/packTactics.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/ai/pathfinding.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/engine/analytics/__tests__/deathEnvelope.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    }
+  },
+  "src/engine/bestiary/monsterDefinitions.ts": {
+    "sonarjs/redundant-type-aliases": {
+      "count": 1
+    }
+  },
+  "src/engine/character/characterRoller.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/combat/deathResolver.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/engine/combat/impulse.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/commands/commandBus.ts": {
+    "consistent-this": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/max-switch-cases": {
+      "count": 1
+    }
+  },
+  "src/engine/debug/flightRecorder.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-ignored-exceptions": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/engine/debug/replay.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/engine/debug/sanitizer.ts": {
+    "sonarjs/duplicates-in-character-class": {
+      "count": 2
+    }
+  },
+  "src/engine/debug/triage.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/__tests__/corridor-braiding.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/dungeon/__tests__/layoutStrategies.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/__tests__/vault-stamper.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 5
+    }
+  },
+  "src/engine/dungeon/__tests__/vaultGenerationIntegration.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/corridors.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/dungeon-generator.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/generator.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/layout/charGrid.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 6
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/layout/drafts.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 7
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/layout/layoutStrategy.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 5
+    }
+  },
+  "src/engine/dungeon/lootSpawner.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/roomDecorator.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/spawner.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/trapPlacement.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/traps.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/dungeon/vaultStamp.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/economy/__tests__/merchant.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/economy/__tests__/temple.test.ts": {
+    "sonarjs/misplaced-loop-counter": {
+      "count": 1
+    }
+  },
+  "src/engine/economy/currency.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/engine/economy/merchant.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/engine.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 5
+    },
+    "sonarjs/no-duplicated-branches": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    }
+  },
+  "src/engine/entities/__tests__/actorSymmetryMorph.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    }
+  },
+  "src/engine/entities/actor.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/entities/player.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/engine/fov/shadowcasting.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/hallOfFame/__tests__/leaderboard.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/hallOfFame/__tests__/runSharing.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 5
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/engine/hallOfFame/leaderboard.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/engine/hooks/hookDispatcher.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/engine/inspect/inspector.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/engine/inventory/inventory-manager.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/inventory/paperdoll.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/items/__tests__/itemModifiers.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 4
+    }
+  },
+  "src/engine/items/consumables.ts": {
+    "sonarjs/use-type-alias": {
+      "count": 1
+    }
+  },
+  "src/engine/items/container.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/engine/items/rebuildItemRegistries.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/__tests__/altars.test.ts": {
+    "consistent-this": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/__tests__/learningStones.test.ts": {
+    "sonarjs/no-floating-point-equality": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/__tests__/runeOfReturn.test.ts": {
+    "sonarjs/no-floating-point-equality": {
+      "count": 2
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 7
+    }
+  },
+  "src/engine/magic/__tests__/spellVisualEffects.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/magic/__tests__/statusApplyMessage.test.ts": {
+    "sonarjs/parameterized-tests": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/__tests__/targeting.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/altars.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/castTrace.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/grimoires.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/killRites.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-inverted-boolean-check": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/learningStones.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/manaOverflow.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/neighbourLending.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/reveal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/engine/magic/runeOfReturn.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/spellChannel.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/engine/magic/spellPipeline.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 4
+    },
+    "sonarjs/no-dead-store": {
+      "count": 1
+    },
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    }
+  },
+  "src/engine/magic/targeting.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/pathfinding/astar.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/quest/__tests__/gameStateManager.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/quest/dungeonArc.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    }
+  },
+  "src/engine/quest/gameStateManager.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/spatial/collisionSolver.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/stats/attributeCalculator.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-assignments": {
+      "count": 1
+    }
+  },
+  "src/engine/status/statusHandlers.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/engine/status/statusManager.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/status/types.ts": {
+    "sonarjs/redundant-type-aliases": {
+      "count": 1
+    }
+  },
+  "src/engine/storage/__tests__/payload-compaction.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/engine/storage/__tests__/storageRegressions.test.ts": {
+    "sonarjs/assertions-in-tests": {
+      "count": 1
+    }
+  },
+  "src/engine/storage/compaction.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 2
+    }
+  },
+  "src/engine/storage/legacyMagic.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/engine/storage/profile-manager.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-assignments": {
+      "count": 1
+    },
+    "sonarjs/public-static-readonly": {
+      "count": 1
+    }
+  },
+  "src/engine/storage/safeJson.ts": {
+    "sonarjs/no-ignored-exceptions": {
+      "count": 1
+    }
+  },
+  "src/engine/storage/saveTransfer.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 2
+    }
+  },
+  "src/engine/storage/serializer.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    }
+  },
+  "src/engine/surfaces/surfaceGrid.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/engine/types/manifest.ts": {
+    "sonarjs/redundant-type-aliases": {
+      "count": 1
+    }
+  },
+  "src/engine/world/__tests__/clearedFloorRespawn.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/engine/world/__tests__/floorManager.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 4
+    }
+  },
+  "src/engine/world/__tests__/floorMonsterRespawn.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 3
+    }
+  },
+  "src/engine/world/floorManager.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/main.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/main/hudReadouts.ts": {
+    "no-unneeded-ternary": {
+      "count": 1
+    }
+  },
+  "src/rendering/__tests__/entityIconSprite.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/__tests__/fixtureArt.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/__tests__/fxLoopGuard.test.ts": {
+    "sonarjs/no-inverted-boolean-check": {
+      "count": 1
+    }
+  },
+  "src/rendering/__tests__/itemAuraIcons.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/__tests__/terrainCacheRender.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/atlas/__tests__/atlas-bake-pipeline.test.ts": {
+    "sonarjs/constructor-for-side-effects": {
+      "count": 3
+    }
+  },
+  "src/rendering/atlas/sprite-atlas.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/rendering/atlas/sprite-mapper.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/rendering/atlas/terrain-layers.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/rendering/canvas-renderer.ts": {
+    "consistent-this": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 7
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/floorMap.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/rendering/fxRunner.ts": {
+    "consistent-this": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/rendering/input-handler.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-redundant-assignments": {
+      "count": 4
+    }
+  },
+  "src/rendering/inspect-overlay.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/rendering/intentOverlay.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/map-overlay.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/rendering/mapPointer.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/rendering/mouseVectorOverlay.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/rendering/radialMenu.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    }
+  },
+  "src/rendering/tacticalTargetOverlay.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/rendering/targeting-overlay.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    }
+  },
+  "src/rendering/theme.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/rendering/viewport.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/characterMenu.test.ts": {
+    "sonarjs/prefer-single-boolean-return": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/controlsPrimer.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/diagnosticModal.test.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/hintModel.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/inventoryTab.test.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/modalStackFocus.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/packNeutralSource.test.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/purseFill.test.ts": {
+    "sonarjs/constructor-for-side-effects": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/sagaShareModal.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/screenArt.test.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/shopDialog.test.ts": {
+    "sonarjs/no-identical-functions": {
+      "count": 1
+    }
+  },
+  "src/ui/__tests__/spellbookGrimoires.test.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/ui/altarModal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 5
+    }
+  },
+  "src/ui/characterMenu/bestiaryTab.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 17
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/characterMenu/characterMenuModal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/characterMenu/characterTab.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 13
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
+    }
+  },
+  "src/ui/characterMenu/pactsTab.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/characterMenu/spellbookGrimoires.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 3
+    }
+  },
+  "src/ui/characterMenu/spellbookTab.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    }
+  },
+  "src/ui/characterMenu/storyTab.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 3
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
+    }
+  },
+  "src/ui/choiceModal.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/console/consoleExtras.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    }
+  },
+  "src/ui/console/consoleModel.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 2
+    }
+  },
+  "src/ui/diagnostic/actorTab.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/diagnostic/markup.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/diagnostic/pipelineTab.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/diagnostic/simulationTab.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/diagnostic/triageTab.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/dialog.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 3
+    }
+  },
+  "src/ui/endingDialog.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/feedbackModal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-all-duplicated-branches": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/ui/forgeOfferCard.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/help/contextHelp.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/hints/hintModel.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/input/chordBuffer.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-duplicated-branches": {
+      "count": 1
+    }
+  },
+  "src/ui/inventory/__tests__/itemFrame.test.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/inventory/__tests__/itemToneAlignment.test.ts": {
+    "sonarjs/prefer-specific-assertions": {
+      "count": 2
+    }
+  },
+  "src/ui/inventory/inventoryController.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/ui/inventory/inventoryTab.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 10
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/inventory/itemDetail.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/ui/inventory/itemGroups.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/inventory/itemInspector.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "src/ui/learningStoneCard.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/ui/logClassifier.ts": {
+    "sonarjs/no-nested-assignment": {
+      "count": 1
+    },
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/ui/mapCards/mapCardLayer.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/masteryChoiceModal.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/ui/modalStack.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    }
+  },
+  "src/ui/navigation.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/persistenceInit.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/ui/potionRow.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
+    }
+  },
+  "src/ui/quickSpellsBar.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 8
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
+    }
+  },
+  "src/ui/replayCodec.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "src/ui/restatPicker.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/saveCodeModal.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/saveQuitModal.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/saveSlotModal.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/settings/keybindModal.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/shop/shopDialog.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 4
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 3
+    }
+  },
+  "src/ui/shop/shopPanels.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 5
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 4
+    }
+  },
+  "src/ui/sidebar/combatSidebar.ts": {
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/sidebar/sidebarModel.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/spellOfferCard.ts": {
+    "sonarjs/no-nested-template-literals": {
+      "count": 1
+    }
+  },
+  "src/ui/title-screen.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    },
+    "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "src/ui/units.ts": {
+    "sonarjs/super-linear-regex": {
+      "count": 1
+    }
+  },
+  "vite.config.ts": {
+    "sonarjs/no-os-command-from-path": {
+      "count": 2
+    }
+  }
+}

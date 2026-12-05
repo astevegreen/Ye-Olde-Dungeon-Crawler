@@ -8,10 +8,10 @@ import { availableParallelism } from 'node:os';
 declare const process: any;
 
 // The tests that spawn processes to try the repo's own tooling: the gate scripts, gate stamps,
-// handoff notes, the commit-msg hook and the deploy scope. About half the suite's time, for code most
+// handoff notes, the commit-msg hook, the deploy scope and the pull-request scope. About half the suite's time, for code most
 // commits never touch.
 const TOOLING_TESTS = [
-  'scripts/__tests__/{commitMsg,deployScope,encapsulationGateWidening,engineCreepGate,gateStamp,handoffNotes,mainScopeGateWidening,purityGatePatterns}.test.ts',
+  'scripts/__tests__/{commitMsg,deployScope,encapsulationGateWidening,engineCreepGate,gateStamp,handoffNotes,mainScopeGateWidening,prScope,purityGatePatterns}.test.ts',
 ];
 
 // Shown on the title screens (src/ui/branding.ts), so the UI never claims a version the build isn't.

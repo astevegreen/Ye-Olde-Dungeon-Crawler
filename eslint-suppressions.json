@@ -6,6 +6,9 @@
     "sonarjs/no-inverted-boolean-check": {
       "count": 1
     },
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    },
     "sonarjs/super-linear-regex": {
       "count": 1
     }
@@ -30,11 +33,19 @@
       "count": 7
     }
   },
+  ".claude/hooks/typecheck.mjs": {
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
   ".claude/skills/handoff/notes.mjs": {
     "sonarjs/cognitive-complexity": {
       "count": 2
     },
     "sonarjs/no-nested-conditional": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
       "count": 1
     },
     "sonarjs/super-linear-regex": {
@@ -65,6 +76,9 @@
     },
     "sonarjs/no-nested-conditional": {
       "count": 2
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
     }
   },
   "e2e/soak/magicTap.ts": {
@@ -239,6 +253,9 @@
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 2
     }
   },
   "scripts/capture/diff.mjs": {
@@ -299,6 +316,11 @@
       "count": 2
     }
   },
+  "scripts/deploy-scope.mjs": {
+    "sonarjs/no-os-command-from-path": {
+      "count": 1
+    }
+  },
   "scripts/eval/reviewer-eval.mjs": {
     "sonarjs/cognitive-complexity": {
       "count": 1
@@ -308,6 +330,9 @@
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
+      "count": 3
     }
   },
   "scripts/gate-stamp.ts": {
@@ -338,6 +363,9 @@
   },
   "scripts/lib/gate-stamp.ts": {
     "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/no-os-command-from-path": {
       "count": 1
     }
   },
@@ -405,6 +433,11 @@
   },
   "scripts/soak.mjs": {
     "sonarjs/no-nested-conditional": {
+      "count": 1
+    }
+  },
+  "scripts/sonar.ts": {
+    "sonarjs/no-os-command-from-path": {
       "count": 1
     }
   },

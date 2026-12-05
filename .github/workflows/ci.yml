@@ -34,7 +34,12 @@ jobs:
 
       - name: Decide whether this pull request is docs only
         id: scope
-        run: node scripts/pr-scope.mjs
+        # A merge commit (HEAD^2) lists its own diff; anything else lists nothing, which is the full run. A git that
+        # fails ends the step, and `gates` then takes the full run too.
+        run: |
+          files=''
+          if git rev-parse -q --verify 'HEAD^2' > /dev/null; then files=$(git diff --name-only --no-renames 'HEAD^1' HEAD); fi
+          printf '%s\n' "$files" | node scripts/pr-scope.mjs
 
   gates:
     needs: changes

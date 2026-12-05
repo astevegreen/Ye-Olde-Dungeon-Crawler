@@ -30,7 +30,11 @@ jobs:
         fetch-depth: 2
     - name: Decide whether this pull request is docs only
       id: scope
-      run: node scripts/pr-scope.mjs
+      # As in ci.yml: a merge commit lists its own diff; anything else lists nothing, which is the full run.
+      run: |
+        files=''
+        if git rev-parse -q --verify 'HEAD^2' > /dev/null; then files=$(git diff --name-only --no-renames 'HEAD^1' HEAD); fi
+        printf '%s\n' "$files" | node scripts/pr-scope.mjs
 
   # The bundle is built once; every browser job downloads it instead of building its own. A docs-only pull request
   # skips it and the browsers; a `changes` job that failed does not.

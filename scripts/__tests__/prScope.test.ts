@@ -40,8 +40,11 @@ describe('which pull requests take the docs-only fast path', () => {
   });
 });
 
-describe('scripts/pr-scope.mjs on a pull request merge commit', () => {
-  const SCRIPT = path.resolve(__dirname, '../pr-scope.mjs');
+describe("the `changes` job's file list and scripts/pr-scope.mjs, on a pull request merge commit", () => {
+  const SCRIPT = path.resolve(__dirname, '../pr-scope.mjs').split(path.sep).join('/');
+  const NODE = process.execPath.split(path.sep).join('/');
+  // The line both workflows run to list the files; the test runs it as they do, then pipes the list to the script.
+  const LIST = `if git rev-parse -q --verify 'HEAD^2' > /dev/null; then files=$(git diff --name-only --no-renames 'HEAD^1' HEAD); fi`;
   const env: NodeJS.ProcessEnv = {
     ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_') && !k.startsWith('GITHUB_'))),
     GIT_AUTHOR_NAME: 'Test',
@@ -65,7 +68,11 @@ describe('scripts/pr-scope.mjs on a pull request merge commit', () => {
     git('merge', '-q', '--no-ff', '-m', `merge ${branch}`, branch);
   };
   const scope = (event: string, output?: string) =>
-    spawnSync(process.execPath, [SCRIPT], { cwd: work, env: { ...env, GITHUB_EVENT_NAME: event, ...(output && { GITHUB_OUTPUT: output }) }, encoding: 'utf8' }).stdout.trim();
+    spawnSync('sh', ['-c', `files=''\n${LIST}\nprintf '%s\\n' "$files" | "${NODE}" "${SCRIPT}"`], {
+      cwd: work,
+      env: { ...env, GITHUB_EVENT_NAME: event, ...(output && { GITHUB_OUTPUT: output }) },
+      encoding: 'utf8',
+    }).stdout.trim();
 
   beforeAll(() => {
     work = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-scope-'));
@@ -76,6 +83,11 @@ describe('scripts/pr-scope.mjs on a pull request merge commit', () => {
   });
   afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
 
+  it('is the line both workflows run', () => {
+    for (const wf of ['ci.yml', 'playwright.yml']) {
+      expect(fs.readFileSync(path.resolve(__dirname, '../../.github/workflows', wf), 'utf8'), wf).toContain(LIST);
+    }
+  });
   it("reads only the pull request's own files, not main's newer ones, and writes the output", () => {
     mergeOf('docs-pr', ['docs/follow-ups.md']);
     const output = path.join(work, '..', `pr-scope-output-${process.pid}.txt`);
@@ -89,7 +101,7 @@ describe('scripts/pr-scope.mjs on a pull request merge commit', () => {
   });
   it('gives a HEAD that is no merge commit, or a push run, the full run', () => {
     git('checkout', '-q', 'main');
-    expect(scope('pull_request')).toBe('docs_only=false: the files this pull request changed could not be listed');
+    expect(scope('pull_request')).toBe('docs_only=false: the pull request changed no file');
     expect(scope('push')).toBe('docs_only=false: a push run always gets the full run');
   });
 });

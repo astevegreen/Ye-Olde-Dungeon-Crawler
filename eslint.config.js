@@ -83,9 +83,9 @@ export default defineConfig(
     },
   },
   {
-    // The repo's tooling runs git, gh, npm and agy by name on the owner's own PATH, by design. SonarCloud marks
-    // this rule (S4036) a security hotspot to review, not an issue, so it fails no pull request there.
-    files: ['scripts/**', 'e2e/**', 'tests/**', '.claude/**', '**/__tests__/**'],
+    // Tests spawn git and node by name to try the tooling, and SonarCloud doesn't analyse test files for this rule
+    // (S4036). Elsewhere it stays on: an unreviewed S4036 hotspot fails the pull request's quality gate (#161).
+    files: ['**/__tests__/**', '**/*.test.ts', 'tests/**'],
     rules: { 'sonarjs/no-os-command-from-path': 'off' },
   },
 );

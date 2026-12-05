@@ -41,8 +41,7 @@ describe('which pull requests take the docs-only fast path', () => {
 });
 
 describe("the `changes` job's file list and scripts/pr-scope.mjs, on a pull request merge commit", () => {
-  const SCRIPT = path.resolve(__dirname, '../pr-scope.mjs').split(path.sep).join('/');
-  const NODE = process.execPath.split(path.sep).join('/');
+  const SCRIPT = path.resolve(__dirname, '../pr-scope.mjs');
   // The line both workflows run to list the files; the test runs it as they do, then pipes the list to the script.
   const LIST = `if git rev-parse -q --verify 'HEAD^2' > /dev/null; then files=$(git diff --name-only --no-renames 'HEAD^1' HEAD); fi`;
   const env: NodeJS.ProcessEnv = {
@@ -67,13 +66,16 @@ describe("the `changes` job's file list and scripts/pr-scope.mjs, on a pull requ
     git('checkout', '-q', '--detach', 'main');
     git('merge', '-q', '--no-ff', '-m', `merge ${branch}`, branch);
   };
-  const scope = (event: string, output?: string) =>
-    // node and the script come in as $0 and $1, never spliced into the command text.
-    spawnSync('sh', ['-c', `files=''\n${LIST}\nprintf '%s\\n' "$files" | "$0" "$1"`, NODE, SCRIPT], {
+  // The shell lists the files as the workflows do; the list reaches the script on stdin, as through their pipe.
+  const scope = (event: string, output?: string) => {
+    const list = spawnSync('sh', ['-c', `files=''\n${LIST}\nprintf '%s\\n' "$files"`], { cwd: work, env, encoding: 'utf8' }).stdout;
+    return spawnSync(process.execPath, [SCRIPT], {
       cwd: work,
+      input: list,
       env: { ...env, GITHUB_EVENT_NAME: event, ...(output && { GITHUB_OUTPUT: output }) },
       encoding: 'utf8',
     }).stdout.trim();
+  };
 
   beforeAll(() => {
     work = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-scope-'));

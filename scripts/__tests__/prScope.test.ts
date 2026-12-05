@@ -83,9 +83,13 @@ describe("the `changes` job's file list and scripts/pr-scope.mjs, on a pull requ
   });
   afterAll(() => fs.rmSync(work, { recursive: true, force: true }));
 
-  it('is the line both workflows run', () => {
+  it('is what both workflows run, line for line, piped to the script', () => {
+    const lines = ["files=''", LIST, `printf '%s\\n' "$files" | node scripts/pr-scope.mjs`];
     for (const wf of ['ci.yml', 'playwright.yml']) {
-      expect(fs.readFileSync(path.resolve(__dirname, '../../.github/workflows', wf), 'utf8'), wf).toContain(LIST);
+      const text = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows', wf), 'utf8');
+      const run = text.split('\n').map((l) => l.trim());
+      const at = run.indexOf(lines[0]!);
+      expect(run.slice(at, at + 3), wf).toEqual(lines);
     }
   });
   it("reads only the pull request's own files, not main's newer ones, and writes the output", () => {

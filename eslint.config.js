@@ -85,7 +85,7 @@ export default defineConfig(
   {
     // Tests spawn git and node by name to try the tooling, and SonarCloud doesn't analyse test files for this rule
     // (S4036). Elsewhere it stays on: an unreviewed S4036 hotspot fails the pull request's quality gate (#161).
-    files: ['**/__tests__/**', '**/*.test.ts', 'tests/**'],
+    files: ['**/__tests__/**', 'tests/**'],
     rules: { 'sonarjs/no-os-command-from-path': 'off' },
   },
 );

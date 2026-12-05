@@ -68,7 +68,8 @@ describe("the `changes` job's file list and scripts/pr-scope.mjs, on a pull requ
     git('merge', '-q', '--no-ff', '-m', `merge ${branch}`, branch);
   };
   const scope = (event: string, output?: string) =>
-    spawnSync('sh', ['-c', `files=''\n${LIST}\nprintf '%s\\n' "$files" | "${NODE}" "${SCRIPT}"`], {
+    // node and the script come in as $0 and $1, never spliced into the command text.
+    spawnSync('sh', ['-c', `files=''\n${LIST}\nprintf '%s\\n' "$files" | "$0" "$1"`, NODE, SCRIPT], {
       cwd: work,
       env: { ...env, GITHUB_EVENT_NAME: event, ...(output && { GITHUB_OUTPUT: output }) },
       encoding: 'utf8',

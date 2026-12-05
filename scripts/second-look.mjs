@@ -9,9 +9,11 @@
 // tests, lockfiles, or a small change off the high-risk paths and the rails) is skipped, and a run after an
 // earlier one on the same branch and request builds on it (lib/agy.mjs, carryOver): a small fix keeps the earlier
 // pass, and a bigger one is reviewed alone. Each run adds one line to the quota ledger (lib/agy.mjs, LEDGER_FILE).
-// It prints the findings, then one line, `Verdict: <ship|fix|owner|retry>: <why>`, and exits 0 only for ship: a
-// [blocker] holds the push like a reviewer blocker, a loosened rail holds it for the owner, and a review that did
-// not run (no model answered, git failed) waits to be run again.
+// It prints the findings, then one line, `Verdict: <ship|fix|owner|retry|owed>: <why>`, and exits 0 for ship and
+// owed: a [blocker] holds the push like a reviewer blocker, a loosened rail holds it for the owner, and a rail change
+// whose review did not run (no model answered, git failed) waits to be run again. A change off the rails that agy
+// could not review is owed (owner, 4 Dec 2026, item E): it pushes, its pull request gets the agy-owed label, and
+// `node scripts/second-look.mjs --owed` later audits every merged one in one call.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,10 +34,10 @@ import {
   skipReason,
 } from './lib/agy.mjs';
 import { CUT_LINE, NO_API } from './lib/gemini-api.mjs';
-import { RAILS, blockerLines, priorReview, railFiles, verdict } from './lib/second-look.mjs';
+import { RAILS, blockerLines, blockers, priorReview, railFiles, verdict } from './lib/second-look.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const USAGE = 'usage: node scripts/second-look.mjs [--rails-only] [--range <base>..<head>] "<the owner\'s words>"';
+const USAGE = 'usage: node scripts/second-look.mjs [--rails-only] [--range <base>..<head>] "<the owner\'s words>" | --owed';
 const MAX_DIFF = 200_000;
 // Where a mistake costs most: the engine (with the save format and the §8.1 protected files), the invariants
 // themselves, the gates that enforce them, and the relay the internet can reach. A change touching one gets the
@@ -170,6 +172,8 @@ function secondLook(request, { railsOnly, range }, tmp) {
   const label = railsOnly ? 'Rail audit' : railed ? 'Second look and rail audit' : 'Second look';
   const out = [answer.error ? `${label} not run: ${answer.error}` : `${label} by ${answer.by}\n\n${answer.answer}`];
   if (note) out.push(note);
+  // agy answered, so this is the moment to pay any audit owed by earlier pull requests.
+  if (!answer.error) out.push(owedHint());
   const decided = verdict({ rails, rail: railed ? answer : null, look: railsOnly ? null : answer });
   ledger({
     mode,
@@ -185,6 +189,97 @@ function secondLook(request, { railsOnly, range }, tmp) {
   return { text: out.join('\n\n'), decided };
 }
 
+// Item E (owner, 4 Dec 2026, merge-latency report: "A-F and H"): a pull request whose second look gave `owed` carries
+// this label; `--owed` audits every merged one in one agy call and takes the label off. The label is the list:
+// GitHub keeps it on every PC, where this PC's ledger would not.
+const OWED_LABEL = 'agy-owed';
+
+function owedPrs() {
+  const r = run('gh', ['pr', 'list', '--label', OWED_LABEL, '--state', 'merged', '--limit', '50', '--json', 'number,title,body']);
+  if (r.error || r.status !== 0) throw new Error(`gh pr list failed: ${(r.error?.message ?? r.stderr ?? '').trim().split('\n')[0]}`);
+  return JSON.parse(r.stdout);
+}
+
+function owedHint() {
+  try {
+    const prs = owedPrs();
+    if (!prs.length) return '';
+    const numbers = prs.map((p) => '#' + p.number).join(', ');
+    return `${prs.length} merged pull request${prs.length === 1 ? '' : 's'} (${numbers}) owe an agy audit: run \`node scripts/second-look.mjs --owed\`.`;
+  } catch {
+    return '';
+  }
+}
+
+// The owed audit: the merged pull requests labelled OWED_LABEL, each with its own Requested: line, reviewed in one
+// call. Once agy has answered, the labels come off whatever it found; a [blocker] in merged code is `fix`, fixed in a
+// new pull request.
+function owedAudit(tmp) {
+  let prs;
+  try {
+    prs = owedPrs();
+  } catch (err) {
+    return { text: `Owed audit not run: ${err.message}`, decided: { verdict: 'retry', why: err.message } };
+  }
+  if (!prs.length) return { text: 'No merged pull request owes an agy audit.', decided: { verdict: 'ship', why: 'nothing owed' } };
+  const parts = [];
+  const files = [];
+  let lines = 0;
+  for (const pr of prs) {
+    const r = run('gh', ['pr', 'diff', String(pr.number)]);
+    if (r.error || r.status !== 0) return { text: `Owed audit not run: gh pr diff ${pr.number} failed`, decided: { verdict: 'retry', why: `gh pr diff ${pr.number} failed` } };
+    const stats = diffStats(r.stdout);
+    files.push(...stats.files);
+    lines += stats.lines;
+    const requested = String(pr.body ?? '')
+      .split('\n')
+      .filter((l) => /^\s*Requested:/i.test(l))
+      .join('\n');
+    parts.push(`## Pull request #${pr.number}: ${pr.title}\n\n${requested || '(the pull request quotes no Requested: line)'}\n\n\`\`\`diff\n${r.stdout}\`\`\`\n`);
+  }
+  const all = parts.join('\n');
+  const shown = all.length > MAX_DIFF ? `${all.slice(0, MAX_DIFF)}\n${CUT_LINE}\n` : all;
+  const material =
+    '# Merged pull requests owed a second look\n\nEach merged on the reviewer, CI and Sonar while agy could not answer. ' +
+    "Review each against its own request, and name its pull request in every finding.\n\n" +
+    shown;
+  const pick = pickDepth({ kind: 'change', files, lines }, DEEP_PATHS);
+  let note = '';
+  const models = () => {
+    const picked = reviewModels((a) => run('agy', a), pick.depth);
+    note = picked.note;
+    return picked.models;
+  };
+  const answer = ask(prompt('second-look.md'), material, pick, models, tmp);
+  const numbers = prs.map((p) => `#${p.number}`).join(', ');
+  appendLedger({ repo: 'yodc', pr: null, sha: null, base: null, request: 'owed', mode: 'owed', depth: pick.depth, model: answer.model ?? null, prs: prs.map((p) => p.number), seconds: answer.seconds ?? null, tokens: answer.tokens ?? null, blockers: answer.answer ? blockerLines(answer.answer) : [] });
+  if (answer.error) {
+    return { text: `Owed audit not run: ${answer.error}`, decided: { verdict: 'retry', why: `agy still cannot answer: ${answer.error}; ${numbers} stay owed` } };
+  }
+  const cleared = prs.filter((p) => run('gh', ['pr', 'edit', String(p.number), '--remove-label', OWED_LABEL]).status === 0).map((p) => `#${p.number}`);
+  const held = blockers(answer.answer);
+  const text = [`Owed audit of ${numbers} by ${answer.by}\n\n${answer.answer}`, note, `Label ${OWED_LABEL} taken off ${cleared.join(', ') || 'none (gh pr edit failed)'}.`].filter(Boolean).join('\n\n');
+  return {
+    text,
+    decided: held
+      ? { verdict: 'fix', why: `the owed audit found ${held} [blocker]${held === 1 ? '' : 's'} in merged code: fix them in a new pull request` }
+      : { verdict: 'ship', why: 'no blocker in the owed pull requests' },
+  };
+}
+
+// Runs one review in a temporary folder and prints its findings and verdict. Exit 0 lets the push go: ship, and owed
+// (a change off the rails that agy could not review, item E).
+function main(review) {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'second-look-'));
+  try {
+    const { text, decided } = review(tmp);
+    console.log(`${text}\n\nVerdict: ${decided.verdict}: ${decided.why}`);
+    process.exitCode = ['ship', 'owed'].includes(decided.verdict) ? 0 : 1;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 const args = process.argv.slice(2);
 const railsOnly = args.includes('--rails-only');
 const at = args.indexOf('--range');
@@ -194,15 +289,11 @@ const request = args
   .filter((a, k) => a !== '--rails-only' && !flagged.has(k))
   .join(' ')
   .trim();
-if (!request || (at >= 0 && !/^[^.\s]+\.\.[^.\s]+$/.test(range ?? ''))) {
+if (args.length === 1 && args[0] === '--owed') {
+  main(owedAudit);
+} else if (!request || args.includes('--owed') || (at >= 0 && !/^[^.\s]+\.\.[^.\s]+$/.test(range ?? ''))) {
   console.error(USAGE);
-  process.exit(2);
-}
-const tmp = mkdtempSync(path.join(os.tmpdir(), 'second-look-'));
-try {
-  const { text, decided } = secondLook(request, { railsOnly, range }, tmp);
-  console.log(`${text}\n\nVerdict: ${decided.verdict}: ${decided.why}`);
-  process.exitCode = decided.verdict === 'ship' ? 0 : 1;
-} finally {
-  rmSync(tmp, { recursive: true, force: true });
+  process.exitCode = 2;
+} else {
+  main((tmp) => secondLook(request, { railsOnly, range }, tmp));
 }

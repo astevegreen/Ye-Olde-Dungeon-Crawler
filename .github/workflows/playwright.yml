@@ -17,8 +17,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The bundle is built once; every browser job downloads it instead of building its own.
+  # Whether the pull request changes docs alone (scripts/lib/pr-scope.mjs); called from deploy.yml (a push to main),
+  # the event is the caller's `push`, which always gets the full run.
+  changes:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 2
+    - name: Decide whether this pull request is docs only
+      id: scope
+      run: node scripts/pr-scope.mjs
+
+  # The bundle is built once; every browser job downloads it instead of building its own. A docs-only pull request
+  # skips it and the browsers; a `changes` job that failed does not.
   build:
+    needs: changes
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true') }}
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -84,15 +102,16 @@ jobs:
         retention-days: 30
 
   # Branch protection requires a check named `test` (docs/architecture/quality-gates.md, CI):
-  # it passes only when every browser passed.
+  # it passes only when every browser passed, or when a docs-only pull request skipped them.
   test:
-    needs: browser
+    needs: [changes, browser]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
     - name: All browsers passed
       env:
         RESULT: ${{ needs.browser.result }}
+        DOCS_ONLY: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' }}
       run: |
-        echo "Browsers: $RESULT"
-        [ "$RESULT" = "success" ]
+        echo "Browsers: $RESULT (docs only: $DOCS_ONLY)"
+        [ "$RESULT" = "success" ] || { [ "$DOCS_ONLY" = "true" ] && [ "$RESULT" = "skipped" ]; }

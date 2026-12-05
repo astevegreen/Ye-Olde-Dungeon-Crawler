@@ -45,6 +45,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   was not reached. [1 Dec 2026, overnight lane 2]
 
 ## Tests, gates and tooling
+- `eslint.config.js` (`npm run lint:sonar`) leaves out two rules SonarCloud flagged on YODC pull requests, which come
+  from eslint-plugin-unicorn, not sonarjs: `prefer-at` ("Prefer `.at(…)`", twice) and `prefer-single-call` ("Merge these
+  Array#push() calls"). Adding the plugin for those two rules would catch them before the pull request.
+  [4 Dec 2026, merge-latency item D]
 - `.claude/settings.local.json` is tracked and still holds broad one-off grants (`npm run *`, `npx tsx *`, `npx tsc *`,
   awk and scratchpad lines); the auto-mode classifier refused the pruning as self-modification, so the owner or a
   rail-audited change should narrow it to the gate scripts, `npx vitest *`, `gh run *`, `git worktree *`,

@@ -86,12 +86,18 @@ describe('the verdict', () => {
   it('ships a change with no blocker; notes never hold it', () => {
     expect(verdict({ look: { answer: '- [note] a.ts:1 an edge case', model: FLASH } })).toEqual({ verdict: 'ship', why: 'no blocker' });
   });
-  it('never ships a change whose second look did not run: it is run again (TD review, 28 Oct)', () => {
+  it('pushes a change off the rails whose second look did not run, owing an agy audit (owner, 4 Dec 2026, item E)', () => {
     expect(verdict({ look: { error: 'no model answered: Gemini 3.8 Flash (high) was too busy' } })).toEqual({
-      verdict: 'retry',
-      why: 'the second look did not run: no model answered: Gemini 3.8 Flash (high) was too busy; a change is never pushed on a review that did not run',
+      verdict: 'owed',
+      why: 'the second look did not run: no model answered: Gemini 3.8 Flash (high) was too busy; it touches no rail, so it ships on the reviewer, CI and Sonar and is owed an agy audit',
     });
-    expect(verdict({ rails, rail: { answer: 'LOOSENS: no\nIt adds a step.', model: OPUS }, look: { error: 'agy is not installed' } }).verdict).toBe('retry');
+  });
+  it('never pushes a rail change whose review did not run: it is run again (TD review, 28 Oct)', () => {
+    expect(verdict({ rails, rail: { answer: 'LOOSENS: no\nIt adds a step.', model: OPUS }, look: { error: 'agy is not installed' } })).toEqual({
+      verdict: 'retry',
+      why: 'the second look did not run: agy is not installed; a rail change is never pushed on a review that did not run',
+    });
+    expect(verdict({ rails, rail: { error: 'no model answered' }, look: { error: 'no model answered' } }).verdict).toBe('retry');
   });
   it('holds a second-look blocker like a reviewer blocker', () => {
     expect(verdict({ look: { answer: '- [blocker] a.ts:1 wrong\n- [blocker] b.ts:2 untested' } })).toEqual({

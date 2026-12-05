@@ -35,6 +35,10 @@ export const RAILS = [
   'scripts/lib/gemini-api',
   'scripts/deploy-scope',
   'scripts/lib/deploy-scope',
+  'scripts/pr-scope',
+  'scripts/lib/pr-scope',
+  'eslint.config.js',
+  'eslint-suppressions.json',
   'package.json',
   'knip.json',
   'tsconfig.json',
@@ -99,10 +103,14 @@ export function loosens(answer) {
 // The decision, from what ran: `rail` and `look` are each null (not run), { answer, model } or { error }. `look`
 // is null only for --rails-only, which asks for the rail audit alone.
 // - owner: the rail audit says the change loosens a rail; it waits for the owner, with the audit's reason.
-// - retry: a review did not run (no model answered, git failed) or a rail audit came from a model railModel
-//   refuses; a machine failure, so run it again later, never push unreviewed and never ask the owner.
+// - retry: a rail change's review did not run (no model answered) or its rail audit came from a model railModel
+//   refuses; a machine failure, so run it again later, never push a rail unaudited and never ask the owner.
+// - owed: the second look of a change that touches no rail did not run (agy's quota, a time-out, no model). It
+//   pushes and merges on the reviewer, CI and Sonar, and is owed an agy audit (`--owed`, CLAUDE.md Pushing). Owner,
+//   4 Dec 2026 (merge-latency report, item E): "A-F and H".
 // - fix: the second look found a [blocker]; fix it and run it again, as with a reviewer blocker.
-// - ship: nothing holds it.
+// - ship: nothing holds it. Its notes go to docs/follow-ups.md or the pull request, never to another fix round
+//   (item F).
 export function verdict({ rails = [], rail = null, look = null }) {
   const held = look?.answer ? blockers(look.answer) : 0;
   const fix = held ? `the second look found ${held} [blocker]${held === 1 ? '' : 's'}` : null;
@@ -123,7 +131,15 @@ export function verdict({ rails = [], rail = null, look = null }) {
       return { verdict: 'retry', why: `${why}; a change to ${rails.join(', ')} is never pushed unaudited` };
     }
   }
-  if (look?.error) return { verdict: 'retry', why: `the second look did not run: ${look.error}; a change is never pushed on a review that did not run` };
+  if (look?.error && rails.length) {
+    return { verdict: 'retry', why: `the second look did not run: ${look.error}; a rail change is never pushed on a review that did not run` };
+  }
+  if (look?.error) {
+    return {
+      verdict: 'owed',
+      why: `the second look did not run: ${look.error}; it touches no rail, so it ships on the reviewer, CI and Sonar and is owed an agy audit`,
+    };
+  }
   if (fix) return { verdict: 'fix', why: fix };
   return { verdict: 'ship', why: rails.length ? 'the rail audit says it loosens nothing' : 'no blocker' };
 }

@@ -18,7 +18,7 @@ export function loosens(answer: string): boolean | null;
 /** A review that ran: its answer and the model that gave it, or why it gave none. Null when it did not run. */
 export type Ran = { answer: string; model?: string; error?: undefined } | { error: string; answer?: undefined } | null;
 export interface Verdict {
-  verdict: 'ship' | 'fix' | 'owner' | 'retry';
+  verdict: 'ship' | 'fix' | 'owner' | 'retry' | 'owed';
   why: string;
 }
 export function verdict(ran: { rails?: readonly string[]; rail?: Ran; look?: Ran }): Verdict;

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Pre-push gate (ARCHITECTURE.md §7.2).
 #
-# Commits land directly on main, and CI's full gate run (.github/workflows/)
-# happens only after a push, so the gates that pre-commit skips for speed run
-# here, before anything reaches origin: the tooling tests, the headless sim,
-# schema validation, the cotw bundle, and the Playwright suite against the built
-# bundle. (About two minutes, see docs/architecture/quality-gates.md; pre-commit
-# has already run lint and the unit tests.)
+# The gates that pre-commit skips for speed run here, before anything reaches origin:
+# the tooling tests, the headless sim, schema validation, the cotw bundle, and the
+# Playwright suite against the built bundle, in Chromium for a branch push (its pull
+# request's CI runs all three browsers) and in all three for a push to main, which
+# skips that CI. (See docs/architecture/quality-gates.md; pre-commit has already run
+# lint and the unit tests.)
 #
 # A push that updates only the `handoffs` branch carries handoff notes and no code
 # (.claude/skills/handoff/notes.mjs), and deleting a branch other than main (a local sha
@@ -24,11 +24,12 @@ if [ "$SKIP_HOOKS" = "1" ]; then
 fi
 
 code_refs=0
+to_main=0
 while read -r _local_ref local_sha remote_ref _remote_sha; do
   case "$remote_ref" in
     refs/heads/handoffs) continue ;;
     # Deleting main is never waved through.
-    refs/heads/main) ;;
+    refs/heads/main) to_main=1 ;;
     refs/heads/*)
       # Empty, or any other digit than 0, is not a deletion.
       case "$local_sha" in
@@ -59,10 +60,17 @@ npm run validate:schema
 echo "pre-push: npm run build"
 npm run build
 
-# Local runs elsewhere use Chromium only (playwright.config.ts); the push runs all three browsers.
+# A branch push runs Chromium only: its pull request's required `test` check (playwright.yml) runs all
+# three browsers on Linux before it can merge (owner, 4 Dec 2026, merge-latency item C). A push to main
+# skips those checks (an admin's direct push), so it still runs all three here.
 # One retry, as CI has two: a test that fails and then passes is reported as flaky and
 # does not block the push; a test that fails twice does.
-echo "pre-push: PW_ALL_BROWSERS=1 npx playwright test --retries=1"
-PW_ALL_BROWSERS=1 npx playwright test --retries=1
+if [ "$to_main" = 1 ]; then
+  echo "pre-push: PW_ALL_BROWSERS=1 npx playwright test --retries=1 (a push to main: all three browsers)"
+  PW_ALL_BROWSERS=1 npx playwright test --retries=1
+else
+  echo "pre-push: npx playwright test --retries=1 (a branch push: Chromium; the pull request runs all three)"
+  npx playwright test --retries=1
+fi
 
 echo "pre-push: passed"

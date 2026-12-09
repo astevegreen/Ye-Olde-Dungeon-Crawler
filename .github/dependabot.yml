@@ -1,7 +1,7 @@
 # Weekly version updates as pull requests, which run ci.yml and playwright.yml before anything
-# merges. Minor and patch updates come grouped, one pull request per ecosystem, and merge by
-# themselves once the required checks pass (workflows/dependabot-auto-merge.yml); a major version
-# comes on its own and waits for a person. A release waits 7 days first, so a broken or hijacked
+# merges. Minor and patch updates come grouped, one pull request per ecosystem. The npm ones merge
+# by themselves once the required checks pass (workflows/dependabot-auto-merge.yml); a GitHub
+# Actions update, or a major version (which comes on its own), waits for a person. A release waits 7 days first, so a broken or hijacked
 # release is usually pulled before it reaches us. Security updates are separate (Dependabot
 # alerts) and skip the wait, but GitHub raises no alert for an action pinned by commit SHA, as the
 # workflows pin theirs: an action's security fix arrives with the weekly version updates.

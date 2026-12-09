@@ -1,15 +1,21 @@
 # Dependabot auto-merge: turns on GitHub auto-merge (squash) for Dependabot's patch and minor updates, so they merge
-# by themselves once main's required checks pass. A major update, or a group holding one, stays for a person.
-# pull_request_target runs this file as it is on main and checks nothing out, so a pull request cannot change what
-# runs here. It only acts when Dependabot both opened the pull request and pushed this event: a person's push onto a
-# Dependabot branch skips it. To keep one open: label it `held`
+# by themselves once main's required checks pass. A major update, or a group holding one, stays for a person, and so
+# does every GitHub Actions update (a new action version runs with this repo's tokens, so a person reads it first).
+# It runs on pull_request, as GitHub's own Dependabot auto-merge example does: since 2 Dec 2026 GitHub blocks
+# pull_request_target in public repositories unless an Actions policy allows it. A run Dependabot triggers gets a
+# read-only token that the permissions below raise, and no Actions secrets. The file runs as it is in the pull
+# request's merge commit with main. Only Dependabot writes its branches, and it never edits this file except in a
+# GitHub Actions update, which is excluded below. It only acts on pull requests into main that Dependabot both
+# opened and pushed this event to: a person's push onto a Dependabot branch skips it, and a fork's pull request fails
+# the login check. It checks nothing out. To keep one open: label it `held`
 # (later Dependabot pushes then skip it) and `gh pr merge <n> --disable-auto`.
-# The same file is in every repo of the workspace (28 Nov 2026); change it in all of them at once.
+# The same file is in every repo of the workspace (28 Nov 2026; trigger changed 8 Dec); change it in all of them at once.
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
+    branches: [main]
 
 permissions:
   contents: write
@@ -21,36 +27,58 @@ jobs:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]' &&
+      !startsWith(github.event.pull_request.head.ref, 'dependabot/github_actions/') &&
       !contains(github.event.pull_request.labels.*.name, 'held')
     steps:
       - id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
       # fetch-metadata misreads a range in "Update X requirement from <7,>=6.0.3 to >=6.0.4,<7": it takes "7,>=6.0.3"
-      # as the old version, so a patch reads as major and a real major (to >=7.0,<8) as minor. For those titles, the
-      # update type comes from the old and new ranges' lower bounds (>=, ~=, ==, >) instead; no lower bound, no merge.
+      # as the old version, so a patch reads as major and a real major (to >=7.0,<8) as minor. For those titles, with
+      # or without a commit prefix such as "chore(deps): ", the update type is the larger of two steps: the old to new
+      # lower bound (>=, ~=, ==, >) and the old to new upper bound (<, <=). An upper bound added, dropped or changed in
+      # its operator counts as major. No lower bound, or nothing changed, no merge.
       - id: type
         env:
           TITLE: ${{ github.event.pull_request.title }}
           META_TYPE: ${{ steps.meta.outputs.update-type }}
         run: |
-          lower() {
-            local spec="$1" re='^(>=|~=|===|==|>)v?([0-9][^,]*)$' part parts
-            IFS=, read -ra parts <<< "$spec"
+          bound() {
+            local re part parts
+            if [[ $2 == lower ]]; then re='^(>=|~=|===|==|>)v?([0-9][^,]*)$'; else re='^(<=|<)v?([0-9][^,]*)$'; fi
+            IFS=, read -ra parts <<< "$1"
             for part in "${parts[@]}"; do
-              if [[ $part =~ $re ]]; then echo "${BASH_REMATCH[2]}"; return; fi
+              if [[ $part =~ $re ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"; return; fi
             done
           }
+          step() {
+            local a b
+            if [[ $1 == "$2" ]]; then echo 0; return; fi
+            IFS=. read -ra a <<< "$1"
+            IFS=. read -ra b <<< "$2"
+            if [[ ${a[0]} != "${b[0]}" ]]; then echo 3
+            elif (( ${#a[@]} < 2 || ${#b[@]} < 2 )) || [[ ${a[1]} != "${b[1]}" ]]; then echo 2
+            else echo 1
+            fi
+          }
           type="$META_TYPE"
-          re='^Update [^ ]+ requirement from ([^ ]+) to ([^ ]+)'
+          re='^([a-z]+(\([^)]*\))?!?: )?[Uu]pdate [^ ]+ requirement from ([^ ]+) to ([^ ]+)'
           if [[ $TITLE =~ $re ]]; then
-            old=$(lower "${BASH_REMATCH[1]}") new=$(lower "${BASH_REMATCH[2]}") type=
-            if [[ -n $old && -n $new && $old != "$new" ]]; then
-              IFS=. read -ra a <<< "$old"
-              IFS=. read -ra b <<< "$new"
-              if [[ ${a[0]} != "${b[0]}" ]]; then type=version-update:semver-major
-              elif (( ${#a[@]} < 2 || ${#b[@]} < 2 )) || [[ ${a[1]} != "${b[1]}" ]]; then type=version-update:semver-minor
-              else type=version-update:semver-patch
+            from=${BASH_REMATCH[3]} to=${BASH_REMATCH[4]} type=
+            old=$(bound "$from" lower) new=$(bound "$to" lower)
+            oldcap=$(bound "$from" upper) newcap=$(bound "$to" upper)
+            if [[ -n $old && -n $new ]]; then
+              s=$(step "${old#* }" "${new#* }")
+              if [[ $oldcap != "$newcap" ]]; then
+                if [[ -z $oldcap || -z $newcap || ${oldcap%% *} != "${newcap%% *}" ]]; then u=3
+                else u=$(step "${oldcap#* }" "${newcap#* }")
+                fi
+                if (( u > s )); then s=$u; fi
               fi
+              case $s in
+                1) type=version-update:semver-patch ;;
+                2) type=version-update:semver-minor ;;
+                3) type=version-update:semver-major ;;
+              esac
             fi
           fi
           echo "update-type=$type" >> "$GITHUB_OUTPUT"

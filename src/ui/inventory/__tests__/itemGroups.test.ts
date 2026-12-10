@@ -8,7 +8,7 @@ function thing(id: string, extra: Partial<ConstructorParameters<typeof Item>[0]>
 
 describe('cellLabel', () => {
   it('drops a one-word kind and reads the stack count', () => {
-    expect(cellLabel('Potion of Healing (3x)')).toEqual({ name: 'Healing', quantity: 3 });
+    expect(cellLabel('Potion of Healing ×3')).toEqual({ name: 'Healing', quantity: 3 });
     expect(cellLabel('Scroll of the Dawn')).toEqual({ name: 'Dawn', quantity: 1 });
   });
 

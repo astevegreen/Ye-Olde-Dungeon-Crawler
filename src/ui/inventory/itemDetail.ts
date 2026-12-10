@@ -1,5 +1,6 @@
 import { formatCurrency, type GameEngine, type Item } from '../../engine';
 import { escapeHtml } from '../html';
+import { stackLabel } from '../stackLabel';
 import { formatWeight } from '../units';
 import { itemToneClass } from './itemTone';
 import type { InspectorSource, ItemInspector } from './itemInspector';
@@ -59,7 +60,7 @@ export function itemDetailHtml(engine: GameEngine, item: Item, inspector: ItemIn
         row('Weight', cmp.weightDelta, false, (n) => `${n > 0 ? '+' : '−'}${formatWeight(Math.abs(n))}`);
       compare = `
         <div class="inv-compare">
-          <div class="ui-note">Against your ${escapeHtml(cmp.slotName.toLowerCase())}: <span class="${itemToneClass(cmp.equippedItem).trim()}">${escapeHtml(cmp.equippedItem.displayName)}</span></div>
+          <div class="ui-note">Against your ${escapeHtml(cmp.slotName.toLowerCase())}: <span class="${itemToneClass(cmp.equippedItem).trim()}">${escapeHtml(stackLabel(cmp.equippedItem.displayName))}</span></div>
           ${rows ? `<dl class="ui-kv">${rows}</dl>` : '<div class="ui-note">No difference.</div>'}
         </div>`;
     }
@@ -69,7 +70,7 @@ export function itemDetailHtml(engine: GameEngine, item: Item, inspector: ItemIn
     <div class="inv-detail-head">
       ${opts.iconHtml}
       <div>
-        <div class="inv-detail-name${itemToneClass(item)}">${escapeHtml(b.displayName)}</div>
+        <div class="inv-detail-name${itemToneClass(item)}">${escapeHtml(stackLabel(b.displayName))}</div>
         <div class="ui-note">${escapeHtml(kind)}${b.isCursed ? ' · <span class="ui-down">cursed</span>' : ''}${b.identified ? '' : ' · unidentified'}${item.junk ? ' · junk' : ''}</div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { DeathResolver } from '../../combat/deathResolver';
 import { MonsterRegistry } from '../../bestiary/monsterDefinitions';
 import type { SpellDefinition } from '../types';
 import type { KillRiteDefinition } from '../killRites';
+import { FIXTURE_GRIMOIRES } from '../../../../tests/fixtures/fixture-pack';
 
 describe('Kill rites', () => {
   let engine: GameEngine;
@@ -104,6 +105,43 @@ describe('Kill rites', () => {
     expect(engine.compendium.isKillRitePerformed('fire_rite')).toBe(true);
     expect(capture.some((e) => e.type === 'kill_rite_performed')).toBe(true);
     expect(engine.messages.some((m) => /^You learn .+ from fire_rite\.$/.test(m))).toBe(true);
+  });
+
+  describe('teaching into grimoires', () => {
+    // The fixture's grimoires hold 17 spells in all.
+    const heroKnowing = (count: number) => {
+      player = new Player({
+        position: { x: 5, y: 5 },
+        stats: { hp: 50, maxHp: 50, attack: 5, defense: 2 },
+        spellsKnown: Array.from({ length: count }, (_, i) => `spell_${i + 1}`),
+        grimoireSystem: FIXTURE_GRIMOIRES,
+      });
+      engine = new GameEngine({ map: new GameMap(15, 15, TILES.FLOOR), player, manifest: baseManifest as any, seed: 1337 });
+      register('fire_rite', { requiredDamageElement: 'fire' });
+      DeathResolver.resolveDeath(engine, player, spawn('fire_rite'), { damageElement: 'fire' });
+    };
+    const flashes = () => engine.consumePendingVisualEffects().filter((e) => e.type === 'screen_flash');
+
+    it('with every slot full, says the spell waits in the spellbook, and flashes', () => {
+      heroKnowing(17);
+
+      expect(player.spellsKnown).not.toContain('jotunbrann');
+      expect(player.pendingSpellOffers).toEqual(['jotunbrann']);
+      expect(engine.messages).toContain(
+        'You learn Jotunbrann from fire_rite. Every slot in your grimoires is full: it waits in your spellbook until you make room.'
+      );
+      expect(flashes()).toHaveLength(1);
+    });
+
+    it('with a slot free, learns the spell with no word of a full grimoire', () => {
+      heroKnowing(2);
+
+      expect(player.spellsKnown).toContain('jotunbrann');
+      expect(player.pendingSpellOffers).toEqual([]);
+      expect(engine.messages).toContain('You learn Jotunbrann from fire_rite.');
+      expect(engine.messages.some((m) => m.includes('grimoires is full'))).toBe(false);
+      expect(flashes()).toHaveLength(1);
+    });
   });
 
   it('does nothing when the killing blow has the wrong element', () => {

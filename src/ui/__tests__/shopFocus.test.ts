@@ -49,14 +49,32 @@ describe('Shop focus across redraws', () => {
     return found!;
   };
 
-  it('gives focus back to the same row after a redraw rebuilt it', () => {
-    const row = el('[data-row="0"]');
+  it.each([
+    ['ArrowDown from the first row', 0, 'ArrowDown', '1'],
+    ['ArrowUp from the second row', 1, 'ArrowUp', '0'],
+    ['ArrowDown at the last row (selection stays)', 2, 'ArrowDown', '2'],
+  ])('follows the moved selection: %s', (_name, from, arrow, to) => {
+    if (from > 0) for (let i = 0; i < from; i++) shop.handleKeyDown(key('ArrowDown'), engine);
+    const row = el(`[data-row="${from}"]`);
     row.focus();
-    shop.handleKeyDown(key('ArrowDown'), engine);
-    expect(row.isConnected).toBe(false); // the redraw replaced it
+    shop.handleKeyDown(key(arrow), engine);
+    if (from !== Number(to)) expect(row.isConnected).toBe(false); // the redraw replaced it
     expect(doc.activeElement).not.toBe(doc.body);
-    expect(doc.activeElement?.getAttribute('data-row')).toBe('0');
+    expect(doc.activeElement?.getAttribute('data-row')).toBe(to);
+    expect(doc.activeElement?.className).toContain('is-selected');
     expect(scrim().contains(doc.activeElement)).toBe(true);
+  });
+
+  it('moves focus to a row that a click selected', () => {
+    el('[data-row="0"]').focus();
+    el('[data-row="2"]').click();
+    expect(doc.activeElement?.getAttribute('data-row')).toBe('2');
+  });
+
+  it('leaves focus on a control that is not a row when the selection moves', () => {
+    el('#shop-trade').focus();
+    shop.handleKeyDown(key('ArrowDown'), engine);
+    expect(doc.activeElement?.id).toBe('shop-trade');
   });
 
   it('gives focus back to the same list tab and trade button after a list switch', () => {

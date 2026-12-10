@@ -15,7 +15,7 @@ import {
 } from '../../engine';
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml, keyChip } from '../html';
-import { focusMark, restoreFocus } from '../keepFocus';
+import { focusMark, restoreFocus, type FocusMark } from '../keepFocus';
 import { formatLoad, formatWeight } from '../units';
 import { itemFrameClass, itemToneClass } from '../inventory/itemTone';
 import { itemDetailHtml } from '../inventory/itemDetail';
@@ -105,6 +105,8 @@ export class ShopDialog {
   private openedAt = 0;
   /** A different list is about to show (a tab or view switch): it starts at its top. */
   private freshList = false;
+  /** The selection just moved by hand: the redraw gives a focused row's focus to the new one. */
+  private selectionMoved = false;
 
   constructor(options: ShopDialogOptions = {}) {
     this.options = options;
@@ -339,6 +341,7 @@ export class ShopDialog {
     if (this.activeTab === 'forge') this.selectedForgeIndex = index;
     else if (this.activeTab === 'buy') this.selectedBuyIndex = index;
     else this.selectedSellIndex = index;
+    this.selectionMoved = true;
     this.changed();
     this.scrim?.querySelector?.('.shop-row.is-selected')?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -451,6 +454,7 @@ export class ShopDialog {
     const next = Math.max(0, Math.min(count - 1, index));
     if (next === this.selectedChoiceIndex) return;
     this.selectedChoiceIndex = next;
+    this.selectionMoved = true;
     this.changed();
     this.scrim?.querySelector?.('.shop-choice.is-selected')?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -598,7 +602,8 @@ export class ShopDialog {
     const keepScroll = this.freshList ? [] : SCROLLERS.map((sel) => [sel, scrim.querySelector?.(sel)?.scrollTop ?? 0] as const);
     this.freshList = false;
     // So is the focused control: the rebuild removes it, and focus would fall to the page.
-    const focused = focusMark(scrim);
+    const focused = this.followSelection(focusMark(scrim));
+    this.selectionMoved = false;
     const panel = this.panel(engine);
     const title = serviceTitle(engine, npc, this.merchant?.shopName);
     // What the last trade said sits at the top, under the greeting, where it is seen
@@ -646,6 +651,17 @@ export class ShopDialog {
     }
     restoreFocus(scrim, focused, '.shop-row.is-selected, .shop-choice.is-selected');
     this.bind(scrim, engine);
+  }
+
+  /**
+   * After the selection moved (an arrow key, a click), focus on a row goes to the row now
+   * selected, not back to the row it was on: the focused row and the highlighted one agree.
+   */
+  private followSelection(mark: FocusMark | null): FocusMark | null {
+    if (!mark || !this.selectionMoved) return mark;
+    if (mark.some((a) => a.startsWith('data-row='))) return [`data-row="${this.selectedIndex}"`];
+    if (mark.some((a) => a.startsWith('data-choice='))) return [`data-choice="${this.selectedChoiceIndex}"`];
+    return mark;
   }
 
   /** `showName` is false when the dialog's title already is the NPC's name; `showPurse` is

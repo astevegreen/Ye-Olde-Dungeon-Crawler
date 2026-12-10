@@ -6,6 +6,7 @@ import { Player } from '../../entities/player';
 import { Monster } from '../../entities/monster';
 import { MonsterRegistry } from '../../bestiary/monsterDefinitions';
 import { MonsterAI } from '../behaviorTree';
+import type { CastSpellAction } from '../../actions/spell-actions';
 import type { MonsterDefinition } from '../../bestiary/monsterDefinitions';
 
 /**
@@ -42,7 +43,7 @@ function setup(def: MonsterDefinition) {
     stats: { hp: 20, maxHp: 20, attack: 2, defense: 0 },
     speed: 100,
     definitionId: def.id,
-    aiType: 'caster',
+    aiType: def.aiType,
     aiState: 'hunting',
     fleeHealthPercent: 0,
     xpValue: 5,
@@ -102,8 +103,10 @@ describe('Data-driven caster abilities', () => {
     expect(action.abilityName).toBeUndefined();
   });
 
-  it('follows declared spell preference and skips a redundant status', () => {
+  // A turret chose by the same rules: it cast its first spell whatever content preferred.
+  it.each(['caster', 'immobile_turret'])('the %s routine follows declared spell preference and skips a redundant status', (aiType) => {
     const def = casterDef({
+      aiType,
       spellPreferences: [
         { spellId: 'bolt_b', skipIfTargetHasStatus: 'slow', chance: 1 },
         { spellId: 'bolt_a' },
@@ -111,9 +114,10 @@ describe('Data-driven caster abilities', () => {
     });
     const { engine, monster } = setup(def);
 
-    const chosen = JSON.stringify(MonsterAI.decideAction(monster, engine));
+    const action = MonsterAI.decideAction(monster, engine);
 
-    expect(chosen).toContain('bolt_b');
+    // The spell cast, not the action's JSON: that holds the caster's whole spell list.
+    expect((action as CastSpellAction).spellId).toBe('bolt_b');
   });
 
   it('leaves no campaign spell ids in the engine AI', async () => {

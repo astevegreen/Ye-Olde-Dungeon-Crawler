@@ -9,26 +9,14 @@ import { MeleeAttackAction, WindUpDeclareAction } from '../actions/combat';
 import { WaitAction } from '../actions/wait';
 import { OpenDoorAction } from '../actions/door';
 import { CastSpellAction } from '../actions/spell-actions';
-import { findPath, findFleeStep } from './pathfinding';
+import { findPath, findFleeStep, isOpenableDoor } from './pathfinding';
 import { stepTowardAction } from './pursuit';
-import { castWouldReach, perceives } from './perception';
+import { castWouldReach, hasLineOfSight, perceives } from './perception';
 import { fleeAction } from './flight';
 import { FLANK_RADIUS, flankAction } from './packTactics';
 import { computeDangerTiles } from './intent';
-import { getBresenhamLine } from '../magic/targeting';
 import { findNearestHostileActor, selectAttackTarget } from './targetSelection';
 import type { SpellDefinition } from '../magic/types';
-
-function hasLineOfSight(engine: GameEngine, startX: number, startY: number, endX: number, endY: number): boolean {
-  const line = getBresenhamLine(startX, startY, endX, endY);
-  for (let i = 1; i < line.length - 1; i++) {
-    const pt = line[i];
-    if (!engine.map.isTransparent(pt.x, pt.y)) {
-      return false;
-    }
-  }
-  return true;
-}
 
 export interface QueuedAction {
   action: Action;
@@ -152,7 +140,7 @@ export class AggressiveMeleeStrategy implements AIStrategy {
       monster.aiType === 'brute' &&
       chebyshevDist >= 2 &&
       chebyshevDist <= 4 &&
-      hasLineOfSight(engine, actor.x, actor.y, player.x, player.y) &&
+      hasLineOfSight(engine, actor.position, player.position) &&
       engine.rng() < 0.4
     ) {
       const dangerTiles = computeDangerTiles(actor.position, player.position, 'line', engine.map, 4);
@@ -198,7 +186,7 @@ export class KitingRangedStrategy implements AIStrategy {
     const player = selectAttackTarget(engine, actor);
     const chebyshevDist = Math.max(Math.abs(actor.x - player.x), Math.abs(actor.y - player.y));
     const dist = Math.hypot(actor.x - player.x, actor.y - player.y);
-    const hasLos = dist <= 8 && hasLineOfSight(engine, actor.x, actor.y, player.x, player.y);
+    const hasLos = dist <= 8 && hasLineOfSight(engine, actor.position, player.position);
 
     const hasSpells = Boolean(monster.spells && monster.spells.length > 0);
     // Q14: with a melee ally in front, it stays behind it rather than closing in to fight.
@@ -225,15 +213,7 @@ export class KitingRangedStrategy implements AIStrategy {
       if (windUp) return windUp;
 
       if (monster.spells && monster.spells.length > 0 && monster.spellCooldown <= 0) {
-        // Content declares the preference order; the engine only applies the rules.
-        let chosenSpell = defaultSpellChoice(monster.spells, player, engine);
-        for (const pref of getMonsterDefinition(monster.definitionId)?.spellPreferences ?? []) {
-          if (!monster.spells.includes(pref.spellId)) continue;
-          if (pref.skipIfTargetHasStatus && player.statusManager.hasStatus(pref.skipIfTargetHasStatus)) continue;
-          if (pref.chance !== undefined && engine.rng() >= pref.chance) continue;
-          chosenSpell = pref.spellId;
-          break;
-        }
+        const chosenSpell = chooseSpell(engine, monster, player);
         // A flight that a corner would stop: it closes in for a clear shot instead (step 4).
         if (castWouldReach(engine, monster, chosenSpell, player.position)) {
           monster.spellCooldown = 2;
@@ -309,15 +289,15 @@ export class ImmobileTurretStrategy implements AIStrategy {
     // A wind-up or a cast needs a target it can see and perceives: casting at a wall wasted the
     // spell and logged an unseen turret's name to the hero (R-ai-11), and a blinded turret, or
     // one whose target hid in dense steam, still aimed its blast at it (B5).
-    const inSight = hasLineOfSight(engine, actor.x, actor.y, player.x, player.y) && perceives(engine, monster, player);
+    const inSight = hasLineOfSight(engine, actor.position, player.position) && perceives(engine, monster, player);
     if (inSight) {
       const windUp = telegraphedAbilityAction(engine, monster, player, chebyshevDist);
       if (windUp) return windUp;
     }
 
     if (dist <= 6 && inSight) {
-      if (monster.spells && monster.spells.length > 0 && monster.spellCooldown <= 0 && castWouldReach(engine, monster, monster.spells[0], player.position)) {
-        const chosenSpell = monster.spells[0];
+      const chosenSpell = monster.spells?.length && monster.spellCooldown <= 0 ? chooseSpell(engine, monster, player) : undefined;
+      if (chosenSpell && castWouldReach(engine, monster, chosenSpell, player.position)) {
         monster.spellCooldown = 2;
         monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
         return new CastSpellAction(monster, chosenSpell, player.x, player.y);
@@ -443,15 +423,22 @@ function spellStatus(spell: SpellDefinition | undefined): string | undefined {
 }
 
 /**
- * The spell a caster casts when its content preferences pick none: the first that does
- * something, skipping one whose status the target already suffers.
+ * The spell a caster (a kiting caster or a turret) casts at `target`: the first of its content
+ * preferences that applies (content declares the order; the engine only applies the rules), else
+ * the first spell that does something, skipping one whose status the target already suffers.
  */
-function defaultSpellChoice(spells: string[], target: Entity, engine: GameEngine): string {
-  const useful = spells.find((id) => {
+function chooseSpell(engine: GameEngine, monster: Monster, target: Entity): string {
+  for (const pref of getMonsterDefinition(monster.definitionId)?.spellPreferences ?? []) {
+    if (!monster.spells.includes(pref.spellId)) continue;
+    if (pref.skipIfTargetHasStatus && target.statusManager.hasStatus(pref.skipIfTargetHasStatus)) continue;
+    if (pref.chance !== undefined && engine.rng() >= pref.chance) continue;
+    return pref.spellId;
+  }
+  const useful = monster.spells.find((id) => {
     const status = spellStatus(engine.registries.spells.get(id));
     return !status || !target.statusManager.hasStatus(status);
   });
-  return useful ?? spells[0];
+  return useful ?? monster.spells[0];
 }
 
 /** A monster's step toward the target it perceives (`stepTowardAction`). Null when there is no way. */
@@ -497,21 +484,20 @@ function guardHeroAction(actor: Actor, engine: GameEngine, followDistance: numbe
   const seekTarget =
     seekRadius > 0 ? findNearestHostileActor(engine, actor, seekRadius) : (findAdjacentHostile(engine, actor, player) ?? null);
   const chebyshevToPlayer = Math.max(Math.abs(actor.x - player.x), Math.abs(actor.y - player.y));
-  const destination = seekTarget ?? (chebyshevToPlayer > followDistance ? player : null);
+  // A foe it has no way to reach doesn't hold it: it keeps with the hero instead.
+  const towardFoe = seekTarget ? findPath(engine.map, actor.position, seekTarget.position, true)[0] : undefined;
+  const next = towardFoe ?? (chebyshevToPlayer > followDistance ? findPath(engine.map, actor.position, player.position, true)[0] : undefined);
 
-  if (destination) {
-    const path = findPath(engine.map, actor.position, destination.position, true);
-    if (path.length > 0) {
-      const next = path[0];
-      const tile = engine.map.getTile(next.x, next.y);
-      if (tile?.type === 'door_closed') {
-        return new OpenDoorAction(actor, next.x, next.y);
-      }
-      monster.intent = seekTarget
+  if (next) {
+    const tile = engine.map.getTile(next.x, next.y);
+    if (tile && isOpenableDoor(tile)) {
+      return new OpenDoorAction(actor, next.x, next.y);
+    }
+    monster.intent =
+      towardFoe && seekTarget
         ? { type: 'attack', targetTile: { x: seekTarget.x, y: seekTarget.y }, turnsRemaining: 0 }
         : { type: 'idle', turnsRemaining: 0 };
-      return new MovementAction(actor, next.x - actor.x, next.y - actor.y);
-    }
+    return new MovementAction(actor, next.x - actor.x, next.y - actor.y);
   }
 
   monster.intent = { type: 'idle', turnsRemaining: 0 };

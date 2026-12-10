@@ -27,15 +27,30 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## Engine
 - About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
   17; `npm run sonar:issues -- --files <path>` lists them per file. [1 Dec 2026, overnight Sonar sweep]
+- A bug report's replay checkpoint carries no schema version, so `loadReplayState` (`src/engine/debug/replay.ts:338-353`)
+  can mis-decode a report from an older build: stamp `CURRENT_SCHEMA_VERSION` on it and refuse an old one like an old
+  save (`migrator.ts` read, never edited). [10 Dec 2026, workday push E5, not dispatched]
+- `teachRiteSpell` (`src/engine/magic/killRites.ts`): no test asserts the "Every slot in your grimoires is full" line
+  or its `screen_flash` when a kill rite teaches into full grimoires. [10 Dec 2026, workday push E6, not dispatched]
+- A vault blueprint without an `@` connector throws only when a floor stamps it (#168); checking every blueprint when
+  the pack registers would fail at startup instead. [10 Dec 2026, workday push E1]
+- A monster too burdened to move logs the plain "cannot move" line every turn; #173 quieted only the hero's.
+  [10 Dec 2026, workday push E3]
+- The audit rotation over `src/engine/ai`, status handlers, surfaces and pacts has not started (bugs, dead code,
+  missing tests, one pull request per area). [10 Dec 2026, workday push E8, not dispatched]
 
 ## Content (cotw pack)
+- Thrain greets the hero as if they carry a Rune of Return (`src/content/cotw/town.ts:169`), and Thrym's lines repeat
+  on floor 4: fix the conditions and keep the words. [10 Dec 2026, workday push E7, not dispatched]
 
 ## Presentation
-- `src/main/combatText.ts` `CombatTextTracker.reset` doesn't clear its critical-hit targets, so a critical marked
-  just before a new game or load can colour the next run's first number on a reused id (carried over unchanged from
-  `main.ts` in #139). [1 Dec 2026, overnight lane 2, main.ts split]
-- `src/main/hudReadouts.ts` (header, vital orbs, message log, moved out of `main.ts` in #139) has no unit tests.
-  [1 Dec 2026, overnight lane 2, reviewer on #139]
+- Stack counts: inventory, sidebar and console read "Name ×N" through `stackLabel` (#172), but the shop
+  (`src/ui/shop/shopDialog.ts:699`, a row can read "Torch (5x) ×2"), `src/rendering/`, the drag `text/plain` payload
+  (`src/ui/inventory/inventoryTab.ts:605`), the F2 triage tabs (`src/ui/diagnostic/triageTab.ts:187,189`,
+  `actorTab.ts:53`, `pipelineTab.ts:14`) and engine message-log sentences still show the engine's "(Nx)"
+  (`Item.displayName`). No test pins "×N" at each `stackLabel` call site. [10 Dec 2026, reviewer on #172]
+- Other dialogs that rebuild with `innerHTML` and restore focus through `keepFocus` may lose the moved selection the
+  way the shop did before #171. [10 Dec 2026, workday push P2]
 - `src/main.ts` `launchGame` is still about 740 lines after #139; the next seams are the save/load wiring and the
   modal callbacks. [1 Dec 2026, overnight lane 2, queue item 1 part B, not reached]
 - Colour literals: the palette ratchet stands at 20 (`ui-palette-baseline.json`); lowering it (lane 2 queue item 4)
@@ -78,6 +93,18 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The engine-encapsulation allowlist's entries all sit in `src/main.ts` and `src/rendering` (the overnight lane
   could not touch them): shrink them there. The purity-clock entries are real wall-clock metadata and the engine-creep
   ones engine words or atlas keys, so neither shrinks. [1 Dec 2026, overnight allowlist audit]
+- `e2e/soak/shedPlan.ts` (#169) has no unit test: Playwright ran a test placed beside it as an e2e spec, so it was
+  taken out of the pull request. It belongs at `scripts/__tests__/soakShedPlan.test.ts`, importing
+  `../../e2e/soak/shedPlan`; a shard-pickup case and a floor-6 caster soak rerun would confirm the drop loop is gone.
+  [10 Dec 2026, workday push T4a]
+- Soak `runs.jsonl` `deepestFloor` keeps the last descent after a town trip, not the run's deepest: in the 10 Dec
+  floor-10 soak, seeds 2, 5 and 6 reached 14, 15 and 18 but report 7, 8 and 14, and the by-floor tables mix in the
+  town-return walk. [10 Dec 2026, workday push D1 triage]
+- `test:unit` prints unhandled `Error: read ECONNRESET` socket traces on green runs; the source is not traced.
+  [10 Dec 2026, workday push, seen by five workers]
+- A shared fake sprite sheet for the `src/rendering/__tests__/` tests is ready as a patch, but lint then fails on four
+  stale `sonarjs/no-nested-conditional` entries in `eslint-suppressions.json`. Pruning them is a rail change, so it
+  needs the rail audit. [10 Dec 2026, workday push T2]
 
 ## Docs
 - Y39 (happy-dom for the UI tests' fake pages) is done: approved by the owner on 1 Dec ("I approve all the recommendations

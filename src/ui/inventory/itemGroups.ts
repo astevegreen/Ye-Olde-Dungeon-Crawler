@@ -16,7 +16,7 @@ export interface DisplayItemGroup {
 
 /**
  * The short label a cell has room for: the part of the name that tells items apart
- * ("Potion of Healing ×3" -> "Healing", quantity 3; the engine's "(3x)" reads the same). The icon already shows it is a
+ * ("Potion of Healing ×3" -> "Healing", quantity 3). The icon already shows it is a
  * potion; the inspector and the hover card carry the full name. Only a one-word kind
  * ("Potion", "Scroll", "Wand") is dropped: an equipment name ("Heartwood Longsword +4 of
  * Lightning") keeps its start, which is what tells two blades apart.

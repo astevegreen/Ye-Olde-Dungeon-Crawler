@@ -51,6 +51,19 @@ describe('CombatTextTracker', () => {
     expect(out.spawnDamage).toHaveBeenCalledWith(3, 4, 4, { isPlayer: false, isCrit: false });
   });
 
+  it('forgets a critical marked before a new run, so a reused id draws plain', () => {
+    const wolf = monster('wolf', 10);
+    const { engine } = fakeEngine(20, [wolf]);
+    const tracker = new CombatTextTracker();
+    tracker.reset(engine);
+    tracker.markCritical('wolf');
+    tracker.reset(engine);
+    wolf.hp = 6;
+    const out = sink();
+    tracker.update(engine, out);
+    expect(out.spawnDamage).toHaveBeenCalledWith(3, 4, 4, { isPlayer: false, isCrit: false });
+  });
+
   it('shows a killing blow at the tile the monster was last seen, once', () => {
     const wolf = monster('wolf', 7, 5, 6);
     const { engine } = fakeEngine(20, [wolf]);

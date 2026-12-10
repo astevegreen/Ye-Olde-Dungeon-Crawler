@@ -32,12 +32,13 @@ import { cotwManifest } from '../../../content/cotw';
 /** A save, as written to storage and read back. */
 const throughJson = (save: SaveData): SaveData => JSON.parse(JSON.stringify(save));
 
-/** Load a save (copied through JSON first) with the shipping pack's manifest. */
-const load = (save: SaveData): GameEngine => deserializeGame(throughJson(save), cotwManifest).engine;
+/** Load a save (copied through JSON first) with the shipping pack's manifest, or with none. */
+const load = (save: SaveData, withManifest = true): GameEngine =>
+  (withManifest ? deserializeGame(throughJson(save), cotwManifest) : deserializeGame(throughJson(save))).engine;
 
 /** Serialize a live engine, send it through JSON and load it back. */
-const roundTrip = (engine: GameEngine, profile?: Parameters<typeof serializeGame>[1]): GameEngine =>
-  load(serializeGame(engine, profile));
+const roundTrip = (engine: GameEngine, profile?: Parameters<typeof serializeGame>[1], withManifest = true): GameEngine =>
+  load(serializeGame(engine, profile), withManifest);
 
 function newCharacter(name: string, options: Parameters<ProfileManager['createCharacter']>[1]) {
   const pm = new ProfileManager(new MemoryStorage(), cotwManifest);
@@ -80,7 +81,8 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
       const { map, engine } = buildBareEngine();
       map.addItemAt(6, 7, new Item({ id: 'rock-1', name: 'Rock', category: 'misc', weight: 10, bulk: 10 }));
 
-      const restored = roundTrip(engine);
+      // No profile and no manifest, as before: the manifest-less load path stays covered.
+      const restored = roundTrip(engine, undefined, false);
 
       expect(restored.map.getItemsAt(6, 7).map((i) => i.id)).toEqual(['rock-1']);
     },

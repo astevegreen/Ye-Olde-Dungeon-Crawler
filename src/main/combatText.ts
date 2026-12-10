@@ -18,6 +18,7 @@ export class CombatTextTracker {
   reset(engine: GameEngine): void {
     this.lastPlayerHp = engine.player.hp;
     this.knownMonsters.clear();
+    this.criticalTargets.clear();
     for (const entity of engine.map.getAllEntities()) {
       if (entity instanceof Monster) this.knownMonsters.set(entity.id, { hp: entity.hp, x: entity.x, y: entity.y });
     }

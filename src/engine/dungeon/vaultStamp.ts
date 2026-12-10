@@ -71,7 +71,8 @@ export class VaultStamper {
   public static parseSymbol(char: string, legend?: Record<string, string>): ParsedVaultSymbol {
     const legendType = legend?.[char];
     if (legendType !== undefined && hasTileDefinition(legendType)) {
-      return { tile: getTileDefinition(legendType) };
+      // A legend may dress the `@` entrance (a cascade veil), but it stays the entrance.
+      return { tile: getTileDefinition(legendType), isConnector: char === '@' };
     }
     switch (char) {
       case '#':
@@ -124,6 +125,11 @@ export class VaultStamper {
     const layout = blueprint.layout;
     const height = layout.length;
     const width = layout[0]?.length ?? 0;
+    // The floor joins a vault only through its `@` connectors, and reachability checks exempt a
+    // vault's interior, so a blueprint with none would be stamped walled off.
+    if (!layout.some((row) => row.includes('@'))) {
+      throw new Error(`vault '${blueprint.id}' has no '@' connector: nothing would join it to the floor`);
+    }
 
     const connectors: Position[] = [];
     const chestSpawns: Position[] = [];

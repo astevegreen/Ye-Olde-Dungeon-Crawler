@@ -9,7 +9,6 @@ import { PotionItem, WandItem } from '../items/consumables';
 import type { GameEngine } from '../engine';
 import type { Monster } from '../entities/monster';
 import { findPath, findFleeStep } from './pathfinding';
-import { getBresenhamLine } from '../magic/targeting';
 import { AiBehaviorRegistry, type AiBehaviorStrategy } from './aiBehaviorRegistry';
 import { AIRegistry } from './aiRegistry';
 import { BUILTIN_AI_TYPES } from '../bestiary/monsterDefinitions';
@@ -19,7 +18,7 @@ import { bondCompanion, growCompanion } from '../combat/lastStand';
 import { flightRecorder } from '../debug/flightRecorder';
 import { huntUnseenAction, rememberTarget } from './pursuit';
 import { callForHelp, fleeAction } from './flight';
-import { castWouldReach, perceives } from './perception';
+import { castWouldReach, hasLineOfSight, perceives } from './perception';
 
 class CasterBehavior implements AiBehaviorStrategy {
   public readonly id = BUILTIN_AI_TYPES.CASTER;
@@ -29,7 +28,7 @@ class CasterBehavior implements AiBehaviorStrategy {
     const player = selectAttackTarget(engine, monster);
     const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
     const dist = Math.hypot(monster.x - player.x, monster.y - player.y);
-    const hasLos = dist <= 8 && MonsterAI.hasLineOfSight(engine, monster.x, monster.y, player.x, player.y);
+    const hasLos = dist <= 8 && hasLineOfSight(engine, monster.position, player.position);
 
     if (chebyshevDist <= 1) {
       const backStep = findFleeStep(engine.map, monster.position, player.position);
@@ -158,7 +157,7 @@ class BruteBehavior implements AiBehaviorStrategy {
     const player = selectAttackTarget(engine, monster);
     const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
     const dist = Math.hypot(monster.x - player.x, monster.y - player.y);
-    const hasLos = dist <= 8 && MonsterAI.hasLineOfSight(engine, monster.x, monster.y, player.x, player.y);
+    const hasLos = dist <= 8 && hasLineOfSight(engine, monster.position, player.position);
 
     // 1. Seismic Ground Slam (adjacent, cross pattern, radius 2, pushImpulse 2, multiplier 2.6, mud surface)
     if (chebyshevDist <= 1) {
@@ -259,18 +258,6 @@ registerDefaultAiBehaviors();
 AiBehaviorRegistry.setDefaultRegistrar(registerDefaultAiBehaviors);
 
 export class MonsterAI {
-  public static hasLineOfSight(engine: GameEngine, startX: number, startY: number, endX: number, endY: number): boolean {
-    const line = getBresenhamLine(startX, startY, endX, endY);
-    // Ignore start and end tiles
-    for (let i = 1; i < line.length - 1; i++) {
-      const pt = line[i];
-      if (!engine.map.isTransparent(pt.x, pt.y)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   public static decideAction(monster: Monster, engine: GameEngine): Action {
     // A neutral monster (Entity.setFaction) holds its place: the default target is the
     // player whatever the faction, so without this it would still close in.
@@ -340,7 +327,7 @@ export class MonsterAI {
 
     const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
     const dist = Math.hypot(monster.x - player.x, monster.y - player.y);
-    const hasLos = dist <= 8 && MonsterAI.hasLineOfSight(engine, monster.x, monster.y, player.x, player.y);
+    const hasLos = dist <= 8 && hasLineOfSight(engine, monster.position, player.position);
 
     // 1. Sleeping state check. A sleeper the hero sees within the hero's own radius was
     // already woken by `updateFov`; here it wakes only by its own sight of the target. (Being

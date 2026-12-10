@@ -4,19 +4,15 @@ import {
   ClaimForgeOfferAction,
   forgeOfferElements,
   AcceptSpellOfferAction,
-  learningStoneCard,
   ReadLearningStoneAction,
   PickGrimoireStatAction,
   heroCastPreview,
   AutosaveManager,
-  type AutosaveSlot,
   canOvercast,
   getAltarDefinition,
   RUNE_OF_RETURN_STATUS,
-  PerformAltarRiteAction,
   CastSpellAction,
   ClimbStairsAction,
-  CURRENT_SCHEMA_VERSION,
   flightRecorder,
   GameEngine,
   resolveManaTerms,
@@ -27,9 +23,7 @@ import {
   AutoRestManager,
   SageService,
   SearchAction,
-  serializeGame,
   WaitAction,
-  shouldNotifyPlayer,
   BulkArchive,
   InMemoryAsyncStore,
   ChannelRuneOfReturnAction,
@@ -92,7 +86,7 @@ import { showToast } from './ui/toast';
 import { safely } from './ui/safeStep';
 import { codesLabel, keyLabel } from './ui/keyLabel';
 import { expandCompressedReplay } from './ui/replayCodec';
-import { isReplayProfile, replayProfile } from './ui/replayProfile';
+import { replayProfile } from './ui/replayProfile';
 import { SessionGuard } from './ui/sessionGuard';
 import { getBrowserAsyncStore } from './ui/indexedDbStore';
 import { setupSaveDragAndDrop, importSaveWithValidation } from './ui/saveImporter';
@@ -141,6 +135,8 @@ import { catalogForPack, type CommandId } from './main/commandCatalog';
 import { CombatTextTracker } from './main/combatText';
 import { installGlobalErrorHandlers } from './main/globalErrorHandlers';
 import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
+import { createRunModals } from './main/runModals';
+import { createRunSaves } from './main/runSaves';
 
 declare global {
   interface ImportMetaEnv {
@@ -248,9 +244,19 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
   const autosaveManager = new AutosaveManager(getBrowserStorage() ?? undefined, activeManifest);
-  const autosaveRun = (engine: GameEngine, profile: CharacterProfile): void => {
-    if (!isReplayProfile(profile)) autosaveManager.autosave(engine, profile);
-  };
+  // The hall of fame in browser storage. The engine records a finished run only into its
+  // own in-memory board, so the run is inscribed here too (see launchGame).
+  const hallOfFame = new Leaderboard(getBrowserStorage() ?? undefined);
+  const runSaves = createRunSaves({
+    profileManager,
+    autosaveManager,
+    manifest: activeManifest,
+    hallOfFame,
+    hallOfFameName: brand.hallOfFameName,
+    engine: () => activeEngine,
+    profile: () => activeProfile,
+    runOnScreen: () => gameContainer?.style.display !== 'none',
+  });
   // Detects a session that stopped responding (see src/ui/sessionGuard.ts).
   const sessionGuard = new SessionGuard(getBrowserStorage(), {
     appVersion: import.meta.env.VITE_APP_VERSION,
@@ -300,11 +306,6 @@ window.addEventListener('DOMContentLoaded', () => {
   const bulkArchive = new BulkArchive(getBrowserAsyncStore() ?? new InMemoryAsyncStore());
 
   /**
-   * Loads report why they failed (ARCHITECTURE.md §5). A missing save is routine and stays
-   * silent; a corrupt, too-new, or unmigratable save is shown to the player rather than
-   * silently falling through to another profile.
-   */
-  /**
    * Registers a modal on the LIFO stack (ARCHITECTURE.md §6) instead of switching the
    * whole InputHandler off. The stack gives Escape handling, key trapping, and engine
    * pause for free, and keeps nested modals ordered — disabling the handler did none of
@@ -319,20 +320,6 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const popModal = (id: string): void => {
     inputHandler?.modalStack.remove(id);
-  };
-
-  const loadProfileOrNotify = (profileId: string) => {
-    const outcome = profileManager.loadCharacterResult(profileId);
-    if (outcome.ok) return outcome.value;
-    if (shouldNotifyPlayer(outcome)) showToast(outcome.message, 'error', 6000);
-    return null;
-  };
-
-  const loadAutosaveOrNotify = (slot: AutosaveSlot = 'latest') => {
-    const outcome = autosaveManager.loadAutosaveResult(activeManifest, slot);
-    if (outcome.ok) return outcome.value;
-    if (shouldNotifyPlayer(outcome)) showToast(outcome.message, 'error', 6000);
-    return null;
   };
 
   let quickSpellsBar: QuickSpellsBar;
@@ -567,6 +554,29 @@ window.addEventListener('DOMContentLoaded', () => {
     onClose: () => {
       popModal(stoneCard.id);
       if (activeEngine) quickSpellsBar.update(activeEngine);
+      void processVisualEffectsAndRender();
+    },
+  });
+
+  const runModals = createRunModals({
+    choiceModal,
+    altarModal,
+    runeDiscoveryModal,
+    stoneCard,
+    masteryModal,
+    modalStack: () => inputHandler?.modalStack,
+    pushModal,
+    popModal,
+    render: () => renderer?.render(),
+    showPendingMastery,
+    afterChoice: () => {
+      updateHeaderInfo();
+      renderer?.render();
+    },
+    afterRite: (engine) => {
+      quickSpellsBar.update(engine);
+      combatSidebar.update(engine);
+      updateHeaderInfo();
       void processVisualEffectsAndRender();
     },
   });
@@ -856,12 +866,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (firstTimeHints.hasUnseen(engine)) firstTimeHints.offer(engine, hintsMetByState(engine));
         firstTimeHints.offerItems(engine, itemHintsMet(engine));
       });
-      // Periodic background autosave every 50 turns
-      step('autosave', () => {
-        if (activeProfile && autosaveManager.shouldAutosave(engine.turnCount)) {
-          autosaveRun(engine, activeProfile);
-        }
-      });
+      step('autosave', () => runSaves.autosaveIfDue(engine));
     }
     try {
       if (activeEngine && renderer && renderer.fxRunner.mode !== 'instant') {
@@ -933,7 +938,7 @@ window.addEventListener('DOMContentLoaded', () => {
       return `Could not decode the compressed replay data: ${(err as Error).message}`;
     }
     // The live run is saved before the report's engine is built (R-main-11).
-    saveRunOnScreen('save before report load');
+    runSaves.saveRunOnScreen('save before report load');
     const outcome = loadReplayState(expanded, activeManifest);
     if (!outcome.ok) return `Could not load: ${outcome.message}`;
     const { engine, profile, source, trail } = outcome.value;
@@ -967,24 +972,12 @@ window.addEventListener('DOMContentLoaded', () => {
   const saveCodeModal = new SaveCodeModal({
     profileManager,
     activeManifestId: activeManifest.id,
-    getActiveEnvelope: () => {
-      // A fallen run has no save code: its state is never loadable (§5).
-      if (activeEngine && activeProfile && activeEngine.player.isAlive()) {
-        const saveData = serializeGame(activeEngine, activeProfile);
-        return {
-          schemaVersion: CURRENT_SCHEMA_VERSION,
-          contentManifestId: activeManifest.id,
-          timestamp: Date.now(),
-          data: saveData,
-        };
-      }
-      return null;
-    },
+    getActiveEnvelope: () => runSaves.liveEnvelope(),
     onRestored: (profile) => {
       titleScreen.refresh();
       // The restored hero replaces the live run: save that run first, as Save & Quit does (R-main-11).
-      saveRunOnScreen('save before restore');
-      const loaded = loadProfileOrNotify(profile.id);
+      runSaves.saveRunOnScreen('save before restore');
+      const loaded = runSaves.loadProfile(profile.id);
       if (loaded) {
         launchGame(loaded.engine, loaded.profile);
       }
@@ -1000,10 +993,6 @@ window.addEventListener('DOMContentLoaded', () => {
     saveCodeModal.open('copy', envelope);
     pushModal('save-code', { isOpen: () => saveCodeModal.isOpen(), close: () => saveCodeModal.close(), focusRoot: () => saveCodeModal.focusRoot() });
   };
-
-  // The hall of fame in browser storage. The engine records a finished run only into its
-  // own in-memory board, so the run is inscribed here too (see launchGame).
-  const hallOfFame = new Leaderboard(getBrowserStorage() ?? undefined);
 
   const sagaShareModal = new SagaShareModal({
     leaderboard: hallOfFame,
@@ -1213,34 +1202,9 @@ window.addEventListener('DOMContentLoaded', () => {
     showCrash: (err) => diagnosticModal.showCrash(err),
   });
 
-  /** A save the storage refused (a full quota): recorded and told, never fatal (R-stor-9). */
-  function reportSaveFailure(err: Error, label: string): void {
-    console.error(`[Save] ${label} failed:`, err);
-    flightRecorder.recordError(err, { source: label });
-    showToast(`Could not save: ${err.message}`, 'error', 8000);
-  }
-
-  /** Saves the live run as Save & Quit does; a write that fails cannot stop the caller. */
-  function saveLiveRun(label: string): void {
-    if (!activeEngine || !activeProfile) return;
-    const engine = activeEngine;
-    const profile = activeProfile;
-    safely(label, () => profileManager.saveCharacter(engine, profile), reportSaveFailure);
-    autosaveRun(engine, profile);
-  }
-
-  /**
-   * A restore that starts another run (a dropped save file, a pasted save code, an F2
-   * report) saves the run on screen first (R-main-11). From the title screen the run was
-   * saved on the way out, and its hero may since have been deleted, so nothing is written.
-   */
-  function saveRunOnScreen(label: string): void {
-    if (gameContainer?.style.display !== 'none') saveLiveRun(label);
-  }
-
   function saveAndReturnToTitle(): void {
     sessionGuard.end();
-    saveLiveRun('save and quit');
+    runSaves.saveLiveRun('save and quit');
     if (widescreenLayout) {
       widescreenLayout.style.display = 'none';
     }
@@ -1259,7 +1223,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const gameOverDialog = new GameOverDialog({
     motion: idleMotion,
     onLoadAutosave: () => {
-      const loaded = loadAutosaveOrNotify();
+      const loaded = runSaves.loadAutosave();
       if (loaded) {
         gameOverDialog.hide();
         launchGame(loaded.engine, loaded.profile);
@@ -1387,24 +1351,8 @@ window.addEventListener('DOMContentLoaded', () => {
     window.__cotwEngine = engine;
     window.__cotwSaveAndReturn = saveAndReturnToTitle;
 
-    // Wire GameState victory/defeat listener
-    // The writes come first but cannot stop the screen: this is the only way to the death
-    // and victory screens, and a full storage quota throws (R-stor-9).
-    engine.gameState.onStateChanged = (status, summary) => {
-      if (summary.entry && !hallOfFame.recordRun(summary.entry)) {
-        showToast(`This run could not be added to the ${brand.hallOfFameName}: the browser's storage refused it.`, 'error', 8000);
-      }
-      if (activeProfile) {
-        const profile = activeProfile;
-        profile.questStatus = status;
-        if (summary.entry?.epitaph) {
-          profile.epitaph = summary.entry.epitaph;
-        }
-        safely('game-over save', () => profileManager.saveCharacter(engine, profile), reportSaveFailure);
-      }
-      showGameOverModal(status, summary);
-    };
-
+    // Victory and defeat: the run's saves, then the end-of-run screens.
+    engine.gameState.onStateChanged = runSaves.onRunEnded(engine, showGameOverModal);
 
     firstTimeHints.clear();
     logGroups.reset();
@@ -1437,81 +1385,17 @@ window.addEventListener('DOMContentLoaded', () => {
         showLevelUpToast(engine);
         renderer?.render();
       } else if (event.type === 'rune_of_return_discovered') {
-        if (inputHandler) {
-          runeDiscoveryModal.setModalStack(inputHandler.modalStack);
-          runeDiscoveryModal.open(engine, () => {
-            popModal(runeDiscoveryModal.id);
-            renderer?.render();
-            showPendingMastery();
-          });
-          pushModal(runeDiscoveryModal.id, runeDiscoveryModal);
-        } else {
-          runeDiscoveryModal.open(engine);
-        }
-        renderer?.render();
+        runModals.openRuneDiscovery(engine);
       } else if (event.type === 'learning_stone_reached') {
-        const card = learningStoneCard(engine);
-        if (card && !stoneCard.isOpen) {
-          stoneCard.open(card);
-          pushModal(stoneCard.id, stoneCard);
-        }
+        runModals.openLearningStone(engine);
       } else if (event.type === 'altar_reached') {
-        // Spell altar underfoot: open its rite; performing it is a replayable player action.
-        const altar = getAltarDefinition(engine, String(event.data?.altarId ?? ''));
-        const x = Number(event.data?.x);
-        const y = Number(event.data?.y);
-        if (altar) {
-          altarModal.open(
-            engine,
-            altar,
-            (request) => {
-              popModal(altarModal.id);
-              engine.handlePlayerAction(new PerformAltarRiteAction(engine.player, altar.id, x, y, request));
-              quickSpellsBar.update(engine);
-              combatSidebar.update(engine);
-              updateHeaderInfo();
-              void processVisualEffectsAndRender();
-            },
-            () => {
-              popModal(altarModal.id);
-              renderer?.render();
-            }
-          );
-          inputHandler?.modalStack.push(altarModal);
-          renderer?.render();
-        }
+        runModals.openAltar(engine, event);
       } else if (isGameEvent(event, 'mastery_unlocked')) {
-        masteryModal.enqueue({
-          scope: event.scope,
-          masteryId: event.masteryId,
-          name: event.name,
-          kills: event.kills,
-        });
-        showPendingMastery();
+        runModals.queueMastery(event);
       }
     };
 
-    // Wire interactive Choice modal
-    engine.onChoiceInteract = (choice, onOptionSelected, onCancel) => {
-      choiceModal.open(
-        choice,
-        engine,
-        (optionId) => {
-          popModal('choice');
-          onOptionSelected(optionId);
-          updateHeaderInfo();
-          renderer?.render();
-        },
-        () => {
-          popModal('choice');
-          if (onCancel) onCancel();
-          updateHeaderInfo();
-          renderer?.render();
-        }
-      );
-      if (inputHandler) inputHandler.modalStack.push(choiceModal);
-      renderer?.render();
-    };
+    engine.onChoiceInteract = runModals.choiceHandler(engine);
 
     // The modal puts itself on the stack and takes itself off (§6).
     const toggleDiagnostics = () => diagnosticModal.toggle();
@@ -1614,15 +1498,7 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       },
       'save-code': () => {
-        if (activeEngine && activeProfile) {
-          const saveData = serializeGame(activeEngine, activeProfile);
-          openSaveCode({
-            schemaVersion: CURRENT_SCHEMA_VERSION,
-            contentManifestId: activeManifest.id,
-            timestamp: Date.now(),
-            data: saveData,
-          });
-        }
+        if (activeEngine && activeProfile) openSaveCode(runSaves.envelope(activeEngine, activeProfile));
       },
       settings: () => {
         keybindModal.open();
@@ -1855,14 +1731,7 @@ window.addEventListener('DOMContentLoaded', () => {
       inputHandler.onTriggerQuickSpell = (slot) => triggerQuickSpell(slot);
     }
 
-    const origOnFloorChanged = engine.onFloorChanged;
-    engine.onFloorChanged = (floor: number) => {
-      if (origOnFloorChanged) origOnFloorChanged(floor);
-      if (activeEngine && activeProfile) {
-        autosaveRun(activeEngine, activeProfile);
-      }
-      renderer?.render();
-    };
+    engine.onFloorChanged = runSaves.onFloorChanged(engine.onFloorChanged, () => renderer?.render());
 
     window.__cotwInput = inputHandler;
     window.__cotwRenderer = renderer;
@@ -1903,13 +1772,13 @@ window.addEventListener('DOMContentLoaded', () => {
     profileManager,
     autosaveManager,
     onLoadAutosave: () => {
-      const loaded = loadAutosaveOrNotify();
+      const loaded = runSaves.loadAutosave();
       if (loaded) launchGame(loaded.engine, loaded.profile);
     },
     saveCodeModal,
     sagaShareModal,
     onResume: (profileId: string) => {
-      const loaded = loadProfileOrNotify(profileId);
+      const loaded = runSaves.loadProfile(profileId);
       if (loaded) {
         launchGame(loaded.engine, loaded.profile);
       } else {
@@ -1950,7 +1819,7 @@ window.addEventListener('DOMContentLoaded', () => {
     autosaveManager,
     onLoadProfile: (profileId: string) => {
       try {
-        const loaded = loadProfileOrNotify(profileId);
+        const loaded = runSaves.loadProfile(profileId);
         if (loaded) {
           launchGame(loaded.engine, loaded.profile);
           return true;
@@ -1963,7 +1832,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onLoadAutosave: (slot) => {
       try {
-        const autosave = loadAutosaveOrNotify(slot);
+        const autosave = runSaves.loadAutosave(slot);
         if (autosave) {
           launchGame(autosave.engine, autosave.profile);
           return true;
@@ -1994,7 +1863,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onContinue: (target) => {
       try {
-        const loaded = target.kind === 'autosave' ? loadAutosaveOrNotify() : loadProfileOrNotify(target.profileId);
+        const loaded = target.kind === 'autosave' ? runSaves.loadAutosave() : runSaves.loadProfile(target.profileId);
         if (loaded) {
           launchGame(loaded.engine, loaded.profile);
           return;
@@ -2032,8 +1901,8 @@ window.addEventListener('DOMContentLoaded', () => {
           activeManifestId: activeManifest.id,
           onSuccess: (p) => {
             // The dropped hero replaces the live run: save that run first, as Save & Quit does (R-main-11).
-            saveRunOnScreen('save before restore');
-            const loaded = loadProfileOrNotify(p.id);
+            runSaves.saveRunOnScreen('save before restore');
+            const loaded = runSaves.loadProfile(p.id);
             if (loaded) {
               launchGame(loaded.engine, loaded.profile);
             }

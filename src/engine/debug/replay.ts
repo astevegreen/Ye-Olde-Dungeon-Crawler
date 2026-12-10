@@ -26,7 +26,8 @@ import type { Item, EquipmentSlot } from '../items/item';
 import type { WandItem, ScrollItem, PotionItem } from '../items/consumables';
 import type { Container } from '../items/container';
 import { deserializeGame } from '../storage/serializer';
-import { classifyLoadError, migrateForLoad, type LoadOutcome } from '../storage/loadResult';
+import { classifyLoadError, migrateForLoad, SaveLoadError, type LoadOutcome } from '../storage/loadResult';
+import { CURRENT_SCHEMA_VERSION } from '../storage/migrator';
 import { getItemById } from '../items/itemIndex';
 import { MovementAction } from '../actions/movement';
 import { WaitAction } from '../actions/wait';
@@ -63,7 +64,7 @@ import { PerformAltarRiteAction } from '../magic/altars';
 import { ReadLearningStoneAction } from '../magic/learningStones';
 import { ChannelRuneOfReturnAction } from '../magic/runeOfReturn';
 import { UseCompanionSkillAction } from '../actions/companionSkill';
-import type { ReplayData, TrailEntry, TrailValue } from './types';
+import type { ReplayCheckpoint, ReplayData, TrailEntry, TrailValue } from './types';
 
 type Params = Record<string, TrailValue>;
 type Builder = (engine: GameEngine, p: Params) => Action | null;
@@ -305,15 +306,23 @@ function parseCandidates(text: string): unknown[] {
   }
 }
 
+interface Payload {
+  source: ReplaySource;
+  save: unknown;
+  trail: TrailEntry[];
+  godMode?: boolean;
+  /** Set for replay data: the checkpoint declares the format its save was written in. */
+  checkpoint?: ReplayCheckpoint;
+}
+
 /** Finds the most replayable payload: replay data first, then a snapshot, then a save. */
-function pickPayload(
-  candidates: unknown[]
-): { source: ReplaySource; save: unknown; trail: TrailEntry[]; godMode?: boolean } | null {
+function pickPayload(candidates: unknown[]): Payload | null {
   for (const c of candidates) {
     const r = asRecord(c);
     const replay = isReplayData(c) ? c : isReplayData(asRecord(r?.reproduction)?.replay) ? (asRecord(r?.reproduction)?.replay as ReplayData) : null;
     if (replay) {
-      return { source: 'replay-checkpoint', save: replay.checkpoint.save, trail: replay.trail, godMode: replay.checkpoint.godMode === true };
+      const { checkpoint } = replay;
+      return { source: 'replay-checkpoint', save: checkpoint.save, trail: replay.trail, godMode: checkpoint.godMode === true, checkpoint };
     }
   }
   for (const c of candidates) {
@@ -330,10 +339,26 @@ function pickPayload(
 }
 
 /**
+ * A checkpoint's save in an envelope of the format it declares, so `migrateForLoad` gates it
+ * like any stored save (§5): below the floor or newer than this engine, it is refused, never
+ * decoded as this build's format. A checkpoint that declares none predates the stamp.
+ */
+function checkpointEnvelope(checkpoint: ReplayCheckpoint, manifest?: GameContentManifest): Record<string, unknown> {
+  if (!('schemaVersion' in checkpoint)) {
+    throw new SaveLoadError(
+      'migration-failed',
+      `The replay checkpoint names no save format: it was made by a build older than this one (format ${CURRENT_SCHEMA_VERSION}).`
+    );
+  }
+  return { schemaVersion: checkpoint.schemaVersion, contentManifestId: manifest?.id ?? '', timestamp: 0, data: checkpoint.save };
+}
+
+/**
  * Loads the game a bug report describes, from a diagnostic package (.json), a copied
  * Markdown report, a bare replay block, or a save file. A replay checkpoint wins over
  * the report-time snapshot, since checkpoint + trail reproduces how the state was
- * reached. The caller replays `trail` (see `replayActionTrail`) if it wants to.
+ * reached. The caller replays `trail` (see `replayActionTrail`) if it wants to. A checkpoint
+ * from another save format is refused with its `LoadFailure` reason, as a stored save is.
  */
 export function loadReplayState(text: string, manifest?: GameContentManifest): LoadOutcome<LoadedReplayState> {
   const payload = pickPayload(parseCandidates(text));
@@ -345,9 +370,9 @@ export function loadReplayState(text: string, manifest?: GameContentManifest): L
     };
   }
   try {
-    const envelope = asRecord(payload.save);
+    const envelope = payload.checkpoint ? checkpointEnvelope(payload.checkpoint, manifest) : asRecord(payload.save);
     const saveData =
-      envelope && typeof envelope.schemaVersion === 'number' && envelope.data
+      envelope && (payload.checkpoint || (typeof envelope.schemaVersion === 'number' && envelope.data))
         ? (migrateForLoad(envelope).data as SaveData)
         : (payload.save as SaveData);
     const { engine, profile } = deserializeGame(saveData, manifest);

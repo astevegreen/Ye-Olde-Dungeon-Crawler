@@ -2,6 +2,7 @@ import type { GameEngine } from '../engine';
 import type { CharacterProfile } from '../storage/types';
 import { getPlayerTotalCp } from '../economy/currency';
 import { safeJsonStringify } from '../storage/safeJson';
+import { CURRENT_SCHEMA_VERSION } from '../storage/migrator';
 import { sanitizePaths } from './sanitizer';
 export { sanitizePaths } from './sanitizer';
 import type { Action } from '../actions/action';
@@ -273,6 +274,7 @@ export class FlightRecorder {
       turn: engine.turnCount,
       floor: engine.currentFloor,
       ...(engine.player?.isInvulnerable ? { godMode: true } : {}),
+      schemaVersion: CURRENT_SCHEMA_VERSION,
       save: safeJsonStringify(save),
     };
   }

@@ -1,5 +1,5 @@
 import type { ActionHook, ChoiceDefinition, NPC, StoryChoiceTrigger } from '../../engine';
-import { Companion, ExecuteChoiceAction, Monster, createScaledMonster, getCounter, getFaction, getFlag, setFlag } from '../../engine';
+import { Companion, ExecuteChoiceAction, Monster, createScaledMonster, findRuneOfReturn, getCounter, getFaction, getFlag, setFlag } from '../../engine';
 import { COTW_MONSTERS } from './monsters';
 import { COTW_MONSTER_SCALING } from './monsterScaling';
 import { URDR_POOL_FLOOR } from './vaults';
@@ -9,6 +9,7 @@ import { prologueVillagerSaved } from './prologue';
 import { altarMark, captiveNamesForThanks, listNames, raidVillagersStillCaptive, ritualOutcome } from './hostageRitual';
 import { ZEALOT_CLAIM_HEARD_FLAG } from './siphonPylon';
 import { OATH_BROKEN_FLAG, OATH_HONORED_FLAG } from './oath';
+import { THRAIN_NO_RUNE_GREETING, THRAIN_RUNE_GREETING } from './town';
 
 /**
  * Story Choice Trigger: fires when Víðnir, Herald of the Wyrm (miniboss on floor 45)
@@ -204,6 +205,12 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
     const mimir = engine.map.getEntityById('npc-sage') as NPC | null;
     const torvald = engine.map.getEntityById('npc-priest') as NPC | null;
     const ranvild = engine.map.getEntityById('npc-trainer') as NPC | null;
+    const thrain = engine.map.getEntityById('npc-rune-smith') as NPC | null;
+
+    // Thrain speaks of the rune as the hero's once the hero carries it, dormant or awakened.
+    if (thrain) {
+      thrain.setDialogue(findRuneOfReturn(engine.player) ? THRAIN_RUNE_GREETING : THRAIN_NO_RUNE_GREETING, thrain.dialogText);
+    }
 
     if (olaf) {
       if (vidnirSlain) {

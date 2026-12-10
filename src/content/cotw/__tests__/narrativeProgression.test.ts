@@ -9,8 +9,9 @@ import {
   COTW_TOWN_REACTIVE_HOOK,
   COTW_SVART_TAUNT_HOOK,
 } from '../narrative';
-import { GameMap, Monster, NPC, Player, setFlag, createWorldState } from '../../../engine';
+import { GameMap, Monster, NPC, Player, RuneOfReturnItem, setFlag, createWorldState } from '../../../engine';
 import { COTW_DEEPEST_FLOOR_COUNTER } from '../spellTablets';
+import { COTW_TOWN, THRAIN_NO_RUNE_GREETING, THRAIN_RUNE_GREETING } from '../town';
 
 describe('CotW Narrative Progression & Skaldic Runestones', () => {
   it('registers all 6 skaldic runestone tiles in COTW_TILES', () => {
@@ -284,5 +285,41 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
 
     tick();
     expect(logs.filter((l) => l.includes('spectral silhouette'))).toHaveLength(1);
+  });
+
+  it('has Thrain speak of the rune as the hero\'s only once the hero has found it (owner, 10 Dec)', () => {
+    const def = COTW_TOWN.npcs.find((n) => n.id === 'npc-rune-smith')!;
+    expect(def.greeting).toBe(THRAIN_NO_RUNE_GREETING);
+    const thrain = new NPC(def);
+    const map = new GameMap(60, 30);
+    map.addEntity(thrain);
+    const player = new Player({ name: 'Sven', position: { x: 0, y: 0 } });
+    const worldState = createWorldState();
+    const engine = {
+      player,
+      map,
+      worldState,
+      currentFloor: 0,
+      log: () => {},
+      getWorldFlag: (f: string) => Boolean(worldState.flags[f]),
+    } as any;
+    const act = () => COTW_TOWN_REACTIVE_HOOK.execute({ action: null as any, actionType: 'wait', actor: player, engine });
+
+    act();
+    expect(thrain.greeting).toBe(THRAIN_NO_RUNE_GREETING);
+    expect(thrain.dialogText).toBe(def.dialogText);
+
+    // Found in the deep but not yet awakened at his forge: he greets the rune the hero carries.
+    const dormant = new RuneOfReturnItem({ id: 'rune-found', name: 'Rune of Return', charges: 0 });
+    player.inventory.primaryPack.addItem(dormant);
+    act();
+    expect(thrain.greeting).toBe(THRAIN_RUNE_GREETING);
+
+    // Awakened: the rune lives in the hero now, not the pack.
+    player.inventory.primaryPack.removeItem(dormant.id);
+    player.hasDiscoveredRune = true;
+    act();
+    expect(thrain.greeting).toBe(THRAIN_RUNE_GREETING);
+    expect(thrain.dialogText).toBe(def.dialogText);
   });
 });

@@ -5,6 +5,11 @@ import { TOWN_ROWS, TOWN_LEGEND, TOWN_WIDTH, TOWN_HEIGHT, TOWN_BUILDINGS, TOWN_P
 import { IVALDA_MASTERWORK } from './ironClans';
 import { HEARTH_TEAR_RETURNED_FLAG } from './relic';
 
+/** Thrain's greeting to a hero who carries the Rune of Return. */
+export const THRAIN_RUNE_GREETING = "Bring your Rune of Return to my forge and I'll strike its charges anew — free, and quick as the hammer falls.";
+/** Thrain's greeting before the hero has found it (owner, 10 Dec: "Approve all recommendations"). */
+export const THRAIN_NO_RUNE_GREETING = "Find a Rune of Return in the deep and bring it to my forge; I'll wake it and keep its charges full.";
+
 export const COTW_TOWN: TownLayoutDefinition = {
   name: 'Bjarnarhaven',
   // A clearing in the pine woods (townLayout.ts): lanes wind between the buildings to a
@@ -166,7 +171,8 @@ export const COTW_TOWN: TownLayoutDefinition = {
       name: 'Thrain the Rune-Smith',
       role: 'villager',
       position: { x: 45, y: 7 },
-      greeting: "Bring your Rune of Return to my forge and I'll strike its charges anew — free, and quick as the hammer falls.",
+      // A run starts without the rune; the town hook (narrative.ts) switches lines once it is found.
+      greeting: THRAIN_NO_RUNE_GREETING,
       dialogText: 'Every charge spent walking these halls is a charge I can restore. Just say the word.',
     },
   ],

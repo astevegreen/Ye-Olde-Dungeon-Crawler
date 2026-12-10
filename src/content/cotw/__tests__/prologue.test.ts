@@ -371,4 +371,16 @@ describe('cotw prologue: the night raid', () => {
     engine.handlePlayerAction(new ClimbStairsAction(engine.player));
     expect(engine.currentFloor).toBe(1);
   });
+
+  it('keeps the warlocks at the fountain when they lose sight of the hero (owner, 10 Dec)', () => {
+    const engine = newRun();
+    const warlocks = engine.map.getAllEntities().filter((e): e is Monster => e instanceof Monster && e.definitionId === 'prologue_coven_warlock');
+    expect(warlocks).toHaveLength(2);
+    const posts = warlocks.map((w) => ({ x: w.x, y: w.y }));
+    // Each last saw the hero a few tiles off; the hero is out of their senses at the far stairs.
+    engine.map.moveEntity(engine.player, TOWN_STAIRS_DOWN.x, TOWN_STAIRS_DOWN.y);
+    for (const w of warlocks) w.pursuit = { x: w.x - 4, y: w.y, searchTurns: 10 };
+    for (let i = 0; i < 5; i++) wait(engine);
+    expect(warlocks.map((w) => ({ x: w.x, y: w.y }))).toEqual(posts);
+  });
 });

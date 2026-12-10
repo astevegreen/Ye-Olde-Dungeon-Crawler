@@ -1,11 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { AutosaveManager, CharacterProfile, GameContentManifest, GameEngine, GameStateSummary, Leaderboard, ProfileManager } from '../../engine';
+import {
+  CURRENT_SCHEMA_VERSION,
+  serializeGame,
+  type AutosaveManager,
+  type CharacterProfile,
+  type GameContentManifest,
+  type GameEngine,
+  type GameStateSummary,
+  type Leaderboard,
+  type ProfileManager,
+} from '../../engine';
 import { allowIsolatedFailures } from '../../../tests/setup/isolatedFailures';
 import { replayProfile } from '../../ui/replayProfile';
 import { showToast } from '../../ui/toast';
 import { createRunSaves } from '../runSaves';
 
 vi.mock('../../ui/toast', () => ({ showToast: vi.fn() }));
+vi.mock('../../engine', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../engine')>()),
+  serializeGame: vi.fn(),
+}));
 
 const hero = (alive = true) => ({ player: { isAlive: () => alive }, turnCount: 50 }) as unknown as GameEngine;
 const profile = (): CharacterProfile => ({ id: 'p1', name: 'Ylva' }) as CharacterProfile;
@@ -43,9 +57,12 @@ describe('createRunSaves', () => {
 
   it('never autosaves a replayed report hero over its real save', () => {
     const { saves, autosaveManager } = setup({ engine: hero(), profile: replayProfile(profile()) });
+    const render = vi.fn();
     saves.autosaveIfDue(hero());
     saves.saveLiveRun('quit');
+    saves.onFloorChanged(undefined, render)(2);
     expect(autosaveManager.autosave).not.toHaveBeenCalled();
+    expect(render).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -58,12 +75,32 @@ describe('createRunSaves', () => {
     autosaveManager.loadAutosaveResult.mockReturnValue(failure);
     expect(saves.loadProfile('p1')).toBeNull();
     expect(saves.loadAutosave()).toBeNull();
-    expect(vi.mocked(showToast)).toHaveBeenCalledTimes(told ? 2 : 0);
+    expect(vi.mocked(showToast).mock.calls).toEqual(told ? [[`${reason} save`, 'error', 6000], [`${reason} save`, 'error', 6000]] : []);
+  });
+
+  it('gives a living hero a save code of the current schema, the pack and the serialized run', () => {
+    const data = { hero: 'serialized' };
+    vi.mocked(serializeGame).mockReturnValue(data as never);
+    const { saves, run } = setup();
+    const envelope = saves.liveEnvelope();
+    expect(serializeGame).toHaveBeenCalledWith(run!.engine, run!.profile);
+    expect(envelope).toEqual({ schemaVersion: CURRENT_SCHEMA_VERSION, contentManifestId: 'pack', timestamp: expect.any(Number), data });
   });
 
   it('has no save code for a fallen hero', () => {
     expect(setup({ engine: hero(false), profile: profile() }).saves.liveEnvelope()).toBeNull();
     expect(setup(null).saves.liveEnvelope()).toBeNull();
+  });
+
+  it('tells the player when the hall of fame refuses the ended run', () => {
+    const { saves, hallOfFame, run } = setup();
+    hallOfFame.recordRun.mockReturnValue(false);
+    saves.onRunEnded(run!.engine, vi.fn())('victorious', { status: 'victorious', entry: {} } as unknown as GameStateSummary);
+    expect(vi.mocked(showToast)).toHaveBeenCalledWith(
+      "This run could not be added to the Hall: the browser's storage refused it.",
+      'error',
+      8000
+    );
   });
 
   it('records the ended run, writes its fate, and shows the screen even when the write fails', () => {

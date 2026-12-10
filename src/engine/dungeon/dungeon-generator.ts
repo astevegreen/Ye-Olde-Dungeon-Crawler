@@ -164,6 +164,7 @@ export class DungeonGenerator {
     const vaultRoomIndices = new Set<number>();
     const allConnectors: Position[] = [];
     const vaultRects: RectRoom[] = [];
+    const entrances: { at: Position; vault: RectRoom }[] = [];
     this.stampedVaults = { rects: vaultRects, connectors: allConnectors };
 
     // Attempts to fit `blueprint` into an unoccupied spot (25 tries), stamp it, and
@@ -214,6 +215,7 @@ export class DungeonGenerator {
         rooms.push(vRoom);
         vaultRects.push(vRoom);
         allConnectors.push(...stamped.connectors);
+        for (const at of stamped.connectors) entrances.push({ at, vault: vRoom });
         if (blueprint.id === this.forcedVaultId) {
           forcedVaultChestSpawns = stamped.chestSpawns;
           forcedVaultNpcSpawns = stamped.npcSpawns;
@@ -304,12 +306,15 @@ export class DungeonGenerator {
     // a room too, and the nearest center to a connector is often its own vault's, a corridor that
     // never leaves it: the vault and whatever its doors open onto were sealed off.
     const ordinaryRooms = rooms.filter((_, idx) => !vaultRoomIndices.has(idx));
-    // With no ordinary room (every room a vault), any room will do, as for spawn and exit below.
+    // With no ordinary room (every room a vault), another vault will do, as any room does for spawn
+    // and exit below; its own only when it is the floor's one room.
     const joinable = ordinaryRooms.length > 0 ? ordinaryRooms : rooms;
-    for (const conn of allConnectors) {
-      let nearestRoom = joinable[0];
+    for (const { at: conn, vault } of entrances) {
+      const others = joinable.filter((rm) => rm !== vault);
+      const targets = others.length > 0 ? others : joinable;
+      let nearestRoom = targets[0];
       let minDist = Infinity;
-      for (const rm of joinable) {
+      for (const rm of targets) {
         const d = Math.hypot(rm.centerX - conn.x, rm.centerY - conn.y);
         if (d < minDist) {
           minDist = d;

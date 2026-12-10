@@ -6,6 +6,7 @@ import { COTW_VAULTS } from '../../../content/cotw/vaults';
 import { COTW_MONSTERS } from '../../../content/cotw/monsters';
 import { DungeonGenerator } from '../dungeon-generator';
 import { PRNG } from '../prng';
+import { BraidWeaver } from '../corridors';
 
 describe('Vault / Prefab Stamp Injector', () => {
   it('correctly parses ASCII templates and preserves template geometry', () => {
@@ -70,6 +71,33 @@ describe('Vault / Prefab Stamp Injector', () => {
     }
   });
 
+  // N5: the generator joins a vault to the floor only through its `@` connectors, and its
+  // reachability check exempts vault interiors, so a vault with none was stamped walled off.
+  const sealedVault = (doorRow: string, legend?: Record<string, string>): VaultBlueprint => ({
+    id: 'sealed_vault',
+    name: 'Sealed Vault',
+    description: 'One way in, or none',
+    minFloor: 1,
+    layout: ['#####', '#.C.#', doorRow, '#####'],
+    legend,
+  });
+
+  it('refuses a blueprint with no @, before touching the map', () => {
+    const map = new GameMap(10, 10, TILES.WALL);
+    expect(() => VaultStamper.stamp(map, sealedVault('#...#'), 1, 1, 5, [], [], () => 0.5)).toThrow(/sealed_vault.*no '@' connector/);
+    expect(map.getTile(3, 3)?.type).toBe('wall');
+    expect(map.getItemsAt(3, 2)).toEqual([]);
+  });
+
+  // The Dwarven Hearth Grotto dresses its @ as a cascade veil: still its entrance, so the
+  // generator joins it (once the pack's tile was registered, it lost its connector).
+  it('keeps a legend-dressed @ as a connector', () => {
+    const map = new GameMap(10, 10, TILES.WALL);
+    const res = VaultStamper.stamp(map, sealedVault('@...#', { '@': 'door_closed' }), 1, 1, 5, [], [], () => 0.5);
+    expect(res.connectors).toEqual([{ x: 1, y: 3 }]);
+    expect(map.getTile(1, 3)?.type).toBe('door_closed');
+  });
+
   it("keeps a vault's own guards near their depth, and draws from the floor once they're stale", () => {
     const cistern = COTW_VAULTS.find((v) => v.id === 'sunken_cistern')!; // giant rats and kobolds
     const guards = (floor: number) => {
@@ -110,6 +138,30 @@ describe('Vault / Prefab Stamp Injector', () => {
       new DungeonGenerator({ width: 50, height: 35, floorNumber: 2, seed, spawnMonsters: false, vaults: deepOnly }).generate();
     }
     expect(stamp).not.toHaveBeenCalled();
+  });
+
+  // N5: with no ordinary room (vaults fill maxRooms), a connector joined the nearest room center,
+  // most often its own vault's: a corridor that never left the vault.
+  it('joins each vault connector to another room when every room is a vault', () => {
+    const vault = (id: string): VaultBlueprint => ({ id, name: id, description: id, minFloor: 1, layout: ['#####', '#...#', '@...#', '#####'] });
+    const stamp = vi.spyOn(VaultStamper, 'stamp');
+    const carve = vi.spyOn(BraidWeaver, 'carveCorridor');
+    for (let seed = 1; seed <= 10; seed++) {
+      stamp.mockClear();
+      carve.mockClear();
+      const vaults = [vault('vault_a'), vault('vault_b')];
+      new DungeonGenerator({ width: 40, height: 30, maxRooms: 2, floorNumber: 5, seed, spawnMonsters: false, vaults, forcedVaultId: 'vault_a' }).generate();
+      const stamped = stamp.mock.results.map((r) => r.value as ReturnType<typeof VaultStamper.stamp>);
+      expect(stamped.length, `seed ${seed}`).toBeGreaterThan(1);
+      for (const s of stamped) {
+        const inside = (x: number, y: number) => x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height;
+        for (const c of s.connectors) {
+          const joins = carve.mock.calls.filter(([, x1, y1]) => x1 === c.x && y1 === c.y);
+          expect(joins.length, `seed ${seed}`).toBeGreaterThan(0);
+          for (const [, , , x2, y2] of joins) expect(inside(x2, y2), `seed ${seed}: ${s.vault.id} rejoins itself`).toBe(false);
+        }
+      }
+    }
   });
 });
 

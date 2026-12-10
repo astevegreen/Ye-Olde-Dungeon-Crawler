@@ -234,6 +234,8 @@ describe('Multi-Character Profile Save Manager', () => {
     it.each([
       ['a malformed map', (e: any) => { e.data.map = { width: 'x' }; }, 'corrupt'],
       ['an inventory that is not one', (e: any) => { e.data.player.inventory = 5; }, 'corrupt'],
+      ['a save with no map', (e: any) => { delete e.data.map; }, 'corrupt'],
+      ['a fallen hero', (e: any) => { e.data.player.hp = 0; }, 'corrupt'],
       ['a save below the version floor', (e: any) => { e.schemaVersion = CURRENT_SCHEMA_VERSION - 1; }, 'migration-failed'],
       ['a save from a newer engine', (e: any) => { e.schemaVersion = CURRENT_SCHEMA_VERSION + 1; }, 'newer-than-engine'],
     ])('refuses %s with a typed reason, and keeps the roster and saves as they were', (_label, mutate, reason) => {
@@ -258,6 +260,20 @@ describe('Multi-Character Profile Save Manager', () => {
       expect(removals).not.toHaveBeenCalled();
       expect(home.listProfiles().map((p) => p.id)).toEqual([resident.id]);
       expect(home.getManifest().activeProfileId).toBe(resident.id);
+    });
+
+    // What the player reads: "damaged", not "could not be upgraded".
+    it('tells the player an imported {} is damaged', () => {
+      const thrown = (() => {
+        try {
+          manager.importHero('{}');
+        } catch (err) {
+          return err;
+        }
+      })();
+
+      expect(thrown).toBeInstanceOf(SaveLoadError);
+      expect(thrown).toMatchObject({ reason: 'corrupt', message: 'This save is damaged and could not be loaded.' });
     });
   });
 

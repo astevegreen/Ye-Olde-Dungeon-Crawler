@@ -58,24 +58,25 @@ export class SaveLoadError extends Error {
   }
 }
 
-type SaveRecord = { schemaVersion?: unknown; data?: unknown; timestamp?: unknown };
-
 /**
- * The schema version a stored save declares: its `schemaVersion`; undefined for an envelope
- * shape without one (the migrator rejects it); 0 for a bare save, as `SchemaMigrator` reads it.
+ * The schema version a stored save declares, or undefined when it declares none that can be
+ * read: a `schemaVersion` that is not a whole number from 0 up, or a record with no
+ * `schemaVersion` that is not shaped like a bare save (`{}`, an envelope missing its version).
+ * A bare save (a `player` and no `schemaVersion`) is version 0, as `SchemaMigrator` reads it.
  */
-function declaredVersion(record: SaveRecord): number | undefined {
-  if (typeof record.schemaVersion === 'number') return record.schemaVersion;
-  if (record.data && record.timestamp) return undefined;
-  return 0;
+function declaredVersion(record: object): number | undefined {
+  if ('schemaVersion' in record) {
+    const version = record.schemaVersion;
+    return typeof version === 'number' && Number.isInteger(version) && version >= 0 ? version : undefined;
+  }
+  return 'player' in record ? 0 : undefined;
 }
 
 /**
  * Runs a stored save through the migrator, throwing a `SaveLoadError` whose reason comes from
  * the save itself: its version above the engine's is `newer-than-engine`; a version below it
  * (a save under the version floor, or a forward step that threw) is `migration-failed`;
- * anything unreadable is `corrupt`. A save with no version and no envelope shape counts as
- * version 0, as `SchemaMigrator` reads it.
+ * anything unreadable, a save declaring no readable version included, is `corrupt`.
  */
 export function migrateForLoad(
   raw: unknown,
@@ -90,18 +91,21 @@ export function migrateForLoad(
       throw new SaveLoadError('corrupt', `Failed to parse save JSON: ${(err as Error).message}`);
     }
   }
-  if (!input || typeof input !== 'object') {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new SaveLoadError('corrupt', 'Invalid save payload: expected an object.');
   }
-  const version = declaredVersion(input as SaveRecord);
-  if (version !== undefined && version > targetVersion) {
+  const version = declaredVersion(input);
+  if (version === undefined) {
+    throw new SaveLoadError('corrupt', 'Invalid save payload: no readable schema version.');
+  }
+  if (version > targetVersion) {
     throw new SaveLoadError('newer-than-engine', `Save schema version ${version} is newer than engine version ${targetVersion}.`);
   }
   try {
     return migrator.migrate(input, targetVersion).envelope;
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    throw new SaveLoadError(version !== undefined && version < targetVersion ? 'migration-failed' : 'corrupt', detail);
+    throw new SaveLoadError(version < targetVersion ? 'migration-failed' : 'corrupt', detail);
   }
 }
 

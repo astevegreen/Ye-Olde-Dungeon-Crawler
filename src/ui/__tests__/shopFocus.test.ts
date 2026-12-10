@@ -71,6 +71,21 @@ describe('Shop focus across redraws', () => {
     expect(doc.activeElement?.getAttribute('data-row')).toBe('2');
   });
 
+  it('follows the moved selection on a service panel: the sage\'s choices', () => {
+    const pack = engine.player.inventory.primaryPack;
+    for (const id of ['spear', 'boots', 'ring']) {
+      pack.addItem(new Item({ id, name: id, category: 'weapon', weight: 500, bulk: 300, quality: 'normal', identified: false, value: 50 }));
+    }
+    shop.close();
+    shop.open(new NPC({ id: 'npc_sage', name: 'Sage', position: { x: 6, y: 5 }, role: 'sage', dialogText: 'Ask.' }), null, engine);
+    const first = el('[data-choice="0"]');
+    first.focus();
+    shop.handleKeyDown(key('ArrowDown'), engine);
+    expect(first.isConnected).toBe(false);
+    expect(doc.activeElement?.getAttribute('data-choice')).toBe('1');
+    expect(doc.activeElement?.className).toContain('is-selected');
+  });
+
   it('leaves focus on a control that is not a row when the selection moves', () => {
     el('#shop-trade').focus();
     shop.handleKeyDown(key('ArrowDown'), engine);

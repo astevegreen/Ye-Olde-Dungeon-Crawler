@@ -90,6 +90,13 @@ test.describe('story milestones and HUD wiring', () => {
     });
     expect(spawned, 'a goblin beside the hero').toBe(true);
 
+    // The combat text tracker learns a monster on the HUD pass after an action, and a blow it
+    // never saw the monster before shows no text (a first hit that wounds or kills a
+    // diagnostics-spawned goblin made the flake: the goblin fled and the hero walked off). A
+    // turn passes first, so the goblin is known before the first swing.
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => Boolean((window as any).__cotwInputHandler?.isInputLocked))).toBe(false);
+
     // Step into it until a blow lands: a melee blow has a hit roll (80% + 2% a Dexterity point
     // above 10), and only a hit spawns the text.
     let floatingCount = 0;

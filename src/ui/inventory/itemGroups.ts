@@ -1,4 +1,5 @@
 import { Container, type Item, PotionItem, RuneOfReturnItem, ScrollItem, WandItem } from '../../engine';
+import { countedName } from '../stackLabel';
 
 /** The backpack's category filters, in the order the tabs show them. */
 export type BackpackFilter = 'all' | 'gear' | 'consumable' | 'magic' | 'valuable';
@@ -15,13 +16,13 @@ export interface DisplayItemGroup {
 
 /**
  * The short label a cell has room for: the part of the name that tells items apart
- * ("Potion of Healing (3x)" -> "Healing", quantity 3). The icon already shows it is a
+ * ("Potion of Healing ×3" -> "Healing", quantity 3). The icon already shows it is a
  * potion; the inspector and the hover card carry the full name. Only a one-word kind
  * ("Potion", "Scroll", "Wand") is dropped: an equipment name ("Heartwood Longsword +4 of
  * Lightning") keeps its start, which is what tells two blades apart.
  */
 export function cellLabel(displayName: string): { name: string; quantity: number } {
-  const stack = /^(.*)\s\((\d+)x\)$/.exec(displayName);
+  const stack = /^(.*)\s×(\d+)$/.exec(displayName);
   const base = stack ? stack[1] : displayName;
   const quantity = stack ? Number(stack[2]) : 1;
   const ofIndex = base.indexOf(' of ');
@@ -45,7 +46,7 @@ export function groupItemsForDisplay(items: readonly Item[]): DisplayItemGroup[]
       const baseName = item.canBeIdentified() ? (item.unidentifiedName || item.name) : item.displayName;
       key = `unidentified_${item.category}_${baseName}_${item.junk ? 'junk' : ''}`;
     } else {
-      const cleanName = item.displayName.replace(/\s\(\d+x\)$/, '');
+      const cleanName = item.unitDisplayName;
       key = `identified_${item.category}_${cleanName}_${item.quality}_${item.enchantmentLevel}_${item.junk ? 'junk' : ''}`;
     }
 
@@ -54,16 +55,16 @@ export function groupItemsForDisplay(items: readonly Item[]): DisplayItemGroup[]
       existing.items.push(item);
       existing.totalQuantity += item.quantity;
       existing.totalWeight += item.weight;
-      const baseClean = existing.leadItem.displayName.replace(/\s\(\d+x\)$/, '');
-      existing.displayName = existing.totalQuantity > 1 ? `${baseClean} (${existing.totalQuantity}x)` : baseClean;
+      const baseClean = existing.leadItem.unitDisplayName;
+      existing.displayName = countedName(baseClean, existing.totalQuantity);
     } else {
-      const baseClean = item.displayName.replace(/\s\(\d+x\)$/, '');
+      const baseClean = item.unitDisplayName;
       const group: DisplayItemGroup = {
         leadItem: item,
         items: [item],
         totalQuantity: item.quantity,
         totalWeight: item.weight,
-        displayName: item.quantity > 1 ? `${baseClean} (${item.quantity}x)` : baseClean,
+        displayName: countedName(baseClean, item.quantity),
       };
       keyToGroup.set(key, group);
       groups.push(group);

@@ -10,6 +10,7 @@ import {
   type Item,
 } from '../../engine';
 import type { UiIconName } from '../icons';
+import { stackLabel } from '../stackLabel';
 
 /**
  * What the combat sidebar shows, computed from the engine with no DOM: nearby
@@ -186,7 +187,7 @@ export function getGroundPiles(engine: GameEngine): GroundPile[] {
       y: pile.y,
       ...bearing(engine, pile.x, pile.y),
       item,
-      label: item.displayName,
+      label: stackLabel(item),
       more: pile.items.length - 1,
       isCoins: !!parseCoinItem(item),
     });
@@ -247,7 +248,7 @@ export function formatGroundStatus(engine: GameEngine, x: number, y: number): Gr
 
   const groundItems = engine.map.getItemsAt(x, y);
   if (groundItems && groundItems.length > 0) {
-    detailText = `Floor: ${groundItems.map((item) => item.displayName).join(', ')}`;
+    detailText = `Floor: ${groundItems.map((item) => stackLabel(item)).join(', ')}`;
     if (!promptText) {
       promptText = '[G] Pickup | [Shift+G] Quick-Loot | [I] Inventory';
       promptIcon = 'loot';

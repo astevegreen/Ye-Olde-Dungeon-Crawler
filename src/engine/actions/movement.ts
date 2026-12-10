@@ -24,8 +24,9 @@ import { strikeTempWall } from '../surfaces/tempWalls';
 const SHALLOW_WATER_TILE = 'shallow_water';
 
 /**
- * The burden (carried weight / carrying Strength) a pinned hero was last told about. Log text
- * only, never simulation state, so it is not saved: a reload tells the hero once more.
+ * The burden (carried weight / carrying Strength) a pinned hero was last told about, for a
+ * change that takes no action and logs nothing. Log text only, never simulation state, so it
+ * is not saved: a reload tells the hero once more.
  */
 const pinnedBurdenTold = new WeakMap<Entity, string>();
 
@@ -61,17 +62,21 @@ export class MovementAction implements Action {
         engine.log(message);
         return { success: false, cost: 0, message };
       }
-      // The hero hears it once per burden, with the way out, not on every key.
+      // The hero hears it once, with the way out, not on every key: a press straight after
+      // the last one (no other action, no other log line, the same burden) stays quiet.
       const player = this.entity as Player;
       const burden = `${player.inventory.totalWeight()}/${player.carryStrength}`;
       const hinted = `${message} Drop something to move again.`;
-      if (pinnedBurdenTold.get(player) !== burden) {
+      const pressedAgain =
+        pinnedBurdenTold.get(player) === burden &&
+        engine.lastActionResult?.message === hinted &&
+        engine.messages.at(-1) === hinted;
+      if (!pressedAgain) {
         pinnedBurdenTold.set(player, burden);
         engine.log(hinted);
       }
       return { success: false, cost: 0, message: hinted };
     }
-    pinnedBurdenTold.delete(this.entity);
 
     if (this.dx === 0 && this.dy === 0) {
       return {

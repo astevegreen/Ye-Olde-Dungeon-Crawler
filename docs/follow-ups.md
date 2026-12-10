@@ -25,9 +25,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   stock stay as they are and wait for the owner's say-so. [2 Dec 2026, decisions-tooling]
 
 ## Engine
-- `src/engine/world/floorManager.ts` `simulateCatchUp` leaves only `engine.companion` out of the monsters it scales up and
-  counts for density; a summon or risen ally left on the floor is not. `livingFloorMonsters` (`world/floorPopulation.ts`)
-  is the filter; check first whether allies stay behind on a floor change. [2 Dec 2026, engine bugs from follow-ups]
 - About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
   17; `npm run sonar:issues -- --files <path>` lists them per file. [1 Dec 2026, overnight Sonar sweep]
 

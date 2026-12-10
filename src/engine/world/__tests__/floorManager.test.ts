@@ -303,3 +303,31 @@ describe('revisit catch-up and the companion', () => {
     expect({ hp: hound.hp, maxHp: hound.maxHp, attack: hound.attack }).toEqual(before);
   });
 });
+
+// Only the companion travels (`changeFloor`): a friendly summon or a risen foe stays on the
+// floor the hero left. It is still the hero's side, so a revisit neither scales it nor counts
+// it against the floor's density limit (`livingFloorMonsters`).
+describe('revisit catch-up and allies left behind', () => {
+  it.each(['summoned', 'risen'])('a %s ally left on floor 1 is neither scaled nor counted as a floor monster', (status) => {
+    const floorManager = new FloorManager({ respawnInterval: 50, maxBatchSpawns: 5, statScaleFactor: 0.05, densityLimit: 2 });
+    const floor1 = new GameMap(25, 25, TILES.FLOOR);
+    const player = new Player({ id: 'hero', name: 'Hero', position: { x: 5, y: 5 } });
+    const engine = new GameEngine({ map: floor1, player, floor: 1, floorManager });
+    const ally = new Monster({ id: 'ally', name: 'Ally', position: { x: 7, y: 5 }, stats: { hp: 6, maxHp: 10, attack: 4, defense: 1 }, faction: 'player', xpValue: 0 });
+    const orc = new Monster({ id: 'orc', name: 'Orc', position: { x: 20, y: 20 }, stats: { hp: 40, maxHp: 40, attack: 10, defense: 4 } });
+    engine.addEntity(ally);
+    engine.addEntity(orc);
+    ally.statusManager.applyStatus({ type: status, duration: 30 });
+
+    engine.changeFloor(2);
+    expect(floor1.getAllEntities()).toContain(ally); // it does not follow the hero
+    engine.turnCount += 100; // 2 batches: a 1.10x multiplier and two spawns' worth
+    engine.changeFloor(1);
+
+    expect({ hp: ally.hp, maxHp: ally.maxHp, attack: ally.attack, catchUpScale: ally.catchUpScale }).toEqual({ hp: 6, maxHp: 10, attack: 4, catchUpScale: 1 });
+    expect(orc.maxHp).toBe(44);
+    // Density 2: the orc fills one slot, the ally none, so one catch-up monster arrives.
+    const hostiles = floor1.getAllEntities().filter((e) => e instanceof Monster && e.faction !== 'player');
+    expect(hostiles).toHaveLength(2);
+  });
+});

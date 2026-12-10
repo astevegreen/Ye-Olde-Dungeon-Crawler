@@ -127,10 +127,9 @@ export class FloorManager {
 
     // 1. Raise living monsters to this visit's multiplier, in total: a survivor already scaled
     // that far by an earlier return is left alone, so repeated returns never compound. Its XP
-    // rises with it. The companion, on the map by now, is the hero's side, not the floor's.
-    const livingMonsters = map
-      .getAllEntities()
-      .filter((e) => e instanceof Monster && e.isAlive() && e !== engine.companion) as Monster[];
+    // rises with it. The hero's side is not the floor's: the companion, on the map by now, nor
+    // a summon or risen foe left behind here (only the companion follows the hero).
+    const livingMonsters = livingFloorMonsters(map);
     for (const monster of livingMonsters) {
       if (multiplier <= monster.catchUpScale) continue;
       const ratio = multiplier / monster.catchUpScale;

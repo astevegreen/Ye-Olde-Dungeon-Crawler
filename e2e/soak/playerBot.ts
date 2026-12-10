@@ -11,6 +11,7 @@ import { escapeLanding, shouldEscape } from './escapePlan';
 import { telegraphChoice, telegraphExit } from './telegraphExit';
 import { quickBarMove } from './quickBarPlan';
 import { controlTarget, shouldReveal } from './oddSpellPlan';
+import { shedOutcome, shedPick, type ShedPending } from './shedPlan';
 import { isNpcBump, npcChoiceKey, npcToMeet, recordNpcDecision, type NpcMet } from './npcMeet';
 
 /** `lineOfFire` as source text: the page can't import it, so each decision rebuilds it there. */
@@ -95,6 +96,10 @@ export interface PlayerBotState {
   lastPickupTurn: number;
   lastPickupPos: string;
   droppedTiles: Record<string, boolean>;
+  /** A D sent in overburden recovery, waiting for its effect (shedPlan.ts). */
+  shedPending: (ShedPending & { pos: string; floor: number }) | null;
+  /** Items whose drop did not happen this episode. */
+  shedSkip: string[];
   droppedItemsCount: number;
   overburdenedEpisodes: number;
   wasOverburdened: boolean;
@@ -313,6 +318,8 @@ export function getBotState(page: Page, actionIndex: number): PlayerBotState {
       lastPickupTurn: -1,
       lastPickupPos: '',
       droppedTiles: {},
+      shedPending: null,
+      shedSkip: [],
       droppedItemsCount: 0,
       overburdenedEpisodes: 0,
       wasOverburdened: false,
@@ -386,6 +393,8 @@ interface DecisionResult {
   pickupAttempted?: boolean;
   isOverburdened?: boolean;
   itemDropped?: boolean;
+  /** A D sent for overburden recovery: judged next decision, not counted as a drop yet. */
+  shedSent?: { id: string; weight: number; pos: string; floor: number };
   droppedPos?: string;
   droppedFloor?: number;
   equipTried?: string;
@@ -507,6 +516,46 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
     return { type: 'key', key };
   }
 
+  // The pack as the overburden recovery sees it: its weight, an open quantity dialog, its groups.
+  const peek =
+    state.shedPending || state.wasOverburdened || inDialog
+      ? await page.evaluate(() => {
+          const w = window as any;
+          const ctl = w.__cotwInputHandler?.characterMenuModal?.tabs?.find?.((t: any) => t.id === 'inventory')?.controller;
+          const groups: any[] = ctl?.groups?.('backpack') ?? [];
+          return {
+            weight: (w.__cotwEngine?.player?.inventory?.totalWeight?.() ?? 0) as number,
+            dialogOpen: Boolean(ctl?.splitDialog),
+            groups: groups.map((g: any) => ({
+              id: String(g.leadItem?.id ?? g.displayName),
+              name: String(g.displayName),
+              weight: (g.totalWeight ?? (typeof g.leadItem?.totalWeight === 'function' ? g.leadItem.totalWeight() : g.leadItem?.weight) ?? 0) as number,
+            })),
+          };
+        })
+      : null;
+  // A D sent to shed weight: confirm its quantity dialog, then count the drop only if the pack got lighter.
+  if (state.shedPending && peek) {
+    const verdict = shedOutcome(state.shedPending, peek);
+    if (verdict === 'confirm') {
+      state.shedPending.confirms++;
+      return { type: 'key', key: 'Enter' };
+    }
+    const { id, pos, floor } = state.shedPending;
+    state.shedPending = null;
+    if (verdict === 'refused') {
+      state.shedSkip.push(id);
+    } else {
+      const tileKey = `${floor}:${pos}`;
+      state.droppedTiles[tileKey] = true;
+      state.droppedItemsCount++;
+      console.log(`[soak:player] Dropped item #${state.droppedItemsCount} at ${tileKey}`);
+      saveOverburdenStats(process.env.SOAK_SEED, state.overburdenedEpisodes, state.droppedItemsCount, Object.keys(state.droppedTiles));
+    }
+  }
+  const shedAt = peek ? shedPick(peek.groups, state.shedSkip) : -1;
+  const shedTarget = shedAt >= 0 && peek ? peek.groups[shedAt].id : null;
+
   const evalResult: DecisionResult = await page.evaluate(
     (args: {
       inDialog: boolean;
@@ -516,6 +565,8 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       lastPickupPos: string;
       lastPickupTurn: number;
       droppedTiles: Record<string, boolean>;
+      shedSkip: string[];
+      shedTarget: string | null;
       equipTried: string[];
       trapsTried: string[];
       useWant: string | null;
@@ -1156,15 +1207,11 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
           return { action: { type: 'key' as const, key: 'Escape' }, curPos, curTurn, curFloor, isOverburdened: true };
         }
 
-        let heaviestIdx = 0;
-        let maxWt = -1;
-        for (let i = 0; i < groups.length; i++) {
-          const g = groups[i];
-          const wt = g.totalWeight ?? (typeof g.leadItem?.totalWeight === 'function' ? g.leadItem.totalWeight() : g.leadItem?.weight) ?? 0;
-          if (wt > maxWt || (wt === maxWt && String(g.displayName).localeCompare(String(groups[heaviestIdx]?.displayName)) < 0)) {
-            maxWt = wt;
-            heaviestIdx = i;
-          }
+        // The group to drop next was picked outside the page (shedPick, shedPlan.ts) by its lead item id.
+        const heaviestIdx = groups.findIndex((g: any) => String(g.leadItem?.id ?? g.displayName) === args.shedTarget);
+        // Every item tried: leave the menu.
+        if (heaviestIdx < 0) {
+          return { action: { type: 'key' as const, key: 'Escape' }, curPos, curTurn, curFloor, isOverburdened: true };
         }
 
         if (c.inspector?.focusedPanel !== 'backpack') {
@@ -1185,9 +1232,13 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
           curTurn,
           curFloor,
           isOverburdened: true,
-          itemDropped: true,
-          droppedPos: curPos,
-          droppedFloor: curFloor,
+          // Judged on the next decision: a stack opens a quantity dialog, and a refused drop moves nothing.
+          shedSent: {
+            id: String(groups[heaviestIdx].leadItem?.id ?? groups[heaviestIdx].displayName),
+            weight: p.inventory?.totalWeight?.() ?? 0,
+            pos: curPos,
+            floor: curFloor,
+          },
         };
       }
 
@@ -2217,7 +2268,9 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
           const isFullChest = isContainer && typeof topItem.getItems === 'function' && topItem.getItems().length > 0;
           // A learning stone's shard under other loot: G takes the top item until the shard's turn comes.
           const shardHere = itemsHere.some((it: any) => it?.definitionId === e.manifest?.magic?.learningStones?.shardItemId);
-          const canPick = shardHere || (!droppedHere && (isFullChest || (!isContainer && ((isPreferred && !wouldOverburden) || isUpgrade))));
+          // On a tile where the bot shed weight, the shard is wanted only when it is the top item G takes.
+          const topIsShard = topItem?.definitionId === e.manifest?.magic?.learningStones?.shardItemId;
+          const canPick = (shardHere && (!droppedHere || topIsShard)) || (!droppedHere && (isFullChest || (!isContainer && ((isPreferred && !wouldOverburden) || isUpgrade))));
 
           if (canPick) {
             if (args.lastPickupPos !== curPos || args.lastPickupTurn !== curTurn) {
@@ -2404,6 +2457,8 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       lastPickupPos: state.lastPickupPos,
       lastPickupTurn: state.lastPickupTurn,
       droppedTiles: state.droppedTiles,
+      shedSkip: state.shedSkip,
+      shedTarget,
       equipTried: state.equipTried,
       trapsTried: state.trapsTried,
       useWant: state.useWant,
@@ -2590,6 +2645,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
     state.equips++;
   }
   if (evalResult.shedTried) state.equipTried.push(evalResult.shedTried);
+  if (evalResult.shedSent) state.shedPending = { ...evalResult.shedSent, confirms: 0 };
   if (evalResult.inShop) state.shopDecisions++;
   if (evalResult.shopFinished && !state.shopDone.includes(evalResult.shopFinished)) state.shopDone.push(evalResult.shopFinished);
   if (evalResult.bought) state.purchases++;
@@ -2634,6 +2690,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
     state.unstickStepsRemaining = 0;
   } else {
     state.wasOverburdened = false;
+    state.shedSkip = [];
   }
 
   // --- 5. Stuck handling ----------------------------------------------------

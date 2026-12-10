@@ -11,6 +11,7 @@ import {
   type GameEngine,
 } from '../../engine';
 import type { UiIconName } from '../icons';
+import { stackLabel } from '../stackLabel';
 import { getNearbyThreats } from '../sidebar/sidebarModel';
 
 /**
@@ -80,7 +81,7 @@ export function resolveContextAction(engine: GameEngine, keyFor: KeyFor = NO_KEY
     return { kind: 'take_all', verb: 'Take all', target: `${items.length} items`, icon: 'loot', nativeKey: keyFor('quick_loot') };
   }
   if (items.length === 1) {
-    return { kind: 'pickup', verb: 'Pick up', target: items[0].displayName, icon: 'loot', nativeKey: keyFor('pickup') };
+    return { kind: 'pickup', verb: 'Pick up', target: stackLabel(items[0]), icon: 'loot', nativeKey: keyFor('pickup') };
   }
 
   const here = engine.map.getTile(p.x, p.y);

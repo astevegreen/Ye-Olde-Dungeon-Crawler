@@ -212,7 +212,7 @@ export class InventoryTab implements MenuTab {
         ]
           .filter(Boolean)
           .join(' ');
-        const title = item ? `${def.name}: ${stackLabel(item.displayName)}` : `${def.name}: empty`;
+        const title = item ? `${def.name}: ${stackLabel(item)}` : `${def.name}: empty`;
         return `
           <button type="button" class="${cls}" data-slot="${i}" data-slot-id="${escapeHtml(def.id)}"${area}${item ? ' draggable="true"' : ''} title="${escapeHtml(title)}">
             <span class="inv-slot-well">${item ? `<canvas class="inv-icon" width="40" height="40" data-icon="slot:${i}" aria-hidden="true"></canvas>` : ''}${
@@ -407,8 +407,8 @@ export class InventoryTab implements MenuTab {
     const options = menu.options
       .map((o, i) => `<button type="button" role="menuitem" class="inv-menu-item" data-menu="${i}">${escapeHtml(o.label)}</button>`)
       .join('');
-    return `<div class="inv-menu" role="menu" aria-label="${escapeHtml(stackLabel(menu.item.displayName))}" data-x="${menu.x}" data-y="${menu.y}">
-      <div class="inv-menu-title${itemToneClass(menu.item)}">${escapeHtml(stackLabel(menu.item.displayName))}</div>${options}</div>`;
+    return `<div class="inv-menu" role="menu" aria-label="${escapeHtml(stackLabel(menu.item))}" data-x="${menu.x}" data-y="${menu.y}">
+      <div class="inv-menu-title${itemToneClass(menu.item)}">${escapeHtml(stackLabel(menu.item))}</div>${options}</div>`;
   }
 
   private splitHtml(): string {
@@ -418,8 +418,8 @@ export class InventoryTab implements MenuTab {
     const max = this.controller.splitMax(sd);
     const title = dropping ? 'Drop how many?' : 'Split stack';
     const ask = dropping
-      ? `${escapeHtml(stackLabel(sd.item.displayName))}: drop how many of the ${sd.maxQuantity}?`
-      : `${escapeHtml(stackLabel(sd.item.displayName))}: take how many off the stack of ${sd.maxQuantity}?`;
+      ? `${escapeHtml(stackLabel(sd.item))}: drop how many of the ${sd.maxQuantity}?`
+      : `${escapeHtml(stackLabel(sd.item))}: take how many off the stack of ${sd.maxQuantity}?`;
     // A big stack gets steps of ten: 40 runes should not take 39 presses.
     const big = max > 12;
     const step = (delta: number, label: string, off: boolean) =>
@@ -665,7 +665,7 @@ export class InventoryTab implements MenuTab {
             .filter(([, d]) => d !== 0)
             .map(([k, d]) => `<span class="${d > 0 ? 'ui-up' : 'ui-down'}">${k} ${signed(d)}</span>`)
             .join(' ');
-          lines.push(`<div class="ui-note">Against your ${escapeHtml(cmp.equippedItem.displayName)}: ${deltas || 'no difference'}</div>`);
+          lines.push(`<div class="ui-note">Against your ${escapeHtml(stackLabel(cmp.equippedItem))}: ${deltas || 'no difference'}</div>`);
         }
       }
       const value = item.identified && item.value > 0 ? ` · ${formatCurrency(item.value * item.quantity)}` : '';

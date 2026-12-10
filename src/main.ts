@@ -4,7 +4,6 @@ import {
   ClaimForgeOfferAction,
   forgeOfferElements,
   AcceptSpellOfferAction,
-  learningStoneCard,
   ReadLearningStoneAction,
   PickGrimoireStatAction,
   heroCastPreview,
@@ -12,7 +11,6 @@ import {
   canOvercast,
   getAltarDefinition,
   RUNE_OF_RETURN_STATUS,
-  PerformAltarRiteAction,
   CastSpellAction,
   ClimbStairsAction,
   flightRecorder,
@@ -137,6 +135,7 @@ import { catalogForPack, type CommandId } from './main/commandCatalog';
 import { CombatTextTracker } from './main/combatText';
 import { installGlobalErrorHandlers } from './main/globalErrorHandlers';
 import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
+import { createRunModals } from './main/runModals';
 import { createRunSaves } from './main/runSaves';
 
 declare global {
@@ -555,6 +554,29 @@ window.addEventListener('DOMContentLoaded', () => {
     onClose: () => {
       popModal(stoneCard.id);
       if (activeEngine) quickSpellsBar.update(activeEngine);
+      void processVisualEffectsAndRender();
+    },
+  });
+
+  const runModals = createRunModals({
+    choiceModal,
+    altarModal,
+    runeDiscoveryModal,
+    stoneCard,
+    masteryModal,
+    modalStack: () => inputHandler?.modalStack,
+    pushModal,
+    popModal,
+    render: () => renderer?.render(),
+    showPendingMastery,
+    afterChoice: () => {
+      updateHeaderInfo();
+      renderer?.render();
+    },
+    afterRite: (engine) => {
+      quickSpellsBar.update(engine);
+      combatSidebar.update(engine);
+      updateHeaderInfo();
       void processVisualEffectsAndRender();
     },
   });
@@ -1363,81 +1385,17 @@ window.addEventListener('DOMContentLoaded', () => {
         showLevelUpToast(engine);
         renderer?.render();
       } else if (event.type === 'rune_of_return_discovered') {
-        if (inputHandler) {
-          runeDiscoveryModal.setModalStack(inputHandler.modalStack);
-          runeDiscoveryModal.open(engine, () => {
-            popModal(runeDiscoveryModal.id);
-            renderer?.render();
-            showPendingMastery();
-          });
-          pushModal(runeDiscoveryModal.id, runeDiscoveryModal);
-        } else {
-          runeDiscoveryModal.open(engine);
-        }
-        renderer?.render();
+        runModals.openRuneDiscovery(engine);
       } else if (event.type === 'learning_stone_reached') {
-        const card = learningStoneCard(engine);
-        if (card && !stoneCard.isOpen) {
-          stoneCard.open(card);
-          pushModal(stoneCard.id, stoneCard);
-        }
+        runModals.openLearningStone(engine);
       } else if (event.type === 'altar_reached') {
-        // Spell altar underfoot: open its rite; performing it is a replayable player action.
-        const altar = getAltarDefinition(engine, String(event.data?.altarId ?? ''));
-        const x = Number(event.data?.x);
-        const y = Number(event.data?.y);
-        if (altar) {
-          altarModal.open(
-            engine,
-            altar,
-            (request) => {
-              popModal(altarModal.id);
-              engine.handlePlayerAction(new PerformAltarRiteAction(engine.player, altar.id, x, y, request));
-              quickSpellsBar.update(engine);
-              combatSidebar.update(engine);
-              updateHeaderInfo();
-              void processVisualEffectsAndRender();
-            },
-            () => {
-              popModal(altarModal.id);
-              renderer?.render();
-            }
-          );
-          inputHandler?.modalStack.push(altarModal);
-          renderer?.render();
-        }
+        runModals.openAltar(engine, event);
       } else if (isGameEvent(event, 'mastery_unlocked')) {
-        masteryModal.enqueue({
-          scope: event.scope,
-          masteryId: event.masteryId,
-          name: event.name,
-          kills: event.kills,
-        });
-        showPendingMastery();
+        runModals.queueMastery(event);
       }
     };
 
-    // Wire interactive Choice modal
-    engine.onChoiceInteract = (choice, onOptionSelected, onCancel) => {
-      choiceModal.open(
-        choice,
-        engine,
-        (optionId) => {
-          popModal('choice');
-          onOptionSelected(optionId);
-          updateHeaderInfo();
-          renderer?.render();
-        },
-        () => {
-          popModal('choice');
-          if (onCancel) onCancel();
-          updateHeaderInfo();
-          renderer?.render();
-        }
-      );
-      if (inputHandler) inputHandler.modalStack.push(choiceModal);
-      renderer?.render();
-    };
+    engine.onChoiceInteract = runModals.choiceHandler(engine);
 
     // The modal puts itself on the stack and takes itself off (§6).
     const toggleDiagnostics = () => diagnosticModal.toggle();

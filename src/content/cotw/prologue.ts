@@ -524,6 +524,8 @@ class ChannelRiteAction implements Action {
 export const COVEN_CHANNELER_STRATEGY: AIStrategy = {
   id: 'cotw_coven_channeler',
   name: 'Coven Channeler',
+  // Never leaves the fountain: no hunting a hero it lost sight of, no fleeing.
+  holdsGround: true,
   decideAction: (actor, engine) => {
     const p = engine.player;
     if (p.isAlive() && Math.max(Math.abs(actor.x - p.x), Math.abs(actor.y - p.y)) <= 1) return new MeleeAttackAction(actor, p);

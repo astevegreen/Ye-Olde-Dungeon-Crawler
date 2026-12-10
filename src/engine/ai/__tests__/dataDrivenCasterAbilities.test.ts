@@ -104,7 +104,12 @@ describe('Data-driven caster abilities', () => {
   });
 
   // A turret chose by the same rules: it cast its first spell whatever content preferred.
-  it.each(['caster', 'immobile_turret'])('the %s routine follows declared spell preference and skips a redundant status', (aiType) => {
+  it.each([
+    ['caster', 'not slowed', 'bolt_b'],
+    ['immobile_turret', 'not slowed', 'bolt_b'],
+    ['caster', 'already slowed', 'bolt_a'],
+    ['immobile_turret', 'already slowed', 'bolt_a'],
+  ])('the %s routine, at a hero %s, casts %s by its declared preference', (aiType, heroState, expected) => {
     const def = casterDef({
       aiType,
       spellPreferences: [
@@ -113,11 +118,12 @@ describe('Data-driven caster abilities', () => {
       ],
     });
     const { engine, monster } = setup(def);
+    if (heroState === 'already slowed') engine.player.statusManager.applyStatus({ type: 'slow', duration: 5 }, [], engine.player, engine);
 
     const action = MonsterAI.decideAction(monster, engine);
 
     // The spell cast, not the action's JSON: that holds the caster's whole spell list.
-    expect((action as CastSpellAction).spellId).toBe('bolt_b');
+    expect((action as CastSpellAction).spellId).toBe(expected);
   });
 
   it('leaves no campaign spell ids in the engine AI', async () => {

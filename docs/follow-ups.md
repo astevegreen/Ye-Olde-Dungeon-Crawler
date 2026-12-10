@@ -24,24 +24,40 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   10 to 6 and the median deepest floor from 8 to 9 (unpaired, run under machine load). Casters, potion supply and shop
   stock stay as they are and wait for the owner's say-so. [2 Dec 2026, decisions-tooling]
 
+- 10 Dec, on the workday push's questions: "Approve all recommendations". Done in #181: Thrain's greeting for a hero
+  without the rune, and `holdsGround` on the prologue warlocks. Kept as built, no change: Thrym's two floor-4 lines
+  (`src/content/cotw/giantBlood.ts`, back to back only after an F2 floor jump); a monster set to flee at 0% raises no
+  alarm (`src/engine/ai/behaviorTree.ts:380`, none in content); monsters wake on seeing a hero in dense smoke
+  (half the fix is in `engine.ts`, §8.1).
+
 ## Engine
 - About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
   17; `npm run sonar:issues -- --files <path>` lists them per file. [1 Dec 2026, overnight Sonar sweep]
-- A bug report's replay checkpoint carries no schema version, so `loadReplayState` (`src/engine/debug/replay.ts:338-353`)
-  can mis-decode a report from an older build: stamp `CURRENT_SCHEMA_VERSION` on it and refuse an old one like an old
-  save (`migrator.ts` read, never edited). [10 Dec 2026, workday push E5, not dispatched]
-- `teachRiteSpell` (`src/engine/magic/killRites.ts`): no test asserts the "Every slot in your grimoires is full" line
-  or its `screen_flash` when a kill rite teaches into full grimoires. [10 Dec 2026, workday push E6, not dispatched]
+- Replay version gate (#177), left over: the state-snapshot and bare-save fallback paths in `loadReplayState`
+  (`src/engine/debug/replay.ts:363`) still have no version gate; F2 shows a refused report as the generic "This save
+  could not be upgraded…" and drops the failure's `detail`; no test covers `restoreRecovered` keeping the stamp, or
+  a refusal through a copied Markdown report or a `replay-gz` block. [10 Dec 2026, reviewer on #177]
 - A vault blueprint without an `@` connector throws only when a floor stamps it (#168); checking every blueprint when
   the pack registers would fail at startup instead. [10 Dec 2026, workday push E1]
 - A monster too burdened to move logs the plain "cannot move" line every turn; #173 quieted only the hero's.
   [10 Dec 2026, workday push E3]
-- The audit rotation over `src/engine/ai`, status handlers, surfaces and pacts has not started (bugs, dead code,
-  missing tests, one pull request per area). [10 Dec 2026, workday push E8, not dispatched]
+- The audit rotation (bugs, dead code, missing tests, one pull request per area) has done `src/engine/ai` (#180);
+  status handlers, surfaces and pacts remain. [10 Dec 2026, workday push E8]
+- `guardHeroAction`'s `findPath` (`src/engine/ai/aiRegistry.ts:472`) has no `maxVisited` cap: with the foe out of
+  reach it searches the whole floor, per ally, every turn (§6). [10 Dec 2026, reviewer on #180]
+- `FleeingCowardStrategy`'s `isWounded` half (`src/engine/ai/aiRegistry.ts:323`) never runs, since `MonsterAI`'s morale
+  check makes the monster flee first. Removing it prunes `eslint-suppressions.json`'s `aiRegistry.ts`
+  cognitive-complexity count from 3 to 2, a rail edit. [10 Dec 2026, workday push E8]
+- The legacy `behaviorTree` fallbacks (Caster, Melee, Brute, Coward), reached when an `aiRoutineId` is mistyped, differ
+  from the current strategies; `CasterBehavior` keeps its own copy of the spell-preference loop. [10 Dec 2026, workday push E8]
+- No tests for CompanionFollow, CompanionBodyguard, the door step in `guardHeroAction`, or a sealed foe with the hero
+  already close. [10 Dec 2026, workday push E8]
+- `AggressiveMeleeStrategy` ignores a definition's `telegraphedAbility`; no melee or brute monster declares one yet.
+  [10 Dec 2026, workday push E8]
 
 ## Content (cotw pack)
-- Thrain greets the hero as if they carry a Rune of Return (`src/content/cotw/town.ts:169`), and Thrym's lines repeat
-  on floor 4: fix the conditions and keep the words. [10 Dec 2026, workday push E7, not dispatched]
+- No test saves and reloads Thrain's greeting (`src/content/cotw/narrative.ts`, town hook); low risk, since the hook
+  works it out again after every action in town. [10 Dec 2026, reviewer on #181]
 
 ## Presentation
 - Stack counts: inventory, sidebar and console read "Name ×N" through `stackLabel` (#172), but the shop
@@ -51,8 +67,12 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`Item.displayName`). No test pins "×N" at each `stackLabel` call site. [10 Dec 2026, reviewer on #172]
 - Other dialogs that rebuild with `innerHTML` and restore focus through `keepFocus` may lose the moved selection the
   way the shop did before #171. [10 Dec 2026, workday push P2]
-- `src/main.ts` `launchGame` is still about 740 lines after #139; the next seams are the save/load wiring and the
-  modal callbacks. [1 Dec 2026, overnight lane 2, queue item 1 part B, not reached]
+- `src/main.ts` `launchGame` is about 430 lines after #179; the next splits are `commandExecutors` (about 140 lines)
+  and the input-handler wiring in its `if (!renderer) {…} else {…}` block (about 145, mostly the same in both).
+  No test covers the slot wiring in `main.ts`, or a restore seeing the new engine through the closures.
+  [10 Dec 2026, workday push P5]
+- `CombatTextTracker` (`src/main/combatText.ts`) learns a monster only once it is seen, so a blow in its first turn
+  shows no floating text; learning monsters on spawn would cover it. [10 Dec 2026, workday push T3]
 - Colour literals: the palette ratchet stands at 20 (`ui-palette-baseline.json`); lowering it (lane 2 queue item 4)
   was not reached. [1 Dec 2026, overnight lane 2]
 
@@ -74,8 +94,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
   specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
   plan without a sprint. [28 Nov 2026, sprint archive]
-- The e2e story-milestones test "mana orb … floating text" failed once in a Chromium gates run and passed alone
-  and on every later run: a timing flake to pin down. [1 Dec 2026, overnight lane 2]
 - Whether WebKit crawls when soaked on purpose: its 1500-action soak was cut off at 22.0 min (1320 s) against Chromium 4.5
   and Firefox 4.8, reason unknown (it stopped mid-run at `keyboard.press`). #157 ended the accidental soak in the
   pre-push hook. Its Playwright retry also dies in 0.2 s on "Tracing has been already started" (`soak.spec.ts:197`

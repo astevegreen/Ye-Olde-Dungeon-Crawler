@@ -40,6 +40,11 @@ export interface ReplayCheckpoint {
   reason: string;
   turn: number;
   floor: number;
+  /**
+   * The save format `save` was written in (`CURRENT_SCHEMA_VERSION` when it was taken), gated
+   * on load like any save (§5). Absent from reports made before the stamp, which are refused.
+   */
+  schemaVersion?: number;
   /** `serializeGame()` output: load it and replay the trail to reach the reported state. */
   save: unknown;
   /** The hero was invulnerable (F2 god mode), which a save doesn't carry (R-dbg-10). */

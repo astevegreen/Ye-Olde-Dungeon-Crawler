@@ -11,6 +11,7 @@ import { loadReplayState, replayActionTrail } from '../replay';
 import { CURRENT_SCHEMA_VERSION } from '../../storage/migrator';
 import { serializeGame } from '../../storage/serializer';
 import { cotwManifest } from '../../../content/cotw';
+import type { ReplayData } from '../types';
 
 function fingerprint(engine: GameEngine): string {
   return JSON.stringify({
@@ -214,6 +215,37 @@ describe('Bug report replay', () => {
     expect(loadable.ok).toBe(true);
 
     const loaded = loadReplayState(JSON.stringify(envelope), cotwManifest);
+    expect(loaded.ok).toBe(false);
+    expect(loaded.ok ? undefined : loaded.reason).toBe(reason);
+  });
+
+  // A report's checkpoint is a save too: it names the format it was written in, and one from
+  // another build is held to the same gate, never decoded as if it were this build's.
+  it('stamps the schema version on the checkpoint, in the package and the persisted JSON', () => {
+    const pm = new ProfileManager(new MemoryStorage());
+    const { engine, profile } = pm.createCharacter('Stamp', { manifest: cotwManifest, seed: 7 });
+    engine.handlePlayerAction(new WaitAction(engine.player));
+    const pkg = flightRecorder.generatePackage(engine, profile, { scope: 'crash' });
+    expect(pkg.reproduction?.replay?.checkpoint.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    const persisted = JSON.parse(flightRecorder.exportReplayJson(engine) ?? 'null') as ReplayData;
+    expect(persisted.checkpoint.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+  });
+
+  it.each([
+    ['below the version floor', CURRENT_SCHEMA_VERSION - 1, 'migration-failed'],
+    ['from a newer engine', CURRENT_SCHEMA_VERSION + 1, 'newer-than-engine'],
+    ['with no version (a build before the stamp)', undefined, 'migration-failed'],
+    ['with an unreadable version', '11', 'corrupt'],
+  ] as const)('refuses a checkpoint %s with its reason, loading nothing', (_label, schemaVersion, reason) => {
+    const pm = new ProfileManager(new MemoryStorage());
+    const { engine } = pm.createCharacter('Gate', { manifest: cotwManifest, seed: 7 });
+    engine.handlePlayerAction(new WaitAction(engine.player));
+    const replay = flightRecorder.getReplayData(engine)!;
+    expect(loadReplayState(JSON.stringify(replay), cotwManifest).ok).toBe(true);
+
+    const { schemaVersion: _stamped, ...unstamped } = replay.checkpoint;
+    const checkpoint = schemaVersion === undefined ? unstamped : { ...unstamped, schemaVersion };
+    const loaded = loadReplayState(JSON.stringify({ ...replay, checkpoint }), cotwManifest);
     expect(loaded.ok).toBe(false);
     expect(loaded.ok ? undefined : loaded.reason).toBe(reason);
   });

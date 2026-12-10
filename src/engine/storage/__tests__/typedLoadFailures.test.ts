@@ -127,6 +127,7 @@ describe('Typed load failures', () => {
   const envelope = (schemaVersion: unknown) => ({ schemaVersion, contentManifestId: 'cotw', timestamp: 1, data: { player: {}, map: {} } });
   it.each([
     ['an empty object', {}],
+    ['an unversioned save with no player', { map: {} }],
     ['an array', []],
     ['an array as JSON text', '[]'],
     ['a string schemaVersion', { schemaVersion: String(CURRENT_SCHEMA_VERSION), player: {} }],

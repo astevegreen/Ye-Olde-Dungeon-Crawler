@@ -261,6 +261,20 @@ describe('Multi-Character Profile Save Manager', () => {
       expect(home.listProfiles().map((p) => p.id)).toEqual([resident.id]);
       expect(home.getManifest().activeProfileId).toBe(resident.id);
     });
+
+    // What the player reads: "damaged", not "could not be upgraded".
+    it('tells the player an imported {} is damaged', () => {
+      const thrown = (() => {
+        try {
+          manager.importHero('{}');
+        } catch (err) {
+          return err;
+        }
+      })();
+
+      expect(thrown).toBeInstanceOf(SaveLoadError);
+      expect(thrown).toMatchObject({ reason: 'corrupt', message: 'This save is damaged and could not be loaded.' });
+    });
   });
 
   // The pack slot and `primaryPack` are the same container, saved twice. Loading used to

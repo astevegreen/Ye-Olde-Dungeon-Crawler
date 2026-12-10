@@ -122,6 +122,31 @@ describe('Typed load failures', () => {
     expect(classifyLoadError(captured(() => migrateForLoad(belowFloor(), migrator)))).toMatchObject({ reason: 'migration-failed' });
   });
 
+  // Only a save that declares a version, or is shaped like a bare save, has one to be below
+  // the floor; anything else is unreadable, so the player hears "damaged", not "upgrade".
+  const envelope = (schemaVersion: unknown) => ({ schemaVersion, contentManifestId: 'cotw', timestamp: 1, data: { player: {}, map: {} } });
+  it.each([
+    ['an empty object', {}],
+    ['an array', []],
+    ['an array as JSON text', '[]'],
+    ['a string schemaVersion', { schemaVersion: String(CURRENT_SCHEMA_VERSION), player: {} }],
+    ['a null schemaVersion', { schemaVersion: null, player: {} }],
+    ['a string schemaVersion in an envelope', envelope(String(CURRENT_SCHEMA_VERSION))],
+    ['a negative schemaVersion', envelope(-1)],
+    ['a fractional schemaVersion', envelope(CURRENT_SCHEMA_VERSION - 0.5)],
+  ])('reports %s as corrupt, not migration-failed', (_label, raw) => {
+    expect(classifyLoadError(captured(() => migrateForLoad(raw)))).toMatchObject({ reason: 'corrupt' });
+  });
+
+  it('still reports an unversioned bare save as below the floor, and a stored {} as corrupt', () => {
+    expect(classifyLoadError(captured(() => migrateForLoad({ player: {}, map: {} })))).toMatchObject({ reason: 'migration-failed' });
+
+    const pm = new ProfileManager(storage as any);
+    storage.setItem(`${pm.saveKeyPrefix}hero-empty`, '{}');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(pm.loadCharacterResult('hero-empty')).toMatchObject({ ok: false, reason: 'corrupt' });
+  });
+
   // The reason comes from the save, not from how an error happens to be worded.
   it('classifies by the error type, never by its wording', () => {
     expect(classifyLoadError(new Error('Schema migration of the vault layout failed'))).toMatchObject({ reason: 'corrupt' });

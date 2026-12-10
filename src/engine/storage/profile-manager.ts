@@ -496,9 +496,9 @@ export class ProfileManager {
   /**
    * Validates and imports an external save payload into the local roster. Everything is
    * checked before anything is written: a save that would not load (unreadable, below the
-   * version floor, from a newer engine, or failing to deserialize) throws a `SaveLoadError`
-   * with its typed reason and a player-facing message, and leaves the roster and every save
-   * as they were.
+   * version floor, from a newer engine, incomplete, a fallen hero, or failing to deserialize)
+   * throws a `SaveLoadError` with its typed reason and a player-facing message, and leaves the
+   * roster and every save as they were.
    */
   public importHero(jsonString: string): CharacterProfile {
     let envelope: VersionedSaveEnvelope<SaveData>;
@@ -509,12 +509,14 @@ export class ProfileManager {
     }
 
     const parsed = envelope.data;
+    // These two keep their own sentences: the reason is `corrupt`, but "damaged" would
+    // misdescribe a fallen hero, and the incomplete-save text was what players already saw.
     if (!parsed?.profile || !parsed.player || !parsed.map) {
-      throw new Error('Incomplete save data: missing profile, player, or map.');
+      throw new SaveLoadError('corrupt', 'Incomplete save data: missing profile, player, or map.');
     }
     // A dead hero's state is never loadable (§5).
     if (Number(parsed.player.hp) <= 0) {
-      throw new Error('This hero has fallen: a fallen hero cannot be restored.');
+      throw new SaveLoadError('corrupt', 'This hero has fallen: a fallen hero cannot be restored.');
     }
     // It must load as it stands, or it would become a roster entry (and the active hero)
     // that fails on Continue. A copy, so the trial load cannot touch what is stored. A

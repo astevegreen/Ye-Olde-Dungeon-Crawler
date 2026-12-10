@@ -107,4 +107,36 @@ describe('Encumbrance System', () => {
     expect(player.x).toBe(5);
     expect(player.y).toBe(5);
   });
+
+  it('tells a pinned hero once, with the hint to drop something, until the burden changes', () => {
+    const map = GameMap.createBoxRoom(10, 10);
+    const player = new Player({ position: { x: 5, y: 5 }, strength: 10 });
+    const engine = new GameEngine({ map, player });
+    const rock = (id: string, weight: number) => new Item({ id, name: 'Rock', category: 'misc', weight, bulk: 100 });
+    player.inventory.primaryPack.addItem(rock('boulder', 26000));
+    const told = () => engine.messages.filter((m) => m.includes('overburdened and cannot move')).length;
+    const tryStep = () => {
+      player.gainEnergy(300);
+      return new MovementAction(player, 1, 0).perform(engine);
+    };
+
+    // Three presses while pinned: one line in the log, and every press is still free (§4).
+    const results = [tryStep(), tryStep(), tryStep()];
+    expect(told()).toBe(1);
+    expect(engine.messages.at(-1)).toBe(`${player.name} is overburdened and cannot move! Drop something to move again.`);
+    for (const r of results) expect(r).toMatchObject({ success: false, cost: 0, message: expect.stringContaining('cannot move') });
+
+    // More weight is a new burden: said again, once.
+    player.inventory.primaryPack.addItem(rock('pebble', 100));
+    tryStep();
+    tryStep();
+    expect(told()).toBe(2);
+
+    // Dropping enough frees the hero; pinned again at the same weight, it is said again.
+    player.inventory.primaryPack.removeItem('boulder');
+    expect(tryStep().success).toBe(true);
+    player.inventory.primaryPack.addItem(rock('boulder', 26000));
+    tryStep();
+    expect(told()).toBe(3);
+  });
 });

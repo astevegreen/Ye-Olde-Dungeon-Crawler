@@ -23,6 +23,12 @@ import { strikeTempWall } from '../surfaces/tempWalls';
 /** Tile type identifier for shallow water terrain that imposes a movement energy penalty. */
 const SHALLOW_WATER_TILE = 'shallow_water';
 
+/**
+ * The burden (carried weight / carrying Strength) a pinned hero was last told about. Log text
+ * only, never simulation state, so it is not saved: a reload tells the hero once more.
+ */
+const pinnedBurdenTold = new WeakMap<Entity, string>();
+
 /** Opens a choice through presentation's `onChoiceInteract`, inside its own failure boundary (§4). */
 function openChoice(engine: GameEngine, ...args: Parameters<NonNullable<GameEngine['onChoiceInteract']>>): void {
   const open = engine.onChoiceInteract;
@@ -51,13 +57,21 @@ export class MovementAction implements Action {
 
     if (!this.entity.canMove()) {
       const message = `${this.entity.name} is overburdened and cannot move!`;
-      engine.log(message);
-      return {
-        success: false,
-        cost: 0,
-        message,
-      };
+      if (this.entity.type !== 'player') {
+        engine.log(message);
+        return { success: false, cost: 0, message };
+      }
+      // The hero hears it once per burden, with the way out, not on every key.
+      const player = this.entity as Player;
+      const burden = `${player.inventory.totalWeight()}/${player.carryStrength}`;
+      const hinted = `${message} Drop something to move again.`;
+      if (pinnedBurdenTold.get(player) !== burden) {
+        pinnedBurdenTold.set(player, burden);
+        engine.log(hinted);
+      }
+      return { success: false, cost: 0, message: hinted };
     }
+    pinnedBurdenTold.delete(this.entity);
 
     if (this.dx === 0 && this.dy === 0) {
       return {

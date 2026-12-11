@@ -29,6 +29,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`src/content/cotw/giantBlood.ts`, back to back only after an F2 floor jump); a monster set to flee at 0% raises no
   alarm (`src/engine/ai/behaviorTree.ts:380`, none in content); monsters wake on seeing a hero in dense smoke
   (half the fix is in `engine.ts`, §8.1).
+- 10 Dec, on the three earlier workday questions: "approve recommendations for those three as well". Kept as built:
+  a summon or risen ally left on a floor stays there, frozen, while the hero is away (#170); a shop's number keys
+  close up when a row sells out (compact). Approved to look into: the Winter Hag's Cold Ray at floors 7-11, which
+  finished 3 of the 4 `out_of_potions` deaths in the 10 Dec floor-10 soak. Found: a flat 14 per cast
+  (`src/content/cotw/spells.ts:75`; `basePower` is only the HUD figure) that no defence reduces, every second hag turn
+  at range 2-5, about 2 hags a floor on 7-10; with its slow spell it kites a hero at 10.5 damage a turn, against about
+  1 from any melee monster there. Options put to the owner: a hag-only ray at 8, no slow spell, or `minFloor` 10.
 
 ## Engine
 - About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
@@ -43,6 +50,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   [10 Dec 2026, workday push E3]
 - The audit rotation (bugs, dead code, missing tests, one pull request per area) has done `src/engine/ai` (#180);
   status handlers, surfaces and pacts remain. [10 Dec 2026, workday push E8]
+- Monster spell damage neither scales with the floor (`scaleMonsterStats`, `src/engine/dungeon/spawner.ts:109`, raises
+  hp, attack and defence only) nor meets the hero's defence, while melee falls to the 1-damage floor against a
+  mid-game hero: casters dominate floors 7-11 and will fall behind deep down. A balance question for the owner.
+  [10 Dec 2026, Winter Hag analysis]
 - `guardHeroAction`'s `findPath` (`src/engine/ai/aiRegistry.ts:472`) has no `maxVisited` cap: with the foe out of
   reach it searches the whole floor, per ally, every turn (§6). [10 Dec 2026, reviewer on #180]
 - `FleeingCowardStrategy`'s `isWounded` half (`src/engine/ai/aiRegistry.ts:323`) never runs, since `MonsterAI`'s morale

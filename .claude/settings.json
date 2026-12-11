@@ -12,9 +12,19 @@
       "Bash(git push)",
       "Bash(git push origin main)",
       "Bash(npm run sonar:*)",
-      "Bash(gh run cancel:*)"
+      "Bash(gh run cancel:*)",
+      "mcp__claude_ai_Notion__notion-search",
+      "mcp__claude_ai_Notion__notion-fetch",
+      "mcp__claude_ai_Notion__notion-update-page",
+      "mcp__87a483d9-4e5a-43ab-9e93-d5787ad4a8b0__notion-search",
+      "mcp__87a483d9-4e5a-43ab-9e93-d5787ad4a8b0__notion-fetch",
+      "mcp__87a483d9-4e5a-43ab-9e93-d5787ad4a8b0__notion-update-page"
     ],
     "ask": [
+      "mcp__claude_ai_Notion__notion-delete-pages",
+      "mcp__claude_ai_Notion__notion-delete-databases",
+      "mcp__87a483d9-4e5a-43ab-9e93-d5787ad4a8b0__notion-delete-pages",
+      "mcp__87a483d9-4e5a-43ab-9e93-d5787ad4a8b0__notion-delete-databases",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
       "Edit(/.claude/hooks/hookspath-ask.mjs)",

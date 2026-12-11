@@ -13,9 +13,10 @@ describe('the cotw Spells page', () => {
   const catalog = spellCatalog(engine)!;
 
   it('holds every spell a hero can learn, once, and nothing else', () => {
-    // Scrolls, tablets' learn spells and the monsters' Lightning Bolt are no hero's to learn.
+    // Scrolls, tablets' learn spells and the monsters' Lightning Bolt and Hag's ray are no hero's to learn.
+    const monsterOnly = new Set(['lightning_bolt', 'hag_cold_ray']);
     const learnable = (cotwManifest.spells ?? [])
-      .filter((s) => s.school !== 'Scroll' && s.school !== 'Lore' && s.id !== 'lightning_bolt')
+      .filter((s) => s.school !== 'Scroll' && s.school !== 'Lore' && !monsterOnly.has(s.id))
       .map((s) => s.id);
     expect(catalog.map((e) => e.spell.id).sort()).toEqual([...learnable].sort());
   });

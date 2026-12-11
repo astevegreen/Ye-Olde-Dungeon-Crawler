@@ -134,7 +134,7 @@ Claude Code alone writes here: it commits, and pushes each finished task unasked
 - **One request per commit.** Hooks are bypassed only on the owner's explicit say-so.
 
 ### 8.5 Repository Files
-- **Root markdown:** exactly `ARCHITECTURE.md` and `CLAUDE.md` (`docReferences.test.ts`). Scratch notes go in the gitignored `/.prompts/`.
+- **Root markdown:** exactly `AGENTS.md` (thin, imported by `CLAUDE.md`: the Notion inbox rules), `ARCHITECTURE.md` and `CLAUDE.md` (`docReferences.test.ts`). Scratch notes go in the gitignored `/.prompts/`.
 - **LF line endings:** every text file, working tree included (`.gitattributes`); a CRLF hook breaks its `#!/bin/sh` line.
 
 ## 9. Planned Work Register

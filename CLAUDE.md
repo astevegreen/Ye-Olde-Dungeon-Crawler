@@ -1,3 +1,4 @@
+@AGENTS.md
 @ARCHITECTURE.md
 
 # CLAUDE.md — Project Operating Instructions

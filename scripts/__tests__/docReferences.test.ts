@@ -82,8 +82,8 @@ describe('governance references resolve', () => {
     expect(broken).toEqual([]);
   });
 
-  it('the repo root holds exactly two markdown files (§8.5)', () => {
+  it('the repo root holds exactly three markdown files (§8.5)', () => {
     const rootMarkdown = fs.readdirSync(ROOT).filter((f) => /\.md$/i.test(f)).sort();
-    expect(rootMarkdown).toEqual(['ARCHITECTURE.md', 'CLAUDE.md']);
+    expect(rootMarkdown).toEqual(['AGENTS.md', 'ARCHITECTURE.md', 'CLAUDE.md']);
   });
 });

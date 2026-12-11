@@ -107,10 +107,10 @@ export const RIME_HOLLOWS_MONSTERS: MonsterDefinition[] = [
     stats: { hp: 20, maxHp: 20, attack: 4, defense: 2 },
     speed: 100,
     aiType: 'caster',
-    spells: ['slow', 'cold_ray'],
+    spells: ['slow', 'hag_cold_ray'],
     spellPreferences: [
       { spellId: 'slow', skipIfTargetHasStatus: 'slow', chance: 0.5 },
-      { spellId: 'cold_ray' },
+      { spellId: 'hag_cold_ray' },
     ],
     resistances: { cold: 'immune', fire: 'weak' },
     onHitAffliction: {

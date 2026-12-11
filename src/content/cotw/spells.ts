@@ -75,6 +75,25 @@ export const COTW_SPELLS: SpellDefinition[] = [
     effects: [{ type: 'damage', amount: 14, element: 'cold' }],
   },
   {
+    // The Winter Hag's own Cold Ray, at 8 (owner, 10 Dec: "Hag-only ray at 8"): the hero's
+    // spell stays at 14. No source teaches it, so no hero learns it.
+    id: 'hag_cold_ray',
+    name: 'Cold Ray',
+    school: 'Combat',
+    manaCost: 6,
+    element: 'cold',
+    range: 7,
+    basePower: 8,
+    areaOfEffect: 0,
+    reflects: false,
+    targetType: 'ray',
+    targetingMode: 'ray',
+    description: 'A thin beam of frost from a Winter Hag.',
+    spellType: 'damage',
+    visual: { archetype: 'projectile', color: '#38bdf8', stepDelayMs: 20, travelMode: 'smooth' },
+    effects: [{ type: 'damage', amount: 8, element: 'cold' }],
+  },
+  {
     id: 'lightning_bolt',
     name: 'Lightning Bolt',
     school: 'Combat',

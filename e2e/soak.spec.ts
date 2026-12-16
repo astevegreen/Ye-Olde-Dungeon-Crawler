@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, appendFileSync, readFileSync, writeFileSync } fr
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
-import { pastTheOpening } from './newHero';
+import { createAndEmbark, pastTheOpening } from './newHero';
 import { SoakPrng } from './soak/prng';
 import { decideChaosAction, decidePlayerAction, type DispatchedAction } from './soak/policies';
 import { BUILDS, buildFor, classifyDeath, isRunestoneChoice, runestonePolicyFor } from './soak/playerBot';
@@ -222,7 +222,7 @@ test.describe('soak @soak', () => {
         await page.locator('#btn-inc-int').click();
       }
     }
-    await page.locator('#btn-create-embark').click();
+    await createAndEmbark(page);
     await expect.poll(() => page.evaluate(() => Boolean(window.__cotwEngine?.player))).toBe(true);
     await page.evaluate(() => (window as any).__soakReleaseClock());
     await tapEngineLog(page);

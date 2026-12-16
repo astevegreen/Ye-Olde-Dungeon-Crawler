@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pastTheOpening } from './newHero';
+import { createAndEmbark, pastTheOpening } from './newHero';
 
 /**
  * A whole run, played fast through the shipped bundle's own keys and clicks: a shop buy,
@@ -54,7 +54,7 @@ async function embark(page: Page): Promise<void> {
   await page.goto(URL);
   await page.locator('#btn-menu-new-game').click();
   // No roll reaches an attribute milestone (cap 16, first tier 20), so none takes the keyboard mid-run.
-  await page.locator('#btn-create-embark').click();
+  await createAndEmbark(page);
   await pastTheOpening(page);
 }
 

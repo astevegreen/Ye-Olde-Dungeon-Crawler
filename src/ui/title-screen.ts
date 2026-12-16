@@ -2,7 +2,7 @@ import { ProfileManager, SAVE_FILE_EXTENSION } from '../engine';
 import { iconHtml } from './icons';
 import { escapeHtml } from './html';
 import type { CharacterProfile } from '../engine';
-import { CharacterRoller } from '../engine';
+import { CharacterRoller, MAX_ATTRIBUTE } from '../engine';
 import { PRNG } from '../engine';
 import type { CharacterAttributes, Gender } from '../engine';
 import type { GameDifficulty } from '../engine';
@@ -245,14 +245,16 @@ export class TitleScreen {
 
     // Create & Embark
     this.createBtn?.addEventListener('click', () => {
-      this.embarkNewHero();
+      this.tryEmbark();
     });
 
     // Name input Enter key
     this.nameInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        this.embarkNewHero();
-      }
+      if (e.key !== 'Enter') return;
+      // Cancelled, repeats too: the question takes focus during this keydown, and the browser
+      // would otherwise send this press's click to its focused button and answer it at once.
+      e.preventDefault();
+      if (!e.repeat) this.tryEmbark();
     });
 
     // Manifest-driven titlebar, banner, and presets
@@ -368,6 +370,50 @@ export class TitleScreen {
     }
   }
 
+  /** Points a hero could still place: the pool, but no more than the room below the cap (Q26). */
+  private placeablePoints(): number {
+    const room = Object.values(this.attributes).reduce((sum, v) => sum + Math.max(0, MAX_ATTRIBUTE - v), 0);
+    return Math.min(this.poolPoints, room);
+  }
+
+  /**
+   * Create & Embark and Enter in the name box. Points left in the pool are lost at embark (they
+   * are never carried into play: a starting stat stops at the cap), so ask once first, with
+   * going back as the default answer. With nothing placeable left there is nothing to ask.
+   */
+  private tryEmbark(): void {
+    const left = this.placeablePoints();
+    if (left <= 0) {
+      this.embarkNewHero();
+      return;
+    }
+    const one = left === 1;
+    showConfirmDialog({
+      title: one ? 'A point left to place' : 'Points left to place',
+      message: one
+        ? '1 point still to place. Place it, or embark without it?'
+        : `${left} points still to place. Place them, or embark without them?`,
+      cancelLabel: one ? 'Place it' : 'Place them',
+      confirmLabel: one ? 'Embark without it' : 'Embark without them',
+      danger: false,
+      initialFocus: 'cancel',
+      onConfirm: () => this.embarkNewHero(),
+      onCancel: () => this.focusFirstRaiseButton(),
+    });
+  }
+
+  /** Back on the creation screen, focus where the points are placed: the first Raise that can still rise. */
+  private focusFirstRaiseButton(): void {
+    const order: Array<[keyof CharacterAttributes, string]> = [
+      ['strength', 'btn-inc-str'],
+      ['intelligence', 'btn-inc-int'],
+      ['constitution', 'btn-inc-con'],
+      ['dexterity', 'btn-inc-dex'],
+    ];
+    const target = order.find(([attr]) => this.attributes[attr] < MAX_ATTRIBUTE);
+    document.getElementById(target?.[1] ?? 'btn-inc-str')?.focus();
+  }
+
   private embarkNewHero(): void {
     const name = this.nameInput?.value.trim() || resolveBranding(this.profileManager.manifest).defaultHeroName;
     this.onNewCharacterCallback(name, {
@@ -472,6 +518,10 @@ export class TitleScreen {
 
   public hide(): void {
     if (this.container) {
+      // The name box and the first-stat select vanish with the screen, but a hidden element can
+      // keep focus and take the game's first keys as typing.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && this.container.contains(focused)) focused.blur();
       this.container.style.display = 'none';
     }
   }

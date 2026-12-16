@@ -12,6 +12,7 @@ import { LearningStoneCard } from '../learningStoneCard';
 import { PotionPicker } from '../potionRow';
 import { SaveQuitModal } from '../saveQuitModal';
 import { SpellOfferCard } from '../spellOfferCard';
+import { KEYS, dialogKeyTools } from './dialogKeys';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /**
@@ -20,11 +21,6 @@ import { installDom, removeDom } from '../../../tests/setup/happyDom';
  * no key into a click, so every click here is the stack's; `defaultPrevented` is what stops
  * a browser from adding a second one.
  */
-const KEYS = [
-  ['Enter', 'Enter'],
-  ['Space', ' '],
-  ['NumpadEnter', 'Enter'],
-] as const;
 
 describe('Enter and Space on a focused dialog button', () => {
   let doc: Document;
@@ -71,17 +67,7 @@ describe('Enter and Space on a focused dialog button', () => {
     doc.body.appendChild(button);
     return button;
   }
-  const button = (selector: string) => {
-    const found = doc.querySelector<HTMLElement>(selector);
-    expect(found, selector).not.toBeNull();
-    return found!;
-  };
-  /** Sends one key down to whatever has focus, as the browser does. */
-  const keydown = ([code, key]: readonly [string, string], repeat = false) => {
-    const e = new KeyboardEvent('keydown', { code, key, repeat, bubbles: true, cancelable: true });
-    (doc.activeElement ?? doc.body).dispatchEvent(e);
-    return e;
-  };
+  const { button, keydown } = dialogKeyTools(() => doc);
   const push = (id: string, modal: LegacyModal) => input.modalStack.push(toUIModal(id, modal));
   const leave = (id: string) => () => {
     input.modalStack.remove(id);

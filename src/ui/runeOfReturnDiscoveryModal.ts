@@ -3,6 +3,7 @@ import type { ModalStackManager, UIModal } from './modalStack';
 import { resolveBranding } from './branding';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
+import { focusedButtonTakesKey } from './pressFocused';
 
 export interface RuneOfReturnDiscoveryModalConfig {
   onClose?: () => void;
@@ -84,6 +85,9 @@ export class RuneOfReturnDiscoveryModal implements UIModal {
 
   public handleKeyDown(e: KeyboardEvent): boolean {
     if (!this.isOpenState) return false;
+
+    // A focused button takes Enter and Space: the modal stack presses it.
+    if (focusedButtonTakesKey(e, this.overlayEl)) return false;
 
     const key = e.key.toUpperCase();
     const code = e.code;

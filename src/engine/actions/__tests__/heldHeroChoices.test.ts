@@ -4,6 +4,8 @@ import { Monster } from '../../entities/monster';
 import { Player } from '../../entities/player';
 import { GameMap } from '../../grid/map';
 import { TILES } from '../../grid/tile';
+import { Item } from '../../items/item';
+import { ReadLearningStoneAction } from '../../magic/learningStones';
 import { flightRecorder } from '../../debug/flightRecorder';
 import { loadReplayState, replayActionTrail } from '../../debug/replay';
 import { deserializeGame, serializeGame } from '../../storage/serializer';
@@ -56,13 +58,13 @@ function watchDialogs(engine: GameEngine) {
 }
 
 /** The hero's next step east slides over ice onto (5, 5) and into the wall beyond it. */
-function scene(level = 1, landing?: string) {
+function scene(level = 1, landing?: string, manifest = MANIFEST) {
   const map = new GameMap(14, 14, TILES.FLOOR);
   map.setTile(6, 5, TILES.WALL);
   if (landing) map.setTile(5, 5, tile(landing) as never);
   const hero = new Player({ id: 'hero', name: 'Hero', position: { x: 3, y: 5 }, stats: { hp: 90, maxHp: 90, attack: 5, defense: 0 } });
   hero.level = level;
-  const engine = new GameEngine({ map, player: hero, floor: 1, seed: 11, manifest: MANIFEST });
+  const engine = new GameEngine({ map, player: hero, floor: 1, seed: 11, manifest });
   engine.surfaces.setSurface(4, 5, 'ice_sheet', 20, 1);
   return { engine, hero, map };
 }
@@ -154,6 +156,83 @@ describe('a choice due on the step that stuns the hero', () => {
     engine.handlePlayerAction(new MovementAction(hero, 0, -1));
 
     expect(open.map((d) => d.id)).toEqual(['shrine']);
+  });
+});
+
+describe('an offer due on the step that stuns the hero, answered as soon as it opens', () => {
+  /** The choice both progress triggers open; the counter tells a second take from the first. */
+  const GIFT = {
+    ...choice('gift', ''),
+    options: [{ id: 'take', label: 'Take', consequences: [{ type: 'modifyCounter', counter: 'gifts', delta: 1 }] }],
+  } as ChoiceDefinition;
+  const gifts = (engine: GameEngine) => engine.getWorldCounter('gifts');
+  const SPELL = {
+    id: 'ember', name: 'Ember', school: 'Combat', manaCost: 5, element: 'fire', range: 6, basePower: 5, areaOfEffect: 0,
+    reflects: false, targetType: 'ray', targetingMode: 'ray', description: '', effects: [{ type: 'damage', amount: 5, element: 'fire' }],
+  };
+  const STONES = {
+    tileId: 'stone',
+    shardItemId: 'shard',
+    stones: [{ floor: 1, faces: ['ember'] }],
+    zones: [{ minFloor: 1, maxFloor: 5, spellIds: ['ember'], carrierIds: [] }],
+    messages: { arrival: '', stoneFound: '', shardMarks: '', shortcut: '', learned: 'You read {spell}.', rune: '' },
+  };
+
+  it.each([
+    {
+      offer: 'a learning stone',
+      landing: 'stone',
+      pack: { tiles: [tile('stone')], spells: [SPELL], magic: { learningStones: STONES } },
+      taken: (engine: GameEngine) => engine.messages.filter((m) => m.includes('You read Ember.')).length,
+      turnsToAnswer: 1, // reading is an action
+    },
+    {
+      offer: 'a story choice',
+      pack: { choices: { gift: GIFT }, storyChoiceTriggers: [{ id: 'tale', choiceId: 'gift' }] },
+      taken: gifts,
+      turnsToAnswer: 0,
+    },
+    {
+      offer: 'an attribute milestone',
+      pack: { choices: { gift: GIFT }, attributeMilestones: [{ id: 'might', attribute: 'strength', threshold: 1, choiceId: 'gift' }] },
+      taken: gifts,
+      turnsToAnswer: 0,
+    },
+  ])('$offer takes effect once, and the stun costs its one turn', ({ landing, pack, taken, turnsToAnswer }) => {
+    const { engine, hero } = scene(1, landing, { id: 'test', name: 'Test', tiles: [], ...pack } as unknown as GameContentManifest);
+    hero.addItem(new Item({ id: 'shard-1', definitionId: 'shard', name: 'Shard', category: 'quest', weight: 1, bulk: 1 }));
+    const open = watchDialogs(engine);
+    engine.onGameEvent = (e) => {
+      if (e.type !== 'learning_stone_reached') return;
+      engine.setPaused(true);
+      const close = () => { open.shift(); engine.setPaused(false); };
+      open.push({ id: 'stone', cancel: close, answer: () => { close(); engine.handlePlayerAction(new ReadLearningStoneAction(hero, 'ember')); } });
+    };
+    let offers = 0;
+    const settle = () => {
+      while (open.length > 0) {
+        offers++;
+        open[0].answer();
+      }
+    };
+    const passes = () => engine.messages.filter((m) => m.includes('unable to act')).length;
+    const start = engine.turnCount;
+
+    splat(engine);
+    settle();
+    engine.handlePlayerAction(new WaitAction(hero)); // the turn the stun takes
+    settle();
+    expect(passes()).toBe(1);
+    for (const dy of [1, -1, 1]) { // off the tile, back onto it, off again
+      engine.handlePlayerAction(new MovementAction(hero, 0, dy));
+      settle();
+    }
+
+    expect(taken(engine)).toBe(1);
+    expect(offers).toBe(1);
+    expect(passes()).toBe(1);
+    expect([hero.x, hero.y]).toEqual([5, 6]);
+    expect(engine.turnCount - start).toBe(5 + turnsToAnswer);
   });
 });
 

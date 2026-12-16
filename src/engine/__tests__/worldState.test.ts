@@ -24,7 +24,7 @@ import { TempleService } from '../economy/services';
 import { MovementAction } from '../actions/movement';
 import { Monster } from '../entities/monster';
 import { DungeonArc } from '../quest/dungeonArc';
-import { cotwManifest, COTW_TILES } from '../../content/cotw';
+import { cotwManifest, COTW_TILES, COTW_CHOICES } from '../../content/cotw';
 import { serializeGame, deserializeGame } from '../storage/serializer';
 
 describe('World State Ledger (Pure Mutations & Queries)', () => {
@@ -494,6 +494,30 @@ describe('Floor 3 Altar of Tyr Encounter & Temple Healer Reaction', () => {
     // ...but never the cleanse (Q50): a desecrator pays double for it.
     const cleanseResult = TempleService.cleanseCurses(player, undefined, undefined, engine);
     expect(cleanseResult.message).not.toContain('turned their faces from you');
+  });
+
+  it('Desecrate says it alerts the monsters nearby, and wakes any sleeping hostile in range, undead or not, and none beyond', () => {
+    const desecrate = COTW_CHOICES.altar_tyr.options.find((o) => o.id === 'desecrate')!;
+    expect(desecrate.description).toContain('alerts the monsters nearby');
+
+    const map = new GameMap(60, 10, TILES.FLOOR);
+    map.setTile(5, 5, COTW_TILES.find((t) => t.type === 'altar_tyr')!);
+    const player = new Player({ id: 'player-1', name: 'Sven', position: { x: 4, y: 5 }, stats: { hp: 30, maxHp: 30, attack: 10, defense: 5 }, speed: 100 });
+    const sleeper = (id: string, x: number) =>
+      new Monster({ id, name: id, position: { x, y: 5 }, stats: { hp: 20, maxHp: 20, attack: 1, defense: 0 }, aiState: 'sleeping' });
+    const near = sleeper('near-beast', 10);
+    const far = sleeper('far-beast', 45);
+    map.addEntity(player);
+    map.addEntity(near);
+    map.addEntity(far);
+    const engine = new GameEngine({ map, player, floor: 3, manifest: cotwManifest });
+    engine.onChoiceInteract = (_choice, onSelect) => onSelect('desecrate');
+
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+
+    expect(near.tags ?? []).not.toContain('undead');
+    expect(near.aiState).toBe('hunting');
+    expect(far.aiState).toBe('sleeping');
   });
 
   it('washing is a lesser, final rite that does not cleanse the altar', () => {

@@ -144,10 +144,9 @@ export class CastSpellAction implements Action {
       return { success: false, cost: 0, message: SpellPipeline.NO_INVENTORY_TARGET };
     }
 
-    // As is a blink or swap that would maroon the hero (a vault's cage, a rock in a chasm).
-    if (player && SpellPipeline.wouldStrand(engine, player, spell, { x: this.targetX, y: this.targetY })) {
-      return { success: false, cost: 0, message: SpellPipeline.WOULD_STRAND };
-    }
+    // As is a hero's blink or swap aimed where it can't work, or where it would maroon them.
+    const refusal = player && SpellPipeline.aimRefusal(engine, player, spell, { x: this.targetX, y: this.targetY });
+    if (refusal) return { success: false, cost: 0, message: refusal };
 
     // What the caster wears, and a hero's perks (`effectiveManaCost`, which the HUD reads too).
     const effectiveManaCost = player ? effectiveManaCostOf(player, spell) : spell.manaCost;

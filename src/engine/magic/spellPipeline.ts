@@ -1059,7 +1059,7 @@ export class SpellPipeline {
   }
 
   /** No further than the spell reaches. */
-  private static withinSwapRange(spell: SpellDefinition, caster: Entity, target: Entity): boolean {
+  private static withinSwapRange(spell: SpellDefinition, caster: Entity, target: Position): boolean {
     return spell.range <= 0 || Math.max(Math.abs(target.x - caster.x), Math.abs(target.y - caster.y)) <= spell.range;
   }
 
@@ -1079,21 +1079,49 @@ export class SpellPipeline {
   }
 
   public static readonly WOULD_STRAND = 'You would be stranded there: no way leads from it to the stairs.';
+  public static readonly UNSEEN_LANDING = 'You cannot land where you cannot see.';
+  public static readonly NO_FOOTING = 'There is nowhere to stand there.';
+  public static readonly NO_CLEAR_WAY = 'There is no clear way there.';
+  public static readonly STAYS_PUT = 'That would leave you where you stand.';
+  public static readonly NO_ONE_TO_SWAP = 'You see no one there to trade places with.';
 
   /**
-   * Whether an aimed blink or a swap would set the hero down where no staircase can be walked to
-   * (`StairsReach`), from somewhere one can. Asked before any cost is paid; a cast that would fail
-   * anyway (out of range or sight) is not refused here, so the refusal tells nothing of unseen ground.
+   * Why the hero's aimed blink or swap would come to nothing or maroon them, or null when it
+   * would work. Asked before any cost is paid, so the answer is free: ground out of the hero's
+   * sight (`fov`) gets the same one whatever is there, or aiming would feel out the dark.
    */
-  public static wouldStrand(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): boolean {
-    const moves = spell.effects.some((effect) => {
-      if (effect.type === 'teleport') return effect.aimed === true && SpellPipeline.canLandOn(engine, hero, aim, effect.range);
-      if (effect.type !== 'swap') return false;
-      const target = engine.map.getEntityAt(aim.x, aim.y);
-      if (!target || target === hero || !SpellPipeline.withinSwapRange(spell, hero, target)) return false;
-      return SpellPipeline.canSwapWith(engine, hero, target, effect.sensed === true);
-    });
-    return moves && new StairsReach(engine.map).strands(hero, aim);
+  public static aimRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): string | null {
+    for (const effect of spell.effects) {
+      let refusal: string | null = null;
+      if (effect.type === 'teleport' && effect.aimed) refusal = SpellPipeline.blinkRefusal(engine, hero, spell, aim, effect.range);
+      else if (effect.type === 'swap') refusal = SpellPipeline.swapRefusal(engine, hero, spell, aim, effect.sensed === true);
+      else continue;
+      if (refusal) return refusal;
+      if (new StairsReach(engine.map).strands(hero, aim)) return SpellPipeline.WOULD_STRAND;
+    }
+    return null;
+  }
+
+  private static blinkRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position, range: number): string | null {
+    const { dx, dy } = SpellPipeline.offset(hero, aim);
+    if (Math.hypot(dx, dy) > range) return SpellPipeline.tooFar(spell, range);
+    if (!engine.fov.isVisible(aim.x, aim.y)) return SpellPipeline.UNSEEN_LANDING;
+    if (!engine.map.isPassable(aim.x, aim.y)) return SpellPipeline.NO_FOOTING;
+    if (!SpellPipeline.canLandOn(engine, hero, aim, range)) return SpellPipeline.NO_CLEAR_WAY;
+    const { x, y } = SpellPipeline.landingFor(engine, hero, aim);
+    return x === hero.x && y === hero.y ? SpellPipeline.STAYS_PUT : null;
+  }
+
+  private static swapRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position, sensed: boolean): string | null {
+    if (!SpellPipeline.withinSwapRange(spell, hero, aim)) return SpellPipeline.tooFar(spell, spell.range);
+    const target = engine.map.getEntityAt(aim.x, aim.y);
+    const seen = engine.fov.isVisible(aim.x, aim.y);
+    if (!target?.isAlive() || target === hero || !(seen || (sensed && sensesThroughWalls(engine, target)))) return SpellPipeline.NO_ONE_TO_SWAP;
+    return SpellPipeline.canSwapWith(engine, hero, target, sensed) ? null : SpellPipeline.NO_CLEAR_WAY;
+  }
+
+  private static tooFar(spell: SpellDefinition, range: number): string {
+    return `Too far: ${spell.name} reaches ${range} ${range === 1 ? 'tile' : 'tiles'}.`;
   }
 
   /** The caster and a creature it can see trade places; with `sensed`, also one the hero senses through walls. */
@@ -1125,14 +1153,16 @@ export class SpellPipeline {
       engine.log(`${caster.name} cannot land there.`);
       return false;
     }
-    const dest = engine.map.getEntityAt(aim.x, aim.y) ? SpellPipeline.landingBeside(engine, caster, aim) : aim;
+    const dest = SpellPipeline.landingFor(engine, caster, aim);
     engine.map.moveEntity(caster, dest.x, dest.y);
     if (caster instanceof Player) engine.updateFov();
     engine.surfaces.landOn(engine, caster);
     return true;
   }
 
-  private static landingBeside(engine: GameEngine, caster: Entity, aim: Position): Position {
+  /** The tile aimed at, or the nearest free one beside whoever stands on it. */
+  private static landingFor(engine: GameEngine, caster: Entity, aim: Position): Position {
+    if (!engine.map.getEntityAt(aim.x, aim.y)) return aim;
     const reach = caster instanceof Player ? new StairsReach(engine.map) : null;
     const allows = reach?.reaches(caster.x, caster.y) ? (x: number, y: number) => reach.reaches(x, y) : undefined;
     return findSafeSpawnPosition(engine.map, aim, 3, caster, allows);

@@ -5,6 +5,7 @@ import { fillManaTerms } from './characterMenu/characterTab';
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
+import { focusedButtonTakesKey } from './pressFocused';
 
 export class ChoiceModal implements UIModal {
   public readonly id = 'choice';
@@ -107,6 +108,9 @@ export class ChoiceModal implements UIModal {
       e.preventDefault();
       return true;
     }
+
+    // A focused button takes Enter and Space: the modal stack presses it.
+    if (focusedButtonTakesKey(e, this.overlayEl)) return false;
 
     // Arrow navigation (highlight only)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

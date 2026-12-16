@@ -28,3 +28,12 @@ export function pressFocusedButton(e: KeyboardEvent, root: HTMLElement | null | 
   button.click();
   return true;
 }
+
+/**
+ * For a dialog that takes Enter (or Space) itself: whether a button has focus, so the key is
+ * that button's. The dialog returns false for it and the modal stack presses the button;
+ * with focus anywhere else the dialog's own handling runs as before.
+ */
+export function focusedButtonTakesKey(e: KeyboardEvent, root: HTMLElement | null | undefined): boolean {
+  return isPressKey(e) && focusedButton(root) !== null;
+}

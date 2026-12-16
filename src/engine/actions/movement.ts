@@ -306,7 +306,7 @@ export class MovementAction implements Action {
       if (handlerId === 'stairs_down' || destTile?.isStairsDown) {
         engine.log("You stand upon stairs leading down. Press '>' or [Enter] to descend.");
       } else if (handlerId === 'stairs_up' || destTile?.isStairsUp) {
-        engine.log("You stand upon stairs leading up. Press '<' or [Enter] to ascend.");
+        engine.log("You stand upon stairs leading up. Press '>' or [Enter] to ascend.");
       } else if (handlerId === 'quest_victory_portal') {
         engine.log('*** You step into the shimmering victory portal! ***');
         // The portal ends the run the way the fight did: whichever ending is eligible here.

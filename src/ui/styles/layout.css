@@ -1279,7 +1279,7 @@
   border-left: 2px solid var(--ui-gold);
 }
 /* Each command is one box, so the line breaks between commands; a command longer than
-   the sidebar ("Stairs Up — Press [<] or [Enter] to ascend") wraps inside its box
+   the sidebar ("Stairs Up — Press [>] or [Enter] to ascend") wraps inside its box
    rather than running out of the card. */
 .sb-here-seg {
   display: inline-block;

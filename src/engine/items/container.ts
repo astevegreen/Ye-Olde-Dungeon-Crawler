@@ -21,6 +21,20 @@ export interface ContainerConfig extends ItemConfig {
   acceptedItemIds?: readonly string[];
 }
 
+/** The bulk `item` takes up in each container it lies in, by id: none past a rigid chest. */
+function bulkHeldBy(item: Item): Map<string, number> {
+  const held = new Map<string, number>();
+  let bulk = typeof item.totalBulk === 'function' ? item.totalBulk() : (item.bulk ?? 0);
+  for (let id = item.parentId; id && !held.has(id); ) {
+    const outer = getRegisteredContainer<Container>(id);
+    held.set(id, bulk);
+    if (!outer) break;
+    if (outer.containerType === 'chest') bulk = 0;
+    id = outer.parentId;
+  }
+  return held;
+}
+
 export class Container extends Item {
   public static getContainer(id: string): Container | null {
     return getRegisteredContainer<Container>(id);
@@ -116,7 +130,9 @@ export class Container extends Item {
 
   /**
    * Verifies if an item can be added into this container based on category, slot,
-   * max weight, max bulk, and circular container reference constraints.
+   * max weight, max bulk, and circular container reference constraints. An item already
+   * inside one of the containers around this one (moving from the pack into a bag in it)
+   * counts there only for what the move adds.
    */
   public canContain(item: Item, allowMerge: boolean = true): { allowed: boolean; reason?: string } {
     // 1. Prevent inserting a container into itself
@@ -152,6 +168,8 @@ export class Container extends Item {
       };
     }
 
+    const held = bulkHeldBy(item);
+
     // 5. Weight limit check
     const itemWeight = typeof item.totalWeight === 'function' ? item.totalWeight() : (item.weight ?? 0);
     const newContainedWeight = this.containedWeight() + itemWeight;
@@ -181,14 +199,18 @@ export class Container extends Item {
       const currAncestor = Container.getContainer(currAncestorId);
       if (!currAncestor) break;
 
-      if (currAncestor.containedWeight() + currentDeltaWeight > currAncestor.maxWeightCapacity) {
+      // Its weight is there already, and as much of its bulk as a rigid chest doesn't hide.
+      const heldBulk = held.get(currAncestor.id);
+      const addedBulk = currentDeltaBulk - (heldBulk ?? 0);
+
+      if (heldBulk === undefined && currAncestor.containedWeight() + currentDeltaWeight > currAncestor.maxWeightCapacity) {
         return {
           allowed: false,
           reason: `Item would cause ancestor container ${currAncestor.name} to exceed weight capacity (${currAncestor.maxWeightCapacity}g).`,
         };
       }
 
-      if (currAncestor.containedBulk() + currentDeltaBulk > currAncestor.maxBulkCapacity) {
+      if ((heldBulk === undefined || addedBulk > 0) && currAncestor.containedBulk() + addedBulk > currAncestor.maxBulkCapacity) {
         return {
           allowed: false,
           reason: `Item would cause ancestor container ${currAncestor.name} to exceed volume capacity (${currAncestor.maxBulkCapacity}cm³).`,
@@ -211,7 +233,12 @@ export class Container extends Item {
     if (!check.allowed) {
       return false;
     }
+    this.insertItem(item, allowMerge);
+    return true;
+  }
 
+  /** Puts in an item `canContain` has allowed: onto a matching stack, else as its own. */
+  public insertItem(item: Item, allowMerge: boolean = true): void {
     if (allowMerge) {
       const stackTarget = this.items.find((i) => canStack(i, item));
       if (stackTarget) {
@@ -219,12 +246,11 @@ export class Container extends Item {
         // The absorbed stack no longer exists as a distinct item (and its id, should it
         // share the survivor's, still names the survivor).
         if (item.id !== stackTarget.id) itemIndex.unregister(item.id);
-        return true;
+        return;
       }
     }
 
     this.placeItem(item);
-    return true;
   }
 
   /**

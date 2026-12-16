@@ -79,15 +79,14 @@ export class InventoryController {
     this.engine = engine;
     this.reset();
     this.inspector.setFocus('paperdoll', 0);
-    const res = (engine.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number } | undefined) ?? { count: 0 };
-    if (res.count > 0) {
-      engine.log(`Auto-consolidated ${res.count} coin stack${res.count > 1 ? 's' : ''} into purse.`);
-    }
+    const swept = this.sweepCoins(engine);
+    if (swept) engine.log(`Auto-consolidated ${swept}.`);
   }
 
   /** Forgets selection, open containers, menus and drags. */
   public reset(): void {
     this.inspector.clearSelection();
+    this.inspector.aimedSlot = undefined;
     this.containerNavStack = [];
     this.selectedGroundContainer = null;
     this.selectedPackContainer = null;
@@ -244,6 +243,7 @@ export class InventoryController {
     if (!slot) return;
     this.inspector.clearMultiSelect();
     this.inspector.setFocus('paperdoll', index);
+    this.inspector.aimedSlot = slot.id;
     const item = engine.player.inventory.paperdoll.getItem(slot.id);
     if (item) this.inspector.select(item, 'paperdoll', slot.id);
     else this.inspector.clearSelection();
@@ -276,6 +276,11 @@ export class InventoryController {
     return this.engine ? this.engine.commandBus.dispatch(cmd) : { success: false };
   }
 
+  /** Equips an item in the slot it was dropped on, or the one the player selected for it. */
+  private equip(item: Item, droppedOn?: string): void {
+    this.dispatch(this.inspector.equipCommand(item, this.engine, droppedOn));
+  }
+
   /** Zaps a wand: aimed through the reticle when presentation offers one, else as the engine resolves it. */
   private zapWand(wand: WandItem): void {
     if (this.onAimWand?.(wand)) return;
@@ -291,7 +296,7 @@ export class InventoryController {
     if (item instanceof PotionItem) this.dispatch({ type: 'drink_potion', payload: { itemId: item.id } });
     else if (item instanceof ScrollItem) this.dispatch({ type: 'read_scroll', payload: { itemId: item.id } });
     else if (item instanceof WandItem) this.zapWand(item);
-    else this.dispatch({ type: 'equip_item', payload: { itemId: item.id } });
+    else this.equip(item);
     this.inspector.clearSelection();
   }
 
@@ -393,16 +398,16 @@ export class InventoryController {
   }
 
   /**
-   * A drop on a panel: on the paperdoll equips; on the backpack takes off, picks up,
+   * A drop on a panel: on the paperdoll equips, in the slot it landed on (`onSlot`); on the backpack takes off, picks up,
    * loots or takes back; on the third column drops, stores or gives.
    */
-  public dropOn(target: ItemPanel): void {
+  public dropOn(target: ItemPanel, onSlot?: string): void {
     const drag = this.drag;
     this.drag = null;
     if (!drag) return;
     const { item, source, slotId } = drag;
     if (target === 'paperdoll') {
-      if (source !== 'paperdoll') this.dispatch({ type: 'equip_item', payload: { itemId: item.id } });
+      if (source !== 'paperdoll') this.equip(item, onSlot);
     } else if (target === 'backpack') {
       if (source === 'paperdoll' && slotId) this.dispatch({ type: 'unequip_item', payload: { slot: slotId as EquipmentSlot } });
       else if (source === 'ground') this.dispatch({ type: 'pickup_item', payload: { itemId: item.id } });
@@ -440,16 +445,19 @@ export class InventoryController {
     this.changed();
   }
 
-  /** Asks how many of a stack to drop; the whole stack is the default, so Enter drops it all. */
-  public openDropDialog(item: Item): void {
+  /**
+   * Asks how many of a stack to drop; the most is the default, so Enter drops it. Only a stack in
+   * the pack can go whole: `leaveOne` for one that lies elsewhere.
+   */
+  public openDropDialog(item: Item, leaveOne = false): void {
     if (item.quantity <= 1) return;
-    this.splitDialog = { item, maxQuantity: item.quantity, amount: item.quantity, mode: 'drop' };
+    this.splitDialog = { item, maxQuantity: item.quantity, amount: item.quantity - (leaveOne ? 1 : 0), mode: 'drop', leaveOne };
     this.changed();
   }
 
   /** The most the open dialog's amount may reach: a split leaves one behind, a drop may take all. */
   public splitMax(sd: SplitState): number {
-    return sd.mode === 'drop' ? sd.maxQuantity : sd.maxQuantity - 1;
+    return sd.mode === 'drop' && !sd.leaveOne ? sd.maxQuantity : sd.maxQuantity - 1;
   }
 
   public adjustSplit(delta: number): void {
@@ -508,12 +516,18 @@ export class InventoryController {
     return SORT_MODES[this.sortModeIndex % SORT_MODES.length];
   }
 
-  /** C: moves loose coins from the pack into the purse. */
+  /** Moves loose coins from the pack into the purse, then a money-belt; says what went where, if any did. */
+  private sweepCoins(engine: GameEngine): string | null {
+    const res = engine.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number; into: string } | undefined;
+    return res?.count ? `${res.count} coin stack${res.count > 1 ? 's' : ''} into ${res.into}` : null;
+  }
+
+  /** C: moves loose coins out of the pack. */
   public consolidateCoins(): void {
     const engine = this.engine;
     if (!engine) return;
-    const res = (engine.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number } | undefined) ?? { count: 0 };
-    engine.log(res.count > 0 ? `Consolidated ${res.count} coin stack${res.count > 1 ? 's' : ''} into purse.` : 'No loose coins in backpack to consolidate.');
+    const swept = this.sweepCoins(engine);
+    engine.log(swept ? `Consolidated ${swept}.` : 'No loose coins in backpack to consolidate.');
     this.changed();
   }
 
@@ -550,6 +564,7 @@ export class InventoryController {
     if (panel === 'paperdoll') {
       const slot = engine.player.inventory.paperdoll.getSlotDefinitions()[index];
       const item = slot ? engine.player.inventory.paperdoll.getItem(slot.id) : null;
+      this.inspector.aimedSlot = slot?.id;
       if (slot && item) this.inspector.select(item, 'paperdoll', slot.id);
       else this.inspector.clearSelection();
     } else if (panel === 'backpack' || panel === 'ground') {
@@ -685,7 +700,7 @@ export class InventoryController {
           this.dispatch({ type: 'unequip_item', payload: { slot: this.inspector.selectedSlot } });
           this.reselectFocused();
         } else if (source === 'backpack' && selected) {
-          this.dispatch({ type: 'equip_item', payload: { itemId: selected.id } });
+          this.equip(selected);
           this.reselectFocused();
         } else {
           return false;
@@ -716,8 +731,10 @@ export class InventoryController {
       case 'KeyD': {
         if (!selected) return false;
         const worn = source === 'paperdoll';
-        if (!worn && selected.quantity > 1) {
-          this.openDropDialog(selected);
+        // Of a stack in a chest or the companion's pack, D drops a part; the whole, like a single
+        // item or anything on the ground, is refused with the reason in the log.
+        if (!worn && source !== 'ground' && selected.quantity > 1) {
+          this.openDropDialog(selected, source !== 'backpack');
           return true;
         }
         this.dispatch({
@@ -779,7 +796,7 @@ export class InventoryController {
     if (/^Digit[1-9]$/.test(code) && this.backpackFilter === 'all') {
       const group = this.groups('backpack')[Number(code.slice(5)) - 1];
       if (group) {
-        this.dispatch({ type: 'equip_item', payload: { itemId: group.leadItem.id } });
+        this.equip(group.leadItem);
         return done();
       }
     }

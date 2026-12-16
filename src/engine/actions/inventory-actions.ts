@@ -5,9 +5,41 @@ import type { GameEngine } from '../engine';
 import { Player } from '../entities/player';
 import type { Item, EquipmentSlot } from '../items/item';
 import { Container } from '../items/container';
-import { itemIndex } from '../items/itemIndex';
+import { getItemById, itemIndex } from '../items/itemIndex';
 import { CombatLogger } from '../logging/combatLogger';
 import { notePickedUp } from '../magic/learningStones';
+
+/**
+ * Takes one item out of `container` and stores it on the hero, never in `except`. One the hero
+ * has no room for goes back in its old place, whatever the container's limits say: a pack can
+ * hold more than its limit (the coins of a dropped purse), and nothing is lost for it. Null
+ * when the item isn't in the container.
+ */
+function takeOut(player: Player, container: Container, item: Item, except?: Container) {
+  const index = container.getItems().findIndex((i) => i.id === item.id);
+  const removed = container.removeItem(item.id);
+  if (!removed) return null;
+  // Named before storing: coins the purse can't all hold are split between purse and pack.
+  const name = removed.displayName;
+  const stored = player.inventory.storeItem(removed, except);
+  if (!stored.success) container.placeItem(removed, index);
+  return { name, ...stored };
+}
+
+/**
+ * Why the hero can't drop, wear or use an item that isn't in the pack, by where it lies, in the
+ * log: what to do about it first. `onGround` overrides the answer for one lying on the floor.
+ */
+export function notInPack(engine: GameEngine, item: Item | undefined, onGround?: string): { success: false; cost: 0; message: string } {
+  const where = item && itemIndex.locationOf(item.id)?.kind;
+  let message = 'That is not in your pack.';
+  if (item && isLeftBehind(engine, item)) message = LEFT_BEHIND;
+  else if (item && where === 'ground') message = onGround ?? `Pick up the ${item.unitDisplayName} first.`;
+  else if (item && engine.companion?.inventory.findItemById(item.id)) message = `Take the ${item.unitDisplayName} back from ${engine.companion.name} first.`;
+  else if (item && where === 'container') message = `Take the ${item.unitDisplayName} out first.`;
+  engine.log(message);
+  return { success: false, cost: 0, message };
+}
 
 export class PickUpAction implements Action {
   public readonly player: Player;
@@ -77,20 +109,16 @@ export class PickUpAction implements Action {
    */
   private lootFromContainer(engine: GameEngine, container: Container): ActionResult | null {
     container.markOpened();
-    const contained = container.getItems()[0];
-    const removed = container.removeItem(contained.id);
-    if (!removed) return null;
-    const removedName = removed.displayName;
-    const subStore = this.player.inventory.storeItem(removed);
-    if (!subStore.success) {
-      container.addItem(removed);
-      const msg = `Cannot loot from ${container.displayName}: ${subStore.reason}`;
+    const taken = takeOut(this.player, container, container.getItems()[0]);
+    if (!taken) return null;
+    if (!taken.success) {
+      const msg = `Cannot loot from ${container.displayName}: ${taken.reason}`;
       engine.log(msg);
       return { success: false, cost: 0, message: msg };
     }
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
-    const msg = `Took ${removedName} from ${container.displayName} (stored in ${subStore.destination}).`;
+    const msg = `Took ${taken.name} from ${container.displayName} (stored in ${taken.destination}).`;
     engine.log(msg);
     return { success: true, cost, message: msg };
   }
@@ -122,9 +150,7 @@ export class DropAction implements Action {
       }
     } else {
       const removed = this.player.inventory.primaryPack.removeItem(this.item.id);
-      if (!removed) {
-        return { success: false, cost: 0, message: 'Item is not in your pack.' };
-      }
+      if (!removed) return notInPack(engine, this.item, `The ${this.item.unitDisplayName} is already on the ground.`);
     }
 
     this.item.parentId = null;
@@ -161,9 +187,7 @@ export class EquipAction implements Action {
     }
 
     const item = this.player.inventory.primaryPack.getItem(this.itemId);
-    if (!item) {
-      return { success: false, cost: 0, message: 'Item not found in pack.' };
-    }
+    if (!item) return notInPack(engine, getItemById(this.itemId));
 
     const result = this.player.inventory.equipFromPack(this.itemId, this.targetSlot);
     if (!result.success) {
@@ -251,17 +275,13 @@ export class QuickLootAction implements Action {
         item.markOpened();
         const containedItems = [...item.getItems()];
         for (const subItem of containedItems) {
-          const removed = item.removeItem(subItem.id);
-          if (!removed) continue;
-          const removedName = removed.displayName;
-          const subStore = this.player.inventory.storeItem(removed);
-          if (subStore.success) {
-            lootedItems.push(removedName);
-          } else {
-            item.addItem(removed);
-            failureReason = subStore.reason;
+          const taken = takeOut(this.player, item, subItem);
+          if (!taken) continue;
+          if (!taken.success) {
+            failureReason = taken.reason;
             break;
           }
+          lootedItems.push(taken.name);
         }
         if (failureReason) {
           break;
@@ -350,20 +370,15 @@ export class LootFromContainerAction implements Action {
     if (isLeftBehind(engine, this.container)) return { success: false, cost: 0, message: LEFT_BEHIND };
 
     this.container.markOpened();
-    const index = this.container.getItems().findIndex((i) => i.id === this.item.id);
-    const removed = this.container.removeItem(this.item.id);
-    if (!removed) {
+    const taken = takeOut(this.player, this.container, this.item, wornSource(this.player, this.container));
+    if (!taken) {
       return { success: false, cost: 0, message: 'Item is no longer inside the container.' };
     }
-
-    const takenName = removed.displayName;
-    const storeResult = this.player.inventory.storeItem(removed, wornSource(this.player, this.container));
-    if (!storeResult.success) {
-      this.container.placeItem(removed, index);
+    if (!taken.success) {
       const msg =
         this.container === this.player.inventory.primaryPack
-          ? `${takenName} is already in your pack.`
-          : `Cannot loot ${this.item.displayName}: ${storeResult.reason}`;
+          ? `${taken.name} is already in your pack.`
+          : `Cannot loot ${taken.name}: ${taken.reason}`;
       engine.log(msg);
       return { success: false, cost: 0, message: msg };
     }
@@ -371,7 +386,7 @@ export class LootFromContainerAction implements Action {
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
 
-    const msg = `Took ${takenName} from ${this.container.displayName} (stored in ${storeResult.destination}).`;
+    const msg = `Took ${taken.name} from ${this.container.displayName} (stored in ${taken.destination}).`;
     engine.log(msg);
 
     return { success: true, cost, message: msg };
@@ -408,7 +423,8 @@ export class StoreInContainerAction implements Action {
       return { success: false, cost: 0, message: 'Item is not in your pack.' };
     }
 
-    this.container.addItem(this.item);
+    // The check above allowed it; asking again now could refuse an overfull pack's own item.
+    this.container.insertItem(removed);
 
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
@@ -456,18 +472,14 @@ export class LootAllFromContainerAction implements Action {
     const except = wornSource(this.player, this.container);
 
     for (const item of items) {
-      const removed = this.container.removeItem(item.id);
-      if (!removed) continue;
-      const removedName = removed.displayName;
-      const res = this.player.inventory.storeItem(removed, except);
-      if (res.success) {
-        looted.push(removedName);
-        destinations.add(res.destination);
-      } else {
-        this.container.addItem(removed);
-        failureReason = res.reason;
+      const taken = takeOut(this.player, this.container, item, except);
+      if (!taken) continue;
+      if (!taken.success) {
+        failureReason = taken.reason;
         break;
       }
+      looted.push(taken.name);
+      destinations.add(taken.destination);
     }
 
     if (looted.length === 0) {

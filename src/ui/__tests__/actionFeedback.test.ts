@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { GameEngine, GameMap, Player, TILES, ClimbStairsAction, ChannelRuneOfReturnAction, WaitAction } from '../../engine';
+import { GameEngine, GameMap, Player, TILES, ClimbStairsAction, ChannelRuneOfReturnAction, DrinkPotionAction, PotionItem, WaitAction } from '../../engine';
 import type { Action, ActionResult } from '../../engine';
 import { runAndExplain } from '../actionFeedback';
 
@@ -30,6 +30,16 @@ describe('runAndExplain', () => {
   it('says why channelling failed with no Rune of Return', () => {
     runAndExplain(engine, new ChannelRuneOfReturnAction(player));
     expect(last()).toBe('You have no Rune of Return.');
+  });
+
+  it('says once why a draught of levels is kept at the level cap (the potion row)', () => {
+    Object.defineProperty(player, 'isAtLevelCap', { get: () => true });
+    const mead = new PotionItem({ id: 'mead', name: 'Mead', weight: 1, bulk: 1, effects: [{ type: 'gain_level' }] });
+    player.inventory.primaryPack.addItem(mead);
+    const before = engine.messages.length;
+    runAndExplain(engine, new DrinkPotionAction(player, mead));
+    expect(engine.messages.slice(before)).toEqual([expect.stringContaining('the draught would be wasted')]);
+    expect(player.inventory.primaryPack.getItem('mead')).toBe(mead);
   });
 
   it("doesn't log a refusal twice when the action logged it already", () => {

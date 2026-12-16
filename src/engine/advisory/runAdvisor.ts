@@ -56,7 +56,7 @@ export class RunAdvisor {
   public static checkLooseCurrency(player: Player, services?: TownServicesDefinition): AdvisoryWarning | null {
     const purse = player.inventory.purse;
     const pack = player.inventory.primaryPack;
-    const loose = getPlayerCoinItems(player).filter((c) => c.container !== purse);
+    const loose = getPlayerCoinItems(player).filter((c) => c.container === pack);
     if (loose.length === 0) return null;
 
     const count = loose.reduce((sum, c) => sum + c.parsed.count, 0);

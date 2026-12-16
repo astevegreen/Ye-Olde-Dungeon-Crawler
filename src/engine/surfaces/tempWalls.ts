@@ -68,6 +68,8 @@ export class TempWallTable {
 
   /** The floor a wall stands on, which is what the save writes for its cell. */
   public underAt(x: number, y: number): TileDefinition | undefined {
+    // The table is empty almost always, and a save asks for every cell of every stored floor.
+    if (this.walls.size === 0) return undefined;
     return this.walls.get(this.key(x, y))?.under;
   }
 

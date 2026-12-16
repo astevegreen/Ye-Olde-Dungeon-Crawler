@@ -46,6 +46,7 @@ const SIPHON_TIMER_ID = 'siphon_ritual_timer';
 
 const FLAG_STARTED = 'siphon_ritual_started';
 const FLAG_EXPIRED = 'siphon_ritual_expired';
+const ALTAR_TOO_LATE = 'You reach the Siphon Altar too late. The rite is already ending, and nothing you do here can stop it.';
 const FLAG_TIMER_STOPPED = 'siphon_ritual_timer_stopped';
 const FLAG_RESOLVED = 'siphon_ritual_resolved';
 const FLAG_CAPTIVES_SEATED = 'siphon_raid_captives_seated';
@@ -508,7 +509,9 @@ export const BLOOD_ALTAR_CHOICE: ChoiceDefinition = {
   cancelLabel: 'Step Away from the Altar',
   resolvedStates: [
     { flag: FLAG_RESOLVED, message: 'The Siphon Altar lies cold and silent. Its ritual is ended.' },
-    { timedEventEnding: SIPHON_TIMER_ID, message: 'You reach the Siphon Altar too late. The rite is already ending, and nothing you do here can stop it.' },
+    // Run out but not yet settled: a stunned hero's passed turns settle no one.
+    { flag: FLAG_EXPIRED, message: ALTAR_TOO_LATE },
+    { timedEventEnding: SIPHON_TIMER_ID, message: ALTAR_TOO_LATE },
   ],
 };
 

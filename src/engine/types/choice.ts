@@ -67,8 +67,8 @@ export interface ChoiceResolvedState {
   flag?: string;
   when?: Predicate;
   /**
-   * A `manifest.timedEvents` id: holds from the step that uses up that countdown's last turn.
-   * The turn passes while the choice's window is open, so an answer would come too late.
+   * A `manifest.timedEvents` id: holds while that countdown would run out before an answer, so
+   * on the step that uses up its last turn. Once it has run out, its own flag tells (`flag`).
    */
   timedEventEnding?: string;
   message: string;

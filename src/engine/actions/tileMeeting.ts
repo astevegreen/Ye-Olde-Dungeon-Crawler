@@ -18,9 +18,10 @@ export function openChoice(engine: GameEngine, ...args: Parameters<NonNullable<G
 
 /**
  * What the tile the hero stands on offers: a learning stone's card, an altar's rite, a choice.
- * True when it opened a choice.
+ * True when it opened a choice. `turnsToPass` is 1 on a step, whose turn passes before a choice
+ * is answered, and 0 as a hold ends, once its turn is counted.
  */
-export function meetTile(engine: GameEngine, hero: Player): boolean {
+export function meetTile(engine: GameEngine, hero: Player, turnsToPass = 1): boolean {
   const { x, y } = hero;
   const tile = engine.map.getTile(x, y);
   const handlerId = tile?.interactionHandlerId ?? tile?.type;
@@ -49,7 +50,7 @@ export function meetTile(engine: GameEngine, hero: Player): boolean {
   if (!choiceDef) return false;
   const resolved = choiceDef.resolvedStates?.find((state) => {
     if (state.flag !== undefined) return engine.getWorldFlag(state.flag);
-    if (state.timedEventEnding !== undefined) return getRunningTimedEvents(engine).some((e) => e.id === state.timedEventEnding && e.turnsRemaining <= 1);
+    if (state.timedEventEnding !== undefined) return getRunningTimedEvents(engine).some((e) => e.id === state.timedEventEnding && e.turnsRemaining <= turnsToPass);
     return !!state.when && evaluatePredicate(state.when, engine.worldState);
   });
   if (resolved?.message) {
@@ -87,7 +88,7 @@ function onHoldEnd(entity: Entity, effect: StatusEffect, engine: GameEngine): vo
   if (entity !== hero || !hero.isAlive()) return;
   if (effect.data?.tileX !== hero.x || effect.data.tileY !== hero.y) return;
   if (hero.statusManager.isHeld()) meetTileAfterHold(hero); // another hold outlives this one
-  else meetTile(engine, hero);
+  else meetTile(engine, hero, 0);
 }
 
 function registerHoldEnds(): void {

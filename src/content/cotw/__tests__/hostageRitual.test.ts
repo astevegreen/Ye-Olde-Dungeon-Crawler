@@ -12,6 +12,7 @@ import {
   getItemBuyPrice,
   getTileDefinition,
 } from '../../../engine';
+import { meetTileAfterHold } from '../../../engine/actions/tileMeeting';
 import { DungeonArc } from '../../../engine/quest/dungeonArc';
 import { BspDungeonGenerator } from '../../../engine/dungeon/generator';
 import { COTW_VAULTS } from '../vaults';
@@ -391,6 +392,37 @@ describe('Hostage Ritual (Siphon Altar of Járnviðr)', () => {
         expect(engine.getWorldCounter('hostages_lost')).toBe(opens ? 0 : 4);
         // The backlash still finds the hero who came too late.
         expect(engine.messages.some((m) => m.includes('Time runs out!'))).toBe(!opens);
+      });
+
+      // A hold ends once its turn is already counted, so the last turn is still the hero's to answer in.
+      it.each([
+        ['opens its choice with the last turn left, and the answer saves all four', 25, true],
+        ['offers nothing as the countdown runs out', 26, false],
+        ['offers nothing once it has run out under the stun', 27, false],
+      ])('a stun ending on the altar %s', (_what, turns, opens) => {
+        placeCaptives();
+        map.setTile(5, 5, getTileDefinition(SIPHON_ALTAR_TILE));
+        const offered: string[] = [];
+        let answer = (): void => {};
+        engine.onChoiceInteract = (choice, onSelect) => {
+          offered.push(choice.id);
+          answer = () => onSelect('rescue_all');
+        };
+        for (let i = 0; i < turns - 2; i++) engine.handlePlayerAction(new WaitAction(player));
+        player.statusManager.applyStatus('stunned', 2);
+        meetTileAfterHold(player);
+        engine.handlePlayerAction(new WaitAction(player));
+        expect(player.statusManager.isHeld()).toBe(true);
+        engine.handlePlayerAction(new WaitAction(player));
+        expect(player.statusManager.isHeld()).toBe(false);
+        answer();
+
+        expect(offered).toEqual(opens ? ['blood_altar_ritual'] : []);
+        expect(engine.messages.some((m) => m.includes('You smash the warded runes'))).toBe(opens);
+        expect(engine.messages.some((m) => m.includes('You reach the Siphon Altar too late'))).toBe(!opens);
+        engine.handlePlayerAction(new WaitAction(player));
+        expect(engine.getWorldCounter('hostages_rescued')).toBe(opens ? 4 : 0);
+        expect(engine.getWorldCounter('hostages_lost')).toBe(opens ? 0 : 4);
       });
 
       it('the altar settles no one the warlocks took', () => {

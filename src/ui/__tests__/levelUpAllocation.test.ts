@@ -149,7 +149,7 @@ describe('Level-Up Attribute / Skill Allocation System', () => {
   it('the Character tab plans points on letters and locks them in on Enter', () => {
     player.unspentStatPoints = 2;
     const tab = openCharacterTab();
-    expect(tab.badge({ player } as never)).toBe('+2');
+    expect(tab.badge({ player } as never)).toBe('+2 pts');
 
     // Number keys (e.g. Digit1, Numpad1) never plan attributes
     expect(tab.handleKeyDown(key('1', 'Digit1'))).toBe(false);

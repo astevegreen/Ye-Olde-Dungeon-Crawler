@@ -306,6 +306,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     spellPreferences: [
       { spellId: 'slow', skipIfTargetHasStatus: 'slow', chance: 0.4 },
       { spellId: 'firebolt' },
+      { spellId: 'lightning_bolt' },
     ],
     spellCooldown: 2,
     fleeHealthPercent: 0.25,
@@ -326,7 +327,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     aiType: 'caster',
     resistances: { fire: 'resistant', cold: 'resistant' },
     statusImmunities: ['paralysis', 'poison'],
-    spells: ['firebolt', 'lightning_bolt'],
+    spells: ['firebolt', 'lightning_bolt', 'slow'],
     telegraphedAbility: {
       requiresSpellId: 'firebolt',
       name: 'Hellfire Surge',
@@ -343,6 +344,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     spellPreferences: [
       { spellId: 'slow', skipIfTargetHasStatus: 'slow', chance: 0.4 },
       { spellId: 'firebolt' },
+      { spellId: 'lightning_bolt' },
     ],
     spellCooldown: 3,
     fleeHealthPercent: 0.0,

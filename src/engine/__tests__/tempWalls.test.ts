@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { GameEngine } from '../engine';
 import { GameMap } from '../grid/map';
 import { Player } from '../entities/player';
@@ -115,6 +115,29 @@ describe('temporary walls', () => {
 
   it('writes nothing to a save with no walls', () => {
     expect(serializeMapObject(map).tempWalls).toBeUndefined();
+  });
+
+  it('underAt on an empty table answers undefined without building a key', () => {
+    const keySpy = vi.spyOn(map.tempWalls as unknown as { key: () => string }, 'key');
+    expect(map.tempWalls.underAt(WALL.x, WALL.y)).toBeUndefined();
+    expect(keySpy).not.toHaveBeenCalled();
+  });
+
+  it('underAt on a table with a wall gives the floor beneath it, and undefined elsewhere', () => {
+    map.tempWalls.raise(map, WALL.x, WALL.y, spec);
+    expect(map.tempWalls.underAt(WALL.x, WALL.y)).toBe(TILES.FLOOR);
+    expect(map.tempWalls.underAt(WALL.x + 1, WALL.y)).toBeUndefined();
+  });
+
+  it('a map with a standing wall saves the same tile grid as the same map without it', () => {
+    const grid = () => {
+      const saved = serializeMapObject(map);
+      return JSON.stringify({ tilesRle: saved.tilesRle, tileCodes: saved.tileCodes });
+    };
+    const before = grid();
+    expect(before).toContain('tilesRle');
+    expect(map.tempWalls.raise(map, WALL.x, WALL.y, spec)).toBe(true);
+    expect(grid()).toBe(before);
   });
 });
 

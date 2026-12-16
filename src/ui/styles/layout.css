@@ -974,6 +974,7 @@
   background: var(--ui-gold);
   border: none;
   border-radius: 7px;
+  white-space: nowrap;
   cursor: pointer;
   animation: alloc-pulse 1.6s ease-in-out infinite;
 }

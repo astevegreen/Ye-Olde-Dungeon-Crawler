@@ -14,6 +14,7 @@ import { AIRegistry } from './aiRegistry';
 import { BUILTIN_AI_TYPES } from '../bestiary/monsterDefinitions';
 import { computeDangerTiles } from './intent';
 import { selectAttackTarget } from './targetSelection';
+import { preferredSpell, startSpellCooldown } from './casterRules';
 import { bondCompanion, growCompanion } from '../combat/lastStand';
 import { flightRecorder } from '../debug/flightRecorder';
 import { huntUnseenAction, rememberTarget } from './pursuit';
@@ -78,19 +79,11 @@ class CasterBehavior implements AiBehaviorStrategy {
 
       if (monster.spells.length > 0 && monster.spellCooldown <= 0) {
         // Content declares what this monster favours; the engine just applies the rules.
-        let chosenSpell = monster.spells[0];
-        const preferences = getMonsterDefinition(monster.definitionId)?.spellPreferences ?? [];
-        for (const pref of preferences) {
-          if (!monster.spells.includes(pref.spellId)) continue;
-          if (pref.skipIfTargetHasStatus && player.statusManager.hasStatus(pref.skipIfTargetHasStatus)) continue;
-          if (pref.chance !== undefined && engine.rng() >= pref.chance) continue;
-          chosenSpell = pref.spellId;
-          break;
-        }
+        const chosenSpell = preferredSpell(engine, monster, player) ?? monster.spells[0];
 
         // A flight that a corner would stop: it moves for a clear shot instead.
         if (castWouldReach(engine, monster, chosenSpell, player.position)) {
-          monster.spellCooldown = 2;
+          startSpellCooldown(monster);
           monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
           return new CastSpellAction(monster, chosenSpell, player.x, player.y, undefined, false);
         }

@@ -1,6 +1,9 @@
 // StatusType is now an open string to allow manifest-defined status effects
 export type StatusType = string;
 
+/** The statuses that take their bearer's turns. */
+export const HOLD_STATUSES: readonly StatusType[] = ['stunned', 'paralysis'];
+
 export interface StatusEffect {
   type: StatusType;
   duration: number;

@@ -32,7 +32,7 @@ const MAP_ACTION = /Movement|Stairs|Door|Search|Disarm|Portal|Projection|Rest|Wa
  */
 const UNTRAILED = new Set(['ExecuteChoiceAction']);
 /** Player actions that attack or cast, for scoping. */
-const COMBAT_ACTION = /Attack|Spell|Zap|Ranged|WindUp/;
+const COMBAT_ACTION = /Attack|Spell|Zap|WindUp/;
 
 /** A new checkpoint is taken once the trail since the last one reaches this length. */
 const TRAIL_CAPACITY = 250;
@@ -67,7 +67,10 @@ export class FlightRecorder {
 
   // Replay: a save taken at an action boundary, and every player action since.
   private trail: TrailEntry[] = [];
-  private checkpoint: (Omit<ReplayCheckpoint, 'save'> & { save: string }) | null = null;
+  /** The checkpoint as JSON, written once when it is taken: at depth the save is most of a megabyte. */
+  private checkpoint: string | null = null;
+  /** Counts the checkpoints, so whoever stores one apart from its trail can tell which it goes with. */
+  private checkpointSeq = 0;
   /**
    * Held weakly: the recorder only asks whether an engine is the one checkpointed, and must
    * not keep a finished run's engine alive after Save & Quit, a death or a load. A live
@@ -269,25 +272,29 @@ export class FlightRecorder {
     this.checkpoint = null;
     const save = this.generateStateSnapshot(engine);
     if (save === null) return;
-    this.checkpoint = {
+    const meta: Omit<ReplayCheckpoint, 'save'> = {
       reason,
       turn: engine.turnCount,
       floor: engine.currentFloor,
       ...(engine.player?.isInvulnerable ? { godMode: true } : {}),
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      save: safeJsonStringify(save),
     };
+    this.setCheckpoint(`${JSON.stringify(meta).slice(0, -1)},"save":${safeJsonStringify(save)}}`);
+  }
+
+  private setCheckpoint(json: string): void {
+    this.checkpoint = json;
+    this.checkpointSeq += 1;
   }
 
   /**
-   * `getReplayData()` as JSON, spliced from the stored save string rather than re-parsing
-   * it, so it is cheap enough to persist on every input.
+   * `getReplayData()` in two parts, to be stored apart: the checkpoint as JSON, which is large
+   * and changes only when `seq` does, and the trail, which every action grows.
    */
-  public exportReplayJson(engine?: GameEngine): string | null {
+  public getReplayParts(engine: GameEngine): { seq: number; checkpoint: string; trail: readonly TrailEntry[] } | null {
     this.takeDueCheckpoint(engine);
-    if (!this.checkpoint || (engine && !this.isCheckpointEngine(engine))) return null;
-    const { save, ...meta } = this.checkpoint;
-    return `{"checkpoint":${JSON.stringify(meta).slice(0, -1)},"save":${save}},"trail":${JSON.stringify(this.trail)}}`;
+    if (this.checkpoint === null || !this.isCheckpointEngine(engine)) return null;
+    return { seq: this.checkpointSeq, checkpoint: this.checkpoint, trail: this.trail };
   }
 
   /**
@@ -302,8 +309,7 @@ export class FlightRecorder {
     this.pendingCheckpointReason = 'session start';
     if (replayJson) {
       const replay = JSON.parse(replayJson) as ReplayData;
-      const { save, ...meta } = replay.checkpoint;
-      this.checkpoint = { ...meta, save: JSON.stringify(save) };
+      this.setCheckpoint(JSON.stringify(replay.checkpoint));
       this.trail = replay.trail;
       this.nextTrailSeq = (replay.trail[replay.trail.length - 1]?.seq ?? 0) + 1;
     }
@@ -319,7 +325,7 @@ export class FlightRecorder {
     this.takeDueCheckpoint(engine);
     if (!this.checkpoint || (engine && !this.isCheckpointEngine(engine))) return null;
     return {
-      checkpoint: { ...this.checkpoint, save: JSON.parse(this.checkpoint.save) as unknown },
+      checkpoint: JSON.parse(this.checkpoint) as ReplayCheckpoint,
       trail: this.trail.map((e) => ({ ...e, params: { ...e.params } })),
     };
   }

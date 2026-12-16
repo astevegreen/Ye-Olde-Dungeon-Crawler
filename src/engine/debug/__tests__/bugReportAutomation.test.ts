@@ -227,8 +227,8 @@ describe('Bug report replay', () => {
     engine.handlePlayerAction(new WaitAction(engine.player));
     const pkg = flightRecorder.generatePackage(engine, profile, { scope: 'crash' });
     expect(pkg.reproduction?.replay?.checkpoint.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    const persisted = JSON.parse(flightRecorder.exportReplayJson(engine) ?? 'null') as ReplayData;
-    expect(persisted.checkpoint.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    const persisted = JSON.parse(flightRecorder.getReplayParts(engine)!.checkpoint) as ReplayData['checkpoint'];
+    expect(persisted.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
   });
 
   it.each([

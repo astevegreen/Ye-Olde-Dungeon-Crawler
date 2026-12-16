@@ -229,7 +229,6 @@ export function createScaledItem(
     twoHanded: def.twoHanded,
     blocksSlot: def.blocksSlot,
     stackable: def.stackable,
-    rangedConfig: def.rangedConfig,
     predicate: def.predicate,
   });
 }

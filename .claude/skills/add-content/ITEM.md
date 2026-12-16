@@ -10,7 +10,7 @@ An item is an `ItemDefinition` (`src/engine/types/manifest.ts`) in `COTW_ITEMS`.
 2. **Fill the fields.** Required: `id`, `name`, `category`, `weight` (grams), `bulk` (cm³). cotw also always sets `unidentifiedName` (unique: unidentified items stack by it), `tier` (1–4 by depth), `minFloor`, `identified`, `description`, `value` (copper), and `slot` on anything worn.
    - `category` must be one its slot accepts (`slots.ts`): wrists take `bracers`, hands `gauntlets`, the off hand a `shield`, `weapon` or `light`.
    - A wand, scroll, potion or container sets `itemType` and its `*Config`; a scroll's or wand's `spellId` names a spell in `spells.ts`.
-   - `quality` is only ever `'artifact'`, which never rolls a family. `twoHanded` blocks the off hand. `rangedConfig` does nothing in play: leave it out.
+   - `quality` is only ever `'artifact'`, which never rolls a family. `twoHanded` blocks the off hand.
 3. **Set how it is found.** An item is drawn once `minFloor` is reached and `lootWeight` > 0 (default 1; rare items 0.25–0.5; 0 never drops at random). Three in four draws come from the eight newest definitions by `minFloor`, so a new deep item crowds the others. Only weapons, armour, shields, helmets and boots roll +N, and only the categories listed in `itemFamilies.ts` roll a family.
    - **Shop:** `makeShopItem('<id>', '<merchant>-<short>-<n>', predicate?)` in the merchant's `initialInventory` (`town.ts`); stock is +0 with no family, priced at most three times the starting purse, never a starter-kit id.
    - **Drops and grants:** a monster's `itemDrop` (`MONSTER.md`), a choice's `grantItem`, the starter kit (`character.ts`).

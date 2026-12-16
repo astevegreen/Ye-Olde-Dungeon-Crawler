@@ -30,7 +30,6 @@ const TOWER_MIN_G = 6000;
 
 function weaponKind(item: Item | null): HeroWeapon {
   if (!item) return 'none';
-  if (item.rangedConfig) return 'bow';
   const byId = item.definitionId ? WEAPON_BY_ID[item.definitionId] : undefined;
   if (byId) return byId;
   const words = `${item.definitionId ?? ''} ${item.name}`.toLowerCase().replace(/_/g, ' ');

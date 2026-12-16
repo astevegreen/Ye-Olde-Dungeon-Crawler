@@ -154,7 +154,7 @@ describe('Modal Stack Lifecycle & UI Ground Status Polish', () => {
 
       map.setTile(5, 5, TILES.STAIRS_UP);
       status = formatGroundStatus(engine, 5, 5);
-      expect(status.promptText).toContain('Stairs Up — Press [<] or [Enter] to ascend');
+      expect(status.promptText).toContain('Stairs Up — Press [>] or [Enter] to ascend');
     });
 
     it('formats door prompts for open and closed doors', () => {

@@ -28,6 +28,7 @@ import type { RuneOfReturnDiscoveryModal } from '../ui/runeOfReturnDiscoveryModa
 import type { CharacterMenuModal } from '../ui/characterMenu/characterMenuModal';
 import { ModalStackManager } from '../ui/modalStack';
 import { SettingsManager } from '../ui/settings/settingsManager';
+import { isConditionalKey, isFixedKey } from '../ui/settings/fixedKeys';
 import { companionWheelSlots, type CompanionWheelAction } from '../ui/companionWheel';
 import { ChordBuffer } from '../ui/input/chordBuffer';
 import type { RadialMenuOverlay } from './radialMenu';
@@ -271,7 +272,7 @@ export class InputHandler {
       get isOpen() { return help.isOpen; },
       set isOpen(val: boolean) { if (!val) help.close(); },
       handleKeyDown: (ke: KeyboardEvent) => {
-        if (ke.code === 'F1' || ke.code === 'Escape' || (ke.code === 'Slash' && !ke.shiftKey)) {
+        if ((isFixedKey('help', ke) && !(ke.code === 'Slash' && ke.shiftKey)) || isFixedKey('menu', ke)) {
           help.close();
           this.modalStack.remove('context_help');
           return true;
@@ -361,13 +362,13 @@ export class InputHandler {
     // The game's own function keys are never the browser's: F1 opened the browser's Help
     // tab, F3 its find bar, and / Firefox's quick find, over the game (R-rend-5). Even while
     // effects lock input, the key must not fall through to the browser.
-    if (code === 'F1' || code === 'F2' || code === 'F3' || code === 'Slash' || code === 'Backquote') {
+    if (isFixedKey('help', e) || isFixedKey('diagnostics', e) || isFixedKey('feedback', e)) {
       e.preventDefault();
     }
 
     // Global Developer Diagnostic overlay toggle: 'F2' or Backquote (`) / Tilde (~)
     // Checked before isInputLocked so testers can always summon diagnostics during animation freezes
-    if (code === 'F2' || code === 'Backquote' || e.key === '`' || e.key === '~') {
+    if (isFixedKey('diagnostics', e)) {
       flightRecorder.recordInput(code, 'ToggleDiagnostics');
       if (this.onToggleDiagnostics) {
         this.onToggleDiagnostics();
@@ -376,7 +377,7 @@ export class InputHandler {
     }
 
     // Global Feedback & Bug Report overlay toggle: 'F3'
-    if (code === 'F3') {
+    if (isFixedKey('feedback', e)) {
       flightRecorder.recordInput(code, 'ToggleFeedback');
       if (this.onToggleFeedback) {
         this.onToggleFeedback();
@@ -464,7 +465,7 @@ export class InputHandler {
     }
 
     // Hotkey: Smart F1 Context Help (F1 or Slash) - can be opened globally over any active modal
-    if (code === 'F1' || (code === 'Slash' && !e.shiftKey)) {
+    if (isFixedKey('help', e) && !(code === 'Slash' && e.shiftKey)) {
       if (this.contextHelp) {
         if (this.contextHelp.isOpen) {
           this.contextHelp.close();
@@ -522,7 +523,7 @@ export class InputHandler {
     }
 
     // Hotkey: Slayer's Compendium / Bestiary (KeyB when not inspecting)
-    if (code === 'KeyB' && !this.inspectOverlay?.isOpen && this.characterMenuModal) {
+    if (isFixedKey('bestiary', e) && !this.inspectOverlay?.isOpen && this.characterMenuModal) {
       this.toggleCharacterMenu('bestiary');
       return true;
     }
@@ -530,13 +531,13 @@ export class InputHandler {
     // Hotkey: Ancient Run Pacts & Bounties (KeyP when not inspecting). Hard-wired keys are
     // positional (`code`), like every binding: matching the typed letter too made the key
     // that types 'p' on Colemak (QWERTY R) open Pacts instead of resting (R-rend-11).
-    if (code === 'KeyP' && !this.inspectOverlay?.isOpen && this.characterMenuModal) {
+    if (isFixedKey('pacts', e) && !this.inspectOverlay?.isOpen && this.characterMenuModal) {
       this.toggleCharacterMenu('pacts');
       return true;
     }
 
     // Hotkey: U spends level points, which happens on the Character tab (ADR-0011).
-    if (code === 'KeyU' && !this.inspectOverlay?.isOpen && this.characterMenuModal) {
+    if (isFixedKey('levelPoints', e) && !this.inspectOverlay?.isOpen && this.characterMenuModal) {
       this.toggleCharacterMenu('character');
       return true;
     }
@@ -552,7 +553,7 @@ export class InputHandler {
 
     // 0.5. Handle Look / Inspect Mode if open
     if (this.inspectOverlay?.isOpen) {
-      if (code === 'Escape' || code === 'KeyX' || code === 'KeyL') {
+      if (isFixedKey('menu', e) || isFixedKey('look', e)) {
         this.inspectOverlay.close();
         this.onActionProcessed();
         return true;
@@ -582,7 +583,7 @@ export class InputHandler {
     const p = this.engine.player;
 
     // Toggle Look / Inspect Mode: 'KeyX' or 'KeyL'
-    if (code === 'KeyX' || code === 'KeyL') {
+    if (isFixedKey('look', e)) {
       if (this.targetingOverlay?.isOpen) {
         this.targetingOverlay.close();
       }
@@ -592,7 +593,7 @@ export class InputHandler {
     }
 
     // Toggle Spellbook / Cast Spell Mode: 'KeyZ'
-    if (code === 'KeyZ' && this.characterMenuModal) {
+    if (isFixedKey('spellbook', e) && this.characterMenuModal) {
       this.toggleCharacterMenu('spellbook');
       return true;
     }
@@ -630,7 +631,7 @@ export class InputHandler {
 
     // Quick-Access Spells Bar: Digit1 - Digit0 (0-9 on top number row)
     // CRITICAL: Must not intercept Numpad1 - Numpad9 which are directional movement keys
-    if (code.startsWith('Digit') && !code.startsWith('Numpad')) {
+    if (isFixedKey('quickSpell', e)) {
       const digit = parseInt(code.replace('Digit', ''), 10);
       if (!isNaN(digit)) {
         const slotIdx = digit === 0 ? 9 : digit - 1;
@@ -643,13 +644,13 @@ export class InputHandler {
     }
 
     // Close Door Action: 'KeyC' (Smart-Close targeting)
-    if (code === 'KeyC') {
+    if (isFixedKey('closeDoor', e)) {
       this.smartCloseDoor();
       return true;
     }
 
     // Search Action (detect traps and secret doors): 'KeyS'
-    if (code === 'KeyS') {
+    if (isFixedKey('search', e)) {
       const searchAction = new SearchAction(p, this.engine.rng);
       this.engine.handlePlayerAction(searchAction);
       this.onActionProcessed();
@@ -657,7 +658,7 @@ export class InputHandler {
     }
 
     // Toggle Explored Map Overlay: 'KeyM'
-    if (code === 'KeyM') {
+    if (isFixedKey('map', e)) {
       if (this.targetingOverlay?.isOpen) {
         this.targetingOverlay.close();
       }
@@ -672,44 +673,47 @@ export class InputHandler {
     }
 
     // Toggle inventory overlay
-    if (code === 'KeyI') {
+    if (isFixedKey('inventory', e)) {
       this.toggleInventory();
       return true;
     }
 
     // Escape in play opens Save & Exit.
-    if (code === 'Escape' && this.onSaveAndExit) {
+    if (isFixedKey('menu', e) && this.onSaveAndExit) {
       this.onSaveAndExit();
       return true;
     }
 
     // Save & Return to Title hotkey: 'KeyQ'
-    if (code === 'KeyQ') {
+    if (isFixedKey('quit', e)) {
       if (this.onSaveAndExit) {
         this.onSaveAndExit();
         return true;
       }
     }
 
-    // Climb Stairs: '>' (Shift+Period) or Enter while standing on stairs. Not '<': Settings
-    // gives Shift+Comma to Quick-Loot, which this branch used to take first.
+    // Climb Stairs: '>' (Shift+Period), or Enter while standing on stairs, unless the player
+    // gave Enter another action (then that action runs, as bound). Not '<': Settings gives
+    // Shift+Comma to Quick-Loot, which this branch used to take first.
     const standingTile = this.engine.map.getTile(p.x, p.y);
     const onStairs = standingTile?.isStairsDown || standingTile?.isStairsUp || standingTile?.type === 'stairs_down' || standingTile?.type === 'stairs_up';
-    if (e.key === '>' || (e.shiftKey && code === 'Period') || (code === 'Enter' && onStairs)) {
+    const enterBound = (e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${code}`) : undefined) ?? this.settingsManager.getActionForCode(code);
+    const enterClimbs = isConditionalKey('stairs', code) && onStairs && (enterBound === undefined || enterBound === 'stairs');
+    if (isFixedKey('stairs', e) || enterClimbs) {
       runAndExplain(this.engine, new ClimbStairsAction(p));
       this.onActionProcessed();
       return true;
     }
 
     // Ground Loot Pick Up Action: Shift+KeyG / Shift+Comma for Quick-Loot All, or KeyG/Comma for single top item
-    if (e.shiftKey && (code === 'KeyG' || code === 'Comma')) {
+    if (isFixedKey('quickLoot', e)) {
       const quickLoot = new QuickLootAction(p);
       this.engine.handlePlayerAction(quickLoot);
       this.onActionProcessed();
       return true;
     }
 
-    if (code === 'KeyG' || code === 'Comma') {
+    if (isFixedKey('pickup', e)) {
       const pickAction = new PickUpAction(p);
       this.engine.handlePlayerAction(pickAction);
       this.onActionProcessed();
@@ -719,7 +723,7 @@ export class InputHandler {
     // Check SettingsManager dynamic action mapping (including Shift chords)
     const effectiveCode = e.shiftKey ? `Shift+${code}` : code;
     const userAction = this.settingsManager.getActionForCode(effectiveCode) ?? this.settingsManager.getActionForCode(code);
-    if (userAction === 'character_menu' || code === 'KeyE') {
+    if (userAction === 'character_menu' || isFixedKey('character', e)) {
       if (this.characterMenuModal) {
         this.toggleCharacterMenu('character');
         return true;

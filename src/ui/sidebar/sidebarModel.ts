@@ -236,7 +236,7 @@ export function formatGroundStatus(engine: GameEngine, x: number, y: number): Gr
     promptText = 'Stairs Down — Press [>] or [Enter] to descend';
     promptIcon = 'stairs';
   } else if (tile.type === 'stairs_up') {
-    promptText = 'Stairs Up — Press [<] or [Enter] to ascend';
+    promptText = 'Stairs Up — Press [>] or [Enter] to ascend';
     promptIcon = 'stairs';
   } else if (tile.type === 'door_closed') {
     promptText = 'Closed Door — Bump or press [C] to open';

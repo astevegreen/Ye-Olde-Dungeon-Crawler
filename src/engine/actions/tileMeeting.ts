@@ -5,6 +5,7 @@ import { altarWaitReason, getAltarDefinition, isAltarSpent } from '../magic/alta
 import { stepOntoLearningStone } from '../magic/learningStones';
 import { formatMagicMessage } from '../magic/magicConfig';
 import { evaluatePredicate } from '../predicates/predicateEvaluator';
+import { getRunningTimedEvents } from '../quest/timedEvents';
 import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { HOLD_STATUSES, type StatusEffect } from '../status/types';
 import { ExecuteChoiceAction } from './choiceAction';
@@ -46,9 +47,11 @@ export function meetTile(engine: GameEngine, hero: Player): boolean {
   // decision point, with zero campaign-specific names baked into engine code.
   const choiceDef = engine.manifest?.choices?.[handlerId];
   if (!choiceDef) return false;
-  const resolved = choiceDef.resolvedStates?.find((state) =>
-    state.flag !== undefined ? engine.getWorldFlag(state.flag) : !!state.when && evaluatePredicate(state.when, engine.worldState)
-  );
+  const resolved = choiceDef.resolvedStates?.find((state) => {
+    if (state.flag !== undefined) return engine.getWorldFlag(state.flag);
+    if (state.timedEventEnding !== undefined) return getRunningTimedEvents(engine).some((e) => e.id === state.timedEventEnding && e.turnsRemaining <= 1);
+    return !!state.when && evaluatePredicate(state.when, engine.worldState);
+  });
   if (resolved?.message) {
     engine.log(resolved.message);
     return false;

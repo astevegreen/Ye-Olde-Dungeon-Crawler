@@ -367,6 +367,32 @@ describe('Hostage Ritual (Siphon Altar of Járnviðr)', () => {
         expect(engine.getWorldFlag('savior_of_jarnvidr')).toBe(false);
       });
 
+      it.each([
+        ['opens its choice with a turn to spare, and the answer saves all four', 24, true],
+        ['offers nothing on the step that uses up the last turn', 25, false],
+        ['offers nothing on the step after it', 26, false],
+      ])('the altar %s', (_what, waits, opens) => {
+        placeCaptives();
+        map.setTile(5, 6, getTileDefinition(SIPHON_ALTAR_TILE));
+        const offered: string[] = [];
+        let answer = (): void => {};
+        engine.onChoiceInteract = (choice, onSelect) => {
+          offered.push(choice.id);
+          answer = () => onSelect('rescue_all'); // the window answers after the step's turn
+        };
+        for (let i = 0; i < waits; i++) engine.handlePlayerAction(new WaitAction(player));
+        engine.handlePlayerAction(new MovementAction(player, 0, 1));
+        answer();
+
+        expect(offered).toEqual(opens ? ['blood_altar_ritual'] : []);
+        expect(engine.messages.some((m) => m.includes('You smash the warded runes'))).toBe(opens);
+        engine.handlePlayerAction(new WaitAction(player));
+        expect(engine.getWorldCounter('hostages_rescued')).toBe(opens ? 4 : 0);
+        expect(engine.getWorldCounter('hostages_lost')).toBe(opens ? 0 : 4);
+        // The backlash still finds the hero who came too late.
+        expect(engine.messages.some((m) => m.includes('Time runs out!'))).toBe(!opens);
+      });
+
       it('the altar settles no one the warlocks took', () => {
         const [first] = placeCaptives();
         player.setPosition(first.x - 1, first.y);

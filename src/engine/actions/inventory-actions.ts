@@ -5,6 +5,7 @@ import type { GameEngine } from '../engine';
 import { Player } from '../entities/player';
 import type { Item, EquipmentSlot } from '../items/item';
 import { Container } from '../items/container';
+import { itemIndex } from '../items/itemIndex';
 import { CombatLogger } from '../logging/combatLogger';
 import { notePickedUp } from '../magic/learningStones';
 
@@ -313,6 +314,24 @@ function wornSource(player: Player, container: Container): Container | undefined
   return worn ? container : undefined;
 }
 
+/**
+ * Whether an item lies, or lies in something that lies, on a floor the hero has left. A window
+ * opened on a chest can outlive the floor (the F2 floor jump), and a floor the hero isn't on
+ * never changes (ARCHITECTURE.md §6): a save writes it once and keeps it.
+ */
+export function isLeftBehind(engine: GameEngine, item: Item): boolean {
+  let { id } = item;
+  let location = itemIndex.locationOf(id);
+  while (location?.kind === 'container') {
+    id = location.containerId;
+    location = itemIndex.locationOf(id);
+  }
+  return location?.kind === 'ground' && !engine.map.getItemsAt(location.x, location.y).some((i) => i.id === id);
+}
+
+/** What a command on such a container answers. */
+export const LEFT_BEHIND = 'That is on another floor.';
+
 export class LootFromContainerAction implements Action {
   public readonly player: Player;
   public readonly container: Container;
@@ -328,6 +347,7 @@ export class LootFromContainerAction implements Action {
     if (!this.player.isAlive()) {
       return { success: false, cost: 0, message: 'You cannot loot items while dead.' };
     }
+    if (isLeftBehind(engine, this.container)) return { success: false, cost: 0, message: LEFT_BEHIND };
 
     this.container.markOpened();
     const index = this.container.getItems().findIndex((i) => i.id === this.item.id);
@@ -373,6 +393,7 @@ export class StoreInContainerAction implements Action {
     if (!this.player.isAlive()) {
       return { success: false, cost: 0, message: 'You cannot store items while dead.' };
     }
+    if (isLeftBehind(engine, this.container)) return { success: false, cost: 0, message: LEFT_BEHIND };
 
     this.container.markOpened();
     const check = this.container.canContain(this.item);
@@ -412,6 +433,7 @@ export class LootAllFromContainerAction implements Action {
     if (!this.player.isAlive()) {
       return { success: false, cost: 0, message: 'You cannot loot items while dead.' };
     }
+    if (isLeftBehind(engine, this.container)) return { success: false, cost: 0, message: LEFT_BEHIND };
 
     // Everything in the pack would be stored straight back into it.
     if (this.container === this.player.inventory.primaryPack) {

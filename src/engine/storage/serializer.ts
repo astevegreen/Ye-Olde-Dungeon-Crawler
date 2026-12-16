@@ -34,6 +34,7 @@ import { createScaledItem } from '../dungeon/lootSpawner';
 import { applyPrologueState } from '../quest/prologue';
 import { GameStateManager } from '../quest/gameStateManager';
 import { growCompanion } from '../combat/lastStand';
+import type { DungeonFloorRecord } from '../world/floorManager';
 import type {
   CharacterProfile,
   SaveData,
@@ -466,6 +467,40 @@ function deserializeCompanion(
   return companion;
 }
 
+/** What a save writes of a floor the hero has left. */
+interface StoredFloorData {
+  readonly map: SerializedMap;
+  readonly fovRle?: string;
+}
+
+/**
+ * Stored floors already written, each by the record of the departure that stored it. Only the
+ * active floor changes (ARCHITECTURE.md §6), and leaving a floor makes a new record, so a floor
+ * the hero has been back to is never found here: there is no entry to remember to drop. Saves
+ * share these objects, so whoever is handed a `SaveData` only reads it.
+ */
+const writtenFloors = new WeakMap<DungeonFloorRecord, StoredFloorData>();
+
+/**
+ * One stored floor as a save writes it, written once for each time the hero leaves it. Not kept:
+ * a floor with no record of the hero leaving this very map, or one left this turn, since the
+ * action that left it may still be running with that map in hand (the floor-change autosave runs
+ * inside `changeFloor`).
+ */
+function serializeStoredFloor(engine: GameEngine, floor: number, map: GameMap): StoredFloorData {
+  const fov = engine.storedFov.get(floor);
+  const record = engine.floorManager.getFloorRecord(floor);
+  const isSettled = record?.map === map && record.fov === fov && record.lastVisitedTick < engine.turnCount;
+  const written = isSettled ? writtenFloors.get(record) : undefined;
+  if (written) return written;
+  const data: StoredFloorData = {
+    map: serializeMapObject(map),
+    fovRle: fov && compactFov(map.width, map.height, (x, y) => fov.isExplored(x, y)),
+  };
+  if (isSettled) writtenFloors.set(record, data);
+  return data;
+}
+
 export function serializeGame(engine: GameEngine, profile?: CharacterProfile): SaveData {
   const p = engine.player;
   const inv = p.inventory;
@@ -554,24 +589,18 @@ export function serializeGame(engine: GameEngine, profile?: CharacterProfile): S
   // 4. Map serialization helper
   const serializedMap = serializeMapObject(engine.map);
 
-  // 5. Serialize inactive cached floors
+  // 5. Serialize the floors the hero isn't on: the map and what was explored of it (RLE)
   const storedMaps: Record<number, SerializedMap> = {};
-  for (const [floorNum, fMap] of engine.storedFloors.entries()) {
-    if (floorNum !== engine.currentFloor) {
-      storedMaps[floorNum] = serializeMapObject(fMap);
-    }
-  }
-
-  // 6. Explored FOV Coordinates & RLE for all visited floors
   const storedFovRle: Record<number, string> = {};
-  for (const [floorNum, fovMgr] of engine.storedFov.entries()) {
-    const fMap = floorNum === engine.currentFloor ? engine.map : engine.storedFloors.get(floorNum);
-    if (fMap) {
-      storedFovRle[floorNum] = compactFov(fMap.width, fMap.height, (x, y) => fovMgr.isExplored(x, y));
-    }
+  for (const [floorNum, fMap] of engine.storedFloors) {
+    if (floorNum === engine.currentFloor) continue;
+    const stored = serializeStoredFloor(engine, floorNum, fMap);
+    storedMaps[floorNum] = stored.map;
+    if (stored.fovRle !== undefined) storedFovRle[floorNum] = stored.fovRle;
   }
 
-  // Run length only: the `fovExplored` coordinate list is read from an old save, no longer written.
+  // 6. The active floor's. Run length only: the `fovExplored` coordinate list is read from an
+  // old save, no longer written.
   const fovRle = compactFov(engine.map.width, engine.map.height, (x, y) =>
     engine.fov.isExplored(x, y)
   );

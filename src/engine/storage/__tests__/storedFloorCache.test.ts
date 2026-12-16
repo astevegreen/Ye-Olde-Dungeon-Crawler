@@ -231,7 +231,7 @@ describe('a floor the hero has left', () => {
     encodeSaveCode({ ...envelope, data: save });
     flightRecorder.requestCheckpoint('test');
     wait(engine, 1);
-    must(flightRecorder.exportReplayJson(engine), 'the checkpoint is written');
+    must(flightRecorder.getReplayParts(engine), 'the checkpoint is written');
     must(manager.loadCharacter(profile.id), 'the save loads');
     activateRegistries(engine.registries);
     engine.changeFloor(4);

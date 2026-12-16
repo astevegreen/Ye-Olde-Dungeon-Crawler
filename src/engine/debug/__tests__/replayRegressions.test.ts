@@ -93,9 +93,7 @@ describe('R-dbg-10 · a replay of a god-mode session loads an invulnerable hero'
     engine.diagnostics.toggleGodMode();
     engine.handlePlayerAction(new WaitAction(player));
 
-    const json = flightRecorder.exportReplayJson(engine);
-    expect(json).not.toBeNull();
-    const loaded = loadReplayState(json!);
+    const loaded = loadReplayState(JSON.stringify(flightRecorder.getReplayData(engine)));
     expect(loaded.ok).toBe(true);
     if (loaded.ok) expect(loaded.value.engine.player.isInvulnerable).toBe(true);
   });
@@ -107,7 +105,7 @@ describe('R-dbg-10 · a replay of a god-mode session loads an invulnerable hero'
     flightRecorder.requestCheckpoint('review');
     engine.handlePlayerAction(new WaitAction(player));
 
-    const loaded = loadReplayState(flightRecorder.exportReplayJson(engine)!);
+    const loaded = loadReplayState(JSON.stringify(flightRecorder.getReplayData(engine)));
     expect(loaded.ok && loaded.value.engine.player.isInvulnerable).toBe(false);
   });
 });

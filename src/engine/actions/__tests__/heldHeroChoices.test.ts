@@ -262,7 +262,7 @@ describe('the replay of a splat', () => {
     return { turn: engine.turnCount, hero: [engine.player.x, engine.player.y, engine.player.hp, engine.player.energy], brute: [brute.x, brute.y, brute.hp, brute.energy], rolls: engine.prng.getState() };
   };
   function replayed(engine: GameEngine): GameEngine {
-    const loaded = loadReplayState(flightRecorder.exportReplayJson(engine)!, MANIFEST);
+    const loaded = loadReplayState(JSON.stringify(flightRecorder.getReplayData(engine)), MANIFEST);
     if (!loaded.ok) throw new Error(loaded.message);
     const result = replayActionTrail(loaded.value.engine, loaded.value.trail);
     expect(result.stoppedAt).toBeUndefined();

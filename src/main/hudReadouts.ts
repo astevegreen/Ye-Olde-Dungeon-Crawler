@@ -1,5 +1,6 @@
 import { getActiveTitle, getRenownTotal, type GameEngine } from '../engine';
 import type { ResolvedBranding } from '../ui/branding';
+import { statPointsBadge } from '../ui/statPointsBadge';
 import { classifyLogLine, runText, type LogRun } from '../ui/logClassifier';
 
 /**
@@ -35,12 +36,18 @@ export function renderHeaderInfo(engine: GameEngine, heroName: string, brand: Re
     ].join('\n');
   }
 
+  renderAllocButton(p.unspentStatPoints ?? 0);
+}
+
+/** The header's "+N pts" button: shown, worded and labelled while points wait. */
+function renderAllocButton(unspent: number): void {
   const alloc = document.getElementById('btn-alloc-points');
-  const unspent = p.unspentStatPoints ?? 0;
-  if (alloc) {
-    alloc.hidden = unspent <= 0;
-    alloc.textContent = `+${unspent}`;
-  }
+  if (!alloc) return;
+  const badge = statPointsBadge(unspent);
+  alloc.hidden = !badge;
+  alloc.textContent = badge?.text ?? '';
+  if (badge) alloc.setAttribute('aria-label', badge.label);
+  else alloc.removeAttribute('aria-label');
 }
 
 const percentOf = (value: number, max: number): number =>

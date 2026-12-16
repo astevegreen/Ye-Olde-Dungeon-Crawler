@@ -1,4 +1,5 @@
 import type { GameState } from './gameState';
+import { statPointsBadge } from '../statPointsBadge';
 import type { MenuFooter, MenuHost, MenuTab } from './menuTab';
 import type { AttributeMilestoneTrigger, AttributeScalingConfig, ChoiceDefinition, PerkDefinition, Player, ProgressionConfig } from '../../engine';
 import {
@@ -219,18 +220,12 @@ export class CharacterTab implements MenuTab {
 
   /** "+1 pt" / "+N pts" on the tab while stat points wait to be spent. */
   public badge(state: GameState): string | null {
-    const points = state.player.unspentStatPoints;
-    if (points <= 0) return null;
-    const unit = points === 1 ? 'pt' : 'pts';
-    return `+${points} ${unit}`;
+    return statPointsBadge(state.player.unspentStatPoints)?.text ?? null;
   }
 
   /** What a screen reader says for the badge: "1 stat point to spend". */
   public badgeLabel(state: GameState): string | null {
-    const points = state.player.unspentStatPoints;
-    if (points <= 0) return null;
-    const noun = points === 1 ? 'point' : 'points';
-    return `${points} stat ${noun} to spend`;
+    return statPointsBadge(state.player.unspentStatPoints)?.label ?? null;
   }
 
   public mount(container: HTMLElement): void {

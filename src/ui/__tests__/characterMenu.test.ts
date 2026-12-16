@@ -449,6 +449,41 @@ describe('CharacterTab unspent-points badge', () => {
   });
 });
 
+describe('The strip badge in a menu holding the real CharacterTab', () => {
+  beforeEach(() => {
+    installDom().body.innerHTML = '<div id="app"></div>';
+  });
+  afterEach(() => {
+    removeDom();
+  });
+
+  const strip = (): HTMLElement | null => document.querySelector('.character-menu-tabs');
+
+  it('counts down as points are spent, then goes away', () => {
+    const engine = createTestEngine();
+    engine.player.unspentStatPoints = 2;
+    const menu = new CharacterMenuModal([new CharacterTab()], () => createMockGameState(engine));
+    menu.open('character');
+    expect(strip()?.innerHTML).toContain('role="img" aria-label="2 stat points to spend">+2 pts<');
+    menu.handleKeyDown(makeKey('s', 'KeyS'));
+    menu.handleKeyDown(makeKey('Enter', 'Enter'));
+    expect(engine.player.unspentStatPoints).toBe(1);
+    expect(strip()?.innerHTML).toContain('aria-label="1 stat point to spend">+1 pt<');
+    menu.handleKeyDown(makeKey('s', 'KeyS'));
+    menu.handleKeyDown(makeKey('Enter', 'Enter'));
+    expect(engine.player.unspentStatPoints).toBe(0);
+    expect(strip()?.innerHTML).not.toContain('cm-badge');
+  });
+
+  it('renders a plain span when the tab has a badge but no spoken label', () => {
+    const tab = new MockTab('character', 'Character');
+    (tab as MenuTab).badge = () => '+4';
+    const menu = new CharacterMenuModal([tab], () => createMockGameState());
+    menu.open('character');
+    expect(strip()?.innerHTML).toContain('<span class="cm-badge">+4</span>');
+  });
+});
+
 describe('InputHandler legacy keybind routing to Consolidated Character Menu', () => {
 
   beforeEach(() => {

@@ -23,9 +23,10 @@ describe('Spell altars', () => {
   const ALTAR_X = 6;
   const ALTAR_Y = 5;
 
+  let essenceSeq = 0;
   const giveEssence = (itemId: string) => {
     const def = COTW_ESSENCE_RUNES.find((d) => d.id === itemId)!;
-    player.inventory.primaryPack.addItem(createScaledItem(def, `${itemId}-${Math.random()}`, 1, () => 0.5));
+    player.inventory.primaryPack.addItem(createScaledItem(def, `${itemId}-${essenceSeq++}`, 1, () => 0.5));
   };
   const altar = (id: string) => getAltarDefinition(engine, id)!;
 

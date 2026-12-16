@@ -18,6 +18,7 @@ import type { MenuFooter, MenuHost, MenuTab } from './menuTab';
 import { escapeHtml, keyChip } from '../html';
 import { spellPower } from '../spellPower';
 import { resolveBranding } from '../branding';
+import { focusMark, restoreFocus } from '../keepFocus';
 import { GRIMOIRE_INFO_DEFAULT, castFromSlot, renderGrimoires } from './spellbookGrimoires';
 
 export interface SpellbookTabOptions {
@@ -217,7 +218,10 @@ export class SpellbookTab implements MenuTab {
     // A new view starts at the top.
     const scrolled = this.drawnView === this.view ? scrollers().map((c) => c.scrollTop) : [];
     this.drawnView = this.view;
+    const focused = focusMark(root);
     this.draw(this.engine, this.engine.player);
+    // The redraw replaced the focused button: focus goes back to it, else to the chosen row.
+    restoreFocus(root, focused, '.bs-row.is-selected, .st-subtab[aria-selected="true"]');
     scrollers().forEach((c, i) => {
       if (scrolled[i]) c.scrollTop = scrolled[i];
     });

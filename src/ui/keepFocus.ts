@@ -16,13 +16,19 @@ function activeElement(): HTMLElement | null {
   return typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
 }
 
+/** Plain code-unit order, what `.sort()` did without a comparator. */
+function byCodeUnit(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /** `name="value"` for the control's id and each data attribute, in order. */
 function naming(el: Element): string[] {
   if (typeof el.getAttributeNames !== 'function') return [];
   return el
     .getAttributeNames()
     .filter((name) => name === 'id' || name.startsWith('data-'))
-    .sort()
+    .sort(byCodeUnit)
     .map((name) => `${name}="${el.getAttribute(name) ?? ''}"`);
 }
 

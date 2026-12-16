@@ -79,3 +79,11 @@ export function findingTagsOf(sigs: Iterable<[string, { tag?: FindingTag }]>): R
   for (const [sig, { tag }] of sigs) if (tag) tags[sig] = tag;
   return tags;
 }
+
+/**
+ * The deepest dungeon floor a run has reached: the highest floor seen so far, so a hero who walks back
+ * to town (floor 0) or up a level still reports the depth it got to, not the floor it ended on.
+ */
+export function deepestFloorOf(...floors: number[]): number {
+  return Math.max(0, ...floors.filter((f) => Number.isFinite(f)));
+}

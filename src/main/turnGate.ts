@@ -15,8 +15,41 @@ interface GateInput {
  * enabled, no effect playback holding input (§4), no dialog up, and the world not paused
  * (the F1 card and the aiming reticle leave the HUD clickable while the world is paused).
  */
-export function canPlayerAct(engine: GateEngine | null | undefined, input: GateInput | null | undefined): boolean {
-  return !!engine && !!input && input.enabled && !input.isInputLocked && input.modalStack.size === 0 && !engine.isPaused;
+export function canPlayerAct(
+  engine: GateEngine | null | undefined,
+  input: GateInput | null | undefined,
+  lookOpen = false
+): boolean {
+  return !!engine && !!input && !lookOpen && input.enabled && !input.isInputLocked && input.modalStack.size === 0 && !engine.isPaused;
+}
+
+/**
+ * The palette commands that spend a turn. Look mode (outside the stack, so the keys already
+ * absorb everything under it) counts as "not your turn": a palette pick while Look is open
+ * does nothing, and never gives a free turn (decision: no, not close-then-act, so the
+ * palette never changes a mode behind the player's back).
+ */
+export const TURN_COMMAND_IDS: ReadonlySet<string> = new Set([
+  'quick-loot',
+  'wait',
+  'rest',
+  'search',
+  'stairs',
+  'channel_rune_of_return',
+  'cast-quick-spell-1',
+]);
+
+/** One gate for every turn-taking palette command; the rest run as they are. */
+export function gateTurnCommand<E>(id: string, execute: (eng: E) => void, canAct: () => boolean): (eng: E) => void {
+  if (!TURN_COMMAND_IDS.has(id)) return execute;
+  return (eng) => {
+    if (canAct()) execute(eng);
+  };
+}
+
+/** What a new run must not inherit: Look mode and the map viewer sit outside the stack. */
+export function closeRunOverlays(overlays: ReadonlyArray<{ close(): void } | null | undefined>): void {
+  for (const o of overlays) o?.close();
 }
 
 const STOCK_PIPELINE_ERROR = 'An unexpected error occurred; the action could not be completed.';

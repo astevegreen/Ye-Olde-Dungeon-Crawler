@@ -55,7 +55,7 @@ import type { MeleeFxKind } from './rendering/fxRunner';
 import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
-import { canPlayerAct, createPipelineErrorReporter, playEffectBatch } from './main/turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
@@ -1156,7 +1156,7 @@ window.addEventListener('DOMContentLoaded', () => {
    * effect playback holding input, input enabled.
    */
   function playerCanAct(): boolean {
-    return canPlayerAct(activeEngine, inputHandler);
+    return canPlayerAct(activeEngine, inputHandler, renderer?.inspectOverlay.isOpen ?? false);
   }
 
   hudRestBtn?.addEventListener('click', () => {
@@ -1341,6 +1341,7 @@ window.addEventListener('DOMContentLoaded', () => {
       inputHandler.modalStack.closeAll();
       inputHandler.reset();
     }
+    closeRunOverlays([renderer?.inspectOverlay, renderer?.mapOverlay]);
     // The run being replaced no longer speaks for the hero: its death would mark the new
     // hero fallen and open the game-over screen over the new run (R-main-6).
     if (activeEngine && activeEngine !== engine) activeEngine.gameState.onStateChanged = undefined;
@@ -1540,7 +1541,7 @@ window.addEventListener('DOMContentLoaded', () => {
       catalogForPack(activeManifest).map((meta) => ({
         ...meta,
         shortcut: () => [meta.binding ? codesLabel(settingsManager.getCodesForAction(meta.binding)) : '', meta.fixedKeys ?? ''].filter(Boolean).join(' / '),
-        execute: commandExecutors[meta.id],
+        execute: gateTurnCommand(meta.id, commandExecutors[meta.id], playerCanAct),
       }))
     );
 

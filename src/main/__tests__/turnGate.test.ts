@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { canPlayerAct, createPipelineErrorReporter, playEffectBatch } from '../turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch, TURN_COMMAND_IDS } from '../turnGate';
 import type { ActionResult, VisualEffectDescriptor } from '../../engine';
 
 describe('canPlayerAct: the gate HUD buttons and the mouse share with the keys', () => {
@@ -23,6 +23,40 @@ describe('canPlayerAct: the gate HUD buttons and the mouse share with the keys',
     ['the world is paused', engine(true), input()],
   ])('refuses while %s', (_label, e, i) => {
     expect(canPlayerAct(e, i)).toBe(false);
+  });
+
+  it('refuses while Look mode is open, which sits outside the dialog stack', () => {
+    expect(canPlayerAct(engine(), input(), true)).toBe(false);
+    expect(canPlayerAct(engine(), input(), false)).toBe(true);
+  });
+});
+
+describe('gateTurnCommand: palette commands that spend a turn pass the one gate', () => {
+  it.each([...TURN_COMMAND_IDS])('%s spends no turn while the world is paused or Look is open', (id) => {
+    const execute = vi.fn();
+    gateTurnCommand(id, execute, () => false)({});
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it.each([...TURN_COMMAND_IDS])('%s runs when the hero may act', (id) => {
+    const execute = vi.fn();
+    gateTurnCommand(id, execute, () => true)({});
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves commands that spend no turn alone, gate or not', () => {
+    const execute = vi.fn();
+    expect(gateTurnCommand('inventory', execute, () => false)).toBe(execute);
+  });
+});
+
+describe('closeRunOverlays: a new run does not start in Look mode', () => {
+  it('closes each overlay it is given and skips an absent one', () => {
+    const look = { close: vi.fn() };
+    const map = { close: vi.fn() };
+    closeRunOverlays([look, undefined, map]);
+    expect(look.close).toHaveBeenCalledTimes(1);
+    expect(map.close).toHaveBeenCalledTimes(1);
   });
 });
 

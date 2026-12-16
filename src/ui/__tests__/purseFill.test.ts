@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CoinItem, COIN_BULK_CM3, GameEngine, GameMap, ItemFactory, Player } from '../../engine';
+import { CoinItem, COIN_BULK_CM3, Container, GameEngine, GameMap, getPlayerTotalCp, ItemFactory, Player, RunAdvisor } from '../../engine';
 import { purseFill } from '../purseFill';
 
 function hero(withPurse: boolean): Player {
@@ -26,5 +26,16 @@ describe('purseFill', () => {
     const full = purseFill(player)!;
     expect(full.held).toBe(capacity);
     expect(full.loose).toBe(120);
+  });
+
+  it('counts coins in a money-belt as neither: they are not loose', () => {
+    const player = hero(true);
+    const belt = new Container({ id: 'belt', name: 'Money-Belt', category: 'container', slot: 'waist', containerType: 'belt', weight: 1, bulk: 1, maxWeightCapacity: 100, maxBulkCapacity: 100, acceptedCategories: ['currency'] });
+    player.inventory.paperdoll.equip(belt, 'waist');
+    belt.addItem(new CoinItem({ id: 'gold', denomination: 'gold', count: 10 }));
+
+    expect(purseFill(player)).toMatchObject({ held: 0, loose: 0 });
+    expect(RunAdvisor.checkLooseCurrency(player)).toBeNull();
+    expect(getPlayerTotalCp(player)).toBe(1000);
   });
 });

@@ -30,7 +30,6 @@ export * from './items/wornModifiers';
 export * from './actions/door';
 export * from './actions/wait';
 export * from './actions/inventory-actions';
-export * from './actions/rangedAttack';
 export * from './actions/spell-actions';
 export * from './actions/stairs';
 export * from './actions/search';

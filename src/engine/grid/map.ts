@@ -203,11 +203,12 @@ export class GameMap {
     return this.groundItems.get(this.posKey(x, y)) ?? [];
   }
 
-  public addItemAt(x: number, y: number, item: Item): boolean {
+  /** Lays an item on a tile: on top, or at `index` in its pile. */
+  public addItemAt(x: number, y: number, item: Item, index?: number): boolean {
     if (!this.inBounds(x, y)) return false;
     const key = this.posKey(x, y);
     const existing = this.groundItems.get(key) ?? [];
-    existing.push(item);
+    existing.splice(index ?? existing.length, 0, item);
     this.groundItems.set(key, existing);
     itemIndex.register(item, { kind: 'ground', x, y });
     return true;

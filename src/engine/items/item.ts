@@ -70,13 +70,6 @@ export interface ElementalAffix {
   name: string;
 }
 
-export interface RangedWeaponConfig {
-  range: number;
-  ammoType?: string; // e.g. 'arrow', 'bolt', 'bullet'
-  consumesSelf?: boolean; // e.g. true for throwing daggers, javelins, rocks
-  baseDamage?: number;
-}
-
 export interface ItemConfig {
   id: string;
   name: string;
@@ -101,7 +94,6 @@ export interface ItemConfig {
   blocksSlot?: string;
   /** The definition's `stackable`: copies merge into one stack. Not saved. */
   stackable?: boolean;
-  rangedConfig?: RangedWeaponConfig;
   predicate?: Predicate;
   hooks?: HookDescriptor[];
   definitionId?: string;
@@ -143,7 +135,6 @@ export class Item {
   public readonly blocksSlot?: string;
   /** Copies merge into one stack whatever the category (`ItemDefinition.stackable`). */
   public readonly stackable?: boolean;
-  public readonly rangedConfig?: RangedWeaponConfig;
   public readonly predicate?: Predicate;
   public readonly hooks?: HookDescriptor[];
   /** What wearing it does beside its stats (`ItemDefinition.wornEffects`), read by `wornModifiers`. */
@@ -180,7 +171,6 @@ export class Item {
     this.twoHanded = config.twoHanded;
     this.blocksSlot = config.blocksSlot;
     this.stackable = config.stackable;
-    this.rangedConfig = config.rangedConfig;
     this.predicate = config.predicate;
     this.hooks = config.hooks ? [...config.hooks] : undefined;
     this.wornEffects = config.wornEffects;

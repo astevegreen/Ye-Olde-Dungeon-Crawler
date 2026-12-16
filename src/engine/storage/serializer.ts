@@ -375,7 +375,6 @@ export function deserializeItem(node: SerializedItemNode, definitions?: ItemDefi
     twoHanded: def?.twoHanded,
     blocksSlot: def?.blocksSlot,
     stackable: def?.stackable,
-    rangedConfig: def?.rangedConfig,
     predicate: def?.predicate,
     name: node.name,
     unidentifiedName: node.unidentifiedName,

@@ -49,11 +49,10 @@ export class MovementAction implements Action {
     }
 
     if (!this.entity.canMove()) {
+      // Only the hero carries a burden: a monster that cannot move is dead, held or stunned,
+      // and says nothing here (the status that holds it has its own line).
+      if (this.entity.type !== 'player') return { success: false, cost: 0 };
       const message = `${this.entity.name} is overburdened and cannot move!`;
-      if (this.entity.type !== 'player') {
-        engine.log(message);
-        return { success: false, cost: 0, message };
-      }
       // The hero hears it once, with the way out, not on every key: a press straight after
       // the last one (no other action, no other log line, the same burden) stays quiet.
       const player = this.entity as Player;

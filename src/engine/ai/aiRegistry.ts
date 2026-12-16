@@ -10,7 +10,7 @@ import { WaitAction } from '../actions/wait';
 import { OpenDoorAction } from '../actions/door';
 import { CastSpellAction } from '../actions/spell-actions';
 import { findPath, findFleeStep, isOpenableDoor } from './pathfinding';
-import { stepTowardAction } from './pursuit';
+import { PURSUIT_SEARCH_BUDGET, stepTowardAction } from './pursuit';
 import { castWouldReach, hasLineOfSight, perceives } from './perception';
 import { fleeAction } from './flight';
 import { FLANK_RADIUS, flankAction } from './packTactics';
@@ -481,20 +481,24 @@ function guardHeroAction(actor: Actor, engine: GameEngine, followDistance: numbe
   const seekTarget =
     seekRadius > 0 ? findNearestHostileActor(engine, actor, seekRadius) : (findAdjacentHostile(engine, actor, player) ?? null);
   const chebyshevToPlayer = Math.max(Math.abs(actor.x - player.x), Math.abs(actor.y - player.y));
-  // A foe it has no way to reach doesn't hold it: it keeps with the hero instead.
-  const towardFoe = seekTarget ? findPath(engine.map, actor.position, seekTarget.position, true)[0] : undefined;
-  const next = towardFoe ?? (chebyshevToPlayer > followDistance ? findPath(engine.map, actor.position, player.position, true)[0] : undefined);
-
-  if (next) {
-    const tile = engine.map.getTile(next.x, next.y);
+  // A foe it has no way to reach doesn't hold it: it keeps with the hero instead. The search
+  // is bounded (PURSUIT_SEARCH_BUDGET), so a foe behind a wall costs a capped search, not the floor.
+  const towardFoe = seekTarget ? findPath(engine.map, actor.position, seekTarget.position, true, PURSUIT_SEARCH_BUDGET)[0] : undefined;
+  if (towardFoe && seekTarget) {
+    const tile = engine.map.getTile(towardFoe.x, towardFoe.y);
     if (tile && isOpenableDoor(tile)) {
-      return new OpenDoorAction(actor, next.x, next.y);
+      return new OpenDoorAction(actor, towardFoe.x, towardFoe.y);
     }
-    monster.intent =
-      towardFoe && seekTarget
-        ? { type: 'attack', targetTile: { x: seekTarget.x, y: seekTarget.y }, turnsRemaining: 0 }
-        : { type: 'idle', turnsRemaining: 0 };
-    return new MovementAction(actor, next.x - actor.x, next.y - actor.y);
+    monster.intent = { type: 'attack', targetTile: { x: seekTarget.x, y: seekTarget.y }, turnsRemaining: 0 };
+    return new MovementAction(actor, towardFoe.x - actor.x, towardFoe.y - actor.y);
+  }
+
+  // Close on the hero the way a hostile monster closes on its goal: a bounded path of its own
+  // when near, the floor's shared distance field when far.
+  const follow = chebyshevToPlayer > followDistance ? stepTowardAction(engine, monster, player.position) : null;
+  if (follow) {
+    monster.intent = { type: 'idle', turnsRemaining: 0 };
+    return follow;
   }
 
   monster.intent = { type: 'idle', turnsRemaining: 0 };

@@ -4,7 +4,7 @@ import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
 import type { ProfileManager } from '../engine';
 import type { CharacterProfile } from '../engine';
-import type { ModalStackManager } from './modalStack';
+import { cycleFocusWithin, type ModalStackManager } from './modalStack';
 
 /**
  * Triggers a browser file download of text content (e.g. exported save files).
@@ -176,13 +176,33 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
   };
   scrim.querySelector('#btn-mismatch-cancel')?.addEventListener('click', () => settle(false));
   scrim.querySelector('#btn-mismatch-import')?.addEventListener('click', () => settle(true));
-  modalStack?.push({
-    id: MISMATCH_MODAL_ID,
-    isOpen: false,
-    // Unhandled: the stack traps every key, and closes the dialog (cancels) on Escape.
-    handleKeyDown: () => false,
-    close: () => settle(false),
-  });
+  if (modalStack) {
+    modalStack.push({
+      id: MISMATCH_MODAL_ID,
+      isOpen: false,
+      // Unhandled: the stack traps every key, closes the dialog (cancels) on Escape, and
+      // presses the focused button on Enter and Space.
+      handleKeyDown: () => false,
+      close: () => settle(false),
+      focusRoot: () => scrim,
+    });
+  } else {
+    // Off the stack (the title screen has none): the dialog keeps Tab and Escape itself,
+    // and gives focus back to where it was.
+    const back = document.activeElement as HTMLElement | null;
+    scrim.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        settle(false);
+        if (back?.isConnected) back.focus({ preventScroll: true });
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        cycleFocusWithin(scrim, e.shiftKey);
+      }
+    });
+    scrim.querySelector<HTMLElement>('#btn-mismatch-cancel')?.focus({ preventScroll: true });
+  }
 }
 
 /**

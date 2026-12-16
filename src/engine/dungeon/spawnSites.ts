@@ -1,4 +1,4 @@
-import type { Position } from '../types';
+import type { Position, TileDefinition } from '../types';
 import type { GameMap } from '../grid/map';
 import type { FovManager } from '../fov/fov-manager';
 
@@ -26,7 +26,7 @@ export class SpawnSiteFilter {
     private readonly map: GameMap,
     private readonly rules: SpawnSiteRules
   ) {
-    this.reach = reachableWithoutSecrets(map, rules.anchor);
+    this.reach = walkFrom(map, [rules.anchor], (x, y) => isOpenGround(map.getTile(x, y)));
   }
 
   /** Whether the hero can walk from the anchor to (x, y) without a secret door. */
@@ -56,14 +56,49 @@ export class SpawnSiteFilter {
   }
 }
 
-/** Cells reachable from `from` by 4-way steps over walkable tiles and doors, secret doors shut. */
-function reachableWithoutSecrets(map: GameMap, from: Position): Uint8Array {
+/**
+ * Where a staircase can be walked to, so where the hero's own blink or swap may set them down:
+ * never a sealed vault cage or a rock in a chasm. The walk starts at the stairs, not at the hero,
+ * so one already cut off can still blink out. Every door counts as open (locked and secret ones
+ * too), and a temporary wall as the floor it will give back. A floor with no staircase is all in reach.
+ */
+export class StairsReach {
+  private readonly reach: Uint8Array | null;
+
+  constructor(private readonly map: GameMap) {
+    const lasting = (x: number, y: number) => map.tempWalls.underAt(x, y) ?? map.getTile(x, y);
+    const stairs: Position[] = [];
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const type = lasting(x, y)?.type;
+        if (type === 'stairs_up' || type === 'stairs_down') stairs.push({ x, y });
+      }
+    }
+    this.reach = stairs.length > 0 ? walkFrom(map, stairs, (x, y) => isOpenGround(lasting(x, y)) || lasting(x, y)?.type === 'secret_door') : null;
+  }
+
+  public reaches(x: number, y: number): boolean {
+    return !this.reach || (this.map.inBounds(x, y) && this.reach[y * this.map.width + x] === 1);
+  }
+
+  /** Whether going from `from` to `to` would cut the hero off from the stairs, when they aren't already. */
+  public strands(from: Position, to: Position): boolean {
+    return !this.reaches(to.x, to.y) && this.reaches(from.x, from.y);
+  }
+}
+
+/** A tile anyone can cross: walkable, or a door to open (a secret one is rock until found). */
+function isOpenGround(tile: TileDefinition | null): boolean {
+  return !!tile && (tile.walkable || tile.type === 'door_closed' || tile.type === 'door_open');
+}
+
+/** The cells reached from `starts` by 4-way steps over cells that `crosses` allows. */
+function walkFrom(map: GameMap, starts: readonly Position[], crosses: (x: number, y: number) => boolean): Uint8Array {
   const W = map.width;
   const H = map.height;
   const seen = new Uint8Array(W * H);
-  if (from.x < 0 || from.y < 0 || from.x >= W || from.y >= H) return seen;
-  const queue = [from.y * W + from.x];
-  seen[queue[0]] = 1;
+  const queue = starts.filter((p) => map.inBounds(p.x, p.y)).map((p) => p.y * W + p.x);
+  for (const start of queue) seen[start] = 1;
   for (let k = 0; k < queue.length; k++) {
     const x = queue[k] % W;
     const y = (queue[k] - x) / W;
@@ -72,9 +107,7 @@ function reachableWithoutSecrets(map: GameMap, from: Position): Uint8Array {
       const ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
       const j = ny * W + nx;
-      if (seen[j]) continue;
-      const tile = map.getTile(nx, ny);
-      if (!tile || !(tile.walkable || tile.type === 'door_closed' || tile.type === 'door_open')) continue;
+      if (seen[j] || !crosses(nx, ny)) continue;
       seen[j] = 1;
       queue.push(j);
     }

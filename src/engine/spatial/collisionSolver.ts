@@ -12,17 +12,19 @@ import type { Entity } from '../entities/entity';
  * @param preferredCoords The intended spawn coordinates.
  * @param maxRadius Maximum radial distance for local search (default 5).
  * @param entityToIgnore Optional entity to ignore when checking occupancy (e.g. the entity being repositioned).
+ * @param allows Optional further test a landing tile must pass.
  * @returns The closest safe Position guaranteed to be in-bounds, passable, and unoccupied.
  */
 export function findSafeSpawnPosition(
   map: GameMap,
   preferredCoords: Position,
   maxRadius: number = 5,
-  entityToIgnore?: Entity
+  entityToIgnore?: Entity,
+  allows?: (x: number, y: number) => boolean
 ): Position {
   const isSafe = (x: number, y: number): boolean => {
     if (!map.inBounds(x, y)) return false;
-    if (!map.isPassable(x, y)) return false;
+    if (!map.isPassable(x, y) || allows?.(x, y) === false) return false;
     const existing = map.getEntityAt(x, y);
     if (existing && existing.isAlive() && existing !== entityToIgnore) return false;
     return true;

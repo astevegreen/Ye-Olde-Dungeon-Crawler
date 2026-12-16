@@ -412,7 +412,8 @@ export class StoreInContainerAction implements Action {
       return { success: false, cost: 0, message: 'Item is not in your pack.' };
     }
 
-    this.container.addItem(this.item);
+    // The check above allowed it; asking again now could refuse an overfull pack's own item.
+    this.container.insertItem(removed);
 
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);

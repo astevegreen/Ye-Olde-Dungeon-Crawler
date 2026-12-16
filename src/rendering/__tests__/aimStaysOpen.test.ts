@@ -1,6 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { fixtureManifest } from '../../../tests/fixtures/fixture-pack';
 import { GameEngine, GameMap, Monster, Player, ScrollItem, SpellPipeline, TILES, WandItem, type SpellDefinition } from '../../engine';
+import { ContextHelp } from '../../ui/help/contextHelp';
+import { InputHandler } from '../input-handler';
 import { MapPointer, type MapPointerHost } from '../mapPointer';
 import { TargetingOverlay, type SpellbookEntry } from '../targeting-overlay';
 
@@ -15,6 +18,8 @@ const reap = {
   ...blink, id: 'reap', name: 'Reap', manaCost: 3, range: 6, targetType: 'ray', targetingMode: 'ray', maxTargetHpPercent: 0.25, effects: [{ type: 'damage', amount: 5, element: 'arcane' }],
 } as unknown as SpellDefinition;
 
+const bloodReap: SpellDefinition = { ...reap, id: 'blood_reap', name: 'Blood Reap', manaCost: 0, hpCost: 4 };
+
 const key = (code: string, repeat = false) => ({ code, repeat, preventDefault: vi.fn(), stopPropagation: vi.fn() }) as unknown as KeyboardEvent;
 
 type Kind = SpellbookEntry['type'];
@@ -26,7 +31,7 @@ function setup(kind: Kind = 'spell', spell: SpellDefinition = blink) {
   map.setTile(WALL.x, WALL.y, TILES.WALL);
   const hero = new Player({ position: HERO, spellsKnown: [spell.id] });
   map.addEntity(hero);
-  const engine = new GameEngine({ map, player: hero, floor: 1, fovRadius: 8, manifest: { ...fixtureManifest, spells: [...fixtureManifest.spells, reap] } });
+  const engine = new GameEngine({ map, player: hero, floor: 1, fovRadius: 8, manifest: { ...fixtureManifest, spells: [...fixtureManifest.spells, reap, bloodReap] } });
   hero.restoreMana(hero.maxMana);
   const scroll = new ScrollItem({ id: 'scroll', name: 'Scroll', spellId: spell.id });
   const wand = new WandItem({ id: 'wand', name: 'Wand', spellId: spell.id, charges: 3 });
@@ -158,6 +163,15 @@ describe('a cast that closes the aim', () => {
     expect(overlay.isOpen).toBe(false);
   });
 
+  it('one the hero is too hurt to pay for in blood, aimed at no one', () => {
+    const { engine, hero, overlay, press, aimKeys } = setup('spell', bloodReap);
+    hero.hp = 4;
+    aimKeys(WALL);
+    press('Enter');
+    expect(engine.messages.at(-1)).toContain('Not enough life');
+    expect(overlay.isOpen).toBe(false);
+  });
+
   it('one refused once the floor has changed under the aim', () => {
     const { engine, overlay, press, aimKeys, hero } = setup();
     aimKeys(WALL);
@@ -176,5 +190,77 @@ describe('a cast that closes the aim', () => {
     hero.hp = 0;
     press('Enter');
     expect(overlay.isOpen).toBe(false);
+  });
+});
+
+describe('through the keyboard handler and the modal stack', () => {
+  let input: InputHandler;
+
+  beforeEach(() => {
+    installDom();
+  });
+
+  afterEach(() => {
+    input.destroy();
+    removeDom();
+  });
+
+  /** The aim on the stack as the composition root puts it there. */
+  function aiming() {
+    const s = setup();
+    const { engine, overlay } = s;
+    const help = new ContextHelp();
+    input = new InputHandler(engine, vi.fn(), undefined, overlay, undefined, undefined, undefined, help);
+    overlay.onClose = () => input.modalStack.remove('targeting');
+    input.modalStack.push({
+      id: 'targeting',
+      get isOpen() { return overlay.isOpen; },
+      set isOpen(val: boolean) { if (!val) overlay.close(); },
+      handleKeyDown: (e) => overlay.handleKeyDown(e, engine),
+      close: () => overlay.close(),
+    });
+    const send = (code: string) => input.handleKeyDown(new KeyboardEvent('keydown', { code, key: code, cancelable: true }));
+    const cursor = () => [overlay.reticleX, overlay.reticleY];
+    return { ...s, help, send, cursor };
+  }
+
+  it('a refused cast leaves the aim on the stack and the game paused, and the next arrow moves the cursor', () => {
+    const { engine, hero, overlay, send, cursor, spent, said } = aiming();
+    const before = spent();
+    overlay.aimAt(WALL.x, WALL.y, engine);
+    send('Enter');
+    expect(said(SpellPipeline.NO_FOOTING)).toBe(1);
+    expect(input.modalStack.getStackIds()).toEqual(['targeting']);
+    expect(engine.isPaused).toBe(true);
+
+    send('ArrowUp');
+    expect(cursor()).toEqual([WALL.x, WALL.y - 1]);
+    expect(spent()).toEqual(before);
+
+    overlay.aimAt(CLEAR.x, CLEAR.y, engine);
+    send('Enter');
+    expect(hero.position).toEqual(CLEAR);
+    expect(input.modalStack.isEmpty()).toBe(true);
+    expect(engine.isPaused).toBe(false);
+  });
+
+  it('F1 help opened and closed over the aim gives the keys back to it', () => {
+    const { engine, overlay, help, send, cursor, spent } = aiming();
+    const before = spent();
+    overlay.aimAt(WALL.x, WALL.y, engine);
+    send('Enter');
+    send('F1');
+    expect(help.isOpen).toBe(true);
+    expect(input.modalStack.getStackIds()).toEqual(['targeting', 'context_help']);
+    send('ArrowUp');
+    expect(cursor(), 'the card has the keys').toEqual([WALL.x, WALL.y]);
+
+    send('F1');
+    expect(help.isOpen).toBe(false);
+    expect(input.modalStack.getStackIds()).toEqual(['targeting']);
+    expect(engine.isPaused).toBe(true);
+    send('ArrowUp');
+    expect(cursor()).toEqual([WALL.x, WALL.y - 1]);
+    expect(spent()).toEqual(before);
   });
 });

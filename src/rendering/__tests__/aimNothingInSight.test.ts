@@ -66,6 +66,16 @@ describe('the first confirm with no foe in sight', () => {
     expect(engine.messages).toHaveLength(logged);
   });
 
+  it('a moved reticle is forgotten when the aim closes: the next aim warns again', () => {
+    const { engine, overlay, dispatch } = setup(bolt);
+    overlay.handleKeyDown(key('ArrowRight'), engine);
+    overlay.close();
+    overlay.startTargeting(entryOf(bolt), engine);
+    overlay.handleKeyDown(key('Enter'), engine);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(engine.messages[engine.messages.length - 1]).toBe(WARNING);
+  });
+
   it('forgets the warning when the aim closes', () => {
     const { engine, overlay, dispatch } = setup(bolt);
     overlay.handleKeyDown(key('Enter'), engine);
@@ -91,19 +101,13 @@ describe('a chosen spot casts at once', () => {
     overlay.handleKeyDown(key('Enter'), engine);
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
-
-  it('after a click on the tile the reticle already stands on', () => {
-    const { engine, overlay, dispatch } = setup(bolt);
-    overlay.aimAt(overlay.reticleX, overlay.reticleY, engine, true);
-    overlay.handleKeyDown(key('Enter'), engine);
-    expect(dispatch).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe('where nothing changes', () => {
   it('a foe in sight: Enter casts at once, a held key too', () => {
     const { engine, overlay, dispatch } = setup(bolt, true);
     overlay.handleKeyDown(key('Enter'), engine);
+    overlay.handleKeyDown(key('Enter', true), engine);
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(engine.messages).not.toContain(WARNING);
   });
@@ -132,6 +136,19 @@ describe('where nothing changes', () => {
     overlay.handleKeyDown(key('Enter'), engine);
     expect(dispatch).not.toHaveBeenCalled();
     expect(engine.messages[engine.messages.length - 1]).toBe(WARNING);
+  });
+
+  it('a swap onto a creature under the reticle casts at once', () => {
+    const swap = setup(spellOf('s', [{ type: 'swap' }]));
+    swap.engine.map.addEntity(new Monster({ id: 'pal', name: 'Pal', position: { x: 5, y: 4 }, faction: 'player', stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } }));
+    swap.overlay.handleKeyDown(key('Enter'), swap.engine);
+    expect(swap.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a swap with nothing under the reticle still warns', () => {
+    const { engine, overlay, dispatch } = setup(spellOf('s', [{ type: 'swap' }]));
+    overlay.handleKeyDown(key('Enter'), engine);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('a wand aimed at nothing warns too, and spends no charge', () => {

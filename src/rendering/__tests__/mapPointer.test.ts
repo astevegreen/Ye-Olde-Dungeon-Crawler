@@ -65,7 +65,7 @@ describe('MapPointer', () => {
     const host = fakeHost({ onAimFire });
     host.targetingOverlay.mode = 'reticle';
     mount(host).fire('click', 7, 8);
-    expect(host.targetingOverlay.aimAt).toHaveBeenCalledWith(7, 8, host.engine, true);
+    expect(host.targetingOverlay.aimAt).toHaveBeenCalledWith(7, 8, host.engine);
     expect(onAimFire).toHaveBeenCalled();
     expect(host.engine.handlePlayerAction).not.toHaveBeenCalled();
   });

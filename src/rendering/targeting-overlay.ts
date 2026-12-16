@@ -110,13 +110,9 @@ export class TargetingOverlay implements UIModal {
     }
   }
 
-  /**
-   * Puts the reticle on a tile, as the mouse points (N23, tracker 4.4). Returns whether it moved.
-   * `chosen`: a click, which picks the spot even when the reticle already stands on it.
-   */
-  public aimAt(x: number, y: number, engine: GameEngine, chosen = false): boolean {
+  /** Puts the reticle on a tile, as the mouse points (N23, tracker 4.4). Returns whether it moved. */
+  public aimAt(x: number, y: number, engine: GameEngine): boolean {
     if (this.mode !== 'reticle' || !engine.map.inBounds(x, y)) return false;
-    if (chosen) this.reticleMoved = true;
     if (x === this.reticleX && y === this.reticleY) return false;
     this.reticleMoved = true;
     this.reticleX = x;
@@ -131,7 +127,8 @@ export class TargetingOverlay implements UIModal {
    * held down repeats, and a repeat never counts as that next press.
    */
   private confirmKey(engine: GameEngine, e: KeyboardEvent): ActionResult | null {
-    if (!this.activeEntry || this.reticleMoved || !aimsAtFoes(this.activeEntry.spellDef) || visibleFoes(engine).length > 0) {
+    const spell = this.activeEntry?.spellDef;
+    if (!spell || this.reticleMoved || !aimsAtFoes(spell) || visibleFoes(engine).length > 0 || swapsWithCreature(engine, spell, this.reticleX, this.reticleY)) {
       return this.confirmFire(engine);
     }
     if (e.repeat) return null;
@@ -504,7 +501,14 @@ const FOE_EFFECTS = new Set(['damage', 'applyStatus', 'push', 'pull', 'swap', 'c
 
 /** Whether the spell is meant to hit a creature: a blink, a summon, a reveal or a wall is not. */
 function aimsAtFoes(spell: SpellDefinition): boolean {
-  return Boolean(spell.statusAffliction) || spell.effects.some((fx) => FOE_EFFECTS.has(fx.type));
+  return spell.effects.some((fx) => FOE_EFFECTS.has(fx.type));
+}
+
+/** A swap trades places with any living creature in sight, a friend or a neutral too: one under the reticle is a target. */
+function swapsWithCreature(engine: GameEngine, spell: SpellDefinition, x: number, y: number): boolean {
+  if (!spell.effects.some((fx) => fx.type === 'swap')) return false;
+  const at = engine.map.getEntityAt(x, y);
+  return Boolean(at && at !== engine.player && at.isAlive());
 }
 
 /** Hostile creatures the hero can see, nearest first. */

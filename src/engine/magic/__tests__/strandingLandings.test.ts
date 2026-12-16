@@ -102,7 +102,7 @@ describe('a random teleport', () => {
   });
 
   it('lands anywhere on a floor with no staircase, and lands a monster anywhere', () => {
-    const bare = build(SHORE, FLOOR.map((row) => row.replace('<', '.')));
+    const bare = build(SHORE, FLOOR.map((row) => row.replaceAll('<', '.')));
     expect(bare.landings(bare.hero, SHORE, 6).some(onRock)).toBe(true);
     const { foe, landings } = build({ x: 1, y: 1 });
     expect(landings(foe(SHORE), SHORE, 6).some(onRock)).toBe(true);
@@ -143,7 +143,7 @@ describe('a blink or a swap the player aims', () => {
   });
 
   it('is allowed anywhere on a floor with no staircase', () => {
-    const { hero, cast } = build(SHORE, FLOOR.map((row) => row.replace('<', '.')));
+    const { hero, cast } = build(SHORE, FLOOR.map((row) => row.replaceAll('<', '.')));
     expect(cast('steered_blink', ROCK).success).toBe(true);
     expect(hero.position).toEqual(ROCK);
   });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { canPlayerAct, createPipelineErrorReporter, playEffectBatch } from '../turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from '../turnGate';
+import { COMMAND_CATALOG, type CommandMetadata } from '../commandCatalog';
 import type { ActionResult, VisualEffectDescriptor } from '../../engine';
 
 describe('canPlayerAct: the gate HUD buttons and the mouse share with the keys', () => {
@@ -23,6 +24,47 @@ describe('canPlayerAct: the gate HUD buttons and the mouse share with the keys',
     ['the world is paused', engine(true), input()],
   ])('refuses while %s', (_label, e, i) => {
     expect(canPlayerAct(e, i)).toBe(false);
+  });
+
+  it('refuses while Look mode or the map viewer is open, both outside the dialog stack', () => {
+    expect(canPlayerAct(engine(), input(), true)).toBe(false);
+    expect(canPlayerAct(engine(), input(), false)).toBe(true);
+  });
+});
+
+describe('gateTurnCommand: palette commands that spend a turn pass the one gate', () => {
+  it('refuses while the gate says no (paused world, Look or the map open)', () => {
+    const execute = vi.fn();
+    gateTurnCommand(true, execute, () => false)({});
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('runs when the hero may act', () => {
+    const execute = vi.fn();
+    gateTurnCommand(true, execute, () => true)({});
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves commands that spend no turn alone, gate or not', () => {
+    const execute = vi.fn();
+    expect(gateTurnCommand(false, execute, () => false)).toBe(execute);
+  });
+
+  it('the catalog marks exactly these commands as turn-spending', () => {
+    const turns = (COMMAND_CATALOG as readonly CommandMetadata[]).filter((c) => c.spendsTurn).map((c) => c.id).sort();
+    expect(turns).toEqual(
+      ['cast-quick-spell-1', 'channel_rune_of_return', 'quick-loot', 'rest', 'search', 'stairs', 'use_companion_skill', 'wait'].sort()
+    );
+  });
+});
+
+describe('closeRunOverlays: a new run does not start in Look mode', () => {
+  it('closes each overlay it is given and skips an absent one', () => {
+    const look = { close: vi.fn() };
+    const map = { close: vi.fn() };
+    closeRunOverlays([look, undefined, map]);
+    expect(look.close).toHaveBeenCalledTimes(1);
+    expect(map.close).toHaveBeenCalledTimes(1);
   });
 });
 

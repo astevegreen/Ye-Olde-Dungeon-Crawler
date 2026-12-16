@@ -15,8 +15,31 @@ interface GateInput {
  * enabled, no effect playback holding input (§4), no dialog up, and the world not paused
  * (the F1 card and the aiming reticle leave the HUD clickable while the world is paused).
  */
-export function canPlayerAct(engine: GateEngine | null | undefined, input: GateInput | null | undefined): boolean {
-  return !!engine && !!input && input.enabled && !input.isInputLocked && input.modalStack.size === 0 && !engine.isPaused;
+export function canPlayerAct(
+  engine: GateEngine | null | undefined,
+  input: GateInput | null | undefined,
+  lookOrMapOpen = false
+): boolean {
+  return !!engine && !!input && !lookOrMapOpen && input.enabled && !input.isInputLocked && input.modalStack.size === 0 && !engine.isPaused;
+}
+
+/**
+ * One gate for every palette command that spends a turn (`spendsTurn` in the catalog, so
+ * tsc makes each new command choose). Look mode and the map viewer sit outside the stack
+ * and count as "not your turn": a pick while either is open does nothing, never a free
+ * turn (decision: no close-then-act, so the palette never changes a mode behind the
+ * player's back). Commands that spend no turn run as they are.
+ */
+export function gateTurnCommand<E>(spendsTurn: boolean, execute: (eng: E) => void, canAct: () => boolean): (eng: E) => void {
+  if (!spendsTurn) return execute;
+  return (eng) => {
+    if (canAct()) execute(eng);
+  };
+}
+
+/** What a new run must not inherit: Look mode and the map viewer sit outside the stack. */
+export function closeRunOverlays(overlays: ReadonlyArray<{ close(): void } | null | undefined>): void {
+  for (const o of overlays) o?.close();
 }
 
 const STOCK_PIPELINE_ERROR = 'An unexpected error occurred; the action could not be completed.';

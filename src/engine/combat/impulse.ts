@@ -3,7 +3,7 @@ import { sumWorn, wearsFlag } from '../items/wornModifiers';
 import type { Entity } from '../entities/entity';
 import { Monster } from '../entities/monster';
 import type { Position } from '../types';
-import { DeathResolver, harm } from './deathResolver';
+import { harm, settleWound } from './deathResolver';
 import { strengthOf } from '../stats/attributeCalculator';
 
 /** The trap type used when an entity lands on a trap tile during impulse resolution. */
@@ -176,7 +176,7 @@ function travel(
         const { damageDealt } = target.takeDamage(Math.max(999, target.maxHp));
         // Resolve first: the resolver removes the dead, and a death it refuses (a last
         // stand, a companion's bond) leaves the target on the brink, still on the map.
-        DeathResolver.resolveDeath(engine, source, target, { cause: 'a fall into the chasm' });
+        settleWound(engine, target, { damageDealt, killed: true }, source, { cause: 'a fall into the chasm' });
         if (target.isAlive()) {
           engine.log(`*** ${target.name} catches the edge of the chasm! ***`);
           return {
@@ -242,7 +242,8 @@ function travel(
       triggeredTrapType = DEFAULT_IMPULSE_TRAP_TYPE;
       engine.log(`*** ${target.name} triggers a hidden trap upon landing! ***`);
       const { damageDealt, killed } = harm(engine, target, 10, 'a hidden trap', { by: source });
-      if (killed) {
+      // Dead, or burst and gone (a decoy).
+      if (killed || !target.isAlive()) {
         return {
           pushed: true,
           distanceTraveled,

@@ -9,7 +9,7 @@ import { evaluatePredicate } from '../predicates/predicateEvaluator';
 import type { SurfaceType, GasType } from '../surfaces/surfaceGrid';
 import type { ElementType } from '../magic/elements';
 import type { Position } from '../types';
-import { DeathResolver } from '../combat/deathResolver';
+import { settleWound } from '../combat/deathResolver';
 import { shrugsAffliction } from '../compendium/familyPerks';
 import { statusDisplayName } from '../status/statusName';
 
@@ -362,13 +362,11 @@ function executeBonusDamage(
         : description ?? `[PROC: ${sourceName}] Striking with extra fury for ${damageDealt}${elem} bonus damage!`;
     engine.log(msg);
     summary.messages.push(msg);
-    if (killed) {
-      DeathResolver.resolveDeath(engine, owner, dest, {
-        damageElement: element,
-        damageDealt: hit.finalDamage,
-        remainingHpBeforeBlow: hpBefore,
-      });
-    }
+    settleWound(engine, dest, hit, owner, {
+      damageElement: element,
+      damageDealt: hit.finalDamage,
+      remainingHpBeforeBlow: hpBefore,
+    });
   }
 }
 

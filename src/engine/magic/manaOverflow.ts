@@ -2,7 +2,7 @@ import type { GameEngine } from '../engine';
 import type { Entity } from '../entities/entity';
 import { Player } from '../entities/player';
 import type { VisualEffectDescriptor } from '../types';
-import { DeathResolver } from '../combat/deathResolver';
+import { settleWound } from '../combat/deathResolver';
 import { formatMagicMessage, type ManaOverflowConfig, type OverflowOutcome, type OverflowTier } from './magicConfig';
 
 export interface ManaOverflowResolution {
@@ -137,7 +137,7 @@ function applyOutcome(
   const hurt = (amount: number, flashColor?: string): number => {
     const res = caster.takeDamage(amount);
     if (flashColor) effects.push({ type: 'screen_flash', color: flashColor, durationMs: 250 });
-    if (res.killed) DeathResolver.resolveDeath(engine, undefined, caster, { cause: 'magical backlash' });
+    settleWound(engine, caster, res, undefined, { cause: 'magical backlash' });
     return res.damageDealt;
   };
 

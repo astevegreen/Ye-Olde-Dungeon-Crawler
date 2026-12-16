@@ -202,6 +202,21 @@ describe('neighbour lending: the rules', () => {
     expect(lendIds(cast(grid([[0, 0, 'bolt'], [1, 0, 'grace']])))).toEqual(['healing']);
   });
 
+  it('a spell refuses a flavour its override makes nothing of, lent, doubled or forged on', () => {
+    const picky = spell('picky', 'healing', 'control', { lendOverrides: { fire: { effects: [] }, 'blood-price': { effects: [] } } });
+    const lookup = (id: string) => (id === 'picky' ? picky : spellOf(id));
+    const at = (state: GrimoireState) => resolveCast(FIXTURE_GRIMOIRES, state, { grimoireId: 'grid', x: 0, y: 0 }, lookup, oppositeOf)!;
+    const cast = at(
+      grid([[0, 0, 'picky'], [1, 0, 'bolt'], [-1, 0, 'reap'], [0, 1, 'rock']], (s) => {
+        s.doubledSlots.push({ grimoireId: 'grid', x: 1, y: 0 });
+        s.forged.push({ spellId: 'picky', element: 'fire' });
+      })
+    );
+    expect(cast.lends.map((l) => l.flavourId)).toEqual(['physical']);
+    expect(cast.lentHpCost).toBe(0);
+    expect(cast.lentPowerMultiplier).toBe(1);
+  });
+
   it('terrain picks one borrowed flavour per cast by the roll', () => {
     const c = cast(grid([[0, 0, 'ground'], [1, 0, 'bolt'], [-1, 0, 'frost']]));
     expect(pickMaterial(c, 0)!.flavourId).toBe(c.lends[0].flavourId);

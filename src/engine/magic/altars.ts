@@ -5,6 +5,7 @@ import type { Entity } from '../entities/entity';
 import type { Player } from '../entities/player';
 import { getSpell } from './spellRegistry';
 import { formatMagicMessage, type AltarDefinition, type GrimoireAxis } from './magicConfig';
+import { refusesFlavour } from './neighbourLending';
 import { anySpellsTouch, copyGrimoireState, forgeSpellElement, forgedElements, forgedTitle, isSlotDoubled, restatGrimoire, slotAdditions, type ForgeOffer, type GrimoireSlotRef, type StatPickOutcome } from './grimoires';
 import { getKillRiteConfig } from './killRites';
 
@@ -137,7 +138,8 @@ function burnOffering(player: Player, offering: AltarOffering): void {
 
 /**
  * Why the forge refuses to give `spellId` this element, or undefined when it will: the
- * element must be new to the spell (its own, or one fate gave it; a forged one is swapped).
+ * element must be new to the spell (its own, or one fate gave it; a forged one is swapped),
+ * and a flavour the spell doesn't refuse.
  */
 export function forgeRefusal(engine: GameEngine, player: Player, spellId: string | undefined, element: string): string | undefined {
   const spell = spellId ? spellDef(engine, spellId) : undefined;
@@ -147,6 +149,8 @@ export function forgeRefusal(engine: GameEngine, player: Player, spellId: string
   const kept = state.forged.filter((f) => f.spellId === spell.id && f.fated !== undefined).map((f) => f.element);
   if (spell.element === element || kept.includes(element)) return `${spell.name} already carries ${element}.`;
   if (forgedElements(state, spell.id).includes(element)) return `${spell.name} is already forged with ${element}.`;
+  // A forge can't be undone, so one that would give the spell nothing is refused.
+  if (refusesFlavour(spell, element)) return `${spell.name} would take nothing from ${element}.`;
   return undefined;
 }
 

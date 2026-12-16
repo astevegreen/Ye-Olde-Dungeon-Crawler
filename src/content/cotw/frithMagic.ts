@@ -24,10 +24,19 @@ export const COTW_FRITH_SPELLS: SpellDefinition[] = [
     targetType: 'ray',
     targetingMode: 'ray',
     description:
-      'Grants a foe the peace of the hearth: it lays down its arms for 8 turns, fighting no one and no one\'s target. A blow breaks the peace. Bosses refuse it.',
+      'Grants a foe the peace of the hearth: it lays down its arms for 8 turns, fighting no one and no one\'s target. Any wound breaks the peace, so it borrows nothing that would wound or move that foe. Bosses refuse it.',
     visual: { archetype: 'projectile', color: '#86efac', stepDelayMs: 24, travelMode: 'smooth' },
     statusAffliction: { type: 'pacified', duration: 8 },
     effects: [{ type: 'applyStatus', statusId: 'pacified', duration: 8 }],
+    // Any wound ends the peace, so it refuses the lends that wound the foe it spares, and those
+    // that could throw it at a wall or onto a trap or fire.
+    lendOverrides: {
+      fire: { effects: [] },
+      poison: { effects: [] },
+      physical: { effects: [] },
+      'loki-pull': { effects: [] },
+      'arcane:Movement': { effects: [] },
+    },
   },
   {
     id: 'disir',

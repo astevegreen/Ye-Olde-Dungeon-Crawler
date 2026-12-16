@@ -92,6 +92,12 @@ function flavourById(lending: NeighbourLendingConfig, id: string): LendFlavour |
   return lending.flavours.find((f) => f.id === id);
 }
 
+/** Whether the spell's override leaves nothing of a flavour: it then neither borrows it, nor says it does, nor is forged with it (`forgeRefusal`). */
+export function refusesFlavour(spell: Pick<SpellDefinition, 'lendOverrides'>, flavourId: string): boolean {
+  const override = spell.lendOverrides?.[flavourId];
+  return override?.effects?.length === 0 && !override.reachBonus && !override.spell;
+}
+
 /**
  * The slot's cast as it resolves: its own stats, and what each neighbour lends.
  * - The same flavour from several neighbours counts once; doubled if any of them doubles it.
@@ -128,8 +134,9 @@ export function resolveCast(
     reachBonus: 0,
   };
   if (!lending || !cast.delivery) return cast;
-  // A typeless spell borrows only what it makes something of.
-  const borrows = (flavourId: string) => spell.spellType !== undefined || spell.lendOverrides?.[flavourId] !== undefined;
+  // A typeless spell borrows only what it makes something of; any spell refuses what it makes nothing of.
+  const borrows = (flavourId: string) =>
+    !refusesFlavour(spell, flavourId) && (spell.spellType !== undefined || spell.lendOverrides?.[flavourId] !== undefined);
 
   const opposites = new Set(elements.map(oppositeOf).filter((e): e is string => e !== undefined));
   let opposed = elements.some((e) => opposites.has(e));

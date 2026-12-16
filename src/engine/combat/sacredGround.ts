@@ -1,7 +1,7 @@
 import type { GameEngine } from '../engine';
 import type { Entity } from '../entities/entity';
 import { Actor } from '../entities/actor';
-import { DeathResolver } from './deathResolver';
+import { settleWound } from './deathResolver';
 
 /**
  * Holy ground, as the pack declares it: a tile with `sacred` (a god's altar), or a town
@@ -38,6 +38,6 @@ export function burnOnSacredGround(engine: GameEngine, actor: Entity): { damage:
   engine.recordVisualEffects([
     { type: 'burst', epicenter: { x: actor.x, y: actor.y }, radius: 1, color: '#facc15', durationMs: 200 },
   ]);
-  if (killed) DeathResolver.resolveDeath(engine, undefined, actor, { cause: 'holy ground' });
+  settleWound(engine, actor, { damageDealt, killed }, undefined, { cause: 'holy ground' });
   return { damage: damageDealt, killed };
 }

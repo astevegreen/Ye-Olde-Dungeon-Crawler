@@ -11,7 +11,7 @@ import { calculateAttribute } from '../stats/attributeCalculator';
 import { type AiBehaviorType, type LootDropRule, getMonsterDefinition } from '../bestiary/monsterDefinitions';
 import type { GameEngine } from '../engine';
 import type { EngineRegistries } from '../registries';
-import { DeathResolver } from '../combat/deathResolver';
+import { settleWound } from '../combat/deathResolver';
 import { MonsterAI } from '../ai/behaviorTree';
 import { WaitAction } from '../actions/wait';
 import { flightRecorder } from '../debug/flightRecorder';
@@ -258,14 +258,17 @@ export class Monster extends Actor {
 
     // 2. Status effect ticking on monster
     const tickRes = this.statusManager.tick(this, engine);
-    if (tickRes.killed) {
-      DeathResolver.resolveDeath(engine, undefined, this);
-      return { success: false, cost: 0, message: `${this.name} succumbed to status afflictions.` };
-    }
     // An expiring status may have taken it out of the world (a summon's lease ran out).
-    if (tickRes.expired.length > 0 && !engine.map.getAllEntities().includes(this)) {
+    if (!tickRes.killed && tickRes.expired.length > 0 && !engine.map.getAllEntities().includes(this)) {
       return { success: false, cost: 0 };
     }
+    // What the ticks took (poison, burning) is one wound, settled once all of them are done.
+    settleWound(engine, this, { damageDealt: tickRes.damageTaken, killed: tickRes.killed });
+    if (tickRes.killed) {
+      return { success: false, cost: 0, message: `${this.name} succumbed to status afflictions.` };
+    }
+    // The wound burst it (a decoy).
+    if (!this.isAlive()) return { success: false, cost: 0 };
 
     // 3. A held monster loses the turn.
     if (held) {

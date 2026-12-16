@@ -47,7 +47,7 @@ export interface StatusHandler {
   stacks?: boolean;
 }
 
-/** What sets off a status's ending: it running out, a blow on its bearer, its bearer's death. */
+/** What sets off a status's ending: it running out, a wound its bearer survives, its bearer's death. */
 export type EndingTrigger = 'expire' | 'struck' | 'slain';
 
 /**
@@ -212,7 +212,7 @@ export const BUILTIN_STATUS_HANDLERS: Record<string, StatusHandler> = {
     },
   },
   // Pacified: it lays down its arms, fights no one and is no one's target (MonsterAI.decideAction,
-  // ai/targetSelection.ts) until it runs out or a blow lands on it. A pack lists it among a
+  // ai/targetSelection.ts) until it runs out or something wounds it. A pack lists it among a
   // boss's `statusImmunities` for the boss to resist.
   pacified: {
     ending: { on: ['struck'], message: '{name} takes up arms again!', radius: 0, effects: [] },

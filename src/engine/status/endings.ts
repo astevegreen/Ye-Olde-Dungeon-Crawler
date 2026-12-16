@@ -6,8 +6,8 @@ import type { StatusEffect } from './types';
 import { StatusHandlerRegistry, type EndingTrigger, type StatusEnding } from './statusHandlers';
 
 /**
- * Sets off each ending `bearer` carries that `trigger` sets off (P-31): a blow it took (`struck`)
- * or its death (`slain`). The status ends with its ending. Running out (`expire`) is the status
+ * Sets off each ending `bearer` carries that `trigger` sets off (P-31): a wound it survived
+ * (`struck`, from `settleWound`) or its death (`slain`). The status ends with its ending. Running out (`expire`) is the status
  * manager's, at `StatusManager.tick`.
  */
 export function setOffEndings(engine: GameEngine, bearer: Entity, trigger: Exclude<EndingTrigger, 'expire'>): void {
@@ -63,6 +63,9 @@ export function goOff(engine: GameEngine, bearer: Entity, effect: StatusEffect, 
   consume(engine, bearer, ending);
 }
 
+/** Takes a consumed bearer out of the world, with no life left for the rest of the blow or push to act on. */
 function consume(engine: GameEngine, bearer: Entity, ending: StatusEnding): void {
-  if (ending.consumesBearer && engine.map.getEntityById(bearer.id) === bearer) engine.removeEntity(bearer);
+  if (!ending.consumesBearer || engine.map.getEntityById(bearer.id) !== bearer) return;
+  engine.removeEntity(bearer);
+  bearer.hp = 0;
 }

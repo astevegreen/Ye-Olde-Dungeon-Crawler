@@ -9,7 +9,7 @@ import { setFlag, incrementCounter, modifyFaction } from '../state/worldState';
 import { createScaledItem } from '../dungeon/lootSpawner';
 import { Item } from '../items/item';
 import { recordMilestone } from '../renown/renownLedger';
-import { DeathResolver } from '../combat/deathResolver';
+import { DeathResolver, settleWound } from '../combat/deathResolver';
 import { growCompanion } from '../combat/lastStand';
 
 /**
@@ -96,7 +96,9 @@ export function applyConsequences(
         break;
       }
       case 'damagePlayer': {
-        if (player.takeDamage(c.amount).killed) fatalCause = c.cause ?? 'a dark bargain';
+        const hit = player.takeDamage(c.amount);
+        if (hit.killed) fatalCause = c.cause ?? 'a dark bargain';
+        else settleWound(engine, player, hit);
         break;
       }
       case 'logMessage': {

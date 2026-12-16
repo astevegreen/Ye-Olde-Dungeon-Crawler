@@ -29,7 +29,7 @@ import type {
   TargetingMode,
 } from './types';
 import { getAreaOfEffectTiles } from './targeting';
-import { DeathResolver } from '../combat/deathResolver';
+import { settleWound } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
@@ -801,15 +801,13 @@ export class SpellPipeline {
 
     dispatchDamageHooks(engine, caster, target, result.damageDealt);
 
-    if (result.killed) {
-      DeathResolver.resolveDeath(engine, caster, target, {
-        damageElement: element,
-        damageElements: carriedElements(effect),
-        damageDealt: result.finalDamage,
-        remainingHpBeforeBlow: result.damageDealt,
-        cause: ownSpellCause(caster, target, spell),
-      });
-    }
+    settleWound(engine, target, result, caster, {
+      damageElement: element,
+      damageElements: carriedElements(effect),
+      damageDealt: result.finalDamage,
+      remainingHpBeforeBlow: result.damageDealt,
+      cause: ownSpellCause(caster, target, spell),
+    });
 
     if (engine.surfaces) {
       // The pool takes the spell's hit, not what this target's resistance or last HP let through.
@@ -1023,8 +1021,9 @@ export class SpellPipeline {
       });
       if (!result.isHeal && result.affinity !== 'immune') dispatchDamageHooks(engine, caster, nextTarget, result.damageDealt);
 
-      if (result.killed) {
-        DeathResolver.resolveDeath(engine, caster, nextTarget, {
+      // `settleWound` checks this too: the guard goes when this file's lint suppressions are next pruned.
+      if (result.damageDealt > 0) {
+        settleWound(engine, nextTarget, result, caster, {
           damageElement: hopElement,
           damageElements: damageContext ? carriedElements(damageContext) : undefined,
           damageDealt: result.finalDamage,

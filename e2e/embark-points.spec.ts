@@ -66,3 +66,14 @@ test('Place them returns to the creation screen with focus on a Raise button, an
   await expect(page.locator('#title-screen')).toBeVisible();
   await expect(page.locator('#btn-inc-str, #btn-inc-int, #btn-inc-con, #btn-inc-dex').and(page.locator(':focus'))).toHaveCount(1);
 });
+
+test('Space answers "Place them" too: the dialog closes and the pool is unchanged', async ({ page }) => {
+  await openCreation(page);
+  const pool = await page.locator('#roller-pool-points').textContent();
+  await page.locator('#btn-create-embark').click();
+  await expect(page.locator('#btn-confirm-cancel')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#confirm-dialog')).toBeHidden();
+  await expect(page.locator('#roller-pool-points')).toHaveText(pool ?? '');
+  expect(await page.evaluate(() => Boolean(window.__cotwEngine?.player))).toBe(false);
+});

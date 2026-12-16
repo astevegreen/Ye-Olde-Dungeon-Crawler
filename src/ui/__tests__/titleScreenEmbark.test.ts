@@ -208,13 +208,23 @@ describe('hero creation with points still to place', () => {
     el(h.doc, 'btn-confirm-cancel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
     expect(dialogOpen(h.doc)).toBe(false);
     const raise = h.doc.activeElement as HTMLElement;
-    const clicks = vi.fn();
-    raise.addEventListener('keydown', (e) => {
-      if (!e.defaultPrevented) clicks();
-    });
     expect(repeatOn(raise).defaultPrevented).toBe(true);
     h.doc.defaultView?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter' }));
     expect(repeatOn(raise).defaultPrevented).toBe(false);
+  });
+  it('a lost keyup does not leave the next hold of the key swallowed', () => {
+    leavePoints(h.screen, h.doc, 5);
+    clickCreate(h.doc);
+    const key = (repeat: boolean): KeyboardEvent => new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true, repeat });
+    el(h.doc, 'btn-confirm-cancel').dispatchEvent(key(false));
+    const raise = h.doc.activeElement as HTMLElement;
+    // No keyup ever arrives (alt-tab, released elsewhere); the key is pressed again.
+    const fresh = key(false);
+    raise.dispatchEvent(fresh);
+    const held = key(true);
+    raise.dispatchEvent(held);
+    expect(fresh.defaultPrevented).toBe(false);
+    expect(held.defaultPrevented).toBe(false);
   });
 });
 

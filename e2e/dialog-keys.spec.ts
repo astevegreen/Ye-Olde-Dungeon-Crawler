@@ -149,3 +149,25 @@ test('a press that redraws the dialog clicks its button once and keeps focus on 
     if ((await stackIds(page)).length > 0) await page.keyboard.press('Escape');
   }
 });
+
+test('Enter on the mastery card\'s Decide later chooses no perk, and the offer stays owed', async ({ page }) => {
+  await embarkAndCountClicks(page);
+  // The kill that completes a family's mastery emits this; the card opens once nothing is above it.
+  await page.evaluate(() =>
+    window.__cotwEngine!.emitGameEvent({ type: 'mastery_unlocked', turn: 0, scope: 'category', masteryId: 'cotw_undead', name: 'The Restless Dead', kills: 75 })
+  );
+  await expect(page.locator('#mastery-choice-modal')).toBeVisible();
+  // Keys in the card's first 200 ms are swallowed: press ArrowDown until a perk is highlighted.
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('ArrowDown');
+      return page.locator('.mastery-perk-row.is-focused').count();
+    })
+    .toBe(1);
+  await tabTo(page, '#btn-mastery-later');
+
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#mastery-choice-modal')).toBeHidden();
+  expect(await page.evaluate(() => window.__cotwEngine!.compendium.getCategoryPerk('cotw_undead'))).toBeUndefined();
+  expect(await stackIds(page)).toEqual([]);
+});

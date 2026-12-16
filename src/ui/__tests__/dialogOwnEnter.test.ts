@@ -138,19 +138,38 @@ describe('dialogs that handled Enter themselves', () => {
       expect(engine.turnCount).toBe(turn);
     });
 
-    it.each(onRoot)('%s with focus on the dialog itself does what it always did', (name, expected) => {
+    // Focus is where the dialog opened it, which the test leaves alone: on the dialog itself.
+    it.each(onRoot)('%s on a freshly opened dialog does what it always did', (name, expected) => {
       open();
-      button(root).focus();
+      expect(doc.activeElement?.matches(root), 'focus opens on the dialog').toBe(true);
       keydown(KEYS.find(([n]) => n === name)!);
       expect(ran).toEqual(expected);
     });
+  });
+
+  // An arrow redraws the dialog, and focus does not survive a redraw (no keepFocus, unlike the
+  // altar's): Enter then confirms the row. Keeping focus on the button would press it instead.
+  it('choice: ArrowDown from the focused Step away, then Enter, picks the row', () => {
+    openChoice();
+    button('#btn-choice-cancel').focus();
+    keydown(['ArrowDown', 'ArrowDown']);
+    keydown(KEYS[0]);
+    expect(ran).toEqual(['picked right']);
+  });
+
+  it('mastery: ArrowDown from the focused Decide later, then Enter, picks the perk', () => {
+    const modal = openMastery();
+    button('#btn-mastery-later').focus();
+    keydown(['ArrowDown', 'ArrowDown']);
+    keydown(KEYS[0]);
+    expect(engine.compendium.getCategoryPerk('wolf')).toBeDefined();
+    expect(modal.isOpen).toBe(false);
   });
 
   it('choice: Enter on a highlighted row keeps picking it, from the keyboard or the number pad', () => {
     for (const key of ENTERS) {
       ran = [];
       const modal = openChoice();
-      button('#choice-modal-overlay').focus();
       keydown(['ArrowDown', 'ArrowDown']);
       keydown(key);
       expect(ran).toEqual(['picked right']);

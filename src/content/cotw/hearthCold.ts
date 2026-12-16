@@ -1,6 +1,6 @@
 import type { ActionHook, NPC } from '../../engine';
 import { getCounter, getFlag, incrementCounter } from '../../engine';
-import { RELIC_RECOVERED_FLAG } from './relic';
+import { RELIC_RECOVERED_FLAG, hearthTearHome } from './relic';
 
 /**
  * The cold while the Hearth-Tear is lost, Hallvard's "the cold will not stop": every turn the
@@ -61,15 +61,14 @@ export const HEARTH_COLD_HOOK: ActionHook = {
   execute: ({ actor, engine, result }) => {
     if (actor !== engine.player) return;
     const ws = engine.worldState;
-    const thawed = getFlag(ws, RELIC_RECOVERED_FLAG);
     if (engine.currentFloor !== 0) {
-      if (!thawed && (result?.cost ?? 0) > 0) incrementCounter(ws, HEARTH_COLD_TURNS_COUNTER, 1);
+      if (!getFlag(ws, RELIC_RECOVERED_FLAG) && (result?.cost ?? 0) > 0) incrementCounter(ws, HEARTH_COLD_TURNS_COUNTER, 1);
       return;
     }
 
     const bjorn = engine.map.getEntityById(GUARD_ID) as NPC | null;
     const told = getCounter(ws, HEARTH_COLD_TOLD_COUNTER);
-    if (thawed) {
+    if (hearthTearHome(engine)) {
       // Only a guard who complained of the cold remarks on its going.
       if (told > 0) bjorn?.setDialogue(THAW_GREETING, THAW_DIALOG);
       return;

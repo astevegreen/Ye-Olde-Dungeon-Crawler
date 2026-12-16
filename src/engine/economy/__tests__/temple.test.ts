@@ -5,8 +5,9 @@ import { Player } from '../../entities/player';
 import { Item } from '../../items/item';
 import { ItemFactory } from '../../items/factory';
 import type { ItemModifier } from '../../items/modifiers';
-import { addCurrencyToPlayer, getPlayerTotalCp } from '../currency';
+import { addCurrencyToPlayer, formatCurrency, getPlayerTotalCp } from '../currency';
 import { TempleService } from '../services';
+import type { StatusType } from '../../status/types';
 import { cotwManifest } from '../../../content/cotw';
 import { serializeGame, deserializeGame } from '../../storage/serializer';
 
@@ -58,6 +59,68 @@ describe('the temple after Tyr is desecrated (Q50 "A")', () => {
     expect(getPlayerTotalCp(engine.player)).toBe(1000);
   });
 
+});
+
+describe('the price quoted is the price charged (D2-23)', () => {
+  const { CURSE_CLEANSE_COST_CP: CLEANSE, HEAL_RESTORE_COST_CP: HEAL } = TempleService;
+  const cases: [string, { standing?: number; worn?: ItemModifier; blessed?: boolean }, number, number | 'refused'][] = [
+    ['an ordinary hero', {}, CLEANSE, HEAL],
+    ['a favoured hero', { standing: 10 }, CLEANSE / 2, HEAL / 2],
+    ['a hero the gods turned from', { standing: -10 }, CLEANSE * 2, 'refused'],
+    ['a hero in Hel-touched gear', { worn: helTouched }, CLEANSE * 2, 'refused'],
+    ['a favoured hero in Hel-touched gear', { standing: 10, worn: helTouched }, CLEANSE, 'refused'],
+    ['a hero with Eir’s Mercy', { blessed: true }, CLEANSE, 0],
+  ];
+
+  it.each(cases)('%s', (_who, { standing = 0, worn = cursed, blessed }, cleanse, heal) => {
+    const engine = heroEngine();
+    engine.worldState.factions.temple_standing = standing;
+    if (blessed) engine.setWorldFlag('temple_blessing:eirs_mercy', true);
+    wear(engine, worn);
+    addCurrencyToPlayer(engine.player, 2000);
+
+    const healQuote = TempleService.quote('heal', engine.player, engine);
+    const healed = TempleService.healAndRestore(engine.player, undefined, undefined, engine);
+    expect(2000 - getPlayerTotalCp(engine.player)).toBe(heal === 'refused' ? 0 : heal);
+    if (heal === 'refused') {
+      expect(healed.success).toBe(false);
+      expect(healQuote.refusal).toBe(healed.message);
+    } else {
+      expect(healQuote).toEqual({ costCp: heal });
+      expect(healed.message).toContain(heal ? `You pay ${formatCurrency(heal)}.` : 'asks no coin');
+    }
+
+    const before = getPlayerTotalCp(engine.player);
+    expect(TempleService.quote('cleanse', engine.player, engine)).toEqual({ costCp: cleanse });
+    const cleansed = TempleService.cleanseCurses(engine.player, undefined, undefined, engine);
+    expect(before - getPlayerTotalCp(engine.player)).toBe(cleanse);
+    expect(cleansed.message).toContain(`You pay ${formatCurrency(cleanse)}.`);
+  });
+});
+
+describe('temple healing and the hero’s good effects (D2-25)', () => {
+  it('charges a healthy hero nothing to take Haste away: there is nothing to heal', () => {
+    const engine = heroEngine();
+    const { player } = engine;
+    player.hp = player.maxHp;
+    player.mana = player.maxMana;
+    player.statusManager.applyStatus({ type: 'haste', duration: 20 });
+    addCurrencyToPlayer(player, 1000);
+    expect(TempleService.healAndRestore(player, undefined, undefined, engine).success).toBe(false);
+    expect(getPlayerTotalCp(player)).toBe(1000);
+    expect(player.statusManager.hasStatus('haste')).toBe(true);
+  });
+
+  it('cures the afflictions, the pack’s own among them, and leaves the rest', () => {
+    const engine = heroEngine();
+    const { player } = engine;
+    player.hp = player.maxHp;
+    player.mana = player.maxMana;
+    for (const type of ['haste', 'poison', 'burning'] as StatusType[]) player.statusManager.applyStatus({ type, duration: 20, potency: 1 });
+    addCurrencyToPlayer(player, 1000);
+    expect(TempleService.healAndRestore(player, undefined, undefined, engine).success).toBe(true);
+    expect(player.statusManager.getAll().map((s) => s.type)).toEqual(['haste']);
+  });
 });
 
 describe('offerings (Q9 "A", Q49 "A", Q50 "A")', () => {

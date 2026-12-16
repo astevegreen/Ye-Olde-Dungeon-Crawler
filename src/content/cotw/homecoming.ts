@@ -3,7 +3,7 @@ import { NPC, getCounter, getFlag, isPrologueRunning, setFlag } from '../../engi
 import { HOSTAGE_VILLAGERS, captiveIdentity, captiveRescued, listNames, ritualOutcome } from './hostageRitual';
 import { COTW_PROLOGUE, PROLOGUE_VILLAGERS, prologueVillagerSaved, type RaidVillagerId } from './prologue';
 import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
-import { RELIC_RECOVERED_FLAG } from './relic';
+import { hearthTearHome } from './relic';
 
 /**
  * Everyone the hero saves comes home to Bjarnarhaven and stays there: the three villagers freed
@@ -32,7 +32,7 @@ function homeStage(engine: EngineContext): HomeStage {
   if (getFlag(ws, 'vidnir_slain')) return 'herald';
   const deepest = getCounter(ws, COTW_DEEPEST_FLOOR_COUNTER);
   if (deepest >= 34) return 'roots';
-  if (getFlag(ws, RELIC_RECOVERED_FLAG)) return 'thaw';
+  if (hearthTearHome(engine)) return 'thaw';
   const outcome = ritualOutcome(engine);
   if (outcome === 'all_home') return 'altar';
   if (outcome === 'some_lost') return 'mourning';

@@ -89,6 +89,9 @@ describe('seating Hrefna', () => {
       removeEntity: (e) => map.removeEntity(e),
       addEntity: (e) => map.addEntity(e),
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
     return { ctx, map, worldState, logs };
   }

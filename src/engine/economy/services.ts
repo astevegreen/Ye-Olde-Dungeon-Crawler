@@ -19,8 +19,15 @@ import { familyModifier } from '../items/modifierRoller';
 import { RunAdvisor, type AdvisoryReport } from '../advisory/runAdvisor';
 import { growCompanion } from '../combat/lastStand';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
+import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { restatRefusal, type AltarRestat } from '../magic/altars';
 import { grimoireAxes, statPickFor } from '../magic/grimoires';
+
+/** What the temple asks this hero for a service, or, with a refusal, why it won't do it. */
+interface TempleQuote {
+  costCp: number;
+  refusal?: string;
+}
 
 export class TempleService {
   // On the shop's copper scale (Q45, 2026-10-04): a floor-1 full clear pays about 400 CP.
@@ -35,38 +42,33 @@ export class TempleService {
   }
 
   /**
-   * Standing gate shared by every temple service: negative standing refuses service;
-   * favored standing (>= 10) halves the price.
+   * The one price of a temple service, for the panel that shows it and the charge alike.
+   * Favoured standing (>= 10) halves it. Negative standing and shunned gear (Hel-touched) refuse
+   * the healing, but only double the cleanse, which is never refused (Q50); the two don't stack.
+   * A `freeHealing` blessing makes the healing free.
    */
-  private static applyTempleStanding(
-    costCp: number,
-    services: TownServicesDefinition | undefined,
-    engineOrWorldState?: GameEngine | WorldState
-  ): { refusal?: ServiceResult; costCp: number } {
-    const worldState: WorldState | undefined =
-      engineOrWorldState && 'worldState' in engineOrWorldState
-        ? (engineOrWorldState as GameEngine).worldState
-        : (engineOrWorldState as WorldState | undefined);
-    if (!worldState) {
-      return { costCp };
-    }
+  public static quote(
+    service: 'cleanse' | 'heal',
+    player: Player,
+    engineOrWorldState?: GameEngine | WorldState,
+    baseCp: number = service === 'cleanse' ? TempleService.CURSE_CLEANSE_COST_CP : TempleService.HEAL_RESTORE_COST_CP,
+    services: TownServicesDefinition | undefined = TempleService.manifestServices(engineOrWorldState)
+  ): TempleQuote {
+    const worldState = worldStateOf(engineOrWorldState);
+    const standing = worldState?.factions[services?.templeStandingFaction ?? 'temple_standing'] ?? 0;
+    const shunned = TempleService.wearsShunned(player);
+    const costCp = standing >= 10 ? Math.floor(baseCp * 0.5) : baseCp;
+    if (service === 'cleanse') return { costCp: standing < 0 || shunned ? costCp * 2 : costCp };
 
-    const standing = worldState.factions[services?.templeStandingFaction ?? 'temple_standing'] ?? 0;
-    if (standing < 0) {
+    const priest = services?.priestTitle ?? 'The priest';
+    if (standing < 0) return { costCp, refusal: services?.templeRefusalMessage ?? `${priest} refuses to serve you.` };
+    if (shunned) {
       return {
         costCp,
-        refusal: {
-          success: false,
-          costInCp: 0,
-          message: services?.templeRefusalMessage ?? `${services?.priestTitle ?? 'The priest'} refuses to serve you.`,
-        },
+        refusal: services?.templeShunnedMessage ?? `${priest} will not lay hands on you while you wear that. Only a cleansing, at double the price.`,
       };
     }
-
-    if (standing >= 10) {
-      return { costCp: Math.floor(costCp * 0.5) };
-    }
-    return { costCp };
+    return { costCp: TempleService.healingIsFree(services, worldState) ? 0 : costCp };
   }
 
   /** True while the hero wears something the temple will not serve past a cleansing (`ItemModifier.templeShunned`). */
@@ -94,11 +96,7 @@ export class TempleService {
     }
 
     services ??= TempleService.manifestServices(engineOrWorldState);
-    // The cleanse is never refused (Q50): a hero the temple would turn away, like one wearing
-    // Hel's mark, pays double for it; the two don't stack.
-    const gate = TempleService.applyTempleStanding(costCp, services, engineOrWorldState);
-    if (!gate.refusal) costCp = gate.costCp;
-    if (gate.refusal || TempleService.wearsShunned(player)) costCp *= 2;
+    ({ costCp } = TempleService.quote('cleanse', player, engineOrWorldState, costCp, services));
 
     const equipped = player.inventory.paperdoll.getAllEquipped();
     const cursedItems = equipped.filter((e) => e.item.isBound());
@@ -161,13 +159,14 @@ export class TempleService {
 
     return {
       success: true,
-      message,
+      message: `${message} ${paidNote(costCp)}`,
       costInCp: costCp,
     };
   }
 
   /**
-   * Cures all active status afflictions and fully restores Hit Points and Mana.
+   * Cures every affliction (`StatusHandler.affliction`) and fully restores Hit Points and Mana.
+   * A good effect stays, and is no reason to charge a healthy hero.
    */
   public static healAndRestore(
     player: Player,
@@ -185,28 +184,15 @@ export class TempleService {
     }
 
     services ??= TempleService.manifestServices(engineOrWorldState);
-    const gate = TempleService.applyTempleStanding(costCp, services, engineOrWorldState);
-    if (gate.refusal) {
-      return gate.refusal;
-    }
-    costCp = gate.costCp;
-    if (TempleService.wearsShunned(player)) {
-      return {
-        success: false,
-        costInCp: 0,
-        message:
-          services?.templeShunnedMessage ??
-          `${services?.priestTitle ?? 'The priest'} will not lay hands on you while you wear that. Only a cleansing, at double the price.`,
-      };
-    }
-
-    if (TempleService.healingIsFree(services, worldStateOf(engineOrWorldState))) costCp = 0;
+    const quote = TempleService.quote('heal', player, engineOrWorldState, costCp, services);
+    if (quote.refusal) return { success: false, costInCp: 0, message: quote.refusal };
+    costCp = quote.costCp;
 
     const isFullHp = player.hp >= player.maxHp;
     const isFullMana = player.mana >= player.maxMana;
-    const hasStatus = player.statusManager.getAll().length > 0;
+    const afflictions = player.statusManager.getAll().filter((s) => StatusHandlerRegistry.get(s.type)?.affliction);
 
-    if (isFullHp && isFullMana && !hasStatus) {
+    if (isFullHp && isFullMana && afflictions.length === 0) {
       return {
         success: false,
         message: 'Your body and mind are already in peak vitality. No healing is needed.',
@@ -231,8 +217,7 @@ export class TempleService {
       }
     }
 
-    // Clear all status effects
-    player.statusManager.clear();
+    for (const affliction of afflictions) player.statusManager.removeEffect(affliction);
     player.hp = player.maxHp;
     player.mana = player.maxMana;
 
@@ -245,7 +230,7 @@ export class TempleService {
 
     return {
       success: true,
-      message,
+      message: `${message} ${paidNote(costCp)}`,
       costInCp: costCp,
     };
   }
@@ -356,6 +341,11 @@ export class TempleService {
     const message = (blessing.message ?? `${priest} grants you ${blessing.name}.`).replace('{item}', itemName);
     return { success: true, costInCp: 0, message };
   }
+}
+
+/** The end of a temple message: the sum the hero paid. */
+function paidNote(costCp: number): string {
+  return costCp > 0 ? `You pay ${formatCurrency(costCp)}.` : 'The temple asks no coin.';
 }
 
 /** The world state behind a service call's engine-or-state argument. */

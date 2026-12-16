@@ -158,6 +158,9 @@ describe('Nornic Reliquaries & Mythic Encounters', () => {
         return map.addEntity(e);
       },
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
 
     const action = new ExecuteChoiceAction(player, choice, 'sever_rot');
@@ -249,6 +252,9 @@ describe('Nornic Reliquaries & Mythic Encounters', () => {
       removeEntity: () => true,
       addEntity: () => true,
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
 
     // Floor 18 bark
@@ -317,6 +323,9 @@ describe('Nornic Reliquaries & Mythic Encounters', () => {
         removeEntity: () => true,
         addEntity: () => true,
         compendium: null as never,
+        companion: null,
+        dismissedCompanion: null,
+        deadCompanionRecord: null,
       };
       const act = (floor: number) => {
         state.floor = floor;
@@ -421,6 +430,9 @@ describe('Nornic Reliquaries & Mythic Encounters', () => {
       removeEntity: () => true,
       addEntity: () => true,
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
 
     COTW_COMPANION_BARKS_HOOK.execute({ action: null as any, actionType: 'wait', actor: player, engine: ctx });

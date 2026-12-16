@@ -256,6 +256,7 @@ window.addEventListener('DOMContentLoaded', () => {
     engine: () => activeEngine,
     profile: () => activeProfile,
     runOnScreen: () => gameContainer?.style.display !== 'none',
+    choiceOpen: () => choiceModal.isOpen,
   });
   // Detects a session that stopped responding (see src/ui/sessionGuard.ts).
   const sessionGuard = new SessionGuard(getBrowserStorage(), {
@@ -579,6 +580,7 @@ window.addEventListener('DOMContentLoaded', () => {
     afterChoice: () => {
       updateHeaderInfo();
       renderer?.render();
+      if (activeEngine) runSaves.autosaveIfDue(activeEngine);
     },
     afterRite: (engine) => {
       quickSpellsBar.update(engine);

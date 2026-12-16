@@ -1,3 +1,4 @@
+import type { Companion } from '../entities/companion';
 import type { Entity } from '../entities/entity';
 import type { Player } from '../entities/player';
 import type { GameMap } from '../grid/map';
@@ -43,4 +44,9 @@ export interface EngineContext {
   /** Read-only kill tallies by monster definition id, whatever did the killing (a blow,
    *  a spell, a companion, a burning floor), for content that answers a kind of death. */
   readonly compendium: Pick<CompendiumManager, 'getEntry'>;
+  /** The hero's companion, each null when none is so: at their side, sent away until called,
+   *  or fallen until revived. All three keep their pack, for content that tracks an item. */
+  readonly companion: Companion | null;
+  readonly dismissedCompanion: Companion | null;
+  readonly deadCompanionRecord: Companion | null;
 }

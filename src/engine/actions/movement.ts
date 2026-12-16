@@ -12,6 +12,7 @@ import type { Player } from '../entities/player';
 import { Monster } from '../entities/monster';
 import { HookDispatcher } from '../hooks/hookDispatcher';
 import { revealSecretDoor } from './search';
+import { offerOnce } from './progressOffer';
 import { meetTile, meetTileAfterHold, openChoice } from './tileMeeting';
 import { isPrologueHoldingChoices } from '../quest/prologue';
 import { burnOnSacredGround } from '../combat/sacredGround';
@@ -340,21 +341,11 @@ export class MovementAction implements Action {
         }
         if (kills < (trigger.killsRequired ?? 0)) continue;
         if (trigger.when && !evaluatePredicate(trigger.when, engine.worldState)) continue;
-        const offeredFlag = `${trigger.id}_offered`;
-        if (engine.getWorldFlag(offeredFlag)) continue;
+        if (engine.getWorldFlag(`${trigger.id}_offered`)) continue;
         const choiceDef = engine.manifest?.choices?.[trigger.choiceId];
         if (!choiceDef) continue;
-        engine.setWorldFlag(offeredFlag, true);
-        if (engine.onChoiceInteract) {
-          choiceTriggered = true;
-          openChoice(engine, choiceDef, (optionId: string) => {
-            engine.handlePlayerAction(new ExecuteChoiceAction(this.entity as Player, choiceDef, optionId));
-          });
-          break;
-        } else {
-          engine.log(`You stand before ${choiceDef.title}. It awaits your decision.`);
-          break;
-        }
+        if (offerOnce(engine, this.entity as Player, trigger.id, choiceDef)) choiceTriggered = true;
+        break;
       }
 
       // Attribute-threshold-gated choice unlocks (ARCHITECTURE.md §3, AttributeMilestoneTrigger):
@@ -367,42 +358,22 @@ export class MovementAction implements Action {
         for (const milestone of engine.manifest?.levelMilestones ?? []) {
           if ((this.entity as Player).level < milestone.level) continue;
           if (milestone.when && !evaluatePredicate(milestone.when, engine.worldState)) continue;
-          const offeredFlag = `${milestone.id}_offered`;
-          if (engine.getWorldFlag(offeredFlag)) continue;
+          if (engine.getWorldFlag(`${milestone.id}_offered`)) continue;
           const choiceDef = engine.manifest?.choices?.[milestone.choiceId];
           if (!choiceDef) continue;
-          engine.setWorldFlag(offeredFlag, true);
-          if (engine.onChoiceInteract) {
-            choiceTriggered = true;
-            openChoice(engine, choiceDef, (optionId: string) => {
-              engine.handlePlayerAction(new ExecuteChoiceAction(this.entity as Player, choiceDef, optionId));
-            });
-            break;
-          } else {
-            engine.log(`You stand before ${choiceDef.title}. It awaits your decision.`);
-            break;
-          }
+          choiceTriggered = offerOnce(engine, this.entity as Player, milestone.id, choiceDef);
+          break;
         }
       }
       if (!choiceTriggered && !progressChoicesHeld) {
         for (const milestone of engine.manifest?.attributeMilestones ?? []) {
           const playerAttr = (this.entity as Player)[milestone.attribute];
           if (typeof playerAttr !== 'number' || playerAttr < milestone.threshold) continue;
-          const offeredFlag = `${milestone.id}_offered`;
-          if (engine.getWorldFlag(offeredFlag)) continue;
+          if (engine.getWorldFlag(`${milestone.id}_offered`)) continue;
           const choiceDef = engine.manifest?.choices?.[milestone.choiceId];
           if (!choiceDef) continue;
-          engine.setWorldFlag(offeredFlag, true);
-          if (engine.onChoiceInteract) {
-            choiceTriggered = true;
-            openChoice(engine, choiceDef, (optionId: string) => {
-              engine.handlePlayerAction(new ExecuteChoiceAction(this.entity as Player, choiceDef, optionId));
-            });
-            break;
-          } else {
-            engine.log(`You stand before ${choiceDef.title}. It awaits your decision.`);
-            break;
-          }
+          choiceTriggered = offerOnce(engine, this.entity as Player, milestone.id, choiceDef);
+          break;
         }
       }
     }

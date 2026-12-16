@@ -130,9 +130,14 @@ describe('temporary walls', () => {
   });
 
   it('a map with a standing wall saves the same tile grid as the same map without it', () => {
-    const before = JSON.stringify(serializeMapObject(map).tiles);
-    map.tempWalls.raise(map, WALL.x, WALL.y, spec);
-    expect(JSON.stringify(serializeMapObject(map).tiles)).toBe(before);
+    const grid = () => {
+      const saved = serializeMapObject(map);
+      return JSON.stringify({ tilesRle: saved.tilesRle, tileCodes: saved.tileCodes });
+    };
+    const before = grid();
+    expect(before).toContain('tilesRle');
+    expect(map.tempWalls.raise(map, WALL.x, WALL.y, spec)).toBe(true);
+    expect(grid()).toBe(before);
   });
 });
 

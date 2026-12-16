@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { allowIsolatedFailures } from '../../../../tests/setup/isolatedFailures';
 import { cotwManifest } from '../../../content/cotw';
 import { createScaledItem } from '../../dungeon/lootSpawner';
 import { GameEngine } from '../../engine';
 import type { WandItem } from '../../items/consumables';
 import type { Item } from '../../items/item';
 import { MemoryStorage, ProfileManager } from '../../storage/profile-manager';
+import { SpellPipeline } from '../../magic/spellPipeline';
 import { deserializeGame, serializeGame } from '../../storage/serializer';
 
 /**
@@ -44,6 +46,8 @@ const uses = [
 ] as const;
 
 const cases = uses.flatMap(([type, id]) => (Object.keys(places) as Place[]).map((place) => ({ type, id, place })));
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('an item used where it lies', () => {
   it.each(cases)('$type on one in $place uses it up, also in the save', ({ type, id, place }) => {
@@ -98,6 +102,39 @@ describe('an item used where it lies', () => {
 
     expect(inSave(engine, scroll.id)).toBeGreaterThan(0);
     expect(engine.turnCount).toBe(turn);
+  });
+
+  it.each((Object.keys(places) as Place[]).flatMap((place) => [1, 3].map((quantity) => ({ place, quantity }))))(
+    'a scroll ($quantity) in $place whose cast breaks stays',
+    ({ place, quantity }) => {
+      allowIsolatedFailures();
+      const engine = newGame();
+      const scroll = make('scroll_phase_door', quantity);
+      places[place](engine, scroll);
+      vi.spyOn(SpellPipeline, 'executeSpell').mockImplementation(() => {
+        throw new Error('broken spell');
+      });
+      const turn = engine.turnCount;
+
+      expect(use(engine, 'read_scroll', scroll).success).toBe(false);
+
+      expect(inSave(engine, scroll.id)).toBeGreaterThan(0);
+      expect(scroll.quantity).toBe(quantity);
+      expect(engine.turnCount).toBe(turn);
+    }
+  );
+
+  it('a scroll refused on the floor goes back in its place in the pile', () => {
+    const engine = newGame();
+    const { x, y } = engine.player;
+    const pile = [make('hearth_broth_flask'), make('scroll_identify'), make('scroll_phase_door')];
+    for (const item of [...pile, ...engine.player.getItems()]) item.identified = true;
+    for (const item of pile) engine.map.addItemAt(x, y, item);
+    const before = engine.map.getItemsAt(x, y).map((i) => i.id);
+
+    expect(use(engine, 'read_scroll', pile[1]).success).toBe(false);
+
+    expect(engine.map.getItemsAt(x, y).map((i) => i.id)).toEqual(before);
   });
 
   it.each(Object.keys(places) as Place[])('a wand in %s spends a charge', (place) => {

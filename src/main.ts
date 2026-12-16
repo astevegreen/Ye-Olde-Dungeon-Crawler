@@ -489,7 +489,7 @@ window.addEventListener('DOMContentLoaded', () => {
       potionRow.openPicker(slotIndex);
       return;
     }
-    activeEngine.handlePlayerAction(new DrinkPotionAction(activeEngine.player, item));
+    runAndExplain(activeEngine, new DrinkPotionAction(activeEngine.player, item));
   }
 
   potionRow = new PotionRow({

@@ -348,7 +348,14 @@ export class ReadScrollAction implements Action {
       this.itemTargetId,
       true
     );
-    const result = castAction.perform(engine);
+    let result: ActionResult;
+    try {
+      result = castAction.perform(engine);
+    } catch (error) {
+      // The pipeline isolates a broken cast and charges no turn for it, so it takes no scroll either.
+      putBack();
+      throw error;
+    }
     // Only a cast that takes spends the scroll, and only one of a stack.
     if (result.success) {
       engine.log(isPlayer ? `The ${name} crumbles to dust in your hands!` : `The ${name} crumbles to dust!`);

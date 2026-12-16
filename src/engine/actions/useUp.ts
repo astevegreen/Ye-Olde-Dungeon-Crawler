@@ -15,7 +15,8 @@ export function useUp(engine: GameEngine, user: Actor, item: Item): (() => void)
 
   const { map } = engine;
   const { x, y } = user;
-  if (!map.getItemsAt(x, y).includes(item)) return engine.companion?.inventory.takeOne(item.id) ?? null;
+  const index = map.getItemsAt(x, y).indexOf(item);
+  if (index < 0) return engine.companion?.inventory.takeOne(item.id) ?? null;
   if (item.quantity > 1) {
     item.quantity -= 1;
     return () => {
@@ -24,7 +25,7 @@ export function useUp(engine: GameEngine, user: Actor, item: Item): (() => void)
   }
   map.removeItemAt(x, y, item.id);
   return () => {
-    map.addItemAt(x, y, item);
+    map.addItemAt(x, y, item, index);
   };
 }
 

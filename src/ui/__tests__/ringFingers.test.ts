@@ -125,6 +125,27 @@ describe('a ring equipped from the pack', () => {
   });
 });
 
+describe('the comparison shown before equipping', () => {
+  const against = () => {
+    const item = player.inventory.primaryPack.getItem('new')!;
+    return tab.controller.inspector.getEquipmentComparison(item, player)?.equippedItem.id ?? null;
+  };
+
+  it.each([
+    { when: 'the right finger is selected', worn: ['a', 'b'], aim: 'fingerRight', cursed: [], expected: 'b' },
+    { when: 'the right finger is selected and the left cursed', worn: ['a', 'b'], aim: 'fingerRight', cursed: ['fingerLeft'], expected: 'b' },
+    { when: 'the left ring is cursed', worn: ['a', 'b'], aim: null, cursed: ['fingerLeft'], expected: 'b' },
+    { when: 'no finger is chosen', worn: ['a', 'b'], aim: null, cursed: [], expected: 'a' },
+    { when: 'a finger is free', worn: ['a', null], aim: null, cursed: [], expected: null },
+    { when: 'both are cursed', worn: ['a', 'b'], aim: null, cursed: ['fingerLeft', 'fingerRight'], expected: 'a' },
+  ] as const)('is with the ring that would come off when $when', ({ worn, aim, cursed, expected }) => {
+    wear(worn[0], worn[1]);
+    cursed.forEach(curse);
+    if (aim) tab.controller.selectSlot(slotIndex(aim));
+    expect(against()).toBe(expected);
+  });
+});
+
 it('only a ring has a choice of slot: a blade dropped on the off hand goes in the main hand', () => {
   player.inventory.primaryPack.removeItem('new');
   player.inventory.primaryPack.addItem(new Item({ id: 'blade', name: 'Blade', category: 'weapon', slot: 'mainHand', weight: 5, bulk: 5 }));

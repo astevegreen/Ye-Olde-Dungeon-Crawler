@@ -265,13 +265,15 @@ export class ItemInspector {
   }
 
   /**
-   * Compares the selected item against whatever is currently equipped in its compatible slot.
+   * Compares an item against what equipping it would replace: nothing, when its slot is free.
+   * One that can't be equipped compares with the first thing worn in a slot of its kind.
    */
   public getEquipmentComparison(item: Item, player: Player): EquipmentComparison | null {
     if (!item.identified) return null;
     const doll = player.inventory.paperdoll;
+    const { slot } = doll.canEquip(item, this.slotFor(item, doll));
     for (const slotDef of doll.getSlotDefinitions()) {
-      if (slotDef.acceptedCategories.includes(item.category) || (item.slot && slotDef.id === item.slot)) {
+      if (slot ? slotDef.id === slot : slotDef.acceptedCategories.includes(item.category) || slotDef.id === item.slot) {
         const equipped = doll.getItem(slotDef.id);
         if (equipped && equipped.id !== item.id) {
           const itemAtk = item.stats.attackBonus ?? 0;

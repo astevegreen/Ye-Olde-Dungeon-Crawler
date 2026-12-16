@@ -1,6 +1,13 @@
+import { pressFocusedButton } from './pressFocused';
+
 export interface UIModal {
   readonly id: string;
   isOpen: boolean;
+  /**
+   * Returns whether the modal used the key. Either way it goes no further than the stack. For
+   * an unused one the stack has defaults: Escape closes the modal, and Enter or Space presses
+   * the button that has focus in its `focusRoot`.
+   */
   handleKeyDown(e: KeyboardEvent): boolean;
   open?(...args: any[]): void;
   close(): void;
@@ -35,6 +42,8 @@ export class ModalStackManager {
   private onPauseChange?: ModalPauseCallback;
   /** What had focus when the first modal opened; it gets focus back when the last one closes. */
   private returnFocus: HTMLElement | null = null;
+  /** The key that last pressed a focused button, until a fresh key goes down. */
+  private heldPress: string | null = null;
 
   constructor(onPauseChange?: ModalPauseCallback) {
     this.onPauseChange = onPauseChange;
@@ -213,8 +222,18 @@ export class ModalStackManager {
   }
 
   /**
-   * Traps keystrokes and routes them exclusively to the top active modal.
-   * If top modal does not handle 'Escape', the stack automatically pops the modal.
+   * Whether this is the auto-repeat of a key that pressed a dialog's button. The press may
+   * have closed the dialog, and the key still held would then act on whatever is there now:
+   * Space would pass turns, Enter would take the stairs.
+   */
+  public isHeldPress(e: KeyboardEvent): boolean {
+    if (!e.repeat) this.heldPress = null;
+    return this.heldPress !== null && this.heldPress === e.code;
+  }
+
+  /**
+   * Traps keystrokes and routes them exclusively to the top active modal. One the modal does
+   * not handle still closes it (Escape) or presses its focused button (Enter, Space).
    */
   public handleKeyDown(e: KeyboardEvent): boolean {
     // Purge any modals that are already closed from the top of the stack
@@ -249,6 +268,9 @@ export class ModalStackManager {
       this.pop();
       return true;
     }
+
+    // Enter and Space press the button that has focus, as the browser would have.
+    if (active.isOpen && pressFocusedButton(e, active.focusRoot?.())) this.heldPress = e.code;
 
     // Modal traps all inputs to prevent gameplay leak
     return true;

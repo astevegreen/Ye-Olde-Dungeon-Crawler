@@ -397,10 +397,13 @@ export class InputHandler {
 
     // Navigation keys never scroll the page or press the HUD button that has focus. This
     // runs before the lock: a Space dropped during effect playback still clicked that
-    // button on keyup (R-rend-10).
-    if (MOVEMENT_KEYS.has(code) || code === 'Space' || code === 'Enter') {
+    // button on keyup (R-rend-10). A dialog's focused button is pressed by the modal stack.
+    if (MOVEMENT_KEYS.has(code) || code === 'Space' || code === 'Enter' || code === 'NumpadEnter') {
       e.preventDefault();
     }
+
+    // A key still held after it pressed a dialog's button does nothing more until it is let go.
+    if (this.modalStack.isHeldPress(e)) return true;
 
     // During active visual effect playback, lock player turn actions while preserving modal responsiveness
     if (this.isInputLocked) {

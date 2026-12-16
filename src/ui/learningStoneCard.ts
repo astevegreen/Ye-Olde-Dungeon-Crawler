@@ -54,6 +54,8 @@ export class LearningStoneCard implements UIModal {
     } else if (face) {
       e.preventDefault();
       this.read(face.id);
+    } else {
+      return false;
     }
     return true;
   }

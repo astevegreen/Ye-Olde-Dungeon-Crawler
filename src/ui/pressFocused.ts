@@ -1,0 +1,30 @@
+/**
+ * Enter and Space on the button that has keyboard focus. `InputHandler` cancels both keys
+ * before it routes them, so a focused HUD button never fires in play, and that also cancels
+ * the browser's own press inside a dialog: the modal stack presses the button itself.
+ */
+
+/** Whether this key presses a focused button. The number pad's Enter has the same `key`. */
+function isPressKey(e: KeyboardEvent): boolean {
+  return e.key === 'Enter' || e.key === ' ';
+}
+
+/** The enabled button inside `root` that has focus, if any. */
+export function focusedButton(root: HTMLElement | null | undefined): HTMLElement | null {
+  const active = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+  return root && active && root.contains(active) && active.matches('button:not([disabled])') ? active : null;
+}
+
+/**
+ * Clicks the focused button of `root` for Enter or Space, and cancels the key so the browser
+ * can't click it a second time. An auto-repeat is cancelled but presses nothing. Returns
+ * whether it clicked.
+ */
+export function pressFocusedButton(e: KeyboardEvent, root: HTMLElement | null | undefined): boolean {
+  const button = isPressKey(e) ? focusedButton(root) : null;
+  if (!button) return false;
+  e.preventDefault();
+  if (e.repeat) return false;
+  button.click();
+  return true;
+}

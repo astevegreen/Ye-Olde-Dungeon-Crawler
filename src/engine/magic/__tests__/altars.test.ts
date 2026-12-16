@@ -11,8 +11,9 @@ import { COTW_SPELLS } from '../../../content/cotw/spells';
 import { COTW_ESSENCE_RUNES } from '../../../content/cotw/items/essences';
 import { COTW_GRIMOIRES } from '../../../content/cotw/grimoires';
 import { forgedElements, forgedTitle, isSlotDoubled, readGrimoireState, serializeGrimoireState, slotOfSpell } from '../grimoires';
+import { refusesFlavour } from '../neighbourLending';
 import { applyConsequences } from '../../actions/choiceAction';
-import { ClaimForgeOfferAction } from '../../actions/spell-actions';
+import { CastSpellAction, ClaimForgeOfferAction } from '../../actions/spell-actions';
 import { describeAction } from '../../debug/actionTrail';
 import { rebuildAction } from '../../debug/replay';
 
@@ -177,6 +178,71 @@ describe('Spell altars', () => {
     expect(player.spellsKnown).toContain('firebolt');
     expect(listAltarOfferings(engine, player).some((o) => o.id === 'essence_kenaz')).toBe(true);
     expect(isAltarSpent(engine, ALTAR_X, ALTAR_Y)).toBe(false);
+  });
+
+  describe('a spell that refuses the flavour an element would lend it', () => {
+    const REFUSED = 'Grið would take nothing from fire.';
+    const forge = (offering: { offeringKind: 'spell' | 'essence'; offeringId: string }, targetSpellId = 'grith') =>
+      performAltarRite(engine, player, altar('galdr_altar_odin'), ALTAR_X, ALTAR_Y, { ...offering, targetSpellId });
+
+    beforeEach(() => {
+      player.learnSpellResult('grith');
+    });
+
+    it('is not forged with it by a burned rune or a forgotten spell, and nothing is spent', () => {
+      giveEssence('essence_kenaz');
+
+      expect(forge({ offeringKind: 'essence', offeringId: 'essence_kenaz' })).toEqual({ success: false, message: REFUSED });
+      expect(forge({ offeringKind: 'spell', offeringId: 'firebolt' })).toEqual({ success: false, message: REFUSED });
+      expect(listAltarOfferings(engine, player).some((o) => o.id === 'essence_kenaz')).toBe(true);
+      expect(player.spellsKnown).toContain('firebolt');
+      expect(forgedElements(player.grimoireState!, 'grith')).toEqual([]);
+      expect(isAltarSpent(engine, ALTAR_X, ALTAR_Y)).toBe(false);
+    });
+
+    it('leaves a free forge waiting, for another spell or another element', () => {
+      player.offerForge({ source: 'Ivalda’s forge' });
+      const claim = (spellId: string, element: string) => new ClaimForgeOfferAction(player, 0, spellId, element).perform(engine);
+
+      expect(claim('grith', 'fire')).toEqual({ success: false, cost: 0, message: REFUSED });
+      expect(claim('grith', 'poison').success).toBe(false);
+      expect(player.pendingForgeOffers).toHaveLength(1);
+      expect(claim('slow', 'fire').success).toBe(true);
+
+      player.offerForge({ source: 'Ivalda’s forge' });
+      expect(claim('grith', 'cold').success).toBe(true);
+      expect(player.pendingForgeOffers).toEqual([]);
+    });
+
+    it('a fixed offer no known spell can take waits for one that can', () => {
+      for (const id of ['magic_arrow', 'slow']) player.forgetSpell(id);
+      player.offerForge({ source: 'A forge', element: 'fire' });
+      const claim = (spellId: string) => new ClaimForgeOfferAction(player, 0, spellId, 'fire').perform(engine).success;
+
+      expect(player.spellsKnown.map(claim)).toEqual([false, false]); // Firebolt is fire already
+      expect(player.pendingForgeOffers).toHaveLength(1);
+      player.learnSpellResult('cold_ray');
+      expect(claim('cold_ray')).toBe(true);
+    });
+
+    it('keeps a forge an older save made, casts with it, and may swap it', () => {
+      player.forgeSpell('grith', 'fire');
+      const saved = JSON.parse(JSON.stringify(serializeGrimoireState(player.grimoireState!)));
+      expect(forgedElements(readGrimoireState(saved)!, 'grith')).toEqual(['fire']);
+
+      const cast = new CastSpellAction(player, 'grith', 7, 5).perform(engine);
+      expect(cast.pipelineError).toBeUndefined();
+      expect(engine.diagnostics.resolvedCasts().find((c) => c.spellId === 'grith')).toMatchObject({ elements: ['healing', 'fire'], lends: [] });
+
+      giveEssence('essence_isa');
+      expect(forge({ offeringKind: 'essence', offeringId: 'essence_isa' }).success).toBe(true);
+      expect(forgedElements(player.grimoireState!, 'grith')).toEqual(['cold']);
+    });
+
+    it('is only Grið, with fire and poison, in the whole pack', () => {
+      const refusals = COTW_SPELLS.flatMap((s) => COTW_GRIMOIRES.lending!.flavours.filter((f) => refusesFlavour(s, f.id)).map((f) => `${s.id}:${f.id}`));
+      expect(refusals).toEqual(['grith:fire', 'grith:poison']);
+    });
   });
 
   describe('free forge offers', () => {

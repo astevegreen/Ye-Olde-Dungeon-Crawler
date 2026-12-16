@@ -52,6 +52,10 @@ export class TargetingOverlay implements UIModal {
   public onClose?: () => void;
   private onStateChanged?: () => void;
   private engine?: GameEngine;
+  /** The player has moved or pointed the reticle since the aim opened: the spot is chosen. */
+  private reticleMoved = false;
+  /** The "nothing in sight" warning has been shown for this aim. */
+  private warned = false;
 
   constructor(onStateChanged?: () => void) {
     this.onStateChanged = onStateChanged;
@@ -70,6 +74,8 @@ export class TargetingOverlay implements UIModal {
   public startTargeting(entry: SpellbookEntry, engine: GameEngine): void {
     this.engine = engine;
     this.activeEntry = entry;
+    this.reticleMoved = false;
+    this.warned = false;
 
     // Self spells don't need targeting reticle; cast immediately
     if (entry.spellDef.targetType === 'self' || entry.spellDef.targetType === 'inventory_item') {
@@ -79,12 +85,7 @@ export class TargetingOverlay implements UIModal {
     }
 
     // Initialize reticle in front of player or at nearest enemy
-    const p = engine.player;
-    const steps = (e: { x: number; y: number }) => Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y));
-    const enemies = engine.map
-      .getAllEntities()
-      .filter((e) => e.isAlive() && e.isHostileTo(p) && engine.fov.isVisible(e.x, e.y))
-      .sort((a, b) => steps(a) - steps(b) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+    const enemies = visibleFoes(engine);
 
     if (enemies.length > 0) {
       this.reticleX = enemies[0].x;
@@ -104,6 +105,7 @@ export class TargetingOverlay implements UIModal {
     if (engine.map.inBounds(nx, ny)) {
       this.reticleX = nx;
       this.reticleY = ny;
+      this.reticleMoved = true;
       this.notify();
     }
   }
@@ -112,10 +114,29 @@ export class TargetingOverlay implements UIModal {
   public aimAt(x: number, y: number, engine: GameEngine): boolean {
     if (this.mode !== 'reticle' || !engine.map.inBounds(x, y)) return false;
     if (x === this.reticleX && y === this.reticleY) return false;
+    this.reticleMoved = true;
     this.reticleX = x;
     this.reticleY = y;
     this.notify();
     return true;
+  }
+
+  /**
+   * A confirm key (Enter, Space, F). A cast meant for a foe, with none in sight and the reticle
+   * where the aim opened, is held once, free: the log says so, and the next press casts. A key
+   * held down repeats, and a repeat never counts as that next press.
+   */
+  private confirmKey(engine: GameEngine, e: KeyboardEvent): ActionResult | null {
+    const spell = this.activeEntry?.spellDef;
+    if (!spell || this.reticleMoved || !aimsAtFoes(spell) || visibleFoes(engine).length > 0 || swapsWithCreature(engine, spell, this.reticleX, this.reticleY)) {
+      return this.confirmFire(engine);
+    }
+    if (e.repeat) return null;
+    if (this.warned) return this.confirmFire(engine);
+    this.warned = true;
+    engine.log(NOTHING_IN_SIGHT);
+    this.notify();
+    return null;
   }
 
   public confirmFire(engine: GameEngine): ActionResult | null {
@@ -175,6 +196,8 @@ export class TargetingOverlay implements UIModal {
     const wasOpen = this.isOpen;
     this.mode = 'closed';
     this.activeEntry = undefined;
+    this.reticleMoved = false;
+    this.warned = false;
     this.notify();
     if (wasOpen && this.onClose) {
       this.onClose();
@@ -201,7 +224,7 @@ export class TargetingOverlay implements UIModal {
       if (code === 'Enter' || code === 'Space' || code === 'KeyF') {
         e.preventDefault();
         e.stopPropagation();
-        if (eng) this.confirmFire(eng);
+        if (eng) this.confirmKey(eng, e);
         return true;
       }
 
@@ -468,6 +491,34 @@ export class TargetingOverlay implements UIModal {
     }
     ctx.restore();
   }
+}
+
+/** What the log says when a cast for a foe is aimed with none in sight (the first confirm). */
+const NOTHING_IN_SIGHT = 'Nothing in sight. Enter again to cast anyway';
+
+/** Effect primitives that act on a creature the spell reaches, as opposed to terrain, summons, sight or the caster. */
+const FOE_EFFECTS = new Set(['damage', 'applyStatus', 'push', 'pull', 'swap', 'chain']);
+
+/** Whether the spell is meant to hit a creature: a blink, a summon, a reveal or a wall is not. */
+function aimsAtFoes(spell: SpellDefinition): boolean {
+  return spell.effects.some((fx) => FOE_EFFECTS.has(fx.type));
+}
+
+/** A swap trades places with any living creature in sight, a friend or a neutral too: one under the reticle is a target. */
+function swapsWithCreature(engine: GameEngine, spell: SpellDefinition, x: number, y: number): boolean {
+  if (!spell.effects.some((fx) => fx.type === 'swap')) return false;
+  const at = engine.map.getEntityAt(x, y);
+  return Boolean(at && at !== engine.player && at.isAlive());
+}
+
+/** Hostile creatures the hero can see, nearest first. */
+function visibleFoes(engine: GameEngine) {
+  const p = engine.player;
+  const steps = (e: { x: number; y: number }) => Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y));
+  return engine.map
+    .getAllEntities()
+    .filter((e) => e.isAlive() && e.isHostileTo(p) && engine.fov.isVisible(e.x, e.y))
+    .sort((a, b) => steps(a) - steps(b) || Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
 }
 
 const AFFINITY_NOTE: Record<string, { text: string; tone: string }> = {

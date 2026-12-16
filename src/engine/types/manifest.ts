@@ -1,7 +1,7 @@
 import type { Position, TileDefinition } from '../types';
 import type { MonsterDefinition } from '../bestiary/monsterDefinitions';
 import type { SpellDefinition } from '../magic/types';
-import type { ItemCategory, ItemQuality, EquipmentSlot, ItemStatModifiers, Item, RangedWeaponConfig } from '../items/item';
+import type { ItemCategory, ItemQuality, EquipmentSlot, ItemStatModifiers, Item } from '../items/item';
 import type { ModifierAlignment, ModifierCategory } from '../items/modifiers';
 import type { ItemFamilyConfig } from '../items/modifierRoller';
 import type { ContainerType } from '../items/container';
@@ -135,7 +135,6 @@ export interface ItemDefinition {
    * Definition-only, like `hooks`: never saved, and given back on load.
    */
   stackable?: boolean;
-  rangedConfig?: RangedWeaponConfig;
   predicate?: Predicate;
   hooks?: HookDescriptor[];
   /**

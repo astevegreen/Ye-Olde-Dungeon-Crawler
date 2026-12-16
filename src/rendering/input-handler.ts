@@ -697,7 +697,7 @@ export class InputHandler {
     // Shift+Comma to Quick-Loot, which this branch used to take first.
     const standingTile = this.engine.map.getTile(p.x, p.y);
     const onStairs = standingTile?.isStairsDown || standingTile?.isStairsUp || standingTile?.type === 'stairs_down' || standingTile?.type === 'stairs_up';
-    const enterBound = this.settingsManager.getActionForCode(code);
+    const enterBound = (e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${code}`) : undefined) ?? this.settingsManager.getActionForCode(code);
     const enterClimbs = isConditionalKey('stairs', code) && onStairs && (enterBound === undefined || enterBound === 'stairs');
     if (isFixedKey('stairs', e) || enterClimbs) {
       runAndExplain(this.engine, new ClimbStairsAction(p));

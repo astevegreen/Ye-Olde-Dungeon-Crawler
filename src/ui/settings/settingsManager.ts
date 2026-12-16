@@ -3,7 +3,7 @@ import { MemoryStorage } from '../../engine';
 import { getBrowserStorage } from '../platform';
 import { AUTO_PICKUP_GROUPS, DEFAULT_AUTO_PICKUP, type AutoPickupGroup } from '../autoPickup';
 import { UI_SCALE_STEPS, type UiScaleSetting } from '../uiScale';
-import { flattenFixedKeys } from './fixedKeys';
+import { fixedKeyForChar, flattenFixedKeys } from './fixedKeys';
 
 export interface ActionMetadata {
   id: string;
@@ -82,18 +82,22 @@ export const HARD_WIRED_KEYS: Readonly<Record<string, { does: string; actionId?:
  * first, except an action's own default chords, which InputHandler reads before those
  * branches (the potion, companion and log keys, Quick-Loot's), so they can be put back.
  */
-export function hardWiredConflict(actionId: string, code: string): string | null {
+export function hardWiredConflict(actionId: string, code: string, key?: string): string | null {
   const bare = code.startsWith('Shift+') ? code.slice('Shift+'.length) : code;
   if (bare !== code && ACTION_METADATA.some((m) => m.id === actionId && m.defaultCodes.includes(code))) return null;
   // A chord the table names whole (Shift+Period) is judged as it is; any other by its bare key.
-  const key = Object.hasOwn(HARD_WIRED_KEYS, code) ? code : bare;
-  const wired = Object.hasOwn(HARD_WIRED_KEYS, key) ? HARD_WIRED_KEYS[key] : undefined;
-  return wired && wired.actionId !== actionId ? wired.does : null;
+  const fixedCode = Object.hasOwn(HARD_WIRED_KEYS, code) ? code : bare;
+  const wired = Object.hasOwn(HARD_WIRED_KEYS, fixedCode) ? HARD_WIRED_KEYS[fixedCode] : undefined;
+  if (wired) return wired.actionId !== actionId ? wired.does : null;
+  // A key typed as a fixed character (the German `>` is Shift+IntlBackslash) is answered by its character.
+  const typed = key ? fixedKeyForChar(key) : undefined;
+  return typed && typed.actionId !== actionId ? typed.does : null;
 }
 
 /** Whether the table names `code` whole, a Shift chord that is fixed only with Shift held (Shift+Period). */
-export function isHardWiredChord(code: string): boolean {
-  return code.startsWith('Shift+') && Object.hasOwn(HARD_WIRED_KEYS, code);
+export function isHardWiredChord(code: string, key?: string): boolean {
+  if (!code.startsWith('Shift+')) return false;
+  return Object.hasOwn(HARD_WIRED_KEYS, code) || (!Object.hasOwn(HARD_WIRED_KEYS, code.slice('Shift+'.length)) && !!key && !!fixedKeyForChar(key));
 }
 
 export interface GameSettings {

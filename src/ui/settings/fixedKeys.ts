@@ -86,6 +86,13 @@ export function isConditionalKey(id: FixedKeyId, code: string): boolean {
   return row.conditional?.includes(code) ?? false;
 }
 
+/** What typing `char` does, whatever key types it (a German `>` is Shift+IntlBackslash), for the row's keys by character. */
+export function fixedKeyForChar(char: string): { does: string; actionId?: string } | undefined {
+  const row = Object.values<FixedKey>(FIXED_KEYS).find((r) => r.chars?.includes(char));
+  if (!row) return undefined;
+  return typeof row.actionId === 'string' ? { does: row.does, actionId: row.actionId } : { does: row.does };
+}
+
 /** Every refused code with what it does and the action that owns it; the table, flattened. */
 export function flattenFixedKeys(): Record<string, { does: string; actionId?: string }> {
   const flat: Record<string, { does: string; actionId?: string }> = {};

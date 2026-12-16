@@ -118,10 +118,10 @@ export class KeybindModal implements UIModal {
         const key = keyLabel(code);
 
         // A key the game answers before it reads bindings would never reach this action.
-        const taken = hardWiredConflict(actionId, code);
+        const taken = hardWiredConflict(actionId, code, e.key);
         if (taken) {
           // A chord the table names whole (Shift+Period) is fixed only with Shift held.
-          const chord = code !== e.code && !isHardWiredChord(code);
+          const chord = code !== e.code && !isHardWiredChord(code, e.key);
           this.setStatus(
             `${keyLabel(chord || code === e.code ? e.code : code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
           );

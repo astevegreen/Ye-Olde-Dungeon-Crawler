@@ -87,7 +87,7 @@ describe('KeybindModal', () => {
 function press(
   target: EventTarget,
   code: string,
-  mods: { shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean } = {}
+  mods: { shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean; key?: string } = {}
 ) {
   const e = new KeyboardEvent('keydown', { code, key: code, repeat: false, bubbles: true, cancelable: true, ...mods });
   const stop = vi.spyOn(e, 'stopPropagation');
@@ -239,6 +239,22 @@ describe('KeybindModal input', () => {
     expect(settingsManager.getCodesForAction(actionId)).toContain('Shift+KeyV');
     expect(settingsManager.getActionForCode('KeyV')).toBe('radial_menu');
     expect(status()).toContain('⇧V');
+  });
+
+  it.each([
+    ['Period', '>', '⇧. climbs stairs, so it can\'t be'],
+    ['IntlBackslash', '>', 'climbs stairs, so it can\'t be'], // a German keyboard's >
+    ['Quote', '~', 'opens Diagnostics, so it can\'t be'], // a UK keyboard's ~
+  ])('refuses %s typed as "%s" in the key screen, and keeps listening', (code, key, words) => {
+    const actionId = listenOnFirstMove();
+
+    press(overlay(), code, { shiftKey: true, key });
+
+    expect(settingsManager.getCodesForAction(actionId)).not.toContain(`Shift+${code}`);
+    expect(status()).toContain(words);
+    expect(status()).not.toContain('Shift or not');
+    press(overlay(), 'KeyV');
+    expect(settingsManager.getCodesForAction(actionId)).toContain('KeyV');
   });
 
   it('refuses a Ctrl, Alt or Cmd chord, which the browser keeps, and keeps listening (R-ui-8)', () => {

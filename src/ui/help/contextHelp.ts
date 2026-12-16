@@ -369,7 +369,7 @@ export class ContextHelp {
             { key: 'Shift+? / Ctrl+K', label: 'Open the command palette' },
             { key: 'R / S / C', label: 'Rest / Search for secrets / Close door' },
             { key: 'Shift+D', label: 'Disarm a trap you have found, underfoot or beside you' },
-            { key: '> / Enter', label: 'Take the stairs you stand on, up or down' },
+            { key: '>', label: 'Take the stairs you stand on, up or down (Enter too, unless you gave it another action)' },
             { key: 'Esc / Q', label: 'Menu: settings, save, exit' },
             { key: 'Mouse', label: 'Click a distant tile to walk there; point at anything to see it' },
             { key: 'F3', label: 'Report a bug or suggest an idea' },

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIXED_KEYS, flattenFixedKeys, isConditionalKey, isFixedKey } from '../settings/fixedKeys';
+import { flattenFixedKeys, isConditionalKey, isFixedKey } from '../settings/fixedKeys';
 import { ACTION_METADATA, HARD_WIRED_KEYS, SETTINGS_STORAGE_KEY, SettingsManager, hardWiredConflict } from '../settings/settingsManager';
 import { InputHandler } from '../../rendering/input-handler';
 import { ClimbStairsAction, GameEngine, GameMap, MemoryStorage, Player, TILES, WaitAction } from '../../engine';
@@ -9,31 +9,40 @@ import { ClimbStairsAction, GameEngine, GameMap, MemoryStorage, Player, TILES, W
 // MNT-2: Settings' list of fixed keys is the table InputHandler reads, so a key the handler
 // answers first cannot be missing from it.
 
-/** The key and code literals InputHandler may still compare, each with why it is not a fixed key. */
-const OWN_LITERALS: Readonly<Record<string, string>> = {
-  Escape: 'closes the window that owns the keyboard: a text field, the wheel, the door prompt',
-  KeyK: 'Ctrl/Cmd+K, a modifier chord, which Settings cannot bind',
-  Slash: 'Shift+Slash is the palette; the bare Help key judges both',
-  Space: 'dialog and map-viewer button presses; a window owns it while one is open',
-  Enter: 'the same, and the stairs when standing on them (conditional in the table)',
-  NumpadEnter: 'the same as Enter',
+/**
+ * The raw key literals InputHandler may still hold, with how many places and why each is not a
+ * fixed key. A new branch on any of them raises its count and fails the scan below.
+ */
+const OWN_LITERALS: Readonly<Record<string, { count: number; why: string }>> = {
+  Escape: { count: 3, why: 'closes the window that owns the keyboard: a text field, the wheel, the door prompt' },
+  KeyK: { count: 1, why: 'Ctrl/Cmd+K, a modifier chord, which Settings cannot bind' },
+  Slash: { count: 3, why: 'Shift+Slash is the palette; the bare Help key judges both' },
+  Space: { count: 2, why: 'dialog and map-viewer button presses; a window owns it while one is open' },
+  Enter: { count: 2, why: 'the same; as the stairs it is the table\'s conditional key, read through isConditionalKey' },
+  NumpadEnter: { count: 2, why: 'the same as Enter' },
+  '.has(code)': { count: 2, why: 'MOVEMENT_KEYS: the keys that must not scroll the page' },
 };
 
 describe('the fixed-key table', () => {
   it('leaves InputHandler no key literal that the table does not own (MNT-2)', () => {
     const source = readFileSync(join(__dirname, '..', '..', 'rendering', 'input-handler.ts'), 'utf8');
-    const literals = new Set([...source.matchAll(/\b(?:code|key)\s*===?\s*'([^']+)'/g)].map((m) => m[1]));
-    expect([...literals].filter((l) => !Object.hasOwn(OWN_LITERALS, l)).sort()).toEqual([]);
+    const found = [
+      ...[...source.matchAll(/\b(?:code|key)\s*[!=]==?\s*['"]([^'"]+)['"]/g)].map((m) => m[1]),
+      ...[...source.matchAll(/\bcase\s+['"]((?:Key|Digit|Numpad|Arrow|F\d|Enter|Escape|Space|Slash|Comma|Period|Backquote)\w*)['"]/g)].map((m) => m[1]),
+      ...[...source.matchAll(/startsWith\(['"](?:Key|Digit|Numpad|Arrow)/g)].map((m) => m[0]),
+      ...[...source.matchAll(/\.(?:has|includes)\(code\)/g)].map((m) => m[0]),
+    ];
+    const counts: Record<string, number> = {};
+    for (const literal of found) counts[literal] = (counts[literal] ?? 0) + 1;
+    const allowed = Object.fromEntries(Object.entries(OWN_LITERALS).map(([literal, { count }]) => [literal, count]));
+    expect(counts).toEqual(allowed);
   });
 
   it('refuses every key the table lists, to every action but its owner', () => {
-    const free = ACTION_METADATA.filter((a) => !Object.hasOwn(FIXED_KEYS, a.id));
     const flat = flattenFixedKeys();
     expect(Object.keys(flat).length).toBeGreaterThan(20);
     for (const [code, { does, actionId }] of Object.entries(flat)) {
-      for (const action of free) {
-        // An action's own default chords may be put back (R-ui-8): not these codes.
-        if (action.defaultCodes.includes(code)) continue;
+      for (const action of ACTION_METADATA) {
         expect(hardWiredConflict(action.id, code), `${action.id} on ${code}`).toBe(actionId === action.id ? null : does);
       }
     }
@@ -58,6 +67,15 @@ describe('the fixed-key table', () => {
     expect(isConditionalKey('stairs', 'Enter')).toBe(true);
     expect(Object.hasOwn(HARD_WIRED_KEYS, 'Enter')).toBe(false);
     expect(hardWiredConflict('wait', 'Enter')).toBeNull();
+  });
+
+  it.each([
+    ['search', '>', 'climbs stairs'],
+    ['search', '~', 'opens Diagnostics'],
+    ['stairs', '>', null],
+    ['search', 'x', null],
+  ])('judges %s typed as "%s" on any key (the German > is Shift+IntlBackslash)', (actionId, key, refusal) => {
+    expect(hardWiredConflict(actionId, 'Shift+IntlBackslash', key)).toBe(refusal);
   });
 
   it('matches a key by code, by Shift chord and by typed character', () => {
@@ -98,6 +116,17 @@ describe('InputHandler and the fixed stairs keys', () => {
     settings.bindKey('wait', 'Enter');
     press('Enter');
     expect(handled.mock.calls.at(-1)?.[0]).toBeInstanceOf(WaitAction);
+    input.destroy();
+  });
+
+  // The same lookup as every other: the Shift chord first, then the bare key.
+  it('Shift+Enter given to Wait waits on a stair tile, though Enter keeps the stairs', () => {
+    const { press, handled, input, settings } = setup();
+    settings.bindKey('wait', 'Shift+Enter');
+    press('Enter', 'Enter', true);
+    expect(handled.mock.calls.at(-1)?.[0]).toBeInstanceOf(WaitAction);
+    press('Enter');
+    expect(handled.mock.calls.at(-1)?.[0]).toBeInstanceOf(ClimbStairsAction);
     input.destroy();
   });
 

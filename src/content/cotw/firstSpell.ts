@@ -1,6 +1,6 @@
 import type { ActionHook } from '../../engine';
 
-/** Set the first time the hero reads a learning stone: ends "Learn your first spell" (objectives.ts). */
+/** Set the first time the hero reads a learning stone: ends "Find a learning stone on floor 4 and learn a new spell" (objectives.ts). */
 export const FIRST_STONE_READ_FLAG = 'cotw_first_stone_read';
 
 /**

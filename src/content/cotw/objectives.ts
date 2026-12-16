@@ -33,7 +33,7 @@ export const COTW_OBJECTIVES: ObjectiveDefinition[] = [
     // Ahead of Act 1's line, which waits behind it until the first stone (floor 4) is read.
     // Recovering the Hearth-Tear ends it too, so a hero who reads no stone still sees the quest.
     id: 'cotw_objective_first_spell',
-    text: 'Learn your first spell.',
+    text: 'Find a learning stone on floor 4 and learn a new spell.',
     availableWhenFlag: PROLOGUE_ENDED_FLAG,
     doneWhenAnyFlag: [FIRST_STONE_READ_FLAG, RELIC_RECOVERED_FLAG],
     // On floor 4 the bearing leads to the stone's shard, then the stone, not the stairs down.

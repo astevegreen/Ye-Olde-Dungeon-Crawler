@@ -18,7 +18,7 @@ import { FIRST_STONE_READ_FLAG, FIRST_STONE_READ_TRACKED_FLAG } from '../firstSp
 import { COTW_LEARNING_STONES } from '../learningStones';
 import { HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from '../relic';
 
-describe('"Learn your first spell" in the HUD objective', () => {
+describe('"Find a learning stone…" in the HUD objective', () => {
   const objectiveAt = (deepest: number, flags: string[]) => {
     const worldState = createWorldState();
     worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = deepest;
@@ -47,8 +47,8 @@ describe('"Learn your first spell" in the HUD objective', () => {
     expect(objectiveAt(25, [...afterRaid, RELIC_RECOVERED_FLAG, HEARTH_TEAR_RETURNED_FLAG])).toBe('cotw_objective_act2');
   });
 
-  it('reads "Learn your first spell."', () => {
-    expect(COTW_OBJECTIVES.find((o) => o.id === 'cotw_objective_first_spell')?.text).toBe('Learn your first spell.');
+  it('reads "Find a learning stone on floor 4 and learn a new spell."', () => {
+    expect(COTW_OBJECTIVES.find((o) => o.id === 'cotw_objective_first_spell')?.text).toBe('Find a learning stone on floor 4 and learn a new spell.');
   });
 
   it('never shows before the prologue has ended', () => {
@@ -70,7 +70,7 @@ describe('"Learn your first spell" in the HUD objective', () => {
     for (const f of afterRaid) engine.setWorldFlag(f, true);
     engine.worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 4;
     const line = getObjectiveLine(engine);
-    expect(line?.text).toBe('Learn your first spell.');
+    expect(line?.text).toBe('Find a learning stone on floor 4 and learn a new spell.');
     expect(line?.bearing).toMatch(/^shard-carrier \d+ [NSEW]+$/);
   });
 });
@@ -106,7 +106,7 @@ describe('A hero saved before the flag existed', () => {
     expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(true);
   });
 
-  it('keeps "Learn your first spell" when no stone was read yet', () => {
+  it('keeps "Find a learning stone…" when no stone was read yet', () => {
     const engine = savedAndLoaded({ floor: 4, found: true }, { beforeTheFlag: true });
     engine.handlePlayerAction(new WaitAction(engine.player));
     expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(false);
@@ -127,7 +127,7 @@ describe('A new run', () => {
     expect(cotwManifest.initialWorldState?.flags[FIRST_STONE_READ_TRACKED_FLAG]).toBe(true);
   });
 
-  it('keeps "Learn your first spell" when a shard faded unread', () => {
+  it('keeps "Find a learning stone…" when a shard faded unread', () => {
     const engine = savedAndLoaded({ floor: 4, found: true, spent: true }, { beforeTheFlag: false });
     engine.handlePlayerAction(new WaitAction(engine.player));
     expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(false);

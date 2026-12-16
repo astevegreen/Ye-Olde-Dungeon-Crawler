@@ -68,11 +68,18 @@ export class MainMenu {
     if (target) {
       const where = target.floor === 0 ? `in ${resolveBranding(manifest).townName}` : `floor ${target.floor}`;
       this.saveSummaryEl.textContent = `${target.kind === 'autosave' ? 'Autosave' : 'Saved hero'}: ${target.profileName}, ${where}.`;
-    } else if (this.options.profileManager.listProfiles().length > 0) {
-      this.saveSummaryEl.textContent = 'Your last hero has fallen. Load a saved game or roll a new hero.';
     } else {
-      this.saveSummaryEl.textContent = 'No saved heroes yet. Start a new game to begin.';
+      this.saveSummaryEl.textContent = this.noRunSummary();
     }
+  }
+
+  /** The line when there is no run to continue: every hero, if any, has fallen or won. */
+  private noRunSummary(): string {
+    const ends = new Set(this.options.profileManager.listProfiles().map((p) => p.questStatus));
+    if (ends.size === 0) return 'No saved heroes yet. Start a new game to begin.';
+    let how = ends.has('victorious') ? 'Your last hero has won.' : 'Your last hero has fallen.';
+    if (ends.size > 1) how = 'Your heroes have all won or fallen.';
+    return `${how} Load a saved game or roll a new hero.`;
   }
 
   public updateStorageIndicator(): void {

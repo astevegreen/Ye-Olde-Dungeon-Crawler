@@ -143,7 +143,7 @@ export const COTW_WAVE_ONE_SPELLS: SpellDefinition[] = [
     targetType: 'tile',
     targetingMode: 'tile',
     shape: 'square',
-    description: 'Glazes a 3×3 patch of floor with ice for 15 turns. Whoever steps on it slides 2 tiles on and loses half a turn.',
+    description: 'Glazes a 3×3 patch of floor with ice for 15 turns. Whoever steps on it slides 2 tiles on and loses half a turn. Hitting a wall or another creature stuns them for a turn.',
     spellType: 'terrain',
     visual: { archetype: 'projectile_burst', color: '#bae6fd', stepDelayMs: 24, burstRadius: 1, durationMs: 280, travelMode: 'smooth' },
     effects: [{ type: 'lay', layer: 'surface', kind: 'ice_sheet', duration: 15 }],

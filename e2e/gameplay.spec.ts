@@ -1160,6 +1160,56 @@ test('Tab moves within the menu and the save-code window', async ({ page }) => {
   expect(await focusIn('save-code-modal')).toBe(true);
 });
 
+// The title screen has no modal stack, so the save-code window and the other-game warning keep
+// Tab and Escape themselves. Only a browser proves it: it won't focus a window that isn't shown yet.
+test('on the title screen the save-code window and the other-game warning keep Tab and Escape', async ({ page }) => {
+  expect(existsSync(BUNDLE), `${BUNDLE} is missing; run \`npm run build\` first`).toBe(true);
+  await page.goto(pathToFileURL(BUNDLE).href);
+  await page.locator('#btn-menu-new-game').click();
+  const pasteButton = page.locator('#btn-title-paste-code');
+  await expect(pasteButton).toBeVisible();
+  const saveCode = page.locator('#save-code-modal');
+  const warning = page.locator('#manifest-mismatch-modal');
+  const focusIn = (id: string) => page.evaluate((root) => Boolean(document.getElementById(root)?.contains(document.activeElement)), id);
+  const focusedId = () => page.evaluate(() => document.activeElement?.id ?? '');
+
+  // Opened with the keyboard: Tab and Shift+Tab stay inside, and Escape gives focus back to the button.
+  await pasteButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(saveCode).toBeVisible();
+  for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    expect(await focusIn('save-code-modal'), key).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(saveCode).toBeHidden();
+  expect(await focusedId()).toBe('btn-title-paste-code');
+
+  // A code from another game: the warning shows, Tab reaches "Import anyway", and Cancel
+  // leaves the window behind it holding the keys, so Escape then closes it.
+  const migrator = readFileSync(resolve(process.cwd(), 'src', 'engine', 'storage', 'migrator.ts'), 'utf8');
+  const schemaVersion = Number(/CURRENT_SCHEMA_VERSION = (\d+)/.exec(migrator)![1]);
+  const save = JSON.stringify({ schemaVersion, contentManifestId: 'other_pack', timestamp: 0, data: { profile: { id: 'stranger', name: 'Stranger' }, player: {}, map: {} } });
+  await pasteButton.focus();
+  await page.keyboard.press('Enter');
+  await expect(saveCode).toBeVisible();
+  await page.locator('#savecode-paste-text').fill(Buffer.from(save).toString('base64'));
+  await page.locator('#btn-savecode-restore-action').click();
+  await expect(warning).toBeVisible();
+  await expect(warning.locator('#btn-mismatch-import')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  expect(await focusedId()).toBe('btn-mismatch-import');
+  await page.keyboard.press('Tab');
+  expect(await focusIn('manifest-mismatch-modal')).toBe(true);
+  await page.locator('#btn-mismatch-cancel').focus();
+  await page.keyboard.press('Enter');
+  await expect(warning).toBeHidden();
+  await expect(saveCode).toBeVisible();
+  expect(await focusIn('save-code-modal')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(saveCode).toBeHidden();
+});
+
 // The palette's Stairs says why it can't, as the keys do (R-main-14).
 test('the palette stairs command off the stairs says there are none', async ({ page }) => {
   await embarkNewHero(page);

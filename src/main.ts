@@ -1000,8 +1000,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
   /** Opens the save-code window over the game, with its one modal-stack entry. */
   const openSaveCode = (envelope?: VersionedSaveEnvelope<SaveData>): void => {
-    saveCodeModal.open('copy', envelope);
+    // Pushed first, so the stack notes what had focus before the window takes it.
     pushModal('save-code', { isOpen: () => saveCodeModal.isOpen(), close: () => saveCodeModal.close(), focusRoot: () => saveCodeModal.focusRoot() });
+    saveCodeModal.open('copy', envelope);
   };
 
   const sagaShareModal = new SagaShareModal({
@@ -1821,20 +1822,6 @@ window.addEventListener('DOMContentLoaded', () => {
         controlsPrimer.open();
         pushModal(controlsPrimer.id, controlsPrimer);
       }
-    },
-    onImport: (fileContent: string) => {
-      importSaveWithValidation({
-        content: fileContent,
-        profileManager,
-        activeManifestId: activeManifest.id,
-        onSuccess: (p) => {
-          titleScreen.refresh();
-          titleScreen.setStatus(`Successfully imported hero: ${p.name}.`);
-        },
-        onError: (err) => {
-          titleScreen.setStatus(`Import error: ${err}`);
-        },
-      });
     },
     onBackToMenu: () => {
       titleScreen.hide();

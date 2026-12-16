@@ -113,9 +113,14 @@ describe('Enter and Space on a focused dialog button', () => {
     picker.setModalStack(input.modalStack);
     picker.open(engine, 1, anchor);
   }
-  function openAltar() {
+  function openAltar(altarId = 'galdr_altar_odin') {
     const modal = new AltarModal();
-    modal.open(engine, getAltarDefinition(engine, 'galdr_altar_odin')!, (r) => did('rite')(r.offeringId, r.targetSpellId), did('leave'));
+    modal.open(
+      engine,
+      getAltarDefinition(engine, altarId)!,
+      (r) => (r.restat ? did('restat')(r.restat.grimoireId, r.restat.stats.x) : did('rite')(r.offeringId, r.targetSpellId)),
+      did('leave')
+    );
     push(modal.id, modal);
   }
 
@@ -125,7 +130,7 @@ describe('Enter and Space on a focused dialog button', () => {
     ['spell offer', () => openSpellOffer(true), '#spell-offer-learn', 'learn frost_nova'],
     ['learning stone', openStone, '#stone-rune', 'read '],
     ['potion picker', openPotions, '.potion-picker-row', 'pin 1 unidentified:Potion of Healing'],
-    ['altar', openAltar, '#btn-altar-leave', 'leave'],
+    ['altar', () => openAltar(), '#btn-altar-leave', 'leave'],
   ];
 
   describe.each(DIALOGS)('%s', (_name, open, selector, action) => {
@@ -149,7 +154,7 @@ describe('Enter and Space on a focused dialog button', () => {
   const PICKS: Array<[string, () => void, string[], string]> = [
     ['spell offer', () => openSpellOffer(false), ['[data-forget-pick="spark"]', '#spell-offer-forget'], 'forget spark frost_nova'],
     ['forge', openForge, ['[data-forge-spell="slow"]', '[data-forge-element="cold"]', '#forge-offer-forge'], 'forge 0 slow cold'],
-    ['altar', openAltar, ['[data-offering]:last-of-type', '[data-spell="magic_arrow"]', '#btn-altar-confirm'], 'rite essence_kenaz magic_arrow'],
+    ['altar', () => openAltar(), ['[data-offering]:last-of-type', '[data-spell="magic_arrow"]', '#btn-altar-confirm'], 'rite essence_kenaz magic_arrow'],
   ];
 
   describe.each(PICKS)('%s', (_name, open, steps, action) => {
@@ -188,6 +193,25 @@ describe('Enter and Space on a focused dialog button', () => {
       button(selector).focus();
       keydown(KEYS[0]);
       expect(ran).toEqual(expected);
+    });
+
+    // Re-picking a grimoire puts its stats back to the ones it has, so that press does change
+    // something, unlike one on any other row already picked: Enter there is the button's.
+    it.each([
+      ['a picked grimoire starts its stats over, and performs nothing', '[data-restat-grimoire="mani"]', 'power', []],
+      ['a picked stat performs the rite', '[data-restat-stat="range"]', 'range', ['restat mani range']],
+    ])('re-picking stats: Enter on %s', (_name, selector, picked, expected) => {
+      engine.currentFloor = 7; // this altar re-picks stats on the upper floors
+      engine.player.assignGrimoireStat('mani', 'x', 'power');
+      openAltar('galdr_altar_hel');
+      button('[data-restat-grimoire="mani"]').click();
+      button('[data-restat-stat="range"]').click();
+      expect(button('#btn-altar-confirm').hasAttribute('disabled')).toBe(false);
+
+      button(selector).focus();
+      keydown(KEYS[0]);
+      expect(ran).toEqual(expected);
+      expect(button('[data-restat-stat].is-selected').dataset.restatStat).toBe(picked);
     });
 
     it('a held Enter, or Space on the picked row, never performs it', () => {

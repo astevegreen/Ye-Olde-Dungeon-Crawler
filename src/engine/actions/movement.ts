@@ -12,9 +12,7 @@ import type { Player } from '../entities/player';
 import { Monster } from '../entities/monster';
 import { HookDispatcher } from '../hooks/hookDispatcher';
 import { revealSecretDoor } from './search';
-import { altarWaitReason, getAltarDefinition, isAltarSpent } from '../magic/altars';
-import { stepOntoLearningStone } from '../magic/learningStones';
-import { formatMagicMessage } from '../magic/magicConfig';
+import { meetTile, meetTileAfterHold, openChoice } from './tileMeeting';
 import { isPrologueHoldingChoices } from '../quest/prologue';
 import { burnOnSacredGround } from '../combat/sacredGround';
 import { productWorn, wornModifiers } from '../items/wornModifiers';
@@ -29,12 +27,6 @@ const SHALLOW_WATER_TILE = 'shallow_water';
  * is not saved: a reload tells the hero once more.
  */
 const pinnedBurdenTold = new WeakMap<Entity, string>();
-
-/** Opens a choice through presentation's `onChoiceInteract`, inside its own failure boundary (§4). */
-function openChoice(engine: GameEngine, ...args: Parameters<NonNullable<GameEngine['onChoiceInteract']>>): void {
-  const open = engine.onChoiceInteract;
-  if (open) engine.notifyPresentation('onChoiceInteract', () => open(...args));
-}
 
 export class MovementAction implements Action {
   public readonly entity: Entity;
@@ -308,9 +300,9 @@ export class MovementAction implements Action {
     // a Trickster's fling (5b3) may have carried the mover past the tile it stepped onto.
     if (this.entity.type === 'player') {
       let choiceTriggered = false;
-      const standX = this.entity.x;
-      const standY = this.entity.y;
-      const destTile = engine.map.getTile(standX, standY);
+      // A hero the step left held (a slide into a wall) is asked nothing: see `meetTileAfterHold`.
+      const held = this.entity.statusManager.isHeld();
+      const destTile = engine.map.getTile(this.entity.x, this.entity.y);
       const handlerId = destTile?.interactionHandlerId ?? destTile?.type;
       if (handlerId === 'stairs_down' || destTile?.isStairsDown) {
         engine.log("You stand upon stairs leading down. Press '>' or [Enter] to descend.");
@@ -326,66 +318,17 @@ export class MovementAction implements Action {
           engine.manifest?.town?.playerSpawn ??
           { x: 5, y: 5 };
         engine.changeFloor(0, returnPos);
-      } else if (stepOntoLearningStone(engine, standX, standY)) {
-        // A learning stone, its shard in hand: the presentation layer opens its card on the event.
-      } else if (handlerId && getAltarDefinition(engine, handlerId)) {
-        // Spell altar (manifest.magic.altars): the presentation layer opens its rite on this event.
-        const altar = getAltarDefinition(engine, handlerId)!;
-        const wait = altarWaitReason(altar, engine.player);
-        if (isAltarSpent(engine, standX, standY)) {
-          engine.log(formatMagicMessage(altar.spentMessage, { altar: altar.name }));
-        } else if (wait) {
-          engine.log(wait);
-        } else {
-          engine.log(`You stand before ${altar.name}.`);
-          engine.emitGameEvent({
-            type: 'altar_reached',
-            turn: engine.turnCount,
-            actorId: this.entity.id,
-            data: { altarId: altar.id, x: standX, y: standY },
-          });
-        }
-      } else if (handlerId && engine.manifest?.choices?.[handlerId]) {
-        // Generic tile-triggered choice (ARCHITECTURE.md §3): any tile whose
-        // interactionHandlerId matches a manifest.choices key becomes an interactive
-        // decision point, with zero campaign-specific names baked into engine code.
-        const choiceDef = engine.manifest.choices[handlerId];
-        let resolvedMsg: string | undefined;
-        if (choiceDef.resolvedStates) {
-          for (const state of choiceDef.resolvedStates) {
-            const applies = state.flag !== undefined ? engine.getWorldFlag(state.flag) : !!state.when && evaluatePredicate(state.when, engine.worldState);
-            if (applies) {
-              resolvedMsg = state.message;
-              break;
-            }
-          }
-        }
-        if (resolvedMsg) {
-          engine.log(resolvedMsg);
-        } else if (!engine.getWorldFlag(`${handlerId}_resolved`)) {
-          if (engine.onChoiceInteract) {
-            choiceTriggered = true;
-            // Stepping away keeps the step a paid turn: it already advanced the world, and a
-            // refund let the hero act again before the monsters answered it (and broke replay).
-            openChoice(engine, 
-              choiceDef,
-              (optionId: string) => {
-                if (!choiceDef.options.find((o) => o.id === optionId)?.keepsOpen) {
-                  engine.setWorldFlag(`${handlerId}_resolved`, true);
-                }
-                engine.handlePlayerAction(new ExecuteChoiceAction(this.entity as Player, choiceDef, optionId));
-              }
-            );
-          } else {
-            engine.log(`You stand before ${choiceDef.title}. It awaits your decision.`);
-          }
-        }
+      } else if (held) {
+        meetTileAfterHold(engine.player);
+      } else {
+        choiceTriggered = meetTile(engine, engine.player);
       }
 
       // A run that just ended (the victory portal) offers no more choices; a prologue's scene
       // and its aftermath hold progress choices until they are over, so a milestone never breaks into them.
+      // A held hero is offered theirs on the next step.
       const runOver = !!engine.gameState && engine.gameState.runStatus !== 'active';
-      const progressChoicesHeld = runOver || isPrologueHoldingChoices(engine.worldState, engine.manifest?.prologue, engine.currentFloor);
+      const progressChoicesHeld = runOver || held || isPrologueHoldingChoices(engine.worldState, engine.manifest?.prologue, engine.currentFloor);
 
       // Kill-count-gated choice unlocks (ARCHITECTURE.md §3, StoryChoiceTrigger):
       // checked every player move rather than only on a specific tile, since the

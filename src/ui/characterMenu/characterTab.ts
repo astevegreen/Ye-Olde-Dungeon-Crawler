@@ -1,4 +1,5 @@
 import type { GameState } from './gameState';
+import { statPointsBadge } from '../statPointsBadge';
 import type { MenuFooter, MenuHost, MenuTab } from './menuTab';
 import type { AttributeMilestoneTrigger, AttributeScalingConfig, ChoiceDefinition, PerkDefinition, Player, ProgressionConfig } from '../../engine';
 import {
@@ -217,10 +218,14 @@ export class CharacterTab implements MenuTab {
     this.focusRuneOnActivate = true;
   }
 
-  /** "+N" on the tab while points wait to be spent. */
+  /** "+1 pt" / "+N pts" on the tab while stat points wait to be spent. */
   public badge(state: GameState): string | null {
-    const points = state.player.unspentStatPoints;
-    return points > 0 ? `+${points}` : null;
+    return statPointsBadge(state.player.unspentStatPoints)?.text ?? null;
+  }
+
+  /** What a screen reader says for the badge: "1 stat point to spend". */
+  public badgeLabel(state: GameState): string | null {
+    return statPointsBadge(state.player.unspentStatPoints)?.label ?? null;
   }
 
   public mount(container: HTMLElement): void {

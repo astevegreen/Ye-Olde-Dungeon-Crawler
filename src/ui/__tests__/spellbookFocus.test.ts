@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { GameEngine, GameMap, TILES, Player } from '../../engine';
+import { GameEngine, GameMap, TILES, Player, type GrimoireState } from '../../engine';
+import { fixtureManifest, FIXTURE_GRIMOIRES } from '../../../tests/fixtures/fixture-pack';
 import { SpellbookTab } from '../characterMenu/spellbookTab';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
@@ -26,8 +27,11 @@ describe('Spellbook focus across redraws', () => {
           tileId: 'stone',
           shardItemId: 'shard',
           stones: [{ floor: 4 }],
-          zones: [{ minFloor: 1, maxFloor: 9, spellIds: ['frost'], carrierIds: [] }],
-          elsewhere: [],
+          zones: [
+            { minFloor: 1, maxFloor: 9, spellIds: ['frost'], carrierIds: [] },
+            { minFloor: 10, maxFloor: 19, spellIds: ['storm'], carrierIds: [] },
+          ],
+          elsewhere: [{ spellIds: ['spark'], where: 'Known from the start.' }],
           messages: { tablets: '', arrival: '', stoneFound: '', shardMarks: '', shortcut: '', learned: '', rune: '' },
         },
       },
@@ -65,12 +69,26 @@ describe('Spellbook focus across redraws', () => {
     expect(doc.activeElement?.getAttribute('data-sb-view')).toBe('all');
   });
 
-  it('follows the selection a key moved, when a row had focus', () => {
+  it('follows the selection a key moved: focus lands on the row now selected, and only that one is highlighted', () => {
     el('[data-spell-index="0"]').focus();
     press('ArrowDown');
-    expect(doc.activeElement).not.toBe(doc.body);
-    expect(doc.activeElement?.getAttribute('data-spell-index')).toBe('0');
-    expect(container.contains(doc.activeElement)).toBe(true);
+    expect(doc.activeElement?.getAttribute('data-spell-index')).toBe('1');
+    expect(doc.activeElement?.classList.contains('is-selected')).toBe(true);
+    expect(container.querySelectorAll('.bs-row.is-selected')).toHaveLength(1);
+  });
+
+  it('follows the selection on the Spells page too', () => {
+    press('KeyV');
+    el('[data-catalog-index="0"]').focus();
+    press('ArrowDown');
+    expect(doc.activeElement?.getAttribute('data-catalog-index')).toBe('1');
+    expect(doc.activeElement?.classList.contains('is-selected')).toBe(true);
+  });
+
+  it('keeps a control that is not a row on itself even after the selection moved', () => {
+    el('[data-sb-view="all"]').focus();
+    press('ArrowDown');
+    expect(doc.activeElement?.getAttribute('data-sb-view')).toBe('all');
   });
 
   it('keeps focus on the sub-tab when V switches the page', () => {
@@ -85,5 +103,51 @@ describe('Spellbook focus across redraws', () => {
     outside.focus();
     press('ArrowDown');
     expect(doc.activeElement).toBe(outside);
+  });
+});
+
+const withStones = {
+  ...fixtureManifest,
+  magic: {
+    ...fixtureManifest.magic,
+    learningStones: {
+      tileId: 'stone',
+      shardItemId: 'shard',
+      stones: [{ floor: 4 }],
+      zones: [{ minFloor: 1, maxFloor: 9, spellIds: ['healing_light'], carrierIds: [] }],
+      elsewhere: [],
+      messages: { tablets: '', arrival: '', stoneFound: '', shardMarks: '', shortcut: '', learned: '', rune: '' },
+    },
+  },
+} as any;
+
+describe('Spellbook focus after Forget', () => {
+  it('hands focus to the chosen row, not the Known / All spells switch, when the Forget button is replaced', () => {
+    const doc = installDom();
+    try {
+      const player = new Player({
+        id: 'hero',
+        name: 'Hero',
+        position: { x: 2, y: 5 },
+        spellsKnown: ['forge_bolt', 'chain_lightning', 'healing_light'],
+        grimoireSystem: FIXTURE_GRIMOIRES,
+      });
+      (player.grimoireState as GrimoireState).opened = ['row'];
+      const engine = new GameEngine({ map: new GameMap(16, 12, TILES.FLOOR), player, floor: 1, manifest: withStones });
+      const tab = new SpellbookTab();
+      const container = doc.createElement('div');
+      doc.body.appendChild(container);
+      tab.mount(container);
+      tab.onActivate({ engine, player } as any);
+      expect(container.querySelector('[data-sb-view]')).not.toBeNull(); // the switch comes first in the page
+      const ask = container.querySelector<HTMLElement>('[data-forget="ask"]')!;
+      ask.focus();
+      ask.click();
+      expect(ask.isConnected).toBe(false);
+      expect(container.querySelector('[data-forget="yes"]')).not.toBeNull();
+      expect(doc.activeElement?.matches('.bs-row.is-selected')).toBe(true);
+    } finally {
+      removeDom();
+    }
   });
 });

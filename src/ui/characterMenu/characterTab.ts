@@ -41,7 +41,7 @@ import { resolveBranding } from '../branding';
 import { isAmbientDuration } from '../sidebar/sidebarModel';
 import { escapeHtml, keyChip } from '../html';
 import { formatKg, formatPlayerLoad } from '../units';
-import { focusMark, restoreFocus } from '../keepFocus';
+import { focusIsOn, focusMark, restoreFocus } from '../keepFocus';
 
 /** The pack's rules the previews read: what attributes do in combat, and what a level heals. */
 interface AttributeRules {
@@ -366,6 +366,7 @@ export class CharacterTab implements MenuTab {
     const scrolled = columns().map((c) => c.scrollTop);
 
     const focused = focusMark(this.container);
+    const planKey = focusIsOn(this.container, 'button[data-plan]') ? (document.activeElement as HTMLElement).getAttribute('data-plan') : null;
     this.container.innerHTML = `
       <div class="ui-tabgrid ch-grid">
         <div class="ui-col ui-scroll">${this.renderIdentity(player, mana)}</div>
@@ -373,8 +374,8 @@ export class CharacterTab implements MenuTab {
         <div class="ui-col ui-scroll">${this.renderDiff(player, mana)}${this.renderRune(player)}</div>
       </div>
     `;
-    // The + that was pressed keeps focus while it can still add; else the first button that can.
-    restoreFocus(this.container, focused, 'button[data-plan]:not([disabled])');
+    // The button that was pressed keeps focus while it is enabled; else the same stat's other button, and with both disabled the tab itself.
+    restoreFocus(this.container, focused, planKey ? `button[data-plan="${planKey}"]:not([disabled])` : undefined);
     columns().forEach((c, i) => {
       if (scrolled[i]) c.scrollTop = scrolled[i];
     });

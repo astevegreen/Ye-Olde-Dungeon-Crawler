@@ -371,6 +371,18 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
     },
   ],
   [
+    'quick bar: a spell the hero bound to two keys stays on both',
+    () => {
+      const { engine } = newCharacter('Twice', { seed: 4 });
+      const spell = cotwManifest.spells![3].id;
+      engine.player.learnSpell(spell);
+      engine.player.setQuickSpell(1, spell);
+      engine.player.setQuickSpell(6, spell);
+
+      expect(roundTrip(engine).player.quickSpells).toEqual(engine.player.quickSpells);
+    },
+  ],
+  [
     'monsters: a raised foe and a summoned ally still drop no loot after a load',
     () => {
       const { engine } = newCharacter('Raiser', { seed: 4 });

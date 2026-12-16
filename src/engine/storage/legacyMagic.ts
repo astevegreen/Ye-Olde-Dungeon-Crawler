@@ -102,7 +102,8 @@ export function convertLegacyMagic(config: GrimoireSystemConfig, input: LegacyMa
   const quickSpells = input.quickSpells?.map((id, i, all) => {
     const spellId = id ? currentSpellId(config, id) : undefined;
     if (!spellId) return null;
-    return all.slice(0, i).some((o) => o && currentSpellId(config, o) === spellId) ? null : spellId;
+    // Two old spells that became one keep the first key; a spell the hero bound twice keeps both.
+    return all.slice(0, i).some((o) => o && o !== id && currentSpellId(config, o) === spellId) ? null : spellId;
   });
 
   const refunds: string[] = [];

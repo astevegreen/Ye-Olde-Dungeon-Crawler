@@ -1133,44 +1133,37 @@ test('the palette quick-spell cast starts aiming, and Escape cancels with nothin
 });
 
 // No free turns (W2): Look mode and the map viewer sit outside the dialog stack, and the palette's
-// turn commands pass the same gate as the HUD. Look absorbs Ctrl+K, so the HUD Cmds button opens it.
+// turn commands pass the same gate as the HUD. The palette chord is handled before the map and Look, so Ctrl+K opens it under both.
 test('the palette spends no turn under Look or the map, and a relaunch starts with Look closed', async ({ page }) => {
   await embarkNewHero(page);
   const turn = async () => (await state(page)).turn;
   const looking = () => page.evaluate(() => window.__cotwRenderer!.inspectOverlay.isOpen);
-  const passTurn = async (open: () => Promise<void>) => {
-    await open();
-    await page.locator('#cmd-palette-input').fill('Pass Turn');
-    await page.keyboard.press('Enter');
-  };
-  const viaButton = async () => {
-    await page.locator('#btn-cmd-palette').click();
-    await expect(page.locator('#cmd-palette-input')).toBeVisible();
-  };
-  const viaKey = async () => {
+  const passTurn = async () => {
     await page.keyboard.press('Control+KeyK');
     await expect(page.locator('#cmd-palette-input')).toBeVisible();
+    await page.locator('#cmd-palette-input').fill('Pass Turn');
+    await page.keyboard.press('Enter');
   };
 
   // Look open: Pass Turn does nothing.
   await page.keyboard.press('KeyX');
   await expect.poll(looking).toBe(true);
   const before = await turn();
-  await passTurn(viaButton);
+  await passTurn();
   await expect(page.locator('#cmd-palette-input')).toBeHidden();
   expect(await turn()).toBe(before);
 
   // Look closed: the same command spends a turn.
   await page.keyboard.press('Escape');
   await expect.poll(looking).toBe(false);
-  await passTurn(viaKey);
+  await passTurn();
   await expect.poll(turn).toBeGreaterThan(before);
 
   // The map viewer open: nothing is spent behind it.
   await page.keyboard.press('KeyM');
   await expect.poll(() => page.evaluate(() => window.__cotwRenderer!.mapOverlay.isOpen)).toBe(true);
   const mapTurn = await turn();
-  await passTurn(viaButton);
+  await passTurn();
   await expect(page.locator('#cmd-palette-input')).toBeHidden();
   expect(await turn()).toBe(mapTurn);
   await page.keyboard.press('Escape');

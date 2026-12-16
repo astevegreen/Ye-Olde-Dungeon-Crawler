@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ACTION_METADATA, HARD_WIRED_KEYS, hardWiredConflict } from '../settings/settingsManager';
+import { ACTION_METADATA, hardWiredConflict } from '../settings/settingsManager';
+import { FIXED_KEYS } from '../settings/fixedKeys';
 
 // Keys InputHandler handles before consulting bindings: U opens attribute allocation and
 // E the character menu, so no default binding may claim them.
@@ -34,13 +35,11 @@ describe('default keybindings', () => {
     expect(hardWiredConflict('message_log', 'Shift+KeyM')).toBeNull();
   });
 
-  // The list is "keys InputHandler answers before it reads the bindings": each must still
-  // have a `code === '<code>'` branch there, or Settings refuses a key for nothing (R-ui-11).
-  it('list as hard-wired only keys InputHandler still answers by code', () => {
+  // The list is the table InputHandler reads: each row must still be matched there by name,
+  // or Settings refuses a key for nothing (R-ui-11). Raw literals are fixedKeys.test.ts's.
+  it('list as hard-wired only keys InputHandler still answers', () => {
     const source = readFileSync(join(__dirname, '..', '..', 'rendering', 'input-handler.ts'), 'utf8');
-    const stale = Object.keys(HARD_WIRED_KEYS).filter((code) =>
-      /^Digit\d$/.test(code) ? !source.includes("code.startsWith('Digit')") : !source.includes(`code === '${code}'`)
-    );
+    const stale = Object.keys(FIXED_KEYS).filter((id) => !source.includes(`isFixedKey('${id}'`));
     expect(stale).toEqual([]);
   });
 

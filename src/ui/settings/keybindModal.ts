@@ -1,5 +1,5 @@
 import type { UIModal, ModalStackManager } from '../modalStack';
-import { SettingsManager, ACTION_METADATA, hardWiredConflict, type ActionMetadata } from './settingsManager';
+import { SettingsManager, ACTION_METADATA, hardWiredConflict, isHardWiredChord, type ActionMetadata } from './settingsManager';
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml } from '../html';
 import { keyLabel } from '../keyLabel';
@@ -120,9 +120,10 @@ export class KeybindModal implements UIModal {
         // A key the game answers before it reads bindings would never reach this action.
         const taken = hardWiredConflict(actionId, code);
         if (taken) {
-          const chord = code !== e.code;
+          // A chord the table names whole (Shift+Period) is fixed only with Shift held.
+          const chord = code !== e.code && !isHardWiredChord(code);
           this.setStatus(
-            `${keyLabel(e.code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
+            `${keyLabel(chord || code === e.code ? e.code : code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
           );
           this.renderContent();
           return true;

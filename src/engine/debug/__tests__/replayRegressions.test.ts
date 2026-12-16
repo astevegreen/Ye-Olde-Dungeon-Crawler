@@ -9,6 +9,7 @@ import { WaitAction } from '../../actions/wait';
 import { flightRecorder } from '../flightRecorder';
 import { loadReplayState, rebuildAction, replayActionTrail } from '../replay';
 import { AutoRestManager } from '../../actions/autoRest';
+import { PotionItem, ScrollItem, WandItem } from '../../items/consumables';
 
 /**
  * Whole-codebase review, 2026-10-06, area 10 (replay): regression guards. Two player actions
@@ -153,5 +154,28 @@ describe('a replay of a full rest ends with the debt the live run has', () => {
     replayActionTrail(loaded.value.engine, loaded.value.trail);
     expect(loaded.value.engine.player.voidDebt).toBe(0);
     expect(loaded.value.engine.player.hp).toBe(player.hp);
+  });
+});
+
+// A report from before 16 Dec can name an item at the hero's place on a floor they had left; a floor
+// the hero isn't on never changes (§6), so the replay stops there instead of spending it.
+describe('a replay spends nothing on a floor the hero has left', () => {
+  const common = { identified: false, quantity: 1 };
+  it.each([
+    ['ZapWandAction', 'wandId', () => new WandItem({ ...common, id: 'left', name: 'Wand', definitionId: 'w', spellId: 'magic_missile', charges: 3, maxCharges: 3 } as never)],
+    ['ReadScrollAction', 'scrollId', () => new ScrollItem({ ...common, id: 'left', name: 'Scroll', definitionId: 's', spellId: 'light' } as never)],
+    ['DrinkPotionAction', 'potionId', () => new PotionItem({ ...common, id: 'left', name: 'Potion', definitionId: 'p', potionType: 'health', potency: 1 })],
+  ] as const)('%s', (action, key, make) => {
+    const player = new Player({ id: 'hero', name: 'Hero', position: { x: 2, y: 2 } });
+    const engine = new GameEngine({ map: new GameMap(14, 14, TILES.FLOOR), player, floor: 1 });
+    const entry = { seq: 1, turn: 0, floor: 1, action, params: { [key]: 'left', targetX: 4, targetY: 2 } };
+    const left = make();
+    engine.map.addItemAt(2, 2, left);
+    expect(rebuildAction(engine, entry)).not.toBeNull();
+
+    engine.changeFloor(2);
+    const before = JSON.stringify(left);
+    expect(replayActionTrail(engine, [entry])).toMatchObject({ replayed: 0, stoppedAt: { action, reason: expect.stringContaining('a floor the hero has left') } });
+    expect(JSON.stringify(left)).toBe(before);
   });
 });

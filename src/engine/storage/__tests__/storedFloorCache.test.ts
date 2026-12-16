@@ -9,6 +9,9 @@ import type { GameMap } from '../../grid/map';
 import { Monster } from '../../entities/monster';
 import { ChannelRuneOfReturnAction } from '../../magic/runeOfReturn';
 import { LootFromContainerAction } from '../../actions/inventory-actions';
+import { MovementAction } from '../../actions/movement';
+import { ClimbStairsAction } from '../../actions/stairs';
+import { getTileDefinition } from '../../grid/tile';
 import { createDungeonChest } from '../../dungeon/lootSpawner';
 import { Container } from '../../items/container';
 import { flightRecorder } from '../../debug/flightRecorder';
@@ -28,8 +31,17 @@ import { createWholeHero, liveBelow, liveInTown, make, must, order, wait } from 
 const uncached = (engine: GameEngine): SaveData =>
   serializeGame(Object.create(engine, { floorManager: { value: { getFloorRecord: () => undefined } } }) as GameEngine);
 
+/** Takes the stairs themselves, as the hero does: the floor changes in the middle of the action. */
+function takeStairs(engine: GameEngine, direction: 'up' | 'down', floor: number): void {
+  const { map, player } = engine;
+  const arrivedOnThem = map.getTile(player.x, player.y)?.[direction === 'up' ? 'isStairsUp' : 'isStairsDown'];
+  must(arrivedOnThem || engine.diagnostics.teleportToStairs(direction), `stairs ${direction}`);
+  must(engine.handlePlayerAction(new ClimbStairsAction(player)).success, `the stairs ${direction} are taken`);
+  must(engine.currentFloor === floor, `the stairs lead to floor ${floor}`);
+}
+
 const steps: Array<[string, (game: Game) => void]> = [
-  ['stairs down, and the floors above are left', ({ engine }) => [1, 2, 3].forEach((floor) => engine.changeFloor(floor))],
+  ['the floors above are left', ({ engine }) => [1, 2, 3].forEach((floor) => engine.changeFloor(floor))],
   ['a floor full of everything is played and left', ({ engine }) => {
     liveBelow(engine);
     engine.changeFloor(2);
@@ -44,6 +56,10 @@ const steps: Array<[string, (game: Game) => void]> = [
     wait(engine, 40);
     engine.changeFloor(3);
     engine.changeFloor(4);
+  }],
+  ['the hero takes the stairs down, then up', ({ engine }) => {
+    takeStairs(engine, 'down', 5);
+    takeStairs(engine, 'up', 4);
   }],
   ['a floor is entered and left in one turn', ({ engine }) => [2, 4].forEach((floor) => engine.changeFloor(floor))],
   ['a slain foe, a cleared floor and its respawn', ({ engine }) => {
@@ -134,6 +150,14 @@ const steps: Array<[string, (game: Game) => void]> = [
     loaded.changeFloor(3);
     wait(loaded, 2);
     loaded.changeFloor(2);
+  }],
+  ['the victory portal takes the hero home mid-step', ({ engine }) => {
+    const { player, map } = engine;
+    engine.diagnostics.killVisibleMonsters();
+    const [dx, dy] = must([[1, 0], [-1, 0], [0, 1], [0, -1]].find(([x, y]) => map.getTile(player.x + x, player.y + y)?.passable && !map.getEntityAt(player.x + x, player.y + y)), 'a free tile beside the hero');
+    map.setTile(player.x + dx, player.y + dy, must(getTileDefinition('gateway_home'), 'the pack has a portal'));
+    must(engine.handlePlayerAction(new MovementAction(player, dx, dy)).success, 'the hero steps into the portal');
+    must(engine.currentFloor === 0 && engine.gameState.runStatus === 'victorious', 'the portal brings the hero home');
   }],
 ];
 

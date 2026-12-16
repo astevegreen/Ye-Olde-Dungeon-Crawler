@@ -53,7 +53,8 @@ export class MapOverlay {
     const active = document.activeElement as HTMLElement | null;
     const lost = !active || active === document.body || !active.isConnected || Boolean(this.scrim?.contains(active));
     if (lost && back && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
-    else if (this.scrim?.contains(active) && document.activeElement === active) active?.blur();
+    // Focus must not stay on a hidden viewer control, whether or not the line above found a place for it.
+    if (active && this.scrim?.contains(active) && document.activeElement === active) active.blur();
   }
 
   public toggle(engine: GameEngine): void {
@@ -226,8 +227,13 @@ export class MapOverlay {
   /** Focus moves into the viewer when it opens, and stays on the same control through a redraw. */
   private claimFocus(scrim: HTMLElement, focusKey: string | null): void {
     const same = focusKey ? scrim.querySelector<HTMLElement>(focusKey) : null;
-    if (same && !(same as HTMLButtonElement).disabled) {
-      same.focus({ preventScroll: true });
+    // The control that had focus is gone or went disabled (Down at the last floor): the floor
+    // on view's chip is the next stop, so a Space pages on or stays put and doesn't close the viewer.
+    let target: HTMLElement | null = null;
+    if (same && !(same as HTMLButtonElement).disabled) target = same;
+    else if (focusKey !== null) target = scrim.querySelector<HTMLElement>(`[data-floor="${this.viewedFloor}"]`);
+    if (target) {
+      target.focus({ preventScroll: true });
       return;
     }
     if (!scrim.hasAttribute('tabindex')) {

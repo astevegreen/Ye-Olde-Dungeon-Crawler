@@ -29,6 +29,7 @@
   --ui-z-hud: 10;
   --ui-z-menu: 140;
   --ui-z-dialog: 200;
+  --ui-z-palette: 220;
   --ui-z-system: 250;
   --ui-z-help: 280;
   --ui-z-crash: 300;

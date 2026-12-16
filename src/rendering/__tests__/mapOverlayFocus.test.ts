@@ -3,6 +3,8 @@ import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InputHandler } from '../input-handler';
 import { MapOverlay } from '../map-overlay';
 import { GameEngine, GameMap, Player, TILES } from '../../engine';
+import { CommandPalette } from '../../ui/help/commandPalette';
+import { ModalStackManager } from '../../ui/modalStack';
 
 // The canvas drawer needs a 2d context, which the test page has none of.
 vi.mock('../floorMap', () => ({ drawFloorMap: vi.fn() }));
@@ -79,14 +81,41 @@ describe('the map viewer as a keyboard dialog', () => {
     expect(mapOverlay.isOpen).toBe(false);
   });
 
-  it('Space on a focused floor button pages the floor and does not close the viewer', () => {
-    const spy = vi.spyOn(mapOverlay, 'nextFloor');
-    const down = doc.getElementById('btn-map-down') as HTMLButtonElement;
-    down.disabled = false;
-    down.focus();
-    input.handleKeyDown(key({ key: ' ', code: 'Space' }));
+  it('Space on a focused floor button pages on, keeps focus there through each redraw, and at the last floor moves it to the floor chip', () => {
+    vi.spyOn(engine, 'getVisitedFloors').mockReturnValue([1, 2, 3]);
+    mapOverlay.close();
+    mapOverlay.open(engine);
+    const space = () => input.handleKeyDown(key({ key: ' ', code: 'Space' }));
+    (doc.getElementById('btn-map-down') as HTMLElement).focus();
+
+    space();
+    expect(mapOverlay.viewedFloor).toBe(2);
+    expect(doc.activeElement?.id).toBe('btn-map-down');
+
+    space();
+    expect(mapOverlay.viewedFloor).toBe(3);
+    // Down is disabled now: focus goes to a live control, so the next Space doesn't close the viewer.
+    expect((doc.activeElement as HTMLElement).dataset.floor).toBe('3');
+    space();
     expect(mapOverlay.isOpen).toBe(true);
-    expect(spy).toHaveBeenCalled();
+    expect(mapOverlay.viewedFloor).toBe(3);
+  });
+
+  it('gives focus back to the HUD button when the map was opened from the command palette', async () => {
+    mapOverlay.close();
+    const stack = new ModalStackManager();
+    const palette = new CommandPalette();
+    palette.setModalStack(stack);
+    palette.registerCommands([{ id: 'map', title: 'View Map', category: 'Action', shortcut: 'M', description: '', execute: (eng) => mapOverlay.open(eng) }]);
+    hudButton.focus();
+    palette.open(engine);
+    await new Promise((done) => setTimeout(done, 40));
+    expect(doc.activeElement?.id).toBe('cmd-palette-input');
+
+    palette.handleKeyDown(key({ key: 'Enter', code: 'Enter' }));
+    expect(mapOverlay.isOpen).toBe(true);
+    input.handleKeyDown(key({ key: 'Escape', code: 'Escape' }));
+    expect(doc.activeElement).toBe(hudButton);
   });
 
   // The owner kept these as built ("R and Enter under the map: keep as built", 12 Dec).

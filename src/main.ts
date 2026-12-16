@@ -331,6 +331,8 @@ window.addEventListener('DOMContentLoaded', () => {
    *  Pacts, Story and the allocation UI; none of them opens on its own. */
   function openMenuTab(tabId: string): void {
     if (!activeEngine || !characterMenuModal) return;
+    // The viewer sits outside the stack on the dialog layer, above the menu: left open it keeps the keys.
+    renderer?.mapOverlay.close();
     inputHandler?.modalStack.push(characterMenuModal);
     characterMenuModal.open(tabId);
   }
@@ -1050,6 +1052,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function openMessageLog(): void {
     if (!activeEngine || !inputHandler || messageLogModal.isOpen) return;
     if (inputHandler.modalStack.size > 0) return;
+    renderer?.mapOverlay.close();
     messageLogModal.open(activeEngine.messages, activeEngine.player.name, criticalLines.set, logGroups.observe(activeEngine.messages));
     pushModal(messageLogModal.id, messageLogModal);
   }

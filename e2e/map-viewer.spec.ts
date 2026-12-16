@@ -61,3 +61,31 @@ test('Save and Return to Title from the palette over the map leaves no viewer ov
   await expect(page.locator('#map-viewer')).toBeHidden();
   expect(await mapOpen(page), 'the map is closed').toBe(false);
 });
+
+test('F2 and F3 pressed over the palette open their dialogs above it', async ({ page }) => {
+  await embark(page);
+  await paletteOverMap(page, '');
+  // Off the text box, so the keys are the game's, as when focus has gone to the page.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  for (const [key, dialog] of [['F2', '#diagnostic-modal'], ['F3', '#feedback-modal']] as const) {
+    await page.keyboard.press(key);
+    await expect(page.locator(dialog)).toBeVisible();
+    const onTop = await page.evaluate((sel) => {
+      const box = document.querySelector(`${sel} .ui-dialog`)!.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest(sel));
+    }, dialog);
+    expect.soft(onTop, `${key}: ${dialog} is the topmost element at its own centre`).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(dialog)).toBeHidden();
+  }
+});
+
+test('a menu screen chosen from the palette over the map replaces the viewer', async ({ page }) => {
+  await embark(page);
+  await paletteOverMap(page, 'Open Inventory');
+  await page.keyboard.press('Enter');
+  expect(await mapOpen(page), 'the map is closed').toBe(false);
+  await expect(page.locator('#map-viewer')).toBeHidden();
+  expect(await page.evaluate(() => window.__cotwInputHandler!.modalStack.getStackIds())).toContain('character-menu');
+});

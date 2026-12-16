@@ -1,6 +1,7 @@
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
+import { focusMark, restoreFocus } from './keepFocus';
 
 export interface SpellOffer {
   id: string;
@@ -61,10 +62,9 @@ export class SpellOfferCard implements UIModal {
 
   public handleKeyDown(e: KeyboardEvent): boolean {
     if (!this.isOpen) return false;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      this.close();
-    }
+    if (e.key !== 'Escape') return false;
+    e.preventDefault();
+    this.close();
     return true;
   }
 
@@ -95,7 +95,9 @@ export class SpellOfferCard implements UIModal {
       (offer.canPlace ? dialogButton('spell-offer-learn', 'Learn it', { primary: true }) : '') +
       (chosen ? dialogButton('spell-offer-forget', `Forget ${chosen.name}`, { danger: true }) : '') +
       dialogButton('spell-offer-later', 'Not now', { key: 'Esc' });
+    const focused = focusMark(this.scrim);
     this.scrim.innerHTML = dialogHtml({ title: `Learn ${offer.name}?`, kicker: 'A new spell', body, actions });
+    restoreFocus(this.scrim, focused);
     this.scrim.querySelector('#spell-offer-learn')?.addEventListener('click', () => {
       this.options.onLearn(offer.id);
       this.close();

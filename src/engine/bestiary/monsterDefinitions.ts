@@ -70,7 +70,7 @@ export interface MonsterDefinition {
   spells?: string[];
   /**
    * Spell preference for the caster AI: entries with a condition or a chance are tried in order,
-   * and the first that holds is cast; else one of the rest, in even shares (`ai/casterRules.ts`).
+   * and the first that holds is cast; else one of the rest that reaches, in even shares (`ai/casterRules.ts`).
    * With no entry that applies the AI falls back to the known spells. Content decides what a
    * monster favours — the engine no longer names specific spells (ARCHITECTURE.md §3).
    */

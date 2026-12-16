@@ -79,10 +79,8 @@ export class InventoryController {
     this.engine = engine;
     this.reset();
     this.inspector.setFocus('paperdoll', 0);
-    const res = (engine.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number } | undefined) ?? { count: 0 };
-    if (res.count > 0) {
-      engine.log(`Auto-consolidated ${res.count} coin stack${res.count > 1 ? 's' : ''} into purse.`);
-    }
+    const swept = this.sweepCoins(engine);
+    if (swept) engine.log(`Auto-consolidated ${swept}.`);
   }
 
   /** Forgets selection, open containers, menus and drags. */
@@ -508,12 +506,18 @@ export class InventoryController {
     return SORT_MODES[this.sortModeIndex % SORT_MODES.length];
   }
 
-  /** C: moves loose coins from the pack into the purse. */
+  /** Moves loose coins from the pack into the purse, then a money-belt; says what went where, if any did. */
+  private sweepCoins(engine: GameEngine): string | null {
+    const res = engine.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number; into: string } | undefined;
+    return res?.count ? `${res.count} coin stack${res.count > 1 ? 's' : ''} into ${res.into}` : null;
+  }
+
+  /** C: moves loose coins out of the pack. */
   public consolidateCoins(): void {
     const engine = this.engine;
     if (!engine) return;
-    const res = (engine.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number } | undefined) ?? { count: 0 };
-    engine.log(res.count > 0 ? `Consolidated ${res.count} coin stack${res.count > 1 ? 's' : ''} into purse.` : 'No loose coins in backpack to consolidate.');
+    const swept = this.sweepCoins(engine);
+    engine.log(swept ? `Consolidated ${swept}.` : 'No loose coins in backpack to consolidate.');
     this.changed();
   }
 

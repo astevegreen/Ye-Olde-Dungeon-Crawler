@@ -139,12 +139,7 @@ export class TempleService {
       entry.item.uncurse();
       entry.item.identified = true;
       cleansedNames.push(entry.item.name);
-      if (player.inventory.primaryPack.canContain(entry.item).allowed) {
-        player.inventory.paperdoll.unequip(entry.slot);
-        player.inventory.primaryPack.addItem(entry.item);
-      } else {
-        stillWorn.push(entry.item.name);
-      }
+      if (!player.inventory.unequipToPack(entry.slot).success) stillWorn.push(entry.item.name);
     }
 
     const placement =
@@ -530,7 +525,7 @@ export class BankService {
     for (const { container, item } of coinsBefore) {
       container.removeItem(item.id);
     }
-    // The purse first, then the pack.
+    // The purse first, then a money-belt, then the pack.
     addCurrencyToPlayer(player, compacted);
 
     const bankerTitle = services?.bankerTitle ?? 'The banker';

@@ -558,7 +558,7 @@ export class EngineCommandBus implements GameCommandBus {
         return { success: res.success, message: res.message };
       }
 
-      // Loose coins from the pack into the purse; `data` says how many stacks and how much.
+      // Loose coins from the pack into the purse, then a money-belt; `data` says how many stacks and how much.
       case 'consolidate_coins': {
         const res = this.engine.player.inventory.consolidateCoins();
         return { success: res.count > 0, data: res };

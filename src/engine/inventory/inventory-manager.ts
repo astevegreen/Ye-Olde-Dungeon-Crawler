@@ -14,6 +14,31 @@ import {
 /** Why the worn pack can't be taken off: it is where everything else carried is. */
 const PACK_STAYS = 'Your pack holds everything you carry; it stays on your back.';
 
+/** "purse", "purse and pack", "purse, belt and pack". */
+function listed(names: string[]): string {
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? '');
+}
+
+/**
+ * Pours a pile into each purse in turn, as far as it has room: `names` says which took some,
+ * and the pile itself keeps what none had room for unless it was `emptied`.
+ */
+function pourCoins(coins: CoinItem, purses: Array<{ container: Container; name: string }>): { names: string[]; emptied: boolean } {
+  const names: string[] = [];
+  for (const { container, name } of purses) {
+    const room = coinRoom(container, coins.denomination);
+    if (room <= 0) continue;
+    names.push(name);
+    if (room >= coins.count) {
+      container.addItem(coins);
+      return { names, emptied: true };
+    }
+    container.addItem(new CoinItem({ id: freshItemId(`${coins.id}-purse`), denomination: coins.denomination, count: room }));
+    coins.setCount(coins.count - room);
+  }
+  return { names, emptied: false };
+}
+
 export interface InventoryManagerConfig {
   primaryPack?: Container;
   slots?: EquipmentSlotDefinition[];
@@ -78,6 +103,20 @@ export class InventoryManager {
   }
 
   /**
+   * The worn containers made for coins, in the order coins fill them: the purse, then any
+   * other (a money-belt). What they and the top of the pack hold is the hero's money.
+   */
+  public get coinPurses(): Array<{ container: Container; name: string }> {
+    const purses: Array<{ container: Container; name: string }> = [];
+    for (const { slot, item } of this.paperdoll.getAllEquipped()) {
+      if (!(item instanceof Container) || !item.acceptedCategories?.includes('currency')) continue;
+      if (slot === 'purse') purses.unshift({ container: item, name: 'purse' });
+      else purses.push({ container: item, name: slot === 'waist' ? 'belt' : slot });
+    }
+    return purses;
+  }
+
+  /**
    * Calculates total carried weight in grams.
    * Traverses paperdoll equipped items (which includes equipped containers and their contents).
    */
@@ -114,23 +153,19 @@ export class InventoryManager {
    * `except` is a worn container the item never goes into: the one it is being taken out of.
    */
   public storeItem(item: Item, except?: Container): { success: boolean; destination: string; reason?: string } {
-    // 1. Coins fill the purse, and what it has no room for goes to the pack.
+    // 1. Coins fill the purse, then a money-belt, and what they have no room for goes to the pack.
     if (item instanceof CoinItem) {
       const stored = this.storeCoins(item, except);
       if (stored.success && this.ownerId) item.ownerId = this.ownerId;
       return stored;
     }
-    //    Other currency goes to the purse (if equipped), then the pack. Container.addItem
+    //    Other currency goes to the purse and money-belt (if equipped), then the pack. Container.addItem
     //    merges it into a same-denomination pile there; the absorbed pile's id retires.
     if (item.category === 'currency') {
-      const targets: Array<{ container: Container | null; dest: string }> = [
-        { container: this.purse, dest: 'purse' },
-        { container: this.primaryPack, dest: 'pack' },
-      ];
-      for (const { container, dest } of targets) {
-        if (container !== except && container?.addItem(item)) {
+      for (const { container, name } of [...this.coinPurses, { container: this.primaryPack, name: 'pack' }]) {
+        if (container !== except && container.addItem(item)) {
           if (this.ownerId) item.ownerId = this.ownerId;
-          return { success: true, destination: dest };
+          return { success: true, destination: name };
         }
       }
     }
@@ -234,7 +269,7 @@ export class InventoryManager {
         ? [equipResult.unequippedItem]
         : [];
     for (const unequipped of displaced) {
-      if (check.slot === 'purse' && unequipped instanceof Container) this.spillPurse(unequipped);
+      if (unequipped instanceof Container) this.spillCoins(unequipped);
       // Put previously equipped item back into pack. The pre-flight made room; whatever it
       // could not foresee, the item is kept rather than lost.
       if (!this.primaryPack.addItem(unequipped)) this.primaryPack.placeItem(unequipped);
@@ -246,10 +281,10 @@ export class InventoryManager {
   }
 
   /**
-   * A purse leaving the purse slot hands its coins back to the hero, into the purse now worn
-   * or else the pack: a coin inside a purse in the pack is one nothing counts or spends.
+   * A purse or money-belt no longer worn hands its coins back to the hero, into what is worn
+   * now or else the pack: a coin inside a purse in the pack is one nothing counts or spends.
    */
-  private spillPurse(purse: Container): void {
+  private spillCoins(purse: Container): void {
     for (const coins of [...purse.getItems()]) {
       if (!(coins instanceof CoinItem)) continue;
       purse.removeItem(coins.id);
@@ -331,7 +366,7 @@ export class InventoryManager {
     }
 
     this.paperdoll.unequip(slot);
-    if (slot === 'purse' && item instanceof Container) this.spillPurse(item);
+    if (item instanceof Container) this.spillCoins(item);
     // The check above made room; whatever it could not foresee, the item is kept.
     if (!this.primaryPack.addItem(item)) this.primaryPack.placeItem(item);
     return { success: true };
@@ -339,8 +374,8 @@ export class InventoryManager {
 
   /**
    * Takes off what `slot` holds so it can leave the hero (a drop). Refused for a curse, and
-   * for the pack itself, which holds everything else carried. A purse hands back its coins
-   * first, as it does when unequipped.
+   * for the pack itself, which holds everything else carried. A purse or money-belt hands back
+   * its coins first, as it does when unequipped.
    */
   public takeOffToDrop(slot: EquipmentSlot): { success: true; item: Item } | { success: false; reason: string } {
     const check = this.canTakeOff(slot);
@@ -348,7 +383,7 @@ export class InventoryManager {
     const item = this.paperdoll.getItem(slot);
     if (!item) return { success: false, reason: `No item equipped in ${slot}.` };
     this.paperdoll.unequip(slot);
-    if (slot === 'purse' && item instanceof Container) this.spillPurse(item);
+    if (item instanceof Container) this.spillCoins(item);
     return { success: true, item };
   }
 
@@ -449,34 +484,30 @@ export class InventoryManager {
   }
 
   /**
-   * Coins fill the purse while it has room and the rest go to the pack, so a pile that only
-   * partly fits is split. All or nothing overall: a pile the two can't hold between them
-   * stays whole where it was. Coins taken out of the purse (`except`) go to the pack only.
+   * Coins fill the purse, then a money-belt, and the rest go to the pack, so a pile that only
+   * partly fits is split. All or nothing overall: a pile they can't hold between them stays
+   * whole where it was. Coins never go back into what they are taken out of (`except`).
    */
   private storeCoins(coins: CoinItem, except?: Container): { success: boolean; destination: string; reason?: string } {
-    const purse = this.purse === except ? null : this.purse;
-    const toPurse = purse ? Math.min(coins.count, coinRoom(purse, coins.denomination)) : 0;
-    const rest = coins.count - toPurse;
-    // Out of the pack, coins go where the purse has room; what it hasn't stays in the pack.
-    if (except === this.primaryPack && toPurse === 0) {
-      return { success: false, destination: 'none', reason: 'Your purse has no room for them.' };
+    const purses = this.coinPurses.filter(({ container }) => container !== except);
+    const room = purses.reduce((sum, { container }) => sum + coinRoom(container, coins.denomination), 0);
+    const names = purses.map(({ name }) => name);
+    if (except === this.primaryPack) {
+      // Out of the pack, coins go where a purse has room; what they haven't stays in the pack.
+      if (room === 0) {
+        const where = names.length > 1 ? `${listed(names)} have` : `${names[0] ?? 'purse'} has`;
+        return { success: false, destination: 'none', reason: `Your ${where} no room for them.` };
+      }
+    } else if (coins.count - room > coinRoom(this.primaryPack, coins.denomination)) {
+      const where = names.length > 0 ? `${listed([...names, 'pack'])} have` : 'pack has';
+      return { success: false, destination: 'none', reason: `Your ${where} no room for that many coins.` };
     }
-    if (rest > 0 && rest > coinRoom(this.primaryPack, coins.denomination)) {
-      const where = purse ? 'Your purse and pack have' : 'Your pack has';
-      return { success: false, destination: 'none', reason: `${where} no room for that many coins.` };
+    const filled = pourCoins(coins, purses);
+    if (!filled.emptied) {
+      if (!this.primaryPack.addItem(coins)) stowCoins(this.primaryPack, coins);
+      filled.names.push('pack');
     }
-    if (purse && rest === 0) {
-      purse.addItem(coins);
-      return { success: true, destination: 'purse' };
-    }
-    if (purse && toPurse > 0) {
-      purse.addItem(new CoinItem({ id: freshItemId(`${coins.id}-purse`), denomination: coins.denomination, count: toPurse }));
-      coins.setCount(rest);
-      this.primaryPack.addItem(coins);
-      return { success: true, destination: 'purse and pack' };
-    }
-    this.primaryPack.addItem(coins);
-    return { success: true, destination: 'pack' };
+    return { success: true, destination: listed(filled.names) };
   }
 
   /**
@@ -506,49 +537,34 @@ export class InventoryManager {
   }
 
   /**
-   * Fast Purse Consolidation:
-   * Automatically sweeps loose coins from general pack containers (and sub-containers)
-   * directly into the equipped coin purse.
+   * Sweeps the coins loose in the pack, and in the bags in it, into the purse and then a
+   * money-belt, as far as they have room. Coins already in either stay. `into` names what
+   * took some.
    */
-  public consolidateCoins(): { count: number; value: number } {
-    const purse = this.purse;
-    if (!purse) {
-      return { count: 0, value: 0 };
-    }
+  public consolidateCoins(): { count: number; value: number; into: string } {
+    const purses = this.coinPurses;
+    const into = new Set<string>();
+    let count = 0;
+    let value = 0;
 
-    let movedCount = 0;
-    let movedValue = 0;
-
-    // As many coins as the purse has room for: a pile that only partly fits is split.
-    const sweepContainer = (c: Container) => {
-      const items = [...c.getItems()];
-      for (const item of items) {
-        if (item instanceof CoinItem) {
-          const room = coinRoom(purse, item.denomination);
-          if (room <= 0) continue;
-          let moving = item;
-          if (room >= item.count) {
-            c.removeItem(item.id);
-          } else {
-            item.setCount(item.count - room);
-            moving = new CoinItem({ id: freshItemId(`${item.id}-purse`), denomination: item.denomination, count: room });
-          }
-          purse.addItem(moving);
-          movedCount += 1;
-          movedValue += moving.valueInCp;
-        } else if (item instanceof Container && item !== purse) {
-          sweepContainer(item);
-        }
+    const sweep = (c: Container) => {
+      for (const item of [...c.getItems()]) {
+        if (item instanceof Container) sweep(item);
+        if (!(item instanceof CoinItem)) continue;
+        const index = c.getItems().indexOf(item);
+        const worth = item.valueInCp;
+        c.removeItem(item.id);
+        const filled = pourCoins(item, purses);
+        if (!filled.emptied) c.placeItem(item, index);
+        if (filled.names.length === 0) continue;
+        count += 1;
+        value += filled.emptied ? worth : worth - item.valueInCp;
+        filled.names.forEach((name) => into.add(name));
       }
     };
+    sweep(this.primaryPack);
 
-    sweepContainer(this.primaryPack);
-
-    if (this.belt) {
-      sweepContainer(this.belt);
-    }
-
-    return { count: movedCount, value: movedValue };
+    return { count, value, into: listed([...into]) };
   }
 
   /**

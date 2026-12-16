@@ -39,7 +39,7 @@ import {
 import { resolveBranding } from '../branding';
 import { isAmbientDuration } from '../sidebar/sidebarModel';
 import { escapeHtml, keyChip } from '../html';
-import { formatKg } from '../units';
+import { formatKg, formatPlayerLoad } from '../units';
 
 /** The pack's rules the previews read: what attributes do in combat, and what a level heals. */
 interface AttributeRules {
@@ -422,7 +422,7 @@ export class CharacterTab implements MenuTab {
           <dt>${escapeHtml(mana.name)}</dt><dd class="ui-num">${player.mana} / ${player.maxMana}</dd>
           <dt>Attack</dt><dd class="ui-num">${gear(player.attack, player.baseAttackValue)}</dd>
           <dt>Defense</dt><dd class="ui-num">${gear(player.defense, player.baseDefenseValue)}</dd>
-          <dt>Load</dt><dd class="ui-num">${formatKg(player.inventory.totalWeight())} / ${formatKg(getMaxCarryWeight(player.carryStrength))} kg</dd>
+          <dt>Load</dt><dd class="ui-num">${formatPlayerLoad(player)}</dd>
           <dt>Speed</dt><dd>${speed}</dd>
           <dt>Purse</dt><dd class="ui-num">${escapeHtml(formatCurrency(getPlayerTotalCp(player)))}</dd>
           <dt>Depth</dt><dd>${floor === 0 ? escapeHtml(branding.townName) : `Floor <span class="ui-num">${floor}</span>`}</dd>

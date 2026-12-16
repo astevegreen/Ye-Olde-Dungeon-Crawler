@@ -10,6 +10,7 @@ import {
   Player,
   addCoinsToContainer,
   formatCurrency,
+  getMaxCarryWeight,
   getItemSellPrice,
   type GameContentManifest,
   type NpcRole,
@@ -18,6 +19,7 @@ import { COTW_PACTS } from '../../content/cotw/pacts';
 import { COTW_GRIMOIRES } from '../../content/cotw/grimoires';
 import { cotwManifest } from '../../content/cotw';
 import { ShopDialog } from '../shop/shopDialog';
+import { formatLoad } from '../units';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { servicePanelFor, servicePanelHtml, type ShopAction } from '../shop/shopPanels';
 
@@ -407,6 +409,40 @@ describe('ShopDialog', () => {
       expect(markup).toContain('Buy ×5 for');
       shop.handleKeyDown(key('Enter'), engine);
       expect((dispatch.mock.calls[0][0] as unknown as { payload: { itemIndex: string } }).payload.itemIndex).toBe('t1');
+    });
+
+    it('shows Pack (the backpack) and Load (all carried, over what pins the hero) and both follow a buy, a sell and a change of gear', () => {
+      dispatch.mockRestore();
+      const { player } = engine;
+      const pack = player.inventory.primaryPack;
+      addCoinsToContainer(pack, 'copper', 500);
+      const shop = new ShopDialog();
+      shop.open(npc('merchant'), merchant(), engine);
+      const read = (label: string) => new RegExp(`<dt>${label}</dt><dd[^>]*>([^<]*)</dd>`).exec(html())?.[1] ?? '';
+      const expected = () => ({
+        pack: formatLoad(pack.totalWeight(), pack.maxWeightCapacity),
+        load: formatLoad(player.inventory.totalWeight(), getMaxCarryWeight(player.carryStrength)),
+      });
+      const shows = () => {
+        const want = expected();
+        expect({ pack: read('Pack'), load: read('Load') }).toEqual(want);
+        return want;
+      };
+      const start = shows();
+      shop.handleKeyDown(key('Enter'), engine);
+      const bought = shows();
+      expect(bought.pack).not.toBe(start.pack);
+      expect(bought.load).not.toBe(start.load);
+      // Wearing a helm moves weight from nowhere into the Load only: the pack's figure stays.
+      player.inventory.paperdoll.equip(new Item({ id: 'helm', name: 'Iron Helm', category: 'helmet', slot: 'head', weight: 1500, bulk: 400 }), 'head');
+      shop.handleKeyDown(key('s'), engine);
+      const worn = shows();
+      expect(worn.pack).toBe(bought.pack);
+      expect(worn.load).not.toBe(bought.load);
+      shop.handleKeyDown(key('Enter'), engine);
+      const sold = shows();
+      expect(sold.pack).not.toBe(worn.pack);
+      expect(sold.load).not.toBe(worn.load);
     });
 
     it('ignores a trading key held into the shop: its repeats, and any press in the first moment (R-ui-7)', () => {

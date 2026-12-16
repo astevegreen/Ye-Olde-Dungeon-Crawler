@@ -16,7 +16,7 @@ import {
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml, keyChip } from '../html';
 import { focusMark, restoreFocus, type FocusMark } from '../keepFocus';
-import { formatLoad, formatWeight } from '../units';
+import { formatLoad, formatPlayerLoad, formatWeight } from '../units';
 import { rowLabel } from '../stackLabel';
 import { itemFrameClass, itemToneClass } from '../inventory/itemTone';
 import { itemDetailHtml } from '../inventory/itemDetail';
@@ -682,6 +682,7 @@ export class ShopDialog {
             ? `<dl class="ui-kv shop-purse">
           <dt>Purse</dt><dd class="ui-num shop-purse-total">${escapeHtml(formatCurrency(getPlayerTotalCp(engine.player)))}</dd>
           <dt>Pack</dt><dd class="ui-num">${escapeHtml(formatLoad(pack.totalWeight(), pack.maxWeightCapacity))}</dd>
+          <dt>Load</dt><dd class="ui-num shop-load">${escapeHtml(formatPlayerLoad(engine.player))}</dd>
         </dl>`
             : ''
         }

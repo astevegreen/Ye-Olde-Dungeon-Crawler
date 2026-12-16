@@ -87,6 +87,19 @@ export class StairsReach {
   }
 }
 
+/**
+ * Whether something standing at (x, y) is in the way: the cells it can be entered from are not
+ * joined through the eight around it, so it fills a one-tile passage or a doorway's mouth.
+ */
+export function standsInTheWay(map: GameMap, x: number, y: number): boolean {
+  const around = (px: number, py: number) => Math.max(Math.abs(px - x), Math.abs(py - y)) === 1;
+  const open = (px: number, py: number) => isOpenGround(map.getTile(px, py)) || map.getTile(px, py)?.type === 'secret_door';
+  const entries = DIR4.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter((p) => open(p.x, p.y));
+  if (entries.length < 2) return false;
+  const joined = walkFrom(map, [entries[0]], (px, py) => around(px, py) && open(px, py));
+  return entries.some((p) => joined[p.y * map.width + p.x] === 0);
+}
+
 /** A tile anyone can cross: walkable, or a door to open (a secret one is rock until found). */
 function isOpenGround(tile: TileDefinition | null): boolean {
   return !!tile && (tile.walkable || tile.type === 'door_closed' || tile.type === 'door_open');

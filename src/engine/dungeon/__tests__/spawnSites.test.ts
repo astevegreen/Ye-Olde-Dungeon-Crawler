@@ -4,7 +4,7 @@ import { TILES } from '../../grid/tile';
 import { FovManager } from '../../fov/fov-manager';
 import { Visibility } from '../../fov/types';
 import { Monster } from '../../entities/monster';
-import { SpawnSiteFilter, StairsReach } from '../spawnSites';
+import { SpawnSiteFilter, StairsReach, standsInTheWay } from '../spawnSites';
 
 /**
  * The one rule for where a monster may be put (R-ai-5, -16): reachable without a secret
@@ -82,5 +82,20 @@ describe('StairsReach', () => {
     const map = room();
     closeOff(map);
     expect(new StairsReach(map).reaches(cell.x, cell.y)).toBe(true);
+  });
+});
+
+describe('standsInTheWay', () => {
+  it.each([
+    ['the middle of a room', 6, 6, false],
+    ['a corner of a room', 1, 1, false],
+    ['the cell before a secret door', 13, 5, true],
+    ['the cell before that, which the passage leaves from', 12, 5, true],
+    ['a one-tile passage', 17, 9, true],
+    ['a dead end', 18, 9, false],
+  ])('%s', (_, x, y, inTheWay) => {
+    const map = room();
+    for (let px = 13; px <= 18; px++) map.setTile(px, 9, TILES.FLOOR);
+    expect(standsInTheWay(map, x, y)).toBe(inTheWay);
   });
 });

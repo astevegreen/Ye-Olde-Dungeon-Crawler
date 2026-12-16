@@ -16,7 +16,7 @@ export interface CommandMetadata {
 /**
  * Static metadata catalog for all commands executable via the Command Palette.
  * Decoupled from runtime DOM / closures so it can be reasoned about and tested
- * purely, while src/main.ts supplies the actual executor map. A command's key chip
+ * purely, while src/main/commandExecutors.ts supplies the actual executor map. A command's key chip
  * comes from its `binding`'s current keys, so it follows a rebind and never names a
  * key that does something else. `{mana}` in a title or description stands for the pack's
  * mana name, filled by `catalogForPack`.

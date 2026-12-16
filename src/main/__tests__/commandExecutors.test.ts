@@ -1,5 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GameEngine, GameMap, Player, TILES, type CharacterProfile } from '../../engine';
+import {
+  ChannelRuneOfReturnAction,
+  ClimbStairsAction,
+  GameEngine,
+  GameMap,
+  Player,
+  QuickLootAction,
+  SearchAction,
+  TILES,
+  WaitAction,
+  type CharacterProfile,
+} from '../../engine';
 import { COMMAND_CATALOG, type CommandId, type CommandMetadata } from '../commandCatalog';
 import { createCommandExecutors, type CommandExecutorDeps, type ExecutorRenderer } from '../commandExecutors';
 import { gateTurnCommand } from '../turnGate';
@@ -65,9 +76,15 @@ describe('commandExecutors: each does its action on the engine it is handed', ()
     b = makeEngine();
   });
 
-  it.each(['wait', 'search', 'quick-loot', 'stairs', 'channel_rune_of_return'] as const)(
+  it.each([
+    ['wait', WaitAction],
+    ['search', SearchAction],
+    ['quick-loot', QuickLootAction],
+    ['stairs', ClimbStairsAction],
+    ['channel_rune_of_return', ChannelRuneOfReturnAction],
+  ] as const)(
     '%s acts for the hero of the engine it is handed',
-    (id) => {
+    (id, actionClass) => {
       const { deps } = makeDeps();
       const executors = createCommandExecutors(deps);
       const onA = vi.spyOn(a, 'handlePlayerAction').mockReturnValue({ success: true, cost: 0 });
@@ -76,6 +93,8 @@ describe('commandExecutors: each does its action on the engine it is handed', ()
       executors[id](b); // the same executors, a later run's engine
       expect(onA).toHaveBeenCalledTimes(1);
       expect(onB).toHaveBeenCalledTimes(1);
+      expect(onA.mock.calls[0][0]).toBeInstanceOf(actionClass);
+      expect(onB.mock.calls[0][0]).toBeInstanceOf(actionClass);
       expect(actor(onA.mock.calls[0][0])).toBe(a.player);
       expect(actor(onB.mock.calls[0][0])).toBe(b.player);
       expect(deps.processVisualEffectsAndRender).toHaveBeenCalledTimes(2);
@@ -93,6 +112,69 @@ describe('commandExecutors: each does its action on the engine it is handed', ()
     executors[id](b);
     expect(onA).not.toHaveBeenCalled();
     expect(onB).toHaveBeenCalledWith(expect.objectContaining({ type }));
+  });
+
+  it('sort-pack sorts by category and redraws', () => {
+    const { deps, renderer } = makeDeps();
+    const onB = vi.spyOn(b.commandBus, 'dispatch');
+    createCommandExecutors(deps)['sort-pack'](b);
+    expect(onB).toHaveBeenCalledWith({ type: 'sort_pack', payload: { mode: 'category' } });
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('run-advisory opens the context help and redraws', () => {
+    const { deps, inputHandler, renderer } = makeDeps();
+    createCommandExecutors(deps)['run-advisory'](b);
+    expect(inputHandler.openContextHelp).toHaveBeenCalledTimes(1);
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('inventory opens its tab and redraws', () => {
+    const { deps, renderer } = makeDeps();
+    createCommandExecutors(deps).inventory(b);
+    expect(deps.openMenuTab).toHaveBeenCalledWith('inventory');
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('dismiss_companion redraws', () => {
+    const { deps, renderer } = makeDeps();
+    createCommandExecutors(deps).dismiss_companion(b);
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+  });
+
+  describe('summon_companion', () => {
+    const setup = (state: Record<string, unknown>) => {
+      Object.assign(b, state);
+      const made = makeDeps();
+      const dispatch = vi.spyOn(b.commandBus, 'dispatch');
+      createCommandExecutors(made.deps).summon_companion(b);
+      return { ...made, dispatch };
+    };
+
+    it('says so when the companion is already at your side', () => {
+      const { dispatch, renderer } = setup({ companion: { name: 'Fenrir' }, dismissedCompanion: { companionDefinitionId: 'x' } });
+      expect(b.messages.at(-1)).toBe('Fenrir is already at your side.');
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(renderer.render).toHaveBeenCalledTimes(1);
+    });
+
+    it('summons a dismissed companion by its definition', () => {
+      const { dispatch, renderer } = setup({ dismissedCompanion: { companionDefinitionId: 'wolf' } });
+      expect(dispatch).toHaveBeenCalledWith({ type: 'summon_companion', payload: { companionId: 'wolf' } });
+      expect(renderer.render).toHaveBeenCalledTimes(1);
+    });
+
+    it('says there is none yet when the campaign has companions', () => {
+      const { dispatch } = setup({ manifest: { companions: [{ id: 'wolf' }] } });
+      expect(b.messages.at(-1)).toBe('You have no companion yet.');
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('says none is available when the campaign has no companions', () => {
+      const { dispatch } = setup({ manifest: { companions: [] } });
+      expect(b.messages.at(-1)).toBe('No companion is available in this campaign.');
+      expect(dispatch).not.toHaveBeenCalled();
+    });
   });
 
   it.each(['run-advisory', 'consolidate-coins', 'summon_companion'] as const)('%s logs to the engine it is handed', (id) => {

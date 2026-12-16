@@ -949,8 +949,22 @@ export class GameEngine {
       };
     }
 
+    // Read before the monster turns below: a hold they land costs the turns after this action,
+    // as does one the hero takes during it.
+    const held = this.player.statusManager.isHeld();
+    this.player.statusManager.watchHolds();
+
+    // Ensure player has energy to act (a dialog put the monsters' turns off); if not, advance scheduler
+    if (!this.player.canAct()) {
+      this.advanceWorldUntilPlayerTurn();
+      // The monsters that moved first may have killed the hero: a corpse acts no further.
+      if (!this.player.isAlive()) {
+        return { success: false, cost: 0, message: 'You have perished.' };
+      }
+    }
+
     // Check Player Paralysis / Stun: forces pass turn
-    if (this.player.statusManager.hasStatus('paralysis') || this.player.statusManager.hasStatus('stunned')) {
+    if (held) {
       const effectName = this.player.statusManager.hasStatus('stunned') ? 'stunned' : 'paralyzed';
       this.log(`You are ${effectName} and unable to act!`);
       this.runEnvironmentalUpdate('forced-pass', () => new WaitAction(this.player).perform(this));
@@ -962,17 +976,6 @@ export class GameEngine {
       };
     }
 
-    // Ensure player has energy to act; if not, advance scheduler
-    if (!this.player.canAct()) {
-      this.advanceWorldUntilPlayerTurn();
-      // The monsters that moved first may have killed the hero: a corpse acts no further.
-      if (!this.player.isAlive()) {
-        return { success: false, cost: 0, message: 'You have perished.' };
-      }
-    }
-
-    // A hold the hero takes during their own action costs the turns after it, not this one.
-    this.player.statusManager.watchHolds();
     const result = this.actionPipeline.executeWithHooks(action, this);
     const ownHolds = this.player.statusManager.takeLandedHolds();
     this.lastActionResult = result;

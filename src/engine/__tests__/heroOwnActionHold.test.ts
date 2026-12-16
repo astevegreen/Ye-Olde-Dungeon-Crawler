@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { allowIsolatedFailures } from '../../../tests/setup/isolatedFailures';
 import { COTW_MAGIC } from '../../content/cotw/magic';
 import type { Action } from '../actions/action';
 import { MovementAction } from '../actions/movement';
@@ -62,8 +63,9 @@ function addCaster(engine: GameEngine, effect: () => void): Monster {
 }
 
 /** The hero steps east onto ice and slides into a wall. */
-function splatOnIce() {
+function splatOnIce(pace?: 'haste' | 'slow') {
   const made = scene();
+  if (pace) made.hero.statusManager.applyStatus(pace, 10);
   made.map.setTile(5, 5, TILES.WALL);
   made.engine.surfaces.setSurface(4, 5, 'ice_sheet', 20, 1);
   const step = made.engine.handlePlayerAction(new MovementAction(made.hero, 1, 0));
@@ -111,6 +113,30 @@ describe('a hold the hero takes during their own action', () => {
     expect(forcedPasses(engine)).toBe(turns);
   });
 
+  it.each(['haste', 'slow'] as const)('a wall splat costs 1 turn under %s', (pace) => {
+    expect(forcedPasses(splatOnIce(pace).engine)).toBe(1);
+  });
+
+  it('one landed by an action that then throws costs its turns', () => {
+    allowIsolatedFailures();
+    const { engine, hero } = scene();
+    const result = engine.handlePlayerAction(ownAction(hero, () => {
+      hero.statusManager.applyStatus('stunned', 2);
+      throw new Error('test');
+    }));
+    expect(result).toMatchObject({ pipelineError: true, cost: 0 });
+    expect(forcedPasses(engine)).toBe(2);
+  });
+
+  it('one landed by an action whose post-hook throws costs its turns', () => {
+    allowIsolatedFailures();
+    const { engine, hero } = scene();
+    engine.actionPipeline.registerHooks([{ id: 'throws', phase: 'post', actionType: 'TestAction', execute: () => { throw new Error('test'); } }]);
+    const result = engine.handlePlayerAction(ownAction(hero, () => hero.statusManager.applyStatus('stunned', 2)));
+    expect(result).toMatchObject({ pipelineError: true, cost: BASE_ACTION_COST });
+    expect(forcedPasses(engine)).toBe(2);
+  });
+
   it('one landed by a free action costs its turns too, not one more', () => {
     const { engine, hero } = scene();
     engine.handlePlayerAction(ownAction(hero, () => hero.statusManager.applyStatus('stunned', 2), 0));
@@ -139,11 +165,12 @@ describe('a hold a monster lands on the hero', () => {
     expect(forcedPasses(engine)).toBe(turns);
   });
 
-  // A deferred turn: the monster moves inside the hero's call, before the action, which still runs.
+  // A dialog put the monster's turn off: it moves inside the hero's call, before the action, which still runs.
   it.each([
-    ['ticks with that action', 0, 2],
-    ['keeps the turns a shorter hold of the action adds nothing to', 1, 2],
-    ['costs the full turns of an equal hold the action lands over it', 3, 3],
+    ['costs its turns', 0, 3],
+    ['costs no more for a shorter hold the action lands over it', 1, 3],
+    ['costs no more for an equal hold the action lands over it', 3, 3],
+    ['costs the turns of a longer hold the action lands over it', 4, 4],
   ])('landed just before the action, %s', (_name, own, passes) => {
     const { engine, hero } = scene();
     addCaster(engine, () => hero.statusManager.applyStatus('stunned', 3)).energy = BASE_ACTION_COST;

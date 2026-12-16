@@ -1,4 +1,4 @@
-import type { StatusType, StatusEffect, SerializedStatusEffect } from './types';
+import { HOLD_STATUSES, type StatusType, type StatusEffect, type SerializedStatusEffect } from './types';
 import type { Entity } from '../entities/entity';
 import type { GameEngine } from '../engine';
 import { StatusHandlerRegistry } from './statusHandlers';
@@ -10,9 +10,6 @@ export interface StatusTickResult {
   killed: boolean;
   messages: string[];
 }
-
-/** The statuses that take their bearer's turns. */
-const HOLDS: readonly StatusType[] = ['stunned', 'paralysis'];
 
 /** The effect `applyStatus(type, duration?, potency?)` names: a turn long when no duration is given. */
 function statusFromType(
@@ -37,6 +34,11 @@ export class StatusManager {
 
   public hasStatus(type: StatusType): boolean {
     return this.keyOf(type) !== undefined;
+  }
+
+  /** Whether a stun or paralysis takes its bearer's next turn. */
+  public isHeld(): boolean {
+    return HOLD_STATUSES.some((type) => this.hasStatus(type));
   }
 
   public getStatus(type: StatusType): StatusEffect | undefined {
@@ -151,7 +153,7 @@ export class StatusManager {
   }
 
   private noteHold(effect: StatusEffect): void {
-    if (HOLDS.includes(effect.type)) this.watchedHolds?.add(effect);
+    if (HOLD_STATUSES.includes(effect.type)) this.watchedHolds?.add(effect);
   }
 
   public removeStatus(type: StatusType): boolean {

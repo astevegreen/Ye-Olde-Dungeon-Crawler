@@ -30,7 +30,10 @@ export type ChoiceConsequence =
    * an essence (`magic.killRites.essenceItems`); `fated` is fate's title phrase ("of Renewal").
    */
   | { type: 'offerForge'; source: string; element?: string; fated?: string }
-  /** Teaches a spell by manifest id; a spell already known is left as it is. */
+  /**
+   * Teaches a spell by manifest id, and logs what came of it. One known already, or forgotten
+   * this run, can't be taught: `orGrantItem` is granted in its place.
+   */
   | { type: 'learnSpell'; spellId: string; orGrantItem?: string }
   /** Ends these statuses on the hero, if any are in effect. */
   | { type: 'cureStatus'; statusTypes: string[] }

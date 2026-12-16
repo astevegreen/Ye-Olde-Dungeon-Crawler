@@ -168,12 +168,29 @@ describe('A swap (Loki’s Switch)', () => {
   });
 });
 
-describe('Learning a spell already known (Urðr’s Pool)', () => {
-  it('grants the fallback item instead', () => {
-    const { engine, hero } = setup([['row', 0, 0, 'seer']]);
+describe('A choice that teaches a spell, or grants an item instead (Urðr’s Pool)', () => {
+  const runes = (hero: Player) => hero.inventory.primaryPack.getItems().filter((i) => i.name === 'test rune').length;
+
+  it.each([
+    ['not known yet', [], 0, 'You have learned Seer!'],
+    ['known already', [['row', 0, 0, 'seer']], 1, 'You already know Seer.'],
+    ['forgotten this run', [['row', 0, 0, 'seer']], 1, 'You have forgotten Seer, and cannot learn it again this run.'],
+  ] as [string, Cell[], number, string][])('a spell %s: the log says what came of it', (when, cells, granted, line) => {
+    const { engine, hero } = setup(cells);
+    if (when.startsWith('forgotten')) hero.forgetSpell('seer');
     applyConsequences([{ type: 'learnSpell', spellId: 'seer', orGrantItem: 'test_rune' }], engine, hero);
-    expect(hero.inventory.primaryPack.getItems().some((i) => i.name === 'test rune')).toBe(true);
-    applyConsequences([{ type: 'learnSpell', spellId: 'switch', orGrantItem: 'test_rune' }], engine, hero);
-    expect(hero.spellsKnown).toContain('switch');
+    expect(runes(hero)).toBe(granted);
+    expect(hero.spellsKnown.includes('seer')).toBe(!when.startsWith('forgotten'));
+    expect(engine.messages).toContain(line);
+  });
+
+  it('a spell every slot is too full for waits in the spellbook, with no item', () => {
+    const { engine, hero } = setup([]);
+    const state = hero.grimoireState as GrimoireState;
+    for (let i = 0; !state.offers.length && i < 100; i++) hero.learnSpell(`filler-${i}`);
+    applyConsequences([{ type: 'learnSpell', spellId: 'seer', orGrantItem: 'test_rune' }], engine, hero);
+    expect(hero.pendingSpellOffers).toContain('seer');
+    expect(runes(hero)).toBe(0);
+    expect(engine.messages.at(-1)).toContain('Seer waits in your spellbook');
   });
 });

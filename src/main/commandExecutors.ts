@@ -101,9 +101,10 @@ export function createCommandExecutors(deps: CommandExecutorDeps): CommandExecut
       renderer()?.render();
     },
     'consolidate-coins': (eng) => {
-      const res = (eng.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number } | undefined) ?? { count: 0 };
+      const res = (eng.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number; into: string } | undefined) ?? { count: 0, into: '' };
       if (res.count > 0) {
-        eng.log(`Consolidated ${res.count} coin stack(s) into purse.`);
+        // Names what took the coins, as the inventory's own line does.
+        eng.log(`Consolidated ${res.count} coin stack${res.count > 1 ? 's' : ''} into ${res.into}.`);
       } else {
         eng.log('No loose coins in backpack to consolidate.');
       }

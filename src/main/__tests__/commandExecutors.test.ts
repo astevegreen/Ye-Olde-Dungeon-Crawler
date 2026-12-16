@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   ChannelRuneOfReturnAction,
   ClimbStairsAction,
+  ItemFactory,
   GameEngine,
   GameMap,
   Player,
@@ -112,6 +113,18 @@ describe('commandExecutors: each does its action on the engine it is handed', ()
     executors[id](b);
     expect(onA).not.toHaveBeenCalled();
     expect(onB).toHaveBeenCalledWith(expect.objectContaining({ type }));
+  });
+
+  it('consolidate-coins names the container that took the coins (a belt), as the inventory does', () => {
+    b.player.inventory.paperdoll.equip(ItemFactory.createCoinPurse('belt-purse'), 'waist');
+    b.player.inventory.primaryPack.addItem(ItemFactory.createGoldCoins('loose-gold', 5));
+    const { deps } = makeDeps();
+    createCommandExecutors(deps)['consolidate-coins'](b);
+    const line = b.messages.at(-1) ?? '';
+    expect(line).toMatch(/^Consolidated 1 coin stack into .+\.$/);
+    expect(line).toBe('Consolidated 1 coin stack into belt.');
+    createCommandExecutors(deps)['consolidate-coins'](b);
+    expect(b.messages.at(-1)).toBe('No loose coins in backpack to consolidate.');
   });
 
   it('sort-pack sorts by category and redraws', () => {

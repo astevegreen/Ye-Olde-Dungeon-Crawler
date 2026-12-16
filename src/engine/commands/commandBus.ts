@@ -137,7 +137,7 @@ export class EngineCommandBus implements GameCommandBus {
           const res = this.act(new DrinkPotionAction(this.engine.player, item));
           // A draught refused at the level cap returns its reason without logging it.
           const { messages } = this.engine;
-          if (!res.success && !res.pipelineError && res.message && messages[messages.length - 1] !== res.message) this.engine.log(res.message);
+          if (!res.success && !res.pipelineError && res.message && messages.at(-1) !== res.message) this.engine.log(res.message);
           return { success: res.success, message: res.message };
         }
         return this.cannotUse(p.itemId, 'Not a potion');

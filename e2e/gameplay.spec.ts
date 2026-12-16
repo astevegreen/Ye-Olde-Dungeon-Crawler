@@ -1152,6 +1152,9 @@ test('the palette spends no turn under Look or the map, and a relaunch starts wi
   await passTurn();
   await expect(page.locator('#cmd-palette-input')).toBeHidden();
   expect(await turn()).toBe(before);
+  // The HUD buttons stay clickable under Look, and take no turn either.
+  await page.locator('#btn-hud-wait').click();
+  expect(await turn()).toBe(before);
 
   // Look closed: the same command spends a turn.
   await page.keyboard.press('Escape');

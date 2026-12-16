@@ -1,6 +1,6 @@
 import type { ObjectiveDefinition } from '../../engine';
 import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
-import { HEARTH_TEAR_LEFT_FLAG, HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
+import { HEARTH_TEAR_AWAY_FLAG, HEARTH_TEAR_FALLEN_FLAG, HEARTH_TEAR_LEFT_FLAG, HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
 import { PROLOGUE_ENDED_FLAG, PROLOGUE_OBJECTIVES } from './prologue';
 import { FIRST_STONE_READ_FLAG } from './firstSpell';
 
@@ -60,6 +60,18 @@ export const COTW_OBJECTIVES: ObjectiveDefinition[] = [
     id: 'cotw_objective_tear_left',
     text: 'You left the Hearth-Tear behind. Go back for it.',
     availableWhenFlag: HEARTH_TEAR_LEFT_FLAG,
+    doneWhenAnyFlag: [HEARTH_TEAR_RETURNED_FLAG],
+  },
+  {
+    id: 'cotw_objective_tear_away',
+    text: 'Your companion has the Hearth-Tear. Call it back to your side.',
+    availableWhenFlag: HEARTH_TEAR_AWAY_FLAG,
+    doneWhenAnyFlag: [HEARTH_TEAR_RETURNED_FLAG],
+  },
+  {
+    id: 'cotw_objective_tear_fallen',
+    text: 'Your companion fell with the Hearth-Tear. Have it revived in Bjarnarhaven.',
+    availableWhenFlag: HEARTH_TEAR_FALLEN_FLAG,
     doneWhenAnyFlag: [HEARTH_TEAR_RETURNED_FLAG],
   },
   {

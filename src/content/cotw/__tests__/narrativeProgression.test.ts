@@ -111,6 +111,9 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
       removeEntity: () => true,
       addEntity: () => true,
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
 
     // Test floor 1 entry
@@ -176,6 +179,9 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
       removeEntity: () => true,
       addEntity: () => true,
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
 
     // Deepest floor 15 (Dwarven Works reached)
@@ -222,6 +228,9 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
       removeEntity: () => true,
       addEntity: () => true,
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
     const visit = () => COTW_TOWN_REACTIVE_HOOK.execute({ action: null as any, actionType: 'wait', actor: player, engine: engineContext });
     worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 18;
@@ -273,6 +282,9 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
       removeEntity: () => true,
       addEntity: () => true,
       compendium: null as never,
+      companion: null,
+      dismissedCompanion: null,
+      deadCompanionRecord: null,
     };
     const tick = () =>
       COTW_SVART_TAUNT_HOOK.execute({ action: null as any, actionType: 'wait', actor: player, engine: engineContext });

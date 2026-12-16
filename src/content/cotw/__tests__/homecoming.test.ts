@@ -26,6 +26,9 @@ function fakeTown() {
     removeEntity: (e) => map.removeEntity(e),
     addEntity: (e) => map.addEntity(e),
     compendium: null as never,
+    companion: null,
+    dismissedCompanion: null,
+    deadCompanionRecord: null,
   };
   const npc = (id: string) => map.getEntityById(id) as NPC | null;
   return { ctx, map, logs, worldState, npc };

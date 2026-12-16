@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Container, GameEngine, GameMap, NPC, Player, TILES, WaitAction, createWorldState, setFlag, getCurrentObjective, type EngineContext } from '../../../engine';
-import { DropAction, QuickLootAction } from '../../../engine/actions/inventory-actions';
+import { DropAction, QuickLootAction, StoreInContainerAction } from '../../../engine/actions/inventory-actions';
+import { DeathResolver } from '../../../engine/combat/deathResolver';
+import { TrainerService } from '../../../engine/economy/services';
 import { deserializeGame, serializeGame } from '../../../engine/storage/serializer';
 import { cotwManifest } from '../index';
 import { COTW_GRIMOIRES } from '../grimoires';
@@ -31,11 +33,15 @@ function context(floor: number): { engine: EngineContext; player: Player; logs: 
     removeEntity: () => true,
     addEntity: () => true,
     compendium: null as never,
+    companion: null,
+    dismissedCompanion: null,
+    deadCompanionRecord: null,
   };
   return { engine, player, logs };
 }
 
 const shard = () => createScaledItem(COTW_ITEMS.find((i) => i.id === HEARTH_TEAR_ID)!, 'shard-1', 25, () => 0.5);
+const bag = () => new Container({ id: 'pouch', name: 'Pouch', category: 'container', weight: 10, bulk: 10, quality: 'normal', identified: true, containerType: 'purse', maxWeightCapacity: 5000, maxBulkCapacity: 5000 });
 const act = (hook: typeof COTW_RELIC_HOOK, { engine, player }: ReturnType<typeof context>) =>
   hook.execute({ action: null as never, actionType: 'WaitAction', actor: player, engine });
 
@@ -45,7 +51,7 @@ describe('The Hearth-Tear: reclaimed, carried home, the thaw', () => {
     act(COTW_RELIC_HOOK, ctx);
     expect(ctx.engine.getWorldFlag(RELIC_RECOVERED_FLAG)).toBe(false);
 
-    const pouch = new Container({ id: 'pouch', name: 'Pouch', category: 'container', weight: 10, bulk: 10, quality: 'normal', identified: true, containerType: 'purse', maxWeightCapacity: 5000, maxBulkCapacity: 5000 });
+    const pouch = bag();
     pouch.addItem(shard());
     ctx.player.inventory.primaryPack.addItem(pouch);
     act(COTW_RELIC_HOOK, ctx);
@@ -88,7 +94,7 @@ describe('The Hearth-Tear: reclaimed, carried home, the thaw', () => {
   });
 });
 
-describe('The Hearth-Tear dropped below', () => {
+describe('The Hearth-Tear out of the hero\'s pack', () => {
   const played = () => {
     const player = new Player({ id: 'hero', name: 'Sven', position: { x: 4, y: 5 }, stats: { hp: 40, maxHp: 40, attack: 10, defense: 5 }, grimoireSystem: COTW_GRIMOIRES });
     const engine = new GameEngine({ map: new GameMap(12, 12, TILES.FLOOR), player, floor: 24, manifest: cotwManifest });
@@ -138,6 +144,116 @@ describe('The Hearth-Tear dropped below', () => {
     expect(engine.getWorldFlag(HEARTH_TEAR_RETURNED_FLAG)).toBe(true);
     expect(greeting(engine, 'npc-olaf')).toContain('Hearth-Tear is restored');
     expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_act2');
+  });
+
+  it.each([
+    ['a chest', (engine: GameEngine) => {
+      const chest = bag();
+      engine.map.addItemAt(engine.player.x, engine.player.y, chest);
+      engine.handlePlayerAction(new StoreInContainerAction(engine.player, chest, engine.player.inventory.primaryPack.getItem('shard-1')!));
+    }],
+    ['a dropped bag, inside another', (engine: GameEngine) => {
+      const pack = engine.player.inventory.primaryPack;
+      const inner = bag();
+      inner.addItem(pack.removeItem('shard-1')!);
+      const outer = new Container({ id: 'sack', name: 'Sack', category: 'container', weight: 10, bulk: 10, quality: 'normal', identified: true, containerType: 'pack', maxWeightCapacity: 9000, maxBulkCapacity: 9000 });
+      expect(outer.addItem(inner)).toBe(true);
+      pack.addItem(outer);
+      engine.handlePlayerAction(new DropAction(engine.player, outer));
+    }],
+  ])('names the floor when it lies in %s', (_where, leave) => {
+    const engine = played();
+    leave(engine);
+    expect(engine.messages.some((m) => m.includes('lies where you left it, on floor 24'))).toBe(true);
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_left');
+  });
+
+  describe('in the companion\'s pack', () => {
+    const HOUND = 'hearth_frost_hound';
+    /** The hero handed the shard to the hound, loose or in a bag. */
+    const handedOver = (nested = false) => {
+      const engine = played();
+      engine.setWorldFlag('companion_bonded', true);
+      engine.commandBus.dispatch({ type: 'summon_companion', payload: { companionId: HOUND } });
+      const pack = engine.player.inventory.primaryPack;
+      if (nested) {
+        const pouch = bag();
+        pouch.addItem(pack.removeItem('shard-1')!);
+        pack.addItem(pouch);
+      }
+      const given = engine.commandBus.dispatch({ type: 'transfer_to_companion', payload: { itemId: nested ? 'pouch' : 'shard-1' } });
+      expect(given.success).toBe(true);
+      return engine;
+    };
+    const said = (engine: GameEngine, text: string) => engine.messages.some((m) => m.includes(text));
+    const thawed = (engine: GameEngine) => engine.getWorldFlag(HEARTH_TEAR_RETURNED_FLAG);
+
+    it.each([['loose', false], ['in a bag', true]])('counts as carried (%s): the errand is still to walk home, and the thaw comes', (_how, nested) => {
+      let engine = handedOver(nested);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_return');
+      expect(said(engine, 'stays cold without')).toBe(false);
+      engine = reload(engine);
+      engine.changeFloor(0);
+      wait(engine);
+      expect(thawed(engine)).toBe(true);
+      expect(greeting(engine, 'npc-olaf')).toContain('Hearth-Tear is restored');
+    });
+
+    it('goes off with a companion sent away, through a save, and comes home with it when called', () => {
+      let engine = handedOver();
+      engine.commandBus.dispatch({ type: 'dismiss_companion' });
+      wait(engine);
+      expect(said(engine, 'went off with the Hearth-Tear')).toBe(true);
+      expect(said(engine, 'lies where you left it')).toBe(false);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_away');
+
+      engine = reload(engine);
+      engine.changeFloor(0);
+      wait(engine);
+      expect(thawed(engine)).toBe(false);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_away');
+
+      engine.commandBus.dispatch({ type: 'summon_companion', payload: { companionId: HOUND } });
+      wait(engine);
+      expect(thawed(engine)).toBe(true);
+    });
+
+    it('is told as away, not fallen, when a revived companion is sent off at once', () => {
+      const engine = handedOver();
+      DeathResolver.resolveDeath(engine, undefined, engine.companion!);
+      wait(engine);
+      TrainerService.reviveCompanion(engine, 0);
+      engine.commandBus.dispatch({ type: 'dismiss_companion' });
+      wait(engine);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_away');
+    });
+
+    it('is called back below, and the errand home returns', () => {
+      const engine = handedOver();
+      engine.commandBus.dispatch({ type: 'dismiss_companion' });
+      wait(engine);
+      engine.commandBus.dispatch({ type: 'summon_companion', payload: { companionId: HOUND } });
+      wait(engine);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_return');
+    });
+
+    it('stays with a fallen companion, through a save, until the trainer revives it', () => {
+      let engine = handedOver();
+      DeathResolver.resolveDeath(engine, undefined, engine.companion!);
+      wait(engine);
+      expect(said(engine, 'fell with the Hearth-Tear')).toBe(true);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_fallen');
+
+      engine = reload(engine);
+      engine.changeFloor(0);
+      wait(engine);
+      expect(thawed(engine)).toBe(false);
+      expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_fallen');
+
+      expect(TrainerService.reviveCompanion(engine, 0).success).toBe(true);
+      wait(engine);
+      expect(thawed(engine)).toBe(true);
+    });
   });
 });
 

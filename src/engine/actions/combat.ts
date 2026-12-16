@@ -244,7 +244,8 @@ export class MeleeAttackAction implements Action {
     // ... and the defender's family perk against the attacker's family (Grave-Warden).
     const meleeTaken = productWorn(this.defender, 'meleeDamageTakenMultiplier') * productAgainst(engine, this.defender, this.attacker, 'damageTakenMultiplier');
     const finalDamage = meleeTaken === 1 ? mitigation.finalDamage : Math.max(mitigation.finalDamage > 0 ? 1 : 0, Math.round(mitigation.finalDamage * meleeTaken));
-    const { damageDealt, killed } = this.defender.takeDamage(finalDamage);
+    // Settled below, once everything the blow sets off is done: hooks, knockback, the weapon's element.
+    const { damageDealt, killed } = harm(engine, this.defender, finalDamage, undefined, { unsettled: true });
 
     const cost = this.followUp ? 0 : this.attacker.getActionCost(BASE_ACTION_COST);
     this.attacker.consumeEnergy(cost);
@@ -272,9 +273,12 @@ export class MeleeAttackAction implements Action {
     // Mirror Hide: a share of the blow comes back at the attacker.
     const reflectPercent = sumWorn(this.defender, 'reflectMeleePercent');
     if (reflectPercent > 0 && damageDealt > 0) {
-      const reflected = this.attacker.takeDamage(Math.round(damageDealt * reflectPercent));
-      if (reflected.damageDealt > 0) engine.log(`${this.defender.name}'s hide turns ${reflected.damageDealt} of the blow back on ${this.attacker.name}!`);
-      settleWound(engine, this.attacker, reflected, this.defender);
+      harm(engine, this.attacker, Math.round(damageDealt * reflectPercent), undefined, {
+        by: this.defender,
+        landed: ({ damageDealt: back }) => {
+          if (back > 0) engine.log(`${this.defender.name}'s hide turns ${back} of the blow back on ${this.attacker.name}!`);
+        },
+      });
       // A reflected kill ends the blow: no hooks, affliction, knockback or follow-up strike
       // from a corpse. A blow that also killed the defender still resolves that death.
       if (!this.attacker.isAlive()) {
@@ -401,7 +405,7 @@ export class MeleeAttackAction implements Action {
         const terrain = engine.surfaces?.terrainAt(engine, this.defender.x, this.defender.y);
         const elemResult = calculateElementalDamage(affix.bonusDamage, affix.element, affinity, undefined, terrain);
         if (elemResult.finalDamage > 0) {
-          const elemDmgRes = this.defender.takeDamage(elemResult.finalDamage);
+          const elemDmgRes = harm(engine, this.defender, elemResult.finalDamage, undefined, { unsettled: true });
           const elemMsg = `${this.attacker.name}'s ${weapon.name} bursts with ${affix.element} for ${elemDmgRes.damageDealt} bonus damage!`;
           engine.log(elemMsg);
           message += ` ${elemMsg}`;
@@ -533,6 +537,14 @@ export class WindUpExecuteAction implements Action {
     this.options = options;
   }
 
+  private hitLine(target: Entity, hit: { damageDealt: number; isHeal: boolean; healed: number; killed: boolean }): string {
+    const element = this.options?.element;
+    const ability = `${this.monster.name}'s ${this.abilityName}`;
+    if (hit.isHeal) return `${ability} washes over ${target.name}, healing ${hit.healed}!`;
+    if (hit.damageDealt === 0 && !hit.killed && element) return `${ability} engulfs ${target.name}, who is unharmed by the ${element}!`;
+    return `${ability} slams into ${target.name} for ${hit.damageDealt} massive damage!`;
+  }
+
   public perform(engine: GameEngine): ActionResult {
     const cost = this.monster.getActionCost(BASE_ACTION_COST);
     this.monster.consumeEnergy(cost);
@@ -585,24 +597,21 @@ export class WindUpExecuteAction implements Action {
         // A declared element goes through the target's affinity, as a spell of it would:
         // what resists fire takes less of a fire surge, what is immune takes none.
         const element = this.options?.element;
-        const hit = element
-          ? targetEntity.takeElementalDamage(rawDamage, element, engine.affinityMatrix)
-          : { ...targetEntity.takeDamage(rawDamage), isHeal: false, healed: 0 };
-        const { damageDealt, killed } = hit;
+        const { killed } = harm(engine, targetEntity, rawDamage, undefined, {
+          by: this.monster,
+          element,
+          landed: (hit) => {
+            const { damageDealt } = hit;
+            flightRecorder.recordCombat(this.monster.name, targetEntity.name, damageDealt, hit.killed);
 
-        flightRecorder.recordCombat(this.monster.name, targetEntity.name, damageDealt, killed);
+            const hitMsg = this.hitLine(targetEntity, hit);
+            engine.log(hitMsg);
+            combinedMessage += (combinedMessage ? ' ' : '') + hitMsg;
 
-        const hitMsg = hit.isHeal
-          ? `${this.monster.name}'s ${this.abilityName} washes over ${targetEntity.name}, healing ${hit.healed}!`
-          : damageDealt === 0 && !killed && element
-            ? `${this.monster.name}'s ${this.abilityName} engulfs ${targetEntity.name}, who is unharmed by the ${element}!`
-            : `${this.monster.name}'s ${this.abilityName} slams into ${targetEntity.name} for ${damageDealt} massive damage!`;
-        engine.log(hitMsg);
-        combinedMessage += (combinedMessage ? ' ' : '') + hitMsg;
-
-        if (!hit.isHeal && damageDealt > 0) dispatchDamageHooks(engine, this.monster, targetEntity, damageDealt);
-        if (killed) engine.log(`${targetEntity.name} is slain!`);
-        settleWound(engine, targetEntity, hit, this.monster, element ? { damageElement: element } : undefined);
+            if (!hit.isHeal && damageDealt > 0) dispatchDamageHooks(engine, this.monster, targetEntity, damageDealt);
+            if (hit.killed) engine.log(`${targetEntity.name} is slain!`);
+          },
+        });
 
         // A mortal blow throws no one, a death refused included.
         if (this.options?.pushImpulse && !killed && targetEntity.isAlive()) {

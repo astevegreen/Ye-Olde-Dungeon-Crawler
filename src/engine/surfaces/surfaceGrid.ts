@@ -3,7 +3,7 @@ import type { Entity } from '../entities/entity';
 import type { ElementType } from '../magic/elements';
 import type { Position, TileType } from '../types';
 import { applyImpulse } from '../combat/impulse';
-import { settleWound } from '../combat/deathResolver';
+import { harm } from '../combat/deathResolver';
 import { builtinGasBlocksSight, surfaceBehaviourOf, type SurfaceMoment } from './surfaceBehaviours';
 
 /** A behaviour's log line with `{name}` and `{n}` filled. */
@@ -270,7 +270,7 @@ export class SurfaceGrid {
     if (!entity.isAlive()) return;
     const { harm, status, line } = moment;
     if (harm) {
-      this.harm(engine, entity, harm.amount, harm.element, harm.cause, (n) => fillLine(harm.line, entity.name, n));
+      this.harmByElement(engine, entity, harm.amount, harm.element, harm.cause, (n) => fillLine(harm.line, entity.name, n));
     }
     if (status && entity.isAlive()) {
       entity.statusManager.applyStatus(
@@ -290,13 +290,15 @@ export class SurfaceGrid {
    * Logs the hurt line, or that the entity was unharmed or healed, and settles the wound, a death
    * named `cause` on the death screen ("Slain by searing fire").
    */
-  private harm(engine: GameEngine, entity: Entity, amount: number, element: ElementType, cause: string, hurtLine: (dealt: number) => string): number {
-    const res = entity.takeElementalDamage(amount, element, engine.affinityMatrix);
-    if (res.isHeal) engine.log(`${entity.name} is healed by the ${element} for ${res.healed}.`);
-    else if (res.damageDealt === 0 && !res.killed) engine.log(`${entity.name} is unharmed by the ${element}.`);
-    else engine.log(hurtLine(res.damageDealt));
-    settleWound(engine, entity, res, undefined, { cause });
-    return res.damageDealt;
+  private harmByElement(engine: GameEngine, entity: Entity, amount: number, element: ElementType, cause: string, hurtLine: (dealt: number) => string): number {
+    return harm(engine, entity, amount, cause, {
+      element,
+      line: (dealt, hurt) => {
+        if (hurt.isHeal) return `${entity.name} is healed by the ${element} for ${hurt.healed}.`;
+        if (dealt === 0 && !hurt.killed) return `${entity.name} is unharmed by the ${element}.`;
+        return hurtLine(dealt);
+      },
+    }).damageDealt;
   }
 
   /**
@@ -359,7 +361,7 @@ export class SurfaceGrid {
           // Burn standing entities
           const ent = engine.map.getEntityAt(p.x, p.y);
           if (ent && ent.isAlive()) {
-            this.harm(engine, ent, Math.max(6, Math.floor(baseDamage * 0.8)), 'fire', 'burning oil', (n) => `${ent.name} is engulfed in the ignited oil inferno for ${n} fire damage!`);
+            this.harmByElement(engine, ent, Math.max(6, Math.floor(baseDamage * 0.8)), 'fire', 'burning oil', (n) => `${ent.name} is engulfed in the ignited oil inferno for ${n} fire damage!`);
           }
 
           // Spread to 4-way adjacent oil cells
@@ -442,7 +444,7 @@ export class SurfaceGrid {
           if (ent && ent !== struck && ent.isAlive()) {
             // The 200% is this pool's; no terrain is passed, so the water rule doesn't double it again.
             const electroDamage = Math.max(10, Math.round(baseDamage * 2.0));
-            totalDmg += this.harm(
+            totalDmg += this.harmByElement(
               engine,
               ent,
               electroDamage,

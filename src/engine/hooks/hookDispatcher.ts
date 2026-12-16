@@ -9,7 +9,7 @@ import { evaluatePredicate } from '../predicates/predicateEvaluator';
 import type { SurfaceType, GasType } from '../surfaces/surfaceGrid';
 import type { ElementType } from '../magic/elements';
 import type { Position } from '../types';
-import { settleWound } from '../combat/deathResolver';
+import { harm } from '../combat/deathResolver';
 import { shrugsAffliction } from '../compendium/familyPerks';
 import { statusDisplayName } from '../status/statusName';
 
@@ -347,25 +347,23 @@ function executeBonusDamage(
     // A declared element goes through the target's affinity, as a spell of it would; the
     // kill reports it, with the blow's size, so an elemental kill rite can count it.
     const element = action.element as ElementType | undefined;
-    const hpBefore = dest.hp;
-    const hit = element
-      ? dest.takeElementalDamage(action.amount, element, engine.affinityMatrix)
-      : { ...dest.takeDamage(action.amount), finalDamage: action.amount, isHeal: false, healed: 0 };
-    const { damageDealt, killed } = hit;
-    // What landed, after the target's affinity (an immune target took none).
-    summary.bonusDamage += damageDealt;
-    const elem = element ? ` ${element}` : '';
-    const msg = hit.isHeal
-      ? `[PROC: ${sourceName}] ${dest.name} is healed by the ${element} for ${hit.healed}!`
-      : damageDealt === 0 && !killed && element
-        ? `[PROC: ${sourceName}] ${dest.name} is unharmed by the ${element}.`
-        : description ?? `[PROC: ${sourceName}] Striking with extra fury for ${damageDealt}${elem} bonus damage!`;
-    engine.log(msg);
-    summary.messages.push(msg);
-    settleWound(engine, dest, hit, owner, {
-      damageElement: element,
-      damageDealt: hit.finalDamage,
-      remainingHpBeforeBlow: hpBefore,
+    const tell = (dealt: number, { isHeal, healed, killed }: { isHeal: boolean; healed: number; killed: boolean }): string => {
+      if (isHeal) return `[PROC: ${sourceName}] ${dest.name} is healed by the ${element} for ${healed}!`;
+      if (dealt === 0 && !killed && element) return `[PROC: ${sourceName}] ${dest.name} is unharmed by the ${element}.`;
+      const elem = element ? ` ${element}` : '';
+      return description ?? `[PROC: ${sourceName}] Striking with extra fury for ${dealt}${elem} bonus damage!`;
+    };
+    harm(engine, dest, action.amount, undefined, {
+      by: owner,
+      element,
+      reportsSize: true,
+      landed: (hit) => {
+        // What landed, after the target's affinity (an immune target took none).
+        summary.bonusDamage += hit.damageDealt;
+        const msg = tell(hit.damageDealt, hit);
+        engine.log(msg);
+        summary.messages.push(msg);
+      },
     });
   }
 }

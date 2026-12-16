@@ -11,6 +11,11 @@ import { TILES } from '../grid/tile';
 import { applyConsequences } from '../actions/choiceAction';
 import { BashDoorAction } from '../actions/door';
 import { applyImpulse } from '../combat/impulse';
+import { burnOnSacredGround } from '../combat/sacredGround';
+import { MeleeAttackAction } from '../actions/combat';
+import { ManaOverflowManager } from '../magic/manaOverflow';
+import type { ItemModifier } from '../items/modifiers';
+import { Item } from '../items/item';
 
 /**
  * The death screen names what killed the hero. With no creature behind it (fire, acid,
@@ -150,6 +155,49 @@ describe('what the death screen says killed the hero', () => {
     expect(slainBy()).toBe('a door that would not give');
   });
 
+  const modifier = (fields: Partial<ItemModifier>): ItemModifier => ({ id: 'm', name: 'Mod', alignment: 'chaotic', category: 'chaotic', ...fields });
+
+  it.each<[string, () => void]>([
+    [
+      'holy ground',
+      () => {
+        const ring = new Item({ id: 'r', name: 'Hel Ring', category: 'ring', slot: 'ring1', weight: 1, bulk: 1, identified: true });
+        ring.addModifier(modifier({ sacredGroundBurn: 5 }));
+        player.inventory.paperdoll.restore(ring, 'ring1');
+        engine.map.setTile(3, 3, { ...TILES.FLOOR, sacred: true });
+        burnOnSacredGround(engine, player);
+      },
+    ],
+    [
+      'an overreaching blow',
+      () => {
+        player.perkModifiers.push(modifier({ missSelfDamage: 5 }));
+        goblin.inventory.paperdoll.restore(new Item({ id: 'c', name: 'Cloak', category: 'armor', slot: 'cloak', weight: 1, bulk: 1, modifiers: [modifier({ evasionBonus: 1 })] }), 'cloak');
+        new MeleeAttackAction(player, goblin).perform(engine);
+      },
+    ],
+    [
+      'magical backlash',
+      () => {
+        const tier = { minDebt: 1, label: 'Surge', color: '#000', burstRadius: 1, burstDurationMs: 100 };
+        const outcome = { kind: 'backlash' as const, weight: 1, deficitMultiplier: 1, minDamage: 5, message: 'It recoils for {damage}!' };
+        const magic = { overflow: { debtName: 'Debt', tiers: [{ ...tier, outcomes: [outcome] }] } };
+        engine = new GameEngine({ map: engine.map, player, manifest: { ...engine.manifest, magic } as never });
+        ManaOverflowManager.evaluateOverflow(engine, player, 3);
+      },
+    ],
+    [
+      'burning oil',
+      () => {
+        engine.surfaces.setSurface(3, 3, 'oil_slick', 5);
+        engine.surfaces.triggerElementalReaction(3, 3, 'fire', 10, engine);
+      },
+    ],
+  ])('%s', (cause, kill) => {
+    kill();
+    fallen();
+    expect(slainBy()).toBe(cause);
+  });
 });
 
 describe('a creature killed by a trap or the ground is resolved like any other kill', () => {

@@ -5,6 +5,9 @@ import { TILES } from '../../grid/tile';
 import { Player } from '../../entities/player';
 import { Monster } from '../../entities/monster';
 import { DeathResolver } from '../../combat/deathResolver';
+import { applyImpulse } from '../../combat/impulse';
+import { WindUpExecuteAction } from '../../actions/combat';
+import { HookDispatcher } from '../../hooks/hookDispatcher';
 import { MonsterRegistry } from '../../bestiary/monsterDefinitions';
 import type { SpellDefinition } from '../types';
 import type { KillRiteDefinition } from '../killRites';
@@ -262,6 +265,41 @@ describe('Kill rites', () => {
       register('overkill_rite', { requiresOverkillPercent: 50 });
       DeathResolver.resolveDeath(engine, player, spawn('overkill_rite'));
       expect(player.spellsKnown).not.toContain('jotunbrann');
+    });
+
+    // A proc reports the size of its blow; a wind-up, and a wall, report none.
+    it.each<[string, boolean, (victim: Monster) => void]>([
+      [
+        "a hook's proc",
+        true,
+        (victim) =>
+          HookDispatcher.executePrimitive({ type: 'bonusDamage', amount: 40 }, { engine, attacker: player }, player, victim, { executedHooks: 0, bonusDamage: 0, messages: [] }, 'Proc'),
+      ],
+      [
+        "an ally's wind-up",
+        false,
+        (victim) => {
+          const ally = spawn('ally');
+          ally.setFaction('player');
+          new WindUpExecuteAction(ally, { x: victim.x, y: victim.y }, 'Slam', 50).perform(engine);
+        },
+      ],
+      [
+        'a wall splat',
+        false,
+        (victim) => {
+          engine.map.setTile(victim.x + 1, victim.y, TILES.WALL);
+          applyImpulse(engine, player, victim, 1, 0, 10);
+        },
+      ],
+    ])('%s reaping by its size: %s', (_source, reaps, kill) => {
+      register('overkill_rite', { requiresOverkillPercent: 50 });
+      const victim = spawn('overkill_rite');
+      engine.map.moveEntity(victim, 8, 6);
+      victim.hp = 10;
+      kill(victim);
+      expect(victim.isAlive()).toBe(false);
+      expect(player.spellsKnown.includes('jotunbrann')).toBe(reaps);
     });
   });
 

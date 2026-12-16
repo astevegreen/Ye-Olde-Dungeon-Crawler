@@ -18,13 +18,25 @@ import {
   joinAll,
 } from './charGrid';
 
-/** A vault chosen for a draft: where its blueprint sits and whether it is the floor's forced vault. */
+/** A vault picked for a floor: its forced one, one content names for it (that or a landmark), or a random one. */
+interface VaultChoice {
+  blueprint: VaultBlueprint;
+  forced: boolean;
+  placedByName: boolean;
+  required: boolean;
+}
+
+/**
+ * A vault chosen for a draft: where its blueprint sits, whether it is the floor's forced vault,
+ * and whether content named it for the floor (forced or a landmark) rather than the random pass.
+ */
 export interface VaultPlan {
   blueprint: VaultBlueprint;
   x: number;
   y: number;
   rect: Rect;
   forced: boolean;
+  placedByName: boolean;
 }
 
 /** What a draft function hands back: the grid plus where things go. */
@@ -99,16 +111,16 @@ export class LayoutStrategy implements DungeonGeneratorStrategy {
 // ───────────────────────── vault placement ─────────────────────────
 
 /** The floor's vaults in placement order: forced first, then one landmark, then 1–2 random eligible ones. */
-export function chooseVaults(ctx: DraftContext): Array<{ blueprint: VaultBlueprint; forced: boolean; required: boolean }> {
+export function chooseVaults(ctx: DraftContext): VaultChoice[] {
   const { gen, rand } = ctx;
   const all = gen.vaults ?? [];
   const floor = gen.floorNumber ?? 1;
-  const out: Array<{ blueprint: VaultBlueprint; forced: boolean; required: boolean }> = [];
+  const out: VaultChoice[] = [];
   const used = new Set<string>();
   if (gen.forcedVaultId) {
     const forced = all.find((v) => v.id === gen.forcedVaultId);
     if (forced) {
-      out.push({ blueprint: forced, forced: true, required: true });
+      out.push({ blueprint: forced, forced: true, placedByName: true, required: true });
       used.add(forced.id);
     }
   }
@@ -116,7 +128,7 @@ export function chooseVaults(ctx: DraftContext): Array<{ blueprint: VaultBluepri
   const landmarks = landmarkIds.map((id) => all.find((v) => v.id === id)).filter((v): v is VaultBlueprint => !!v && !used.has(v.id));
   if (landmarks.length > 0) {
     const pick = landmarks[Math.floor(rand() * landmarks.length)];
-    out.push({ blueprint: pick, forced: false, required: false });
+    out.push({ blueprint: pick, forced: false, placedByName: true, required: false });
     used.add(pick.id);
   }
   if (ctx.params.randomVaults !== false) {
@@ -132,7 +144,7 @@ export function chooseVaults(ctx: DraftContext): Array<{ blueprint: VaultBluepri
     for (let i = 0; i < count; i++) {
       const pick = eligible[Math.floor(rand() * eligible.length)];
       if (used.has(pick.id)) continue;
-      out.push({ blueprint: pick, forced: false, required: false });
+      out.push({ blueprint: pick, forced: false, placedByName: false, required: false });
       used.add(pick.id);
     }
   }
@@ -195,7 +207,7 @@ export function placeVault(
       connectOut(g, ox, oy, rect, protect);
     }
     taken.push(rect);
-    return { blueprint, x, y, rect, forced: false };
+    return { blueprint, x, y, rect, forced: false, placedByName: false };
   }
   return null;
 }
@@ -212,6 +224,7 @@ export function placeChosenVaults(g: CharGrid, ctx: DraftContext, taken: Rect[],
       continue;
     }
     plan.forced = choice.forced;
+    plan.placedByName = choice.placedByName;
     plans.push(plan);
   }
   return plans;
@@ -438,7 +451,8 @@ function finishDraft(draft: LayoutDraft, ctx: DraftContext): GeneratedFloorData 
       gen.registries,
       gen.coinage,
       gen.itemFamilies,
-      gen.lootRates
+      gen.lootRates,
+      plan.placedByName
     );
     if (plan.forced) {
       forcedVaultChestSpawns = stamped.chestSpawns;

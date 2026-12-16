@@ -6,11 +6,11 @@ import { getMonsterDefinition, type MonsterDefinition } from '../bestiary/monste
 import type { CoinageDefinition, ItemDefinition, LootRatesDefinition } from '../types/manifest';
 import type { ItemFamilyConfig } from '../items/modifierRoller';
 import type { MonsterScalingConfig } from '../types/monsterScaling';
-import { createScaledMonster, dungeonSpawnWeight, selectDungeonMonsterDefinition } from './spawner';
+import { createScaledMonster, dungeonSpawnWeight, isUnlockedOnFloor, selectDungeonMonsterDefinition } from './spawner';
 import { createDungeonChest } from './lootSpawner';
 import type { EngineRegistries } from '../registries';
 
-/** Below this `dungeonSpawnWeight`, a vault's listed guard no longer belongs to the floor. */
+/** Below this `dungeonSpawnWeight`, a vault's listed guard is too old for the floor. */
 const VAULT_GUARD_MIN_WEIGHT = 0.1;
 
 export interface VaultBlueprint {
@@ -21,9 +21,10 @@ export interface VaultBlueprint {
   maxFloor?: number;
   layout: string[];
   /**
-   * The vault's own guards, one drawn per `M` spot while it still belongs to the floor
-   * (`dungeonSpawnWeight` at least VAULT_GUARD_MIN_WEIGHT, about twelve floors past its
-   * unlock). Past that, or when none is listed, the spot draws from the floor's monsters.
+   * The vault's own guards, one drawn per `M` spot and kept while it belongs to the floor:
+   * its `minFloor` reached, and `dungeonSpawnWeight` at least VAULT_GUARD_MIN_WEIGHT (about
+   * twelve floors past it). Otherwise, or when none is listed, the spot draws from the
+   * floor's monsters. A vault content places by name keeps guards from deeper too.
    */
   preferredMonsters?: string[];
   minibossId?: string;
@@ -61,6 +62,26 @@ interface ParsedVaultSymbol {
   isMonster?: boolean;
   isMiniboss?: boolean;
   isNpcSpawn?: boolean;
+}
+
+/**
+ * The monster for a vault's guard spot: the listed guard while it belongs to the floor, else a
+ * draw from the floor's monsters. With none to draw the listed guard stays: the spot is never
+ * emptied. `keepsDeeper` (a vault placed by name) lets a guard from below the floor stand.
+ */
+function guardForFloor(
+  listed: MonsterDefinition | null | undefined,
+  candidates: MonsterDefinition[],
+  currentFloor: number,
+  keepsDeeper: boolean,
+  rng: () => number
+): MonsterDefinition | null {
+  const belongs =
+    !!listed &&
+    (keepsDeeper || isUnlockedOnFloor(listed, currentFloor)) &&
+    dungeonSpawnWeight(listed, currentFloor) >= VAULT_GUARD_MIN_WEIGHT;
+  if (belongs) return listed;
+  return selectDungeonMonsterDefinition(candidates, currentFloor, rng) ?? listed ?? null;
 }
 
 export class VaultStamper {
@@ -105,6 +126,8 @@ export class VaultStamper {
 
   /**
    * Stamps a vault blueprint onto the map at the designated (originX, originY).
+   * `placedByName`: content chose this vault for this floor (forced or a landmark), so it keeps
+   * the guards it lists even when they come from deeper (`guardForFloor`).
    */
   public static stamp(
     map: GameMap,
@@ -120,7 +143,8 @@ export class VaultStamper {
     registries?: EngineRegistries,
     coinage?: CoinageDefinition,
     families?: ItemFamilyConfig,
-    lootRates?: LootRatesDefinition
+    lootRates?: LootRatesDefinition,
+    placedByName = false
   ): StampedVaultResult {
     const layout = blueprint.layout;
     const height = layout.length;
@@ -166,21 +190,19 @@ export class VaultStamper {
         if (parsed.isMonster || parsed.isMiniboss) {
           monsterSpawns.push({ x: worldX, y: worldY });
           let def: MonsterDefinition | null | undefined;
+          let listed: MonsterDefinition | null | undefined;
           if (parsed.isMiniboss && blueprint.minibossId) {
             def =
               monsterCandidates.find((m) => m.id === blueprint.minibossId) ??
               (registries ? registries.monsters.get(blueprint.minibossId) : getMonsterDefinition(blueprint.minibossId));
           } else if (blueprint.preferredMonsters && blueprint.preferredMonsters.length > 0) {
             const prefId = blueprint.preferredMonsters[Math.floor(rng() * blueprint.preferredMonsters.length)];
-            def =
+            listed =
               monsterCandidates.find((m) => m.id === prefId) ??
               (registries ? registries.monsters.get(prefId) : getMonsterDefinition(prefId));
-            // A shallow vault met deep keeps its shape, not its rats.
-            if (def && dungeonSpawnWeight(def, currentFloor) < VAULT_GUARD_MIN_WEIGHT) def = undefined;
           }
-          if (!def) {
-            def = selectDungeonMonsterDefinition(monsterCandidates, currentFloor, rng);
-          }
+          // A shallow vault met deep keeps its shape, not its rats.
+          def ??= guardForFloor(listed, monsterCandidates, currentFloor, placedByName, rng);
           if (def) {
             const mId = parsed.isMiniboss
               ? `vault-miniboss-${blueprint.id}-${worldX}-${worldY}`

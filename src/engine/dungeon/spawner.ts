@@ -186,13 +186,18 @@ function scaledName(
   return veteran && !unique ? `${prefix} ${def.name}` : def.name;
 }
 
+/** Whether the floor is deep enough for a monster: its `minFloor` reached, with no leeway. */
+export function isUnlockedOnFloor(def: MonsterDefinition, currentFloor: number): boolean {
+  return (def.minFloor ?? 1) <= currentFloor;
+}
+
 /**
  * Whether a definition may be drawn by selectDungeonMonsterDefinition on the given floor:
  * not `placedOnly` (bosses, minibosses and other uniques appear only where content places
- * them), and unlocked (minFloor <= currentFloor).
+ * them), and unlocked (`isUnlockedOnFloor`).
  */
 export function isEligibleDungeonMonster(def: MonsterDefinition, currentFloor: number): boolean {
-  return !def.placedOnly && (def.minFloor ?? 1) <= currentFloor;
+  return !def.placedOnly && isUnlockedOnFloor(def, currentFloor);
 }
 
 /** Floors after unlocking at which a monster's draw weight has fallen to half. */

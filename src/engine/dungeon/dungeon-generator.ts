@@ -209,7 +209,8 @@ export class DungeonGenerator {
           this.registries,
           this.coinage,
           this.itemFamilies,
-          this.lootRates
+          this.lootRates,
+          blueprint.id === this.forcedVaultId
         );
         vaultRoomIndices.add(rooms.length);
         rooms.push(vRoom);

@@ -208,6 +208,6 @@ export class SaveQuitModal implements UIModal {
       this.close();
       return true;
     }
-    return true; // Absorb inputs while modal is open
+    return false; // the stack keeps every other key from the game, and presses the focused button
   }
 }

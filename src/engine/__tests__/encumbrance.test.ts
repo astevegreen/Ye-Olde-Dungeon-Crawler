@@ -6,6 +6,7 @@ import {
   calculateEncumberedActionCost,
 } from '../inventory/encumbrance';
 import { Player } from '../entities/player';
+import { Monster } from '../entities/monster';
 import { ItemFactory } from '../items/factory';
 import { Item } from '../items/item';
 import { MovementAction } from '../actions/movement';
@@ -139,5 +140,22 @@ describe('Encumbrance System', () => {
     expect(told()).toBe(toldTimes);
     expect(engine.messages.at(-1)).toBe(`${player.name} is overburdened and cannot move! Drop something to move again.`);
     for (const r of results) expect(r).toMatchObject({ success: false, cost: 0, message: expect.stringContaining('cannot move') });
+  });
+
+  it.each(['stunned', 'paralysis'] as const)('a %s monster that cannot move logs no overburden line, though it carries nothing', (status) => {
+    const map = GameMap.createBoxRoom(10, 10);
+    const player = new Player({ position: { x: 2, y: 2 }, strength: 10 });
+    const engine = new GameEngine({ map, player });
+    const goblin = new Monster({ id: 'goblin', name: 'Goblin', position: { x: 5, y: 5 }, stats: { hp: 10, maxHp: 10, attack: 1, defense: 0 } });
+    engine.addEntity(goblin);
+    goblin.statusManager.applyStatus({ type: status, duration: 3 }, goblin.statusImmunities, goblin, engine);
+    expect(goblin.canMove()).toBe(false);
+    const before = engine.messages.length;
+
+    const result = new MovementAction(goblin, 1, 0).perform(engine);
+
+    expect(result).toMatchObject({ success: false, cost: 0 });
+    expect(goblin.position).toEqual({ x: 5, y: 5 });
+    expect(engine.messages.slice(before).filter((m) => m.includes('overburdened'))).toEqual([]);
   });
 });

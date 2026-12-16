@@ -290,8 +290,24 @@ export class DeathResolver {
 }
 
 /**
- * Applies raw damage, logs `line` (given what was dealt), and if this hit killed, resolves
- * the death. With no creature behind it, `cause` names it on the death screen ("Slain by a
+ * What every wound comes to, whatever dealt it, once its damage is taken and its line logged: a
+ * mortal one resolves the death, and one the creature survives (a death it refused included)
+ * sets off its `struck` endings. Damage of 0 is no wound.
+ */
+export function settleWound(
+  engine: GameEngine,
+  victim: Entity,
+  wound: { damageDealt: number; killed: boolean },
+  killer?: Entity,
+  context?: KillContext
+): void {
+  if (wound.killed) DeathResolver.resolveDeath(engine, killer, victim, context);
+  if (wound.damageDealt > 0 && victim.isAlive()) setOffEndings(engine, victim, 'struck');
+}
+
+/**
+ * Applies raw damage, logs `line` (given what was dealt), and settles the wound
+ * (`settleWound`). With no creature behind it, `cause` names it on the death screen ("Slain by a
  * pit trap"). `SurfaceGrid.harm` is the elemental sibling, through the entity's affinity.
  */
 export function harm(
@@ -303,7 +319,7 @@ export function harm(
 ): { damageDealt: number; killed: boolean } {
   const res = entity.takeDamage(amount);
   if (opts.line) engine.log(opts.line(res.damageDealt));
-  if (res.killed) DeathResolver.resolveDeath(engine, opts.by, entity, { cause });
+  settleWound(engine, entity, res, opts.by, { cause });
   return res;
 }
 

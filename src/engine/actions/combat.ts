@@ -6,7 +6,7 @@ import { Player } from '../entities/player';
 import { calculateElementalDamage } from '../magic/elements';
 import type { GameEngine } from '../engine';
 import type { Action } from './action';
-import { DeathResolver } from '../combat/deathResolver';
+import { harm, settleWound } from '../combat/deathResolver';
 import { flightRecorder } from '../debug/flightRecorder';
 import { HookDispatcher } from '../hooks/hookDispatcher';
 import { getMonsterCategory, hasMasteryPerk } from '../compendium/compendiumManager';
@@ -16,7 +16,6 @@ import { applyImpulse } from '../combat/impulse';
 import { resolveCombatMitigation } from '../combat/mitigationPipeline';
 import { burnOnSacredGround } from '../combat/sacredGround';
 import { dispatchDamageHooks } from '../hooks/damageHooks';
-import { setOffEndings } from '../status/endings';
 import { deliverSummonLends } from '../magic/summonLends';
 import type { ItemModifier } from '../items/modifiers';
 import { afflictionDuration, highestWorn, productWorn, sumWorn, wearsFlag, wornModifiers } from '../items/wornModifiers';
@@ -48,9 +47,9 @@ export class MeleeAttackAction implements Action {
     engine.emitGameEvent({ type: 'attack_missed', turn: engine.turnCount, actorId: this.attacker.id, targetId: this.defender.id });
     const missCost = sumWorn(this.attacker, 'missSelfDamage');
     if (missCost > 0) {
-      const { damageDealt, killed } = this.attacker.takeDamage(missCost);
-      engine.log(`${this.attacker.name} overreaches and takes ${damageDealt} for the miss!`);
-      if (killed) DeathResolver.resolveDeath(engine, undefined, this.attacker, { cause: 'an overreaching blow' });
+      harm(engine, this.attacker, missCost, 'an overreaching blow', {
+        line: (n) => `${this.attacker.name} overreaches and takes ${n} for the miss!`,
+      });
     }
     return { success: true, cost, message };
   }
@@ -275,14 +274,12 @@ export class MeleeAttackAction implements Action {
     if (reflectPercent > 0 && damageDealt > 0) {
       const reflected = this.attacker.takeDamage(Math.round(damageDealt * reflectPercent));
       if (reflected.damageDealt > 0) engine.log(`${this.defender.name}'s hide turns ${reflected.damageDealt} of the blow back on ${this.attacker.name}!`);
-      if (reflected.killed) DeathResolver.resolveDeath(engine, this.defender, this.attacker);
+      settleWound(engine, this.attacker, reflected, this.defender);
       // A reflected kill ends the blow: no hooks, affliction, knockback or follow-up strike
       // from a corpse. A blow that also killed the defender still resolves that death.
       if (!this.attacker.isAlive()) {
-        if (killed) {
-          message += ` ${this.defender.name} is slain!`;
-          DeathResolver.resolveDeath(engine, this.attacker, this.defender, { damageElement: 'physical' });
-        }
+        if (killed) message += ` ${this.defender.name} is slain!`;
+        settleWound(engine, this.defender, { damageDealt, killed }, this.attacker, { damageElement: 'physical' });
         return { success: true, cost, message };
       }
     }
@@ -322,10 +319,8 @@ export class MeleeAttackAction implements Action {
     // A defender's hook that killed the attacker (a retaliating hauberk) ends the blow as a
     // reflected kill does.
     if (!this.attacker.isAlive()) {
-      if (killed) {
-        message += ` ${this.defender.name} is slain!`;
-        DeathResolver.resolveDeath(engine, this.attacker, this.defender, { damageElement: 'physical' });
-      }
+      if (killed) message += ` ${this.defender.name} is slain!`;
+      settleWound(engine, this.defender, { damageDealt, killed }, this.attacker, { damageElement: 'physical' });
       return { success: true, cost, message };
     }
 
@@ -393,6 +388,7 @@ export class MeleeAttackAction implements Action {
     }
 
     let isFatal = killed;
+    let wound = damageDealt;
     let killingElement: string = 'physical';
 
     // Elemental Weapon Affix Bonus Damage (e.g. "of Fire", "of Cold", "of Lightning")
@@ -409,6 +405,7 @@ export class MeleeAttackAction implements Action {
           const elemMsg = `${this.attacker.name}'s ${weapon.name} bursts with ${affix.element} for ${elemDmgRes.damageDealt} bonus damage!`;
           engine.log(elemMsg);
           message += ` ${elemMsg}`;
+          wound += elemDmgRes.damageDealt;
           if (elemDmgRes.killed) {
             isFatal = true;
             killingElement = affix.element;
@@ -420,13 +417,9 @@ export class MeleeAttackAction implements Action {
       }
     }
 
-    if (isFatal) {
-      message += ` ${this.defender.name} is slain!`;
-      DeathResolver.resolveDeath(engine, this.attacker, this.defender, { damageElement: killingElement });
-    } else if (damageDealt > 0 && this.defender.isAlive()) {
-      // Last, as a blast may take the defender off the map (a decoy that bursts).
-      setOffEndings(engine, this.defender, 'struck');
-    }
+    if (isFatal) message += ` ${this.defender.name} is slain!`;
+    // Last, as an ending may take the defender off the map (a decoy that bursts).
+    settleWound(engine, this.defender, { damageDealt: wound, killed: isFatal }, this.attacker, { damageElement: killingElement });
 
     // Twinstrike: the blow lands again, as part of this action; Twin Fangs strikes once more
     // for its share of a blow.
@@ -608,16 +601,14 @@ export class WindUpExecuteAction implements Action {
         combinedMessage += (combinedMessage ? ' ' : '') + hitMsg;
 
         if (!hit.isHeal && damageDealt > 0) dispatchDamageHooks(engine, this.monster, targetEntity, damageDealt);
+        if (killed) engine.log(`${targetEntity.name} is slain!`);
+        settleWound(engine, targetEntity, hit, this.monster, element ? { damageElement: element } : undefined);
 
-        if (this.options?.pushImpulse && targetEntity.isAlive()) {
+        // A mortal blow throws no one, a death refused included.
+        if (this.options?.pushImpulse && !killed && targetEntity.isAlive()) {
           const dx = targetEntity.x - this.monster.x;
           const dy = targetEntity.y - this.monster.y;
           applyImpulse(engine, this.monster, targetEntity, dx, dy, this.options.pushImpulse);
-        }
-
-        if (killed) {
-          engine.log(`${targetEntity.name} is slain!`);
-          DeathResolver.resolveDeath(engine, this.monster, targetEntity, element ? { damageElement: element } : undefined);
         }
       }
 

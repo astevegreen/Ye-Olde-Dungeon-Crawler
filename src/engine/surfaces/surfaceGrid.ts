@@ -3,7 +3,7 @@ import type { Entity } from '../entities/entity';
 import type { ElementType } from '../magic/elements';
 import type { Position, TileType } from '../types';
 import { applyImpulse } from '../combat/impulse';
-import { DeathResolver } from '../combat/deathResolver';
+import { settleWound } from '../combat/deathResolver';
 import { builtinGasBlocksSight, surfaceBehaviourOf, type SurfaceMoment } from './surfaceBehaviours';
 
 /** A behaviour's log line with `{name}` and `{n}` filled. */
@@ -287,7 +287,7 @@ export class SurfaceGrid {
    * Ground and gas damage by element, through the entity's affinity: its resistances, and
    * for an Actor what it wears and the perks it holds (`Actor.affinityTo`). So what resists
    * fire resists burning ground, and a fire-immune creature walks its own trail unharmed.
-   * Logs the hurt line, or that the entity was unharmed or healed, and resolves a death,
+   * Logs the hurt line, or that the entity was unharmed or healed, and settles the wound, a death
    * named `cause` on the death screen ("Slain by searing fire").
    */
   private harm(engine: GameEngine, entity: Entity, amount: number, element: ElementType, cause: string, hurtLine: (dealt: number) => string): number {
@@ -295,7 +295,7 @@ export class SurfaceGrid {
     if (res.isHeal) engine.log(`${entity.name} is healed by the ${element} for ${res.healed}.`);
     else if (res.damageDealt === 0 && !res.killed) engine.log(`${entity.name} is unharmed by the ${element}.`);
     else engine.log(hurtLine(res.damageDealt));
-    if (res.killed) DeathResolver.resolveDeath(engine, undefined, entity, { cause });
+    settleWound(engine, entity, res, undefined, { cause });
     return res.damageDealt;
   }
 

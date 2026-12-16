@@ -35,11 +35,14 @@ function ensureToastContainer(): HTMLElement | null {
 
 const TOAST_EDGE_PX = 20;
 
-/** Toasts sit under the HUD header, so they never cover its buttons (Stairs) or the
+/** Toasts sit under the HUD header (and an open window's title row), so they never cover its buttons (Stairs) or the
  *  sidebar's minimap header. With no header showing (the title screen) they keep the corner. */
 function placeBelowHeader(container: HTMLElement): void {
-  const header = document.getElementById('game-header-bar');
-  const bottom = header ? header.getBoundingClientRect().bottom : 0;
+  // The lower of the HUD header and any open window's title row (tabs and the X): the
+  // character menu's tab row, and the title row every dialog (shop, pause menu) shares.
+  // A closed window lays out to nothing, so its bottom edge is 0.
+  const edges = [document.getElementById('game-header-bar'), ...document.querySelectorAll('.cm-tabs, .ui-dialog-head')];
+  const bottom = Math.max(0, ...edges.map((el) => el?.getBoundingClientRect().bottom ?? 0));
   // The container is zoomed by the UI scale, so its own pixels are scaled too.
   const zoom = Number.parseFloat(getComputedStyle(container).zoom) || 1;
   const top = bottom > 0 ? bottom / zoom + 8 : TOAST_EDGE_PX;

@@ -318,6 +318,11 @@ window.addEventListener('DOMContentLoaded', () => {
     inputHandler?.modalStack.push(toUIModal(id, target));
   };
 
+  /** The id of the window the pause menu opened (Settings, Help or the save code): that
+   *  window closing, and nothing else open, brings the pause menu back instead of the map.
+   *  A new run (`launchGame`) clears it first: there is no pause menu to go back to. */
+  let pauseMenuReturn: 'settings' | 'context_help' | 'save-code' | null = null;
+
   const popModal = (id: string): void => {
     inputHandler?.modalStack.remove(id);
   };
@@ -975,7 +980,6 @@ window.addEventListener('DOMContentLoaded', () => {
     getActiveEnvelope: () => runSaves.liveEnvelope(),
     onRestored: (profile) => {
       titleScreen.refresh();
-      pauseMenuReturn = null; // the restored hero replaces the run: no pause menu to go back to
       // The restored hero replaces the live run: save that run first, as Save & Quit does (R-main-11).
       runSaves.saveRunOnScreen('save before restore');
       const loaded = runSaves.loadProfile(profile.id);
@@ -1082,9 +1086,6 @@ window.addEventListener('DOMContentLoaded', () => {
   });
   contextHelp.onClosed = () => returnToPauseMenu('context_help');
 
-  /** The id of the window the pause menu opened (Settings, Help or the save code): that
-   *  window closing, and nothing else open, brings the pause menu back instead of the map. */
-  let pauseMenuReturn: 'settings' | 'context_help' | 'save-code' | null = null;
   function returnToPauseMenu(closed: 'settings' | 'context_help' | 'save-code'): void {
     if (pauseMenuReturn !== closed) return;
     pauseMenuReturn = null;
@@ -1358,6 +1359,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (characterMenuModal?.isOpen) {
       characterMenuModal.close();
     }
+    pauseMenuReturn = null;
     if (inputHandler) {
       inputHandler.modalStack.closeAll();
       inputHandler.reset();

@@ -216,6 +216,25 @@ test.describe('a whole run', () => {
     const keeperId = await page.evaluate(() => window.__cotwEngine!.manifest.pactKeeperNpcId!);
     await page.keyboard.press(await standBeside(page, (await findEntity(page, { id: keeperId }))!));
     await expect.poll(() => stackIds(page)).toContain('shop');
+    // The tabs of a shop window sit roomier than the bare `.st-subtabs` strip (D1-7): more gap between
+    // neighbours and more space under the row, whatever the design tokens come to.
+    const spacing = await page.evaluate(() => {
+      const gaps = (el: Element) => {
+        const s = getComputedStyle(el);
+        return { gap: parseFloat(s.columnGap) || 0, under: parseFloat(s.marginBottom) || 0 };
+      };
+      const bare = document.createElement('div');
+      bare.className = 'st-subtabs';
+      document.body.appendChild(bare);
+      const base = gaps(bare);
+      bare.remove();
+      const tabs = document.querySelector('.shop-service .st-subtabs')!;
+      const [a, b] = Array.from(tabs.querySelectorAll('.st-subtab')).map((t) => t.getBoundingClientRect());
+      return { base, shop: gaps(tabs), measuredGap: b.left - a.right };
+    });
+    expect(spacing.shop.gap).toBeGreaterThan(spacing.base.gap);
+    expect(spacing.shop.under).toBeGreaterThan(spacing.base.under);
+    expect(spacing.measuredGap).toBeGreaterThanOrEqual(spacing.shop.gap);
     // His window opens on the keeper's own lists; the pact keys 1-9 work on the Pacts tab.
     await page.locator('.st-subtab[data-act="view"][data-arg="pacts"]').click();
     await pressUntil(page, 'Digit1', async () => (await engineState(page)).pacts.length === 1, SHOP_ARMING_MS);

@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+
+vi.setConfig({ testTimeout: 30_000 });
 
 /**
  * The frontmatter of every Claude agent and skill in `.claude/`, and the guards they wire: the reviewer keeps

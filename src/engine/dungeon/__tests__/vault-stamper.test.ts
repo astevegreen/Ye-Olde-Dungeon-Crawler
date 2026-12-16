@@ -7,6 +7,9 @@ import { COTW_MONSTERS } from '../../../content/cotw/monsters';
 import { DungeonGenerator } from '../dungeon-generator';
 import { PRNG } from '../prng';
 import { BraidWeaver } from '../corridors';
+import type { MonsterDefinition } from '../../bestiary/monsterDefinitions';
+import type { Monster } from '../../entities/monster';
+import type { EngineRegistries } from '../../registries';
 
 describe('Vault / Prefab Stamp Injector', () => {
   it('correctly parses ASCII templates and preserves template geometry', () => {
@@ -112,6 +115,47 @@ describe('Vault / Prefab Stamp Injector', () => {
     const deep = guards(44);
     expect(deep.length).toBe(shallow.length);
     expect(deep.some((id) => id === 'giant_rat' || id === 'kobold')).toBe(false);
+  });
+
+  // CON-3: a guard from deeper than the floor counted as weight 1, so it stood there at full strength.
+  describe('a listed guard that does not belong to the floor', () => {
+    const monster = (id: string, minFloor: number): MonsterDefinition => ({ ...COTW_MONSTERS[0], id, minFloor, placedOnly: undefined });
+    const [local, deeper] = [monster('local', 10), monster('deeper', 11)];
+    /** The guard one `M` spot gets, and how many random numbers the stamp drew for it. */
+    const guardOf = (listed: MonsterDefinition, floor: number, candidates: MonsterDefinition[], opts: { named?: boolean; miniboss?: boolean } = {}) => {
+      const blueprint: VaultBlueprint = {
+        id: 'one_guard',
+        name: 'One Guard',
+        description: 'One spot, one listed guard',
+        minFloor: 1,
+        layout: ['###', opts.miniboss ? '@K#' : '@M#', '###'],
+        ...(opts.miniboss ? { minibossId: listed.id } : { preferredMonsters: [listed.id] }),
+      };
+      const rng = vi.fn(() => 0.5);
+      const registries = { monsters: new Map([[listed.id, listed]]) } as unknown as EngineRegistries;
+      const map = new GameMap(5, 5, TILES.WALL);
+      VaultStamper.stamp(map, blueprint, 1, 1, floor, candidates, [], rng, undefined, undefined, registries, undefined, undefined, undefined, opts.named);
+      return { ids: map.getAllEntities().map((e) => (e as Monster).definitionId), draws: rng.mock.calls.length };
+    };
+    const listed = monster('listed', 10);
+
+    // Two draws: which listed guard, and its id suffix. A swap adds one, for the floor's pick.
+    it.each([
+      { name: 'one floor too deep: swapped', floor: 9, candidates: [monster('local', 9), deeper], ids: ['local'], draws: 3 },
+      { name: 'exactly at its floor: kept', floor: 10, candidates: [local, deeper], ids: ['listed'], draws: 2 },
+      { name: 'a few floors old: kept', floor: 16, candidates: [local, deeper], ids: ['listed'], draws: 2 },
+      { name: 'too old: swapped', floor: 30, candidates: [monster('local', 30)], ids: ['local'], draws: 3 },
+      { name: 'too deep, and only deeper monsters to swap in: kept, the spot never empty', floor: 9, candidates: [deeper], ids: ['listed'], draws: 2 },
+      { name: 'too old, and nothing to swap in: kept', floor: 30, candidates: [], ids: ['listed'], draws: 2 },
+    ])('$name', ({ floor, candidates, ids, draws }) => {
+      expect(guardOf(listed, floor, candidates)).toEqual({ ids, draws });
+    });
+
+    it('keeps a deeper guard in a vault content places by name, and a miniboss in any', () => {
+      const here = [monster('local', 5)];
+      expect(guardOf(listed, 5, here, { named: true }).ids).toEqual(['listed']);
+      expect(guardOf(listed, 5, here, { miniboss: true }).ids).toEqual(['listed']);
+    });
   });
 
   // The generator only stamps the vaults it is given: without COTW_VAULTS this once passed on

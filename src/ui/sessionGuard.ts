@@ -61,6 +61,8 @@ export class SessionGuard {
     if (!this.storage) return;
     try {
       const replay = flightRecorder.getReplayParts(engine);
+      // A game just loaded has none until its first action; the last game's would only take room.
+      if (!replay && this.checkpoint) this.dropCheckpoint(this.storage);
       const record: StoredSession = {
         savedAt: Date.now(),
         ...this.build,
@@ -98,6 +100,11 @@ export class SessionGuard {
       }
     }
     return this.checkpoint.stored ? id : null;
+  }
+
+  private dropCheckpoint(storage: StorageAdapter): void {
+    storage.removeItem(CHECKPOINT_KEY);
+    this.checkpoint = null;
   }
 
   public setVisible(visible: boolean): void {

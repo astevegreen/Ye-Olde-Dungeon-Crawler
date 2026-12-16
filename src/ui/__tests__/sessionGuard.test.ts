@@ -244,6 +244,29 @@ describe('SessionGuard, storing the checkpoint apart from the trail', () => {
     expect(replayedTurn(record.replay!)).toBe(engine.turnCount - 1);
   });
 
+  it('guards the game that plays on after the session was ended', () => {
+    const { engine, guard, storage, press } = guarded();
+    guard.end(); // the page went into the back-forward cache, or the crash dialog was closed
+    press('KeyZ');
+    const record = nextLaunch(storage)!;
+    expect(record.lastInput).toBe('KeyZ');
+    expect(replayedTurn(record.replay!)).toBe(engine.turnCount - 1);
+  });
+
+  it("drops the last game's checkpoint when another is loaded, and stores the new game's at its first action", () => {
+    const { guard, storage } = guarded();
+    const { engine: loaded } = new ProfileManager(new MemoryStorage(), cotwManifest).createCharacter('Loaded', { manifest: cotwManifest });
+    guard.noteInput(loaded, 'KeyA');
+    expect(storage.getItem(CHECKPOINT)).toBeNull();
+    expect(JSON.parse(storage.getItem(RECORD)!)).toMatchObject({ heroName: 'Loaded', checkpointId: null, trail: [] });
+
+    loaded.handlePlayerAction(new WaitAction(loaded.player));
+    guard.noteInput(loaded, 'KeyB');
+    const record = nextLaunch(storage)!;
+    expect(record).toMatchObject({ heroName: 'Loaded', lastInput: 'KeyB' });
+    expect(replayedTurn(record.replay!)).toBe(loaded.turnCount);
+  });
+
   it('leaves the floors a save shares as they were', () => {
     const { engine, storage, press } = guarded();
     const save = serializeGame(engine);

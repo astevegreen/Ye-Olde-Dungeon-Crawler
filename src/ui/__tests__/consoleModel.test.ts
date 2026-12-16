@@ -164,7 +164,7 @@ describe("the pacts chip's tooltip", () => {
   };
 
   it('says where a pact pays, once, whether its cost is shown beside it or not', () => {
-    const pays = '2.5x Gold drops, 1.5x Megin Gained on floors first entered while sealed (not the final floor)';
+    const pays = 'On floors first entered while sealed (not the final floor): 2.5x Gold drops, 1.5x Megin Gained';
     for (const title of [tooltip('pact_swarm'), tooltip('pact_blood', 'pact_swarm')]) {
       expect(title).toContain(pays);
       expect(title!.match(/while sealed/g)).toHaveLength(1);

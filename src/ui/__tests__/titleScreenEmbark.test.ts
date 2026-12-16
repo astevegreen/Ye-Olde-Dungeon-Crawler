@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { ProfileManager, MemoryStorage } from '../../engine';
 import { cotwManifest } from '../../content/cotw';
 import { TitleScreen } from '../title-screen';
+import { showConfirmDialog } from '../confirmDialog';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /**
@@ -173,5 +174,64 @@ describe('hero creation with points still to place', () => {
     ok.dispatchEvent(tab);
     expect(tab.defaultPrevented).toBe(true);
     expect(h.doc.activeElement).toBe(el(h.doc, 'btn-confirm-cancel'));
+  });
+
+  it('Enter in the name box is cancelled, repeats too, so the browser does not click the question it opens', () => {
+    leavePoints(h.screen, h.doc, 5);
+    const first = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    el(h.doc, 'new-hero-name').dispatchEvent(first);
+    const again = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat: true });
+    el(h.doc, 'new-hero-name').dispatchEvent(again);
+    expect(first.defaultPrevented).toBe(true);
+    expect(again.defaultPrevented).toBe(true);
+  });
+
+  it('with less room under the cap than points, the question counts what can be placed', () => {
+    const internals = h.screen as unknown as { attributes: Record<string, number>; poolPoints: number };
+    internals.attributes = { strength: 16, intelligence: 16, constitution: 15, dexterity: 14 };
+    internals.poolPoints = 5;
+    clickCreate(h.doc);
+    expect(h.doc.getElementById('confirm-dialog')?.textContent).toContain('3 points still to place. Place them, or embark without them?');
+  });
+
+  it('a held Enter on the question presses nothing, and after it closes the held key is swallowed', () => {
+    leavePoints(h.screen, h.doc, 5);
+    clickCreate(h.doc);
+    const repeatOn = (target: EventTarget): KeyboardEvent => {
+      const e = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true, repeat: true });
+      target.dispatchEvent(e);
+      return e;
+    };
+    expect(repeatOn(el(h.doc, 'btn-confirm-cancel')).defaultPrevented).toBe(true);
+    expect(dialogOpen(h.doc)).toBe(true);
+    // One real press answers "Place them"; the key stays down, and its repeats reach the Raise button.
+    el(h.doc, 'btn-confirm-cancel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+    expect(dialogOpen(h.doc)).toBe(false);
+    const raise = h.doc.activeElement as HTMLElement;
+    const clicks = vi.fn();
+    raise.addEventListener('keydown', (e) => {
+      if (!e.defaultPrevented) clicks();
+    });
+    expect(repeatOn(raise).defaultPrevented).toBe(true);
+    h.doc.defaultView?.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter' }));
+    expect(repeatOn(raise).defaultPrevented).toBe(false);
+  });
+});
+
+describe('the confirmation dialog\'s Tab', () => {
+  beforeEach(() => {
+    installDom().body.innerHTML = '<div id="app"></div>';
+    showConfirmDialog({ title: 'Delete?', message: 'Gone.', confirmLabel: 'Delete save', cancelLabel: 'Keep', onConfirm: () => {} });
+  });
+  afterEach(() => removeDom());
+
+  it.each([
+    { name: 'Tab from the dialog itself goes to the first button, Keep', shiftKey: false, landsOn: 'btn-confirm-cancel' },
+    { name: 'Shift+Tab from the dialog itself goes to the last button', shiftKey: true, landsOn: 'btn-confirm-ok' },
+  ])('$name', ({ shiftKey, landsOn }) => {
+    const scrim = document.getElementById('confirm-dialog') as HTMLElement;
+    expect(document.activeElement).toBe(scrim);
+    scrim.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }));
+    expect(document.activeElement?.id).toBe(landsOn);
   });
 });

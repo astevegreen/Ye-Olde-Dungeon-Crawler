@@ -250,10 +250,11 @@ export class TitleScreen {
 
     // Name input Enter key
     this.nameInput?.addEventListener('keydown', (e) => {
-      // A held Enter repeats: only the first press asks, and none of the rest embarks.
-      if (e.key === 'Enter' && !e.repeat) {
-        this.tryEmbark();
-      }
+      if (e.key !== 'Enter') return;
+      // Cancelled, repeats too: the question takes focus during this keydown, and the browser
+      // would otherwise send this press's click to its focused button and answer it at once.
+      e.preventDefault();
+      if (!e.repeat) this.tryEmbark();
     });
 
     // Manifest-driven titlebar, banner, and presets
@@ -369,7 +370,7 @@ export class TitleScreen {
     }
   }
 
-  /** Points a hero could still place: the pool, but no more than the room below the cap (§5, Q26). */
+  /** Points a hero could still place: the pool, but no more than the room below the cap (Q26). */
   private placeablePoints(): number {
     const room = Object.values(this.attributes).reduce((sum, v) => sum + Math.max(0, MAX_ATTRIBUTE - v), 0);
     return Math.min(this.poolPoints, room);

@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pastTheOpening } from './newHero';
+import { createAndEmbark, pastTheOpening } from './newHero';
 
 /**
  * Enter, Space and the number pad's Enter press the dialog button that has focus, once
@@ -34,7 +34,7 @@ async function embarkAndCountClicks(page: Page): Promise<void> {
   expect(existsSync(BUNDLE), `${BUNDLE} is missing; run \`npm run build\` first`).toBe(true);
   await page.goto(pathToFileURL(BUNDLE).href);
   await page.locator('#btn-menu-new-game').click();
-  await page.locator('#btn-create-embark').click();
+  await createAndEmbark(page);
   await pastTheOpening(page);
   // Captured on the window, so a click counts whatever the button's own listener does to the
   // page. The count is by name, not element: a pick replaces the button it was made on.

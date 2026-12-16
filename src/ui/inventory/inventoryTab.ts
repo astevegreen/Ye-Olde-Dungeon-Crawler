@@ -279,8 +279,9 @@ export class InventoryTab implements MenuTab {
     const tone = load.level === 'Unencumbered' ? 'good' : load.level === 'Burdened' ? 'warn' : 'bad';
     // Coins past the purse's room spill into the pack, so a full purse shows as a warning.
     const fill = c.engine ? purseFill(c.engine.player) : null;
+    const coinWord = fill?.capacity === 1 ? 'coin' : 'coins';
     const purse = fill
-      ? `<dt>Purse</dt><dd class="ui-num">${fill.held.toLocaleString()} / ${fill.capacity.toLocaleString()}${fill.loose > 0 ? ` <span class="ui-faint">· ${fill.loose.toLocaleString()} loose in the pack</span>` : ''}</dd>
+      ? `<dt>Purse</dt><dd class="ui-num">${fill.held.toLocaleString()} / ${fill.capacity.toLocaleString()} ${coinWord}${fill.loose > 0 ? ` <span class="ui-faint">· ${fill.loose.toLocaleString()} loose in the pack</span>` : ''}</dd>
           <dd class="inv-load-bar is-purse"><span class="ui-bar is-${fill.held >= fill.capacity ? 'warn' : 'info'}"><i style="width: ${fill.capacity > 0 ? Math.min(100, Math.round((fill.held / fill.capacity) * 100)) : 0}%"></i></span></dd>`
       : '';
     return `

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InventoryTab } from '../inventory/inventoryTab';
-import { Companion, GameEngine, GameMap, Item, Player } from '../../engine';
+import { COIN_BULK_CM3, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
 
 describe('InventoryTab', () => {
@@ -84,6 +84,16 @@ describe('InventoryTab', () => {
     Object.assign(event, { dataTransfer: { setData: (type: string, value: string) => (data[type] = value), effectAllowed: '' } });
     cell!.dispatchEvent(event);
     expect(data['text/plain']).toBe('Torch ×5');
+  });
+
+  it('reads the purse as a count of coins against its room, not as money', () => {
+    player.inventory.paperdoll.equip(ItemFactory.createCoinPurse('purse'), 'purse');
+    const purse = player.inventory.purse!;
+    player.inventory.storeItem(new CoinItem({ id: 'copper', denomination: 'copper', count: 62 }));
+    tab.onActivate(state());
+    const capacity = Math.floor(purse.maxBulkCapacity / COIN_BULK_CM3);
+    const read = /<dt>Purse<\/dt><dd class="ui-num">([^<]*)</.exec(el.innerHTML)?.[1];
+    expect(read).toBe(`62 / ${capacity.toLocaleString()} coins`);
   });
 
   it('shows the +N badge on a worn item only once it is identified', () => {

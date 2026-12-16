@@ -44,6 +44,8 @@ describe('importing a save file on the title screen', () => {
   let importHero: ReturnType<typeof vi.spyOn>;
   let screen: TitleScreen;
 
+  const status = (): string => doc.getElementById('title-status')?.textContent?.trim() ?? '';
+
   /** Chooses a file in the Browse input and waits for it to be read. */
   async function chooseFile(content: string): Promise<void> {
     const win = doc.defaultView as unknown as { File: typeof File; FileReader: typeof FileReader };
@@ -70,6 +72,7 @@ describe('importing a save file on the title screen', () => {
   it('imports a save from this game once', async () => {
     await chooseFile(createSavePackage(envelope(cotwManifest.id)));
     expect(importHero).toHaveBeenCalledTimes(1);
+    expect(status()).toBe('Restored character Sven successfully!');
   });
 
   it('asks once about a save from another game, and imports it once', async () => {
@@ -78,5 +81,6 @@ describe('importing a save file on the title screen', () => {
     (doc.getElementById('btn-mismatch-import') as HTMLElement).click();
     expect(importHero).toHaveBeenCalledTimes(1);
     expect(doc.getElementById('manifest-mismatch-modal')?.style.display).toBe('none');
+    expect(status()).toBe('Restored character Sven successfully!');
   });
 });

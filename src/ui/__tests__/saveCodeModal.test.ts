@@ -185,6 +185,17 @@ describe('SaveCodeModal', () => {
     expect(modal.isOpen()).toBe(true);
   });
 
+  it('a code from another game right after a good restore keeps the window open under the warning', () => {
+    modal.open('paste');
+    paste(encodeSaveCode(envelope()));
+    vi.advanceTimersByTime(300);
+    paste(encodeSaveCode(envelope('other')));
+    expect(doc.getElementById('manifest-mismatch-modal')?.style.display).toBe('flex');
+    vi.advanceTimersByTime(750);
+    expect(modal.isOpen()).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('closing early cancels the delayed close, so onClose runs once', () => {
     modal.open('paste');
     paste(encodeSaveCode(envelope()));

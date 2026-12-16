@@ -4,6 +4,7 @@ import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
 import type { ProfileManager } from '../engine';
 import type { CharacterProfile } from '../engine';
+import { swallowHeldKey } from './confirmDialog';
 import { cycleFocusWithin, type ModalStackManager } from './modalStack';
 
 /**
@@ -170,11 +171,19 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
   // Off the stack (the title screen has none) the dialog keeps Tab and Escape itself, and
   // gives focus back to where it was; on the stack, the stack does all of that.
   const back = modalStack ? null : (document.activeElement as HTMLElement | null);
+  /** The Enter, Space or Escape key that is down and was seen by the dialog, until its keyup. */
+  let heldCode: string | null = null;
+  const onWindowKeyUp = (e: KeyboardEvent) => {
+    if (e.code === heldCode) heldCode = null;
+  };
   const onOwnKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' || e.code === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      heldCode = e.code;
       settle(false);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      heldCode = e.code;
     } else if (e.key === 'Tab') {
       e.preventDefault();
       cycleFocusWithin(scrim, e.shiftKey);
@@ -188,6 +197,9 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
     settled = true;
     scrim.style.display = 'none';
     scrim.removeEventListener('keydown', onOwnKey);
+    window.removeEventListener('keyup', onWindowKeyUp, true);
+    // A key still held (Enter on Cancel) must not press what takes focus next, by its repeats.
+    if (heldCode) swallowHeldKey(heldCode);
     modalStack?.remove(MISMATCH_MODAL_ID);
     // Before the callbacks, which may open or close the window behind.
     if (back?.isConnected) back.focus({ preventScroll: true });
@@ -208,6 +220,7 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
     });
   } else {
     scrim.addEventListener('keydown', onOwnKey);
+    window.addEventListener('keyup', onWindowKeyUp, true);
     scrim.querySelector<HTMLElement>('#btn-mismatch-cancel')?.focus({ preventScroll: true });
   }
 }

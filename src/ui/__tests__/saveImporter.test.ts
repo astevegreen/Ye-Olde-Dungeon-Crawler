@@ -189,6 +189,23 @@ describe('the other-game warning as a modal', () => {
     expect(doc.activeElement).toBe(outside);
   });
 
+  it.each(['Enter', ' '])('off the stack, a held %j on Cancel does not press what takes focus next', (key) => {
+    const code = key === ' ' ? 'Space' : 'Enter';
+    open(false);
+    const keydown = (repeat: boolean) => {
+      const e = new KeyboardEvent('keydown', { key, code, repeat, bubbles: true, cancelable: true });
+      (doc.activeElement ?? doc.body).dispatchEvent(e);
+      return e;
+    };
+    keydown(false);
+    (doc.querySelector('#btn-mismatch-cancel') as HTMLElement).click();
+    expect(doc.activeElement).toBe(outside);
+    // The auto-repeat lands on the button focus went back to: it is cancelled before it can press it.
+    expect(keydown(true).defaultPrevented).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key, code, bubbles: true }));
+    expect(keydown(false).defaultPrevented).toBe(false);
+  });
+
   it('off the stack, a second warning still takes one Tab per press', () => {
     for (let i = 0; i < 2; i++) {
       open(false);

@@ -24,7 +24,7 @@ const env: NodeJS.ProcessEnv = {
 
 const roots: string[] = [];
 afterAll(() => {
-  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  for (const root of roots) fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 interface Run {

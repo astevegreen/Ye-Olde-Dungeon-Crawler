@@ -14,6 +14,8 @@ import {
   StoreInContainerAction,
   LootAllFromContainerAction,
   QuickLootAction,
+  isLeftBehind,
+  LEFT_BEHIND,
 } from '../actions/inventory-actions';
 import {
   CastSpellAction,
@@ -233,6 +235,7 @@ export class EngineCommandBus implements GameCommandBus {
       case 'open_container': {
         const container = p.container as Container | undefined;
         if (!(container instanceof Container)) return { success: false, message: 'Invalid container' };
+        if (isLeftBehind(this.engine, container)) return { success: false, message: LEFT_BEHIND };
         container.markOpened();
         return { success: true };
       }
@@ -277,11 +280,14 @@ export class EngineCommandBus implements GameCommandBus {
         if (!item || !Number.isInteger(amount) || amount <= 0 || amount >= (item.quantity ?? 1)) {
           return { success: false, message: 'Invalid split amount' };
         }
+        const destContainer = (p.container as Container) ?? this.engine.player.inventory.primaryPack;
+        if (isLeftBehind(this.engine, item) || isLeftBehind(this.engine, destContainer)) {
+          return { success: false, message: LEFT_BEHIND };
+        }
         // A fresh id from the index, not the simulation PRNG: the split spends no draw.
         let n = 1;
         while (getItemById(`${item.id}-split-${n}`)) n++;
         const splitItem = splitItemStack(item, amount, `${item.id}-split-${n}`);
-        const destContainer = (p.container as Container) ?? this.engine.player.inventory.primaryPack;
         // No room for a new pile (a belt's slots, say): the stack is left whole.
         const room = destContainer.canContain(splitItem, false);
         if (!room.allowed) {
@@ -593,7 +599,7 @@ export class EngineCommandBus implements GameCommandBus {
     const location = itemIndex.locationOf(itemId);
     if (!location) return undefined;
     if (location.kind === 'ground') {
-      return location.x === player.x && location.y === player.y ? item : undefined;
+      return this.engine.map.getItemsAt(player.x, player.y).includes(item) ? item : undefined;
     }
     if (player.inventory.findItemById(itemId)) return item;
     // The active companion's pack is reachable too — that is what taking an item back

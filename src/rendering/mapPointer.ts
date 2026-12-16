@@ -90,7 +90,7 @@ export class MapPointer {
     if (host.targetingOverlay.mode === 'reticle') {
       const aimed = host.mouseAimEnabled ? host.mapTileAt(clickX, clickY) : null;
       if (aimed) {
-        host.targetingOverlay.aimAt(aimed.x, aimed.y, host.engine);
+        host.targetingOverlay.aimAt(aimed.x, aimed.y, host.engine, true);
         host.onAimFire?.();
       }
       return;

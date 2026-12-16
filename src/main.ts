@@ -1823,20 +1823,6 @@ window.addEventListener('DOMContentLoaded', () => {
         pushModal(controlsPrimer.id, controlsPrimer);
       }
     },
-    onImport: (fileContent: string) => {
-      importSaveWithValidation({
-        content: fileContent,
-        profileManager,
-        activeManifestId: activeManifest.id,
-        onSuccess: (p) => {
-          titleScreen.refresh();
-          titleScreen.setStatus(`Successfully imported hero: ${p.name}.`);
-        },
-        onError: (err) => {
-          titleScreen.setStatus(`Import error: ${err}`);
-        },
-      });
-    },
     onBackToMenu: () => {
       titleScreen.hide();
       mainMenu.show();

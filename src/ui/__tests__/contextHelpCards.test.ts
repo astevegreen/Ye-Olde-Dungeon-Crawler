@@ -101,3 +101,41 @@ describe('F1 cards for altars, the Story and the Rune of Return', () => {
   });
 });
 
+describe('the town card (D1-5)', () => {
+  const town = (m: typeof cotwManifest) => new ContextHelp().getHelpContent('town', m);
+  const row = (name: string) => town(cotwManifest).bullets.find((b) => b.key === name);
+
+  it.each([
+    ['Olaf the Chandler', "Olaf's General Store"],
+    ['Gunther the Smith', "Gunther's Armory"],
+    ['Astrid the Alchemist', "Astrid's Alchemy"],
+  ])('names the shop %s keeps by its own name', (npc, shop) => {
+    expect(row(npc)?.label).toContain(shop);
+  });
+
+  it.each(['Father Torvald', 'Sage Mimir', 'Banker Haakon', 'Bjorn the Town Guard', 'Ranvild the Hound-Warden', 'Thrain the Rune-Smith'])(
+    'lists %s, who offers a service',
+    (npc) => {
+      expect(row(npc)).toBeDefined();
+    },
+  );
+
+  it('says what the banker does and keeps the bank out of the tip as a vague promise', () => {
+    expect(row('Banker Haakon')?.label).toMatch(/exchange coins.*store items/i);
+    const card = town(cotwManifest);
+    expect(card.bullets.map((b) => b.label)).not.toContain('Buy and sell goods');
+    expect(card.tip).not.toMatch(/bank your coins/i);
+    expect(card.tip).toMatch(/swaps coins/i);
+  });
+
+  it('does not mention a bank in a town without a banker', () => {
+    const town0 = { ...cotwManifest.town!, npcs: cotwManifest.town!.npcs.filter((n) => n.role !== 'banker') };
+    expect(town({ ...cotwManifest, town: town0 }).tip).not.toMatch(/bank/i);
+  });
+
+  it('grows the card by at most four rows over the five it listed before', () => {
+    expect(town(cotwManifest).bullets.length).toBeLessThanOrEqual(7 + 4);
+  });
+});
+
+

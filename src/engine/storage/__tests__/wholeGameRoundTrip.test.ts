@@ -42,7 +42,7 @@ interface Transient {
   /** A `Difference.key`; it covers the plain data below it too. */
   key: string;
   /** Narrows the entry to the difference it explains: any other one at this key still fails. */
-  when?: (difference: Difference) => boolean;
+  when?: (difference: Difference, live: GameEngine) => boolean;
   reason: string;
 }
 
@@ -57,7 +57,11 @@ const TRANSIENT: readonly Transient[] = [
   { key: 'FovManager.visibleTiles', when: onStoredFloor, reason: 'The list of tiles that next updateFov demotes; a load has demoted them already.' },
   { key: 'FovManager.lastDemotedTiles', reason: 'A count of work done, for the FOV tests.' },
   { key: 'StatusManager.tickDamageTotal', reason: 'Only the difference across one tick is read (autoRest.ts).' },
-  { key: 'FloorManager.floors', when: onlyLive, reason: "The current floor's record from its last departure; leaving writes it anew before anything reads it." },
+  {
+    key: 'FloorManager.floors',
+    when: (d, { currentFloor }) => onlyLive(d) && d.path === `engine.floorManager.floors<${currentFloor}>`,
+    reason: "The current floor's record from its last departure; leaving writes it anew before anything reads it.",
+  },
   {
     key: 'ContainerRegistryStore.entries',
     when: (d) => onlyLive(d) && isForeignPack((d.live as Container).id),
@@ -80,7 +84,11 @@ const TRANSIENT: readonly Transient[] = [
   { key: 'Container.ownerId', when: (d) => d.live === null, reason: "The purse and belt a new hero starts in are worn without an owner; a load names the hero. It only fills the item index's location, whose owner nothing reads." },
   { key: 'PotionItem.ownerId', when: (d) => d.live === null, reason: 'As Container.ownerId: the potions in that belt.' },
   { key: 'Container.definitionId', when: (d) => d.live === undefined && d.loaded === 'chest', reason: 'createDungeonChest names no definition; a load finds it by name. Its capacity and sprite are the same either way.' },
-  { key: 'Item.predicate', when: onlyLive, reason: "When a shop offers the item; a load restores it to the shop's stock, and it says nothing of an item the hero owns." },
+  {
+    key: 'Item.predicate',
+    when: (d) => onlyLive(d) && !d.path.startsWith('engine.merchants<'),
+    reason: "When a shop offers the item; a load restores it to the shop's stock, and it says nothing of an item the hero owns.",
+  },
   { key: 'CompendiumManager.entries[].name', reason: 'Nothing shows it (the Bestiary names a monster from its definition), and the next encounter or kill writes it back.' },
   { key: 'GameEngine._lastCloseCallTurn', reason: 'Spaces the "close call" log entries ten turns apart: a load while near death may log one more. Saving it needs engine.ts (§8.1).' },
   { key: 'GameEngine.recentGameEvents', reason: 'The last events, for the diagnostics menu.' },
@@ -331,7 +339,7 @@ describe('a whole game, saved and loaded', () => {
   const diff = (when: string, live: GameEngine, loaded: GameEngine) => {
     const rest = new GraphDiff(live, loaded).found.filter((d) => {
       const isAtOrBelow = (key: string) => d.key === key || d.key.startsWith(`${key}[`) || d.key.startsWith(`${key}.`);
-      const entry = TRANSIENT.find((t) => isAtOrBelow(t.key) && (t.when?.(d) ?? true));
+      const entry = TRANSIENT.find((t) => isAtOrBelow(t.key) && (t.when?.(d, live) ?? true));
       if (entry) used.add(entry);
       return !entry;
     });

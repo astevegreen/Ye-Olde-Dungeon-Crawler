@@ -1,13 +1,26 @@
+/** The four arrow keys: the code, the thin arrow a hint writes, and the triangle drawn.
+ *  Triangles, not arrows: Courier New draws ← and → as dashes (D1-4); any fallback font has these. */
+const ARROWS = [
+  { code: 'ArrowUp', thin: '↑', glyph: '▲' },
+  { code: 'ArrowDown', thin: '↓', glyph: '▼' },
+  { code: 'ArrowLeft', thin: '←', glyph: '◀' },
+  { code: 'ArrowRight', thin: '→', glyph: '▶' },
+] as const;
+
+const THIN_TO_GLYPH: Record<string, string> = Object.fromEntries(ARROWS.map((a) => [a.thin, a.glyph]));
+
+/** A chip's text with a thin arrow swapped for its triangle; any other text is unchanged. */
+export function chipGlyph(text: string): string {
+  return THIN_TO_GLYPH[text] ?? text;
+}
+
 const NAMED: Record<string, string> = {
   Escape: 'Esc',
   Space: 'Space',
   Enter: 'Enter',
   Tab: 'Tab',
   Backspace: '⌫',
-  ArrowUp: '↑',
-  ArrowDown: '↓',
-  ArrowLeft: '←',
-  ArrowRight: '→',
+  ...Object.fromEntries(ARROWS.map((a) => [a.code, a.glyph])),
   Period: '.',
   Comma: ',',
   Slash: '/',

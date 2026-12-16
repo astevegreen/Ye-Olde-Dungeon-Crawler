@@ -12,6 +12,7 @@ import type { AffinityMatrixConfig, ElementType } from '../magic/elements';
 import type { EquipmentSlotDefinition } from '../inventory/paperdoll';
 import type { ThemeTokens } from './theme';
 import type { VaultBlueprint } from '../dungeon/vaultStamp';
+import { validateVaultBlueprints } from '../dungeon/vaultValidation';
 import type { StatusHandler } from '../status/statusHandlers';
 import type { ActionHook } from '../actions/actionPipeline';
 import type { AiBehaviorStrategy } from '../ai/aiBehaviorRegistry';
@@ -1528,5 +1529,11 @@ export function validateManifest(manifest: GameContentManifest): void {
         `[GameContentManifest] Manifest '${manifest.id}' field '${key}' must be an array when provided.`
       );
     }
+  }
+  if (manifest.vaults?.length) {
+    validateVaultBlueprints(manifest.id, manifest.vaults, {
+      monsterIds: new Set((manifest.monsters ?? []).map((m) => m.id)),
+      tileIds: new Set((manifest.tiles ?? []).map((t) => t.type)),
+    });
   }
 }

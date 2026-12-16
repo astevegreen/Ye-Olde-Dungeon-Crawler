@@ -24,10 +24,56 @@ function ensureToastContainer(): HTMLElement | null {
         fontFamily: '"Courier New", Courier, monospace',
       });
       document.body.appendChild(el);
+      const container = el;
+      window.addEventListener('resize', () => placeBelowHeader(container)); // the header's height follows the width
     }
     toastContainer = el;
   }
+  placeBelowHeader(toastContainer);
   return toastContainer;
+}
+
+const TOAST_EDGE_PX = 20;
+
+const TOAST_GAP_PX = 8;
+const TOAST_MAX_WIDTH_PX = 400;
+/** How tall a toast's normal place is taken to be, before a toast is there to measure. */
+const TOAST_BAND_PX = 60;
+
+/** Toasts sit under the HUD header, so they never cover its buttons (Stairs) or the sidebar's
+ *  minimap header. With no header showing (the title screen) they keep the corner. A window's
+ *  title row (tabs and the X) that reaches into that place pushes them below it. */
+function placeBelowHeader(container: HTMLElement): void {
+  // The container is zoomed by the UI scale, so its own pixels are scaled too.
+  const zoom = Number.parseFloat(getComputedStyle(container).zoom) || 1;
+  const headerBottom = document.getElementById('game-header-bar')?.getBoundingClientRect().bottom ?? 0;
+  let bottom = headerBottom;
+  if (headerBottom > 0) {
+    // The toast's normal place, in viewport pixels: under the header, at the right edge.
+    const placeTop = headerBottom + TOAST_GAP_PX * zoom;
+    const placeBottom = placeTop + TOAST_BAND_PX * zoom;
+    const placeRight = window.innerWidth - TOAST_EDGE_PX * zoom;
+    const placeLeft = placeRight - TOAST_MAX_WIDTH_PX * zoom;
+    // The character menu's tab row and the title row every dialog shares. A closed window
+    // lays out to nothing (bottom 0); one clear of the place, such as a dialog centred lower
+    // down, is left alone, so the toast doesn't cover what is beneath it instead.
+    for (const row of document.querySelectorAll('.cm-tabs, .ui-dialog-head')) {
+      const r = row.getBoundingClientRect();
+      const overlaps = r.bottom > placeTop && r.top < placeBottom && r.right > placeLeft && r.left < placeRight;
+      if (overlaps) bottom = Math.max(bottom, r.bottom);
+    }
+  }
+  const top = bottom > 0 ? bottom / zoom + TOAST_GAP_PX : TOAST_EDGE_PX;
+  container.style.top = `${Math.max(TOAST_EDGE_PX, Math.round(top))}px`;
+}
+
+/** A window opened or closed: place the toasts showing again, once the window is laid out
+ *  (callers push a window before they open it). Nothing happens with no toast showing. */
+export function replaceToasts(): void {
+  if (typeof document === 'undefined' || !toastContainer?.childElementCount) return;
+  queueMicrotask(() => {
+    if (toastContainer?.childElementCount) placeBelowHeader(toastContainer);
+  });
 }
 
 export function showToast(message: string, type: ToastType = 'info', durationMs = 4000): HTMLElement | null {

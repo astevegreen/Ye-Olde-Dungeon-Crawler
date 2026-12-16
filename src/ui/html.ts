@@ -1,3 +1,5 @@
+import { chipGlyph } from './keyLabel';
+
 /**
  * Escapes text for interpolation into an HTML string (names a player typed, pack text).
  * Coerces first: a hand-edited save's number or object where a name belongs renders as
@@ -9,5 +11,5 @@ export function escapeHtml(text: string): string {
 
 /** A key chip, as the menus draw keys. */
 export function keyChip(key: string): string {
-  return `<span class="ui-key">${escapeHtml(key)}</span>`;
+  return `<span class="ui-key">${escapeHtml(chipGlyph(key))}</span>`;
 }

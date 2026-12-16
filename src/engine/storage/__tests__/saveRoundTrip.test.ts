@@ -211,7 +211,6 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
 
       const loadedSpear = loaded.map.getItemsAt(engine.player.x, engine.player.y).find((i) => i.id === 'spear-1')!;
       expect(loadedSpear.twoHanded).toBe(true);
-      expect(loadedSpear.rangedConfig).toEqual(spear.rangedConfig);
 
       const loadedSignet = loaded.map.getItemsAt(engine.player.x, engine.player.y).find((i) => i.id === 'signet-1')!;
       expect(loadedSignet.hooks).toEqual(def('rime_signet_of_the_hollows').hooks);
@@ -254,7 +253,8 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
           node.quality = 'cursed';
           delete node.modifiers;
         }
-        if (node.id === 'spear-legacy') node.quality = 'enchanted';
+        // A save from before ranged weapons were removed may carry a rangedConfig on an item: it is ignored.
+        if (node.id === 'spear-legacy') Object.assign(node, { quality: 'enchanted', rangedConfig: { range: 6, ammoType: 'arrow' } });
       }
 
       const loaded = load(save);
@@ -262,6 +262,7 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
       const loadedCleaver = after.find((i) => i.id === 'cleaver-1')!;
       const loadedSpear = after.find((i) => i.id === 'spear-legacy')!;
       expect(loadedSpear.quality).toBe('normal');
+      expect(loadedSpear).not.toHaveProperty('rangedConfig');
       expect(loadedCleaver.quality).toBe('normal');
       expect(loadedCleaver.modifiers.map((m) => m.name)).toEqual(['Blighted']);
       expect(loadedCleaver.isBound()).toBe(true);

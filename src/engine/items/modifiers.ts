@@ -98,10 +98,6 @@ export interface ItemModifier {
   lowHpDamageTakenMultiplier?: number;
   /** A status the bearer's melee hits may leave on the foe (Bone-Breaker: slow, a turn, one hit in four). */
   onHitStatus?: { status: string; chance: number; duration: number; potency?: number };
-  /** Percentage points added to the bearer's ranged hit chance (`RangedAttackAction`). */
-  rangedHitBonus?: number;
-  /** Flat damage added to the bearer's ranged hits (`RangedAttackAction`). */
-  rangedDamageBonus?: number;
   /** Percentage points added to the bearer's melee hit chance (Sure Shot: 10; `MeleeAttackAction`). */
   meleeHitBonus?: number;
   /** These afflictions last the bearer a share of their length (Iron Stomach: poison and burning, half). */

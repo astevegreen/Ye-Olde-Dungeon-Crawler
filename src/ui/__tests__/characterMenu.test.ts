@@ -459,6 +459,31 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
     expect(container.innerHTML).toContain('Strength ≥ 15');
   });
 
+  it.each([
+    ['with the pack\'s scaling', { baseline: 10, meleeHitPercentPerDexterity: 1, evasionPerDexterity: 0.01 }],
+    ['without scaling', undefined],
+  ])('a Dexterity point promises no ranged bonus, %s', (_name, attributeScaling) => {
+    const engine = createTestEngine({ id: 'test_pack', name: 'Test Pack', monsters: [], items: [], spells: [], combatConfig: attributeScaling ? { attributeScaling } : undefined });
+    engine.player.dexterity = 12;
+    engine.player.unspentStatPoints = 2;
+    const charTab = new CharacterTab();
+    const container = document.createElement('div');
+    charTab.mount(container);
+    const state = createMockGameState(engine);
+    state.manifest = engine.manifest as any;
+    charTab.onActivate(state);
+    expect(charTab.handleKeyDown(makeKey('d', 'KeyD'))).toBe(true);
+
+    const html = container.innerHTML;
+    expect(html).toContain('If you accept');
+    expect(html).toContain('trap dodge');
+    if (attributeScaling) {
+      expect(html).toContain('Melee hit');
+      expect(html).toContain('evasion');
+    }
+    expect(html).not.toMatch(/ranged|at range/i);
+  });
+
   it('keeps character sheet reachable even at 0 unspent points without error', () => {
     const engine = createTestEngine();
     engine.player.unspentStatPoints = 0;

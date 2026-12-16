@@ -6,7 +6,6 @@ import { Player } from '../../entities/player';
 import { Monster } from '../../entities/monster';
 import { Item } from '../../items/item';
 import { MeleeAttackAction } from '../../actions/combat';
-import { RangedAttackAction } from '../../actions/rangedAttack';
 import { CastSpellAction } from '../../actions/spell-actions';
 import { TrapInstance } from '../../dungeon/traps';
 import { applyImpulse } from '../impulse';
@@ -74,18 +73,6 @@ describe('A carried item and a deep sleep', () => {
       new MeleeAttackAction(player, m).perform(engine);
       expect(m.isAlive()).toBe(false);
       expect(shardNear(3, 5)).toBe(true);
-    });
-
-    it('by an arrow', () => {
-      const m = carrier(6, 5);
-      player.inventory.paperdoll.equip(
-        new Item({ id: 'bow', name: 'Bow', category: 'weapon', slot: 'mainHand', weight: 1200, bulk: 3000, rangedConfig: { range: 8, ammoType: 'arrow', baseDamage: 8 } }),
-        'mainHand'
-      );
-      player.inventory.primaryPack.addItem(new Item({ id: 'arrows', name: 'Arrows', category: 'misc', weight: 500, bulk: 500 }));
-      new RangedAttackAction(player, m.x, m.y).perform(engine);
-      expect(m.isAlive()).toBe(false);
-      expect(shardNear(6, 5)).toBe(true);
     });
 
     it('by a spell', () => {

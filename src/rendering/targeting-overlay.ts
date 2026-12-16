@@ -56,6 +56,10 @@ export class TargetingOverlay implements UIModal {
   private reticleMoved = false;
   /** The "nothing in sight" warning has been shown for this aim. */
   private warned = false;
+  /** A cast from this aim was refused for where it was aimed, and the aim stayed up. */
+  private refused = false;
+  /** The floor the aim opened on: on any other, what was aimed at is gone. */
+  private openedOn?: GameEngine['map'];
 
   constructor(onStateChanged?: () => void) {
     this.onStateChanged = onStateChanged;
@@ -76,6 +80,8 @@ export class TargetingOverlay implements UIModal {
     this.activeEntry = entry;
     this.reticleMoved = false;
     this.warned = false;
+    this.refused = false;
+    this.openedOn = engine.map;
 
     // Self spells don't need targeting reticle; cast immediately
     if (entry.spellDef.targetType === 'self' || entry.spellDef.targetType === 'inventory_item') {
@@ -124,9 +130,11 @@ export class TargetingOverlay implements UIModal {
   /**
    * A confirm key (Enter, Space, F). A cast meant for a foe, with none in sight and the reticle
    * where the aim opened, is held once, free: the log says so, and the next press casts. A key
-   * held down repeats, and a repeat never counts as that next press.
+   * held down repeats, and a repeat never counts as that next press, nor as the next try after
+   * a refused one.
    */
   private confirmKey(engine: GameEngine, e: KeyboardEvent): ActionResult | null {
+    if (e.repeat && this.refused) return null;
     const spell = this.activeEntry?.spellDef;
     if (!spell || this.reticleMoved || !aimsAtFoes(spell) || visibleFoes(engine).length > 0 || swapsWithCreature(engine, spell, this.reticleX, this.reticleY)) {
       return this.confirmFire(engine);
@@ -139,6 +147,10 @@ export class TargetingOverlay implements UIModal {
     return null;
   }
 
+  /**
+   * Casts at the reticle, and closes the aim, unless the cast was refused for free and another
+   * target could work (`ActionResult.aimAgain`): the log says why, and the aim stays as it was.
+   */
   public confirmFire(engine: GameEngine): ActionResult | null {
     if (!this.activeEntry) return null;
 
@@ -155,23 +167,29 @@ export class TargetingOverlay implements UIModal {
         type: 'zap_wand',
         payload: { itemId: entry.sourceItem.id, targetX: this.reticleX, targetY: this.reticleY },
       });
-      result = { success: res.success, message: res.message ?? '', cost: costOf(res.data), effects: res.effects };
+      result = { success: res.success, message: res.message ?? '', cost: costOf(res.data), effects: res.effects, aimAgain: res.aimAgain };
     } else if (entry.type === 'scroll' && entry.sourceItem instanceof ScrollItem) {
       const res = engine.commandBus.dispatch({
         type: 'read_scroll',
         payload: { itemId: entry.sourceItem.id, targetX: this.reticleX, targetY: this.reticleY },
       });
-      result = { success: res.success, message: res.message ?? '', cost: costOf(res.data), effects: res.effects };
+      result = { success: res.success, message: res.message ?? '', cost: costOf(res.data), effects: res.effects, aimAgain: res.aimAgain };
     } else {
       const res = engine.commandBus.dispatch({
         type: 'cast_spell',
         payload: { spellId: entry.id, targetX: this.reticleX, targetY: this.reticleY },
       });
-      result = { success: res.success, message: res.message ?? '', cost: costOf(res.data), effects: res.effects };
+      result = { success: res.success, message: res.message ?? '', cost: costOf(res.data), effects: res.effects, aimAgain: res.aimAgain };
     }
-    // A refusal comes back unlogged ("needs a direction"); the aim closes, so say why.
-    if (!result.success && result.message && engine.messages[engine.messages.length - 1] !== result.message) {
+    // A refusal comes back unlogged ("needs a direction"), so say why. One for the aim is said
+    // each time, or a second try refused alike would look like a dead key.
+    if (!result.success && result.message && (result.aimAgain || engine.messages[engine.messages.length - 1] !== result.message)) {
       engine.log(result.message);
+    }
+    if (result.aimAgain && this.mode === 'reticle' && engine.player.isAlive() && engine.map === this.openedOn) {
+      this.refused = true;
+      this.notify();
+      return result;
     }
 
     // The after-image of the flight, as the cast made it, unless the pack draws the spell's
@@ -198,6 +216,8 @@ export class TargetingOverlay implements UIModal {
     this.activeEntry = undefined;
     this.reticleMoved = false;
     this.warned = false;
+    this.refused = false;
+    this.openedOn = undefined;
     this.notify();
     if (wasOpen && this.onClose) {
       this.onClose();

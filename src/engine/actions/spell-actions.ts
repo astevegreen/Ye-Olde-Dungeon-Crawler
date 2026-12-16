@@ -41,6 +41,11 @@ function aimedAtSelf(spell: SpellDefinition, caster: { x: number; y: number }, x
   return directional && x === caster.x && y === caster.y;
 }
 
+/** Refused, free, for where it was aimed: the aim stays open for another try. */
+function refuseAim(message: string): ActionResult {
+  return { success: false, cost: 0, message, aimAgain: true };
+}
+
 export class CastSpellAction implements Action {
   public readonly caster: Entity;
   public readonly spellId: string;
@@ -87,8 +92,38 @@ export class CastSpellAction implements Action {
       return { success: false, cost: 0, message: `${spell.name} is in no grimoire slot. Place it in the spellbook to cast it.` };
     }
 
+    // What the caster wears, and a hero's perks (`effectiveManaCost`, which the HUD reads too).
+    const effectiveManaCost = player ? effectiveManaCostOf(player, spell) : spell.manaCost;
+
+    // Validate every cost (Seiðr, HP) before paying any of them,
+    // so a cast rejected on its second cost never leaves the first one spent. Before the aim is
+    // judged, too: no other target would help a hero who can't pay.
+    const paysCosts = player !== null && !this.freeCast;
+    const hpCost = player && paysCosts ? effectiveHpCostOf(player, spell, resolved?.lentHpCost) : 0;
+    let manaDeficit = 0;
+    if (player && paysCosts) {
+      if (effectiveManaCost > 0 && player.mana < effectiveManaCost) {
+        if (!canOvercast(engine)) {
+          return {
+            success: false,
+            cost: 0,
+            message: `Not enough ${resolveManaTerms(engine.manifest).name} to cast ${spell.name}! (Requires ${effectiveManaCost} ${resolveManaTerms(engine.manifest).unit}, have ${player.mana})`,
+          };
+        }
+        manaDeficit = effectiveManaCost - player.mana;
+      }
+      // A blood price is paid from current HP, and never with the last of it.
+      if (hpCost > 0 && player.hp <= hpCost) {
+        return {
+          success: false,
+          cost: 0,
+          message: `Not enough life to cast ${spell.name}! (Requires ${hpCost} HP, have ${player.hp})`,
+        };
+      }
+    }
+
     if (aimedAtSelf(spell, this.caster, this.targetX, this.targetY)) {
-      return { success: false, cost: 0, message: `${spell.name} needs a direction: aim it away from yourself.` };
+      return refuseAim(`${spell.name} needs a direction: aim it away from yourself.`);
     }
 
     // A hostile cast at the hero, landing or not: it ends a rest as a hit does (owner, P-36).
@@ -121,20 +156,14 @@ export class CastSpellAction implements Action {
     // Check near-death condition if required by spell (e.g. execution spells like Blood Reap)
     if (spell.maxTargetHpPercent !== undefined) {
       if (!targetEntity || !targetEntity.isAlive()) {
-        return {
-          success: false,
-          cost: 0,
-          message: `No living target found to reap!`,
-        };
+        return refuseAim('No living target found to reap!');
       }
       const maxHp = targetEntity.maxHp;
       const threshold = Math.max(10, Math.floor(maxHp * spell.maxTargetHpPercent));
       if (targetEntity.hp > threshold) {
-        return {
-          success: false,
-          cost: 0,
-          message: `${targetEntity.name} is too healthy to reap! The victim must be near death (<= ${Math.round(spell.maxTargetHpPercent * 100)}% HP).`,
-        };
+        return refuseAim(
+          `${targetEntity.name} is too healthy to reap! The victim must be near death (<= ${Math.round(spell.maxTargetHpPercent * 100)}% HP).`
+        );
       }
     }
 
@@ -145,39 +174,9 @@ export class CastSpellAction implements Action {
       return { success: false, cost: 0, message: SpellPipeline.NO_INVENTORY_TARGET };
     }
 
-    // As is a blink or swap that would maroon the hero (a vault's cage, a rock in a chasm).
-    if (player && SpellPipeline.wouldStrand(engine, player, spell, { x: this.targetX, y: this.targetY })) {
-      return { success: false, cost: 0, message: SpellPipeline.WOULD_STRAND };
-    }
-
-    // What the caster wears, and a hero's perks (`effectiveManaCost`, which the HUD reads too).
-    const effectiveManaCost = player ? effectiveManaCostOf(player, spell) : spell.manaCost;
-
-    // Validate every cost (Seiðr, HP) before paying any of them,
-    // so a cast rejected on its second cost never leaves the first one spent.
-    const paysCosts = player !== null && !this.freeCast;
-    const hpCost = player && paysCosts ? effectiveHpCostOf(player, spell, resolved?.lentHpCost) : 0;
-    let manaDeficit = 0;
-    if (player && paysCosts) {
-      if (effectiveManaCost > 0 && player.mana < effectiveManaCost) {
-        if (!canOvercast(engine)) {
-          return {
-            success: false,
-            cost: 0,
-            message: `Not enough ${resolveManaTerms(engine.manifest).name} to cast ${spell.name}! (Requires ${effectiveManaCost} ${resolveManaTerms(engine.manifest).unit}, have ${player.mana})`,
-          };
-        }
-        manaDeficit = effectiveManaCost - player.mana;
-      }
-      // A blood price is paid from current HP, and never with the last of it.
-      if (hpCost > 0 && player.hp <= hpCost) {
-        return {
-          success: false,
-          cost: 0,
-          message: `Not enough life to cast ${spell.name}! (Requires ${hpCost} HP, have ${player.hp})`,
-        };
-      }
-    }
+    // As is a hero's blink or swap aimed where it can't work, or where it would maroon them.
+    const refusal = player && SpellPipeline.aimRefusal(engine, player, spell, { x: this.targetX, y: this.targetY });
+    if (refusal) return refuseAim(refusal);
 
     if (player && paysCosts) {
       if (effectiveManaCost > 0) {
@@ -267,7 +266,7 @@ export class ZapWandAction implements Action {
     // Refused before the zap, so the wand spends no charge and an unknown wand names nothing.
     const { spell } = resolveCastSpell(engine, this.user, this.wand.spellId, true);
     if (spell && aimedAtSelf(spell, this.user, this.targetX, this.targetY)) {
-      return { success: false, cost: 0, message: `The ${this.wand.displayName} needs a direction: aim it away from yourself.` };
+      return refuseAim(`The ${this.wand.displayName} needs a direction: aim it away from yourself.`);
     }
 
     this.wand.useCharge();

@@ -1,8 +1,18 @@
 import type { GameState } from './gameState';
 import type { MenuFooter, MenuHost, MenuTab } from './menuTab';
-import type { RunPactDefinition } from '../../engine';
+import type { RunPactDefinition, RunPactRewardModifiers } from '../../engine';
 import { resolveBranding } from '../branding';
 import { escapeHtml } from '../html';
+
+/** The rewards as rows of a `dl`, those that match `base` left out. */
+function rewardRows(xpName: string, rewards: RunPactRewardModifiers, base?: RunPactRewardModifiers): string {
+  const row = (label: string, value: string): string => `<dt>${label}</dt><dd class="pc-gain">${value}</dd>`;
+  return [
+    rewards.goldMultiplier === base?.goldMultiplier ? '' : row('Gold', `${rewards.goldMultiplier.toFixed(1)}×`),
+    rewards.xpMultiplier === base?.xpMultiplier ? '' : row(escapeHtml(xpName), `${rewards.xpMultiplier.toFixed(2)}×`),
+    rewards.magicFindBonus === base?.magicFindBonus ? '' : row('Magic find', `+${Math.round(rewards.magicFindBonus * 100)}%`),
+  ].join('');
+}
 
 /**
  * The Pacts tab (ADR-0011): each pact as a card with its cost and its reward, and what the
@@ -154,7 +164,9 @@ export class PactsTab implements MenuTab {
     if (active.length === 0) {
       return '<div class="ui-card"><div class="ui-h">While sealed</div><div class="ui-note">No pacts sealed. The dungeon is as it was made.</div></div>';
     }
-    const rewards = engine.pacts.getAggregatedRewards();
+    // A pact that changes how many monsters a floor holds pays only on the floors it changed.
+    const onSomeFloors = active.some((pact) => engine.pacts.isDensityPact(pact));
+    const everywhere = engine.pacts.getAggregatedRewards(0);
     const m = engine.pacts.getAggregatedMutators();
     const xpName = resolveBranding(engine.manifest).xpName;
     const costs = [
@@ -162,17 +174,22 @@ export class PactsTab implements MenuTab {
       m.playerDefenseBonus ? `${m.playerDefenseBonus > 0 ? '+' : ''}${m.playerDefenseBonus} defense` : '',
       m.playerAttackBonus ? `${m.playerAttackBonus > 0 ? '+' : ''}${m.playerAttackBonus} attack` : '',
       m.fovRadiusModifier ? `${m.fovRadiusModifier} sight radius` : '',
-      m.monsterDensityMultiplier && m.monsterDensityMultiplier !== 1 ? `${m.monsterDensityMultiplier.toFixed(1)}× monsters` : '',
       m.monsterStatMultiplier && m.monsterStatMultiplier !== 1 ? `${m.monsterStatMultiplier.toFixed(1)}× monster strength` : '',
     ].filter(Boolean);
     return `
       <div class="ui-card">
         <div class="ui-h">While sealed <small>${active.length} pact${active.length === 1 ? '' : 's'}</small></div>
         <dl class="ui-kv ui-num">
-          <dt>Gold</dt><dd class="pc-gain">${rewards.goldMultiplier.toFixed(1)}×</dd>
-          <dt>${escapeHtml(xpName)}</dt><dd class="pc-gain">${rewards.xpMultiplier.toFixed(2)}×</dd>
-          <dt>Magic find</dt><dd class="pc-gain">+${Math.round(rewards.magicFindBonus * 100)}%</dd>
+          ${rewardRows(xpName, everywhere)}
         </dl>
+        ${onSomeFloors
+          ? `<div class="ui-h pc-subh">On floors first entered while sealed</div>
+        <div class="ui-note">Not on the final floor.</div>
+        <dl class="ui-kv ui-num">
+          ${rewardRows(xpName, engine.pacts.getAggregatedRewards(), everywhere)}
+          <dt>Monsters</dt><dd class="pc-cost">${m.monsterDensityMultiplier!.toFixed(1)}×</dd>
+        </dl>`
+          : ''}
         ${costs.length ? `<div class="ui-h pc-subh">You pay</div>${costs.map((c) => `<div class="pc-cost ui-num">${escapeHtml(c)}</div>`).join('')}` : ''}
       </div>`;
   }

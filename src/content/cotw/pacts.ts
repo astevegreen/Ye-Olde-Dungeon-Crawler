@@ -32,8 +32,8 @@ export const COTW_PACTS: RunPactDefinition[] = [
     id: 'pact_swarm',
     name: 'Pact of the Swarm',
     description: 'The dungeon awakens with a frenzy of bloodthirsty denizens.',
-    curseDescription: '1.5x Monster Density, -2 Player Defense',
-    rewardDescription: '2.5x Gold drops, 1.5x Megin Gained',
+    curseDescription: '1.5x Monster Density on new floors, -2 Player Defense',
+    rewardDescription: 'On floors first entered while sealed (not the final floor): 2.5x Gold drops, 1.5x Megin Gained',
     mutators: {
       monsterDensityMultiplier: 1.5,
       playerDefenseBonus: -2,

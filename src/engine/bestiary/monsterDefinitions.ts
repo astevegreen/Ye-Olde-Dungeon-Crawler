@@ -109,9 +109,9 @@ export interface MonsterDefinition {
   targetingMode?: 'player' | 'nearest_hostile';
   /**
    * Hunts in a pack (Q14, "packs surround"): drawn for a room's population, it brings packmates
-   * of its kind, so the room holds between `size[0]` and `size[1]` of them in all; and with the
-   * melee routine each closes on a free side of its prey, away from its packmates
-   * (`ai/packTactics.ts`), rather than queueing behind them.
+   * of its kind, so `size[0]` to `size[1]` of them stand together (fewer only where the floor has
+   * no cell left); and with the melee routine each closes on a free side of its prey, away from
+   * its packmates (`ai/packTactics.ts`), rather than queueing behind them.
    */
   pack?: { size: [number, number] };
 }

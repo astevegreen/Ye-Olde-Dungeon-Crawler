@@ -361,12 +361,15 @@ function runMixedCasts(): RunResult {
         continue;
       }
       // An execution spell needs its victim near death and within reach: a foe beside the
-      // hero, or the nearest one stepped onto open floor beside him.
+      // hero, or the nearest one stepped onto open floor beside him. So does a spell whose
+      // range the nearest foe is beyond.
       let aim: Monster | Player = self ? player : near;
+      const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: player.x + dx, y: player.y + dy }));
+      const open = around.find((t) => engine.map.isPassable(t.x, t.y) && !engine.map.getEntityAt(t.x, t.y));
+      const beyond = !self && sp.range > 0 && Math.max(Math.abs(near.x - player.x), Math.abs(near.y - player.y)) > sp.range;
+      if (beyond && open) engine.map.moveEntity(near, open.x, open.y);
       if (!self && sp.maxTargetHpPercent !== undefined) {
-        const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: player.x + dx, y: player.y + dy }));
         const beside = foes().find((f) => around.some((t) => t.x === f.x && t.y === f.y));
-        const open = around.find((t) => engine.map.isPassable(t.x, t.y) && !engine.map.getEntityAt(t.x, t.y));
         if (!beside && open) engine.map.moveEntity(near, open.x, open.y);
         const victim = beside ?? near;
         victim.hp = Math.max(1, Math.min(victim.hp, Math.max(10, Math.floor(victim.maxHp * sp.maxTargetHpPercent))));

@@ -206,6 +206,7 @@ describe('Spell altars', () => {
 
       expect(claim('grith', 'fire')).toEqual({ success: false, cost: 0, message: REFUSED });
       expect(claim('grith', 'poison').success).toBe(false);
+      expect(claim('grith', 'physical').success).toBe(false);
       expect(player.pendingForgeOffers).toHaveLength(1);
       expect(claim('slow', 'fire').success).toBe(true);
 
@@ -239,9 +240,9 @@ describe('Spell altars', () => {
       expect(forgedElements(player.grimoireState!, 'grith')).toEqual(['cold']);
     });
 
-    it('is only Grið, with fire and poison, in the whole pack', () => {
+    it('is only Grið in the whole pack, with what would wound or move its foe', () => {
       const refusals = COTW_SPELLS.flatMap((s) => COTW_GRIMOIRES.lending!.flavours.filter((f) => refusesFlavour(s, f.id)).map((f) => `${s.id}:${f.id}`));
-      expect(refusals).toEqual(['grith:fire', 'grith:poison']);
+      expect(refusals).toEqual(['grith:fire', 'grith:poison', 'grith:physical', 'grith:arcane:Movement', 'grith:loki-pull']);
     });
   });
 

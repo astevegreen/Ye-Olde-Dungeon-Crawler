@@ -18,7 +18,7 @@ const SEARCH_RADIUS = 3;
 /** How far a monster plans a path of its own toward a goal. */
 const PURSUIT_RADIUS = 10;
 /** The tiles a monster's own path search may visit: the square around it, PURSUIT_RADIUS out. */
-const PURSUIT_SEARCH_BUDGET = (2 * PURSUIT_RADIUS + 1) ** 2;
+export const PURSUIT_SEARCH_BUDGET = (2 * PURSUIT_RADIUS + 1) ** 2;
 
 /**
  * A monster's step toward a goal: a bounded path search of its own within PURSUIT_RADIUS (it

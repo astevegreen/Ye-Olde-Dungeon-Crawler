@@ -21,6 +21,8 @@ describe('MapOverlay after a GPU reset', () => {
       ...fakeElement(),
       id: '',
       className: '',
+      hasAttribute: () => true,
+      contains: () => true,
       innerHTML: '',
       querySelector: (sel: string) => (sel === '#map-viewer-canvas' ? canvas : fakeElement()),
       querySelectorAll: () => [],

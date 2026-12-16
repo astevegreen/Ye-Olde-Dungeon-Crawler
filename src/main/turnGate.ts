@@ -42,6 +42,19 @@ export function closeRunOverlays(overlays: ReadonlyArray<{ close(): void } | nul
   for (const o of overlays) o?.close();
 }
 
+/**
+ * Look mode, from the HUD button or the palette: aiming and the map viewer close first, so
+ * Look is the one thing open and owns the keys (the map would otherwise keep them).
+ */
+export function openLookMode<E>(
+  overlays: { targetingOverlay: { close(): void }; mapOverlay: { close(): void }; inspectOverlay: { open(engine: E): void } },
+  engine: E
+): void {
+  overlays.targetingOverlay.close();
+  overlays.mapOverlay.close();
+  overlays.inspectOverlay.open(engine);
+}
+
 const STOCK_PIPELINE_ERROR = 'An unexpected error occurred; the action could not be completed.';
 
 /**

@@ -349,7 +349,8 @@ export class InputHandler {
 
     const code = e.code;
     // Repeats too: a held key acts on each one (a step down the corridor), and the record a
-    // hang leaves must reach the step that hung. A persist costs well under a millisecond.
+    // hang leaves must reach the step that hung. A persist costs well under a millisecond: the
+    // replay checkpoint, the costly part, is written only when there is a new one.
     if (!isTextEntryTarget(e.target)) this.onBeforeInput?.(code || e.key);
 
     // Typing in a text field (bug-report form, save-code box, ...) belongs to that field:

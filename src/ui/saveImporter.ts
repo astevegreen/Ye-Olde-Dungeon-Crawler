@@ -4,7 +4,8 @@ import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
 import type { ProfileManager } from '../engine';
 import type { CharacterProfile } from '../engine';
-import type { ModalStackManager } from './modalStack';
+import { swallowHeldKey } from './confirmDialog';
+import { cycleFocusWithin, type ModalStackManager } from './modalStack';
 
 /**
  * Triggers a browser file download of text content (e.g. exported save files).
@@ -162,27 +163,66 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
       <div class="ui-fact is-warn">The hero may arrive with abilities this game doesn't know, items without art, and different balance.</div>`,
     actions: dialogButton('btn-mismatch-cancel', 'Cancel') + dialogButton('btn-mismatch-import', 'Import anyway', { primary: true }),
   });
+  // Focusable, so Escape and Tab still reach the dialog after a click on empty space.
+  scrim.tabIndex = -1;
+  scrim.style.outline = 'none';
   scrim.style.display = 'flex';
+
+  // Off the stack (the title screen has none) the dialog keeps Tab and Escape itself, and
+  // gives focus back to where it was; on the stack, the stack does all of that.
+  const back = modalStack ? null : (document.activeElement as HTMLElement | null);
+  /** The Enter, Space or Escape key that is down and was seen by the dialog, until its keyup. */
+  let heldCode: string | null = null;
+  const onWindowKeyUp = (e: KeyboardEvent) => {
+    if (e.code === heldCode) heldCode = null;
+  };
+  const onOwnKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.code === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      heldCode = e.code;
+      settle(false);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      heldCode = e.code;
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      cycleFocusWithin(scrim, e.shiftKey);
+    }
+  };
 
   // Settles once, however the dialog closes: a button, or the stack's Escape.
   let settled = false;
-  const settle = (confirmed: boolean) => {
+  const settle = (confirmed: boolean): void => {
     if (settled) return;
     settled = true;
     scrim.style.display = 'none';
+    scrim.removeEventListener('keydown', onOwnKey);
+    window.removeEventListener('keyup', onWindowKeyUp, true);
+    // A key still held (Enter on Cancel) must not press what takes focus next, by its repeats.
+    if (heldCode) swallowHeldKey(heldCode);
     modalStack?.remove(MISMATCH_MODAL_ID);
+    // Before the callbacks, which may open or close the window behind.
+    if (back?.isConnected) back.focus({ preventScroll: true });
     if (confirmed) onConfirm();
     else onCancel?.();
   };
   scrim.querySelector('#btn-mismatch-cancel')?.addEventListener('click', () => settle(false));
   scrim.querySelector('#btn-mismatch-import')?.addEventListener('click', () => settle(true));
-  modalStack?.push({
-    id: MISMATCH_MODAL_ID,
-    isOpen: false,
-    // Unhandled: the stack traps every key, and closes the dialog (cancels) on Escape.
-    handleKeyDown: () => false,
-    close: () => settle(false),
-  });
+  if (modalStack) {
+    modalStack.push({
+      id: MISMATCH_MODAL_ID,
+      isOpen: false,
+      // Unhandled: the stack traps every key, closes the dialog (cancels) on Escape, and
+      // presses the focused button on Enter and Space.
+      handleKeyDown: () => false,
+      close: () => settle(false),
+      focusRoot: () => scrim,
+    });
+  } else {
+    scrim.addEventListener('keydown', onOwnKey);
+    window.addEventListener('keyup', onWindowKeyUp, true);
+    scrim.querySelector<HTMLElement>('#btn-mismatch-cancel')?.focus({ preventScroll: true });
+  }
 }
 
 /**

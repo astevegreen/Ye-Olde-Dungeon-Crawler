@@ -205,6 +205,9 @@ export class SaveQuitModal implements UIModal {
     if (e.code === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
+      // A held Escape that just closed Settings, Help or the save code, or opened this menu,
+      // must not carry on and close it too: only a fresh press resumes.
+      if (e.repeat) return true;
       this.close();
       return true;
     }

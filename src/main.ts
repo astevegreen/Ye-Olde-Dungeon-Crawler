@@ -975,6 +975,7 @@ window.addEventListener('DOMContentLoaded', () => {
     getActiveEnvelope: () => runSaves.liveEnvelope(),
     onRestored: (profile) => {
       titleScreen.refresh();
+      pauseMenuReturn = false; // the restored hero replaces the run: no pause menu to go back to
       // The restored hero replaces the live run: save that run first, as Save & Quit does (R-main-11).
       runSaves.saveRunOnScreen('save before restore');
       const loaded = runSaves.loadProfile(profile.id);
@@ -984,6 +985,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onClose: () => {
       popModal('save-code');
+      returnToPauseMenu();
     },
     getModalStack: () => (inputHandler?.modalStack.has('save-code') ? inputHandler.modalStack : undefined),
   });
@@ -1011,7 +1013,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Like FeedbackModal, KeybindModal registers and removes its own modal-stack entry
   // (setModalStack below): it also opens from the main menu, before any stack exists.
-  const keybindModal = new KeybindModal({ settingsManager });
+  const keybindModal = new KeybindModal({ settingsManager, onClose: () => returnToPauseMenu() });
 
   // The one dialog before a new hero's first step: moving, diagonals, where the keys are.
   const controlsPrimer = new ControlsPrimer({
@@ -1065,13 +1067,31 @@ window.addEventListener('DOMContentLoaded', () => {
       renderer?.render();
     },
     onOpenSettings: () => {
+      pauseMenuReturn = true;
       keybindModal.open();
     },
     onOpenHelp: () => {
+      pauseMenuReturn = true;
       inputHandler?.openContextHelp();
+      if (!contextHelp.isOpen) pauseMenuReturn = false;
     },
-    onOpenSaveCode: openSaveCode,
+    onOpenSaveCode: (envelope) => {
+      pauseMenuReturn = true;
+      openSaveCode(envelope);
+    },
   });
+  contextHelp.onClosed = () => returnToPauseMenu();
+
+  /** Set when Settings, Help or the save code was opened from the pause menu: closing it
+   *  (by any route) brings the pause menu back, instead of dropping onto the map. */
+  let pauseMenuReturn = false;
+  function returnToPauseMenu(): void {
+    if (!pauseMenuReturn) return;
+    pauseMenuReturn = false;
+    if (!activeEngine || !activeProfile || gameOverDialog.isOpen) return;
+    if (!gameContainer || gameContainer.style.display === 'none') return;
+    promptSaveAndQuit();
+  }
 
   function promptSaveAndQuit(): void {
     if (activeEngine && activeProfile) {

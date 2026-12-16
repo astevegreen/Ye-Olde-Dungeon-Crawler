@@ -670,6 +670,7 @@ test('windows opened from save & quit each hold one stack entry and keep keys fr
   // Settings, including a rebind to a key InputHandler would otherwise claim (F2 toggles
   // diagnostics), pressed right after the keybind list re-renders.
   const settings = page.locator('#settings-keybind-modal');
+  const pause = page.locator('#save-quit-modal');
   await page.keyboard.press('Escape');
   await page.locator('#btn-savequit-settings').click();
   await expect(settings).toBeVisible();
@@ -687,28 +688,34 @@ test('windows opened from save & quit each hold one stack entry and keep keys fr
   expect(await stackIds(page)).toEqual(['settings']);
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
-  expect(await stackIds(page)).toEqual([]);
+  await expect(pause).toBeVisible();
+  expect(await stackIds(page)).toEqual(['save-quit']);
 
   // Help: the F1 help card, as on every other path to it.
   const helpCard = page.locator('#context-help-overlay');
-  await page.keyboard.press('Escape');
   await page.locator('#btn-savequit-help').click();
   await expect(helpCard).toBeVisible();
   expect(await stackIds(page)).toEqual(['context_help']);
   await heldBack();
   await page.keyboard.press('Escape');
   await expect(helpCard).toBeHidden();
-  expect(await stackIds(page)).toEqual([]);
+  await expect(pause).toBeVisible();
+  expect(await stackIds(page)).toEqual(['save-quit']);
 
   // Save code.
   const saveCode = page.locator('#save-code-modal');
-  await page.keyboard.press('Escape');
   await page.locator('#btn-savequit-copy-code').click();
   await expect(saveCode).toBeVisible();
   expect(await stackIds(page)).toEqual(['save-code']);
   await heldBack();
   await page.keyboard.press('Escape');
   await expect(saveCode).toBeHidden();
+  await expect(pause).toBeVisible();
+  expect(await stackIds(page)).toEqual(['save-quit']);
+
+  // Escape from the pause menu itself still reaches the map.
+  await page.keyboard.press('Escape');
+  await expect(pause).toBeHidden();
   expect(await stackIds(page)).toEqual([]);
 });
 
@@ -770,6 +777,9 @@ test('the other-pack save warning holds the keys until answered', async ({ page 
   expect(await stackIds(page)).toEqual(['save-code']);
   await page.keyboard.press('Escape');
   await expect(saveCode).toBeHidden();
+  // Closing the window opened from the pause menu brings the pause menu back.
+  expect(await stackIds(page)).toEqual(['save-quit']);
+  await page.keyboard.press('Escape');
   expect(await stackIds(page)).toEqual([]);
 });
 

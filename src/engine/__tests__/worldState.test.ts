@@ -505,13 +505,16 @@ describe('Floor 3 Altar of Tyr Encounter & Temple Healer Reaction', () => {
     const player = new Player({ id: 'player-1', name: 'Sven', position: { x: 4, y: 5 }, stats: { hp: 30, maxHp: 30, attack: 10, defense: 5 }, speed: 100 });
     const sleeper = (id: string, x: number) =>
       new Monster({ id, name: id, position: { x, y: 5 }, stats: { hp: 20, maxHp: 20, attack: 1, defense: 0 }, aiState: 'sleeping' });
-    const near = sleeper('near-beast', 10);
+    const near = sleeper('near-beast', 16); // 11 tiles from the altar: out of earshot until the altar wakes it
     const far = sleeper('far-beast', 45);
     map.addEntity(player);
     map.addEntity(near);
     map.addEntity(far);
     const engine = new GameEngine({ map, player, floor: 3, manifest: cotwManifest });
-    engine.onChoiceInteract = (_choice, onSelect) => onSelect('desecrate');
+    engine.onChoiceInteract = (_choice, onSelect) => {
+      expect(near.aiState).toBe('sleeping');
+      onSelect('desecrate');
+    };
 
     engine.handlePlayerAction(new MovementAction(player, 1, 0));
 

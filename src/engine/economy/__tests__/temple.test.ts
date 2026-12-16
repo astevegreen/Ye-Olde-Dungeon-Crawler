@@ -7,6 +7,7 @@ import { ItemFactory } from '../../items/factory';
 import type { ItemModifier } from '../../items/modifiers';
 import { addCurrencyToPlayer, formatCurrency, getPlayerTotalCp } from '../currency';
 import { TempleService } from '../services';
+import type { StatusType } from '../../status/types';
 import { cotwManifest } from '../../../content/cotw';
 import { serializeGame, deserializeGame } from '../../storage/serializer';
 
@@ -94,6 +95,31 @@ describe('the price quoted is the price charged (D2-23)', () => {
     const cleansed = TempleService.cleanseCurses(engine.player, undefined, undefined, engine);
     expect(before - getPlayerTotalCp(engine.player)).toBe(cleanse);
     expect(cleansed.message).toContain(`You pay ${formatCurrency(cleanse)}.`);
+  });
+});
+
+describe('temple healing and the hero’s good effects (D2-25)', () => {
+  it('charges a healthy hero nothing to take Haste away: there is nothing to heal', () => {
+    const engine = heroEngine();
+    const { player } = engine;
+    player.hp = player.maxHp;
+    player.mana = player.maxMana;
+    player.statusManager.applyStatus({ type: 'haste', duration: 20 });
+    addCurrencyToPlayer(player, 1000);
+    expect(TempleService.healAndRestore(player, undefined, undefined, engine).success).toBe(false);
+    expect(getPlayerTotalCp(player)).toBe(1000);
+    expect(player.statusManager.hasStatus('haste')).toBe(true);
+  });
+
+  it('cures the afflictions, the pack’s own among them, and leaves the rest', () => {
+    const engine = heroEngine();
+    const { player } = engine;
+    player.hp = player.maxHp;
+    player.mana = player.maxMana;
+    for (const type of ['haste', 'poison', 'burning'] as StatusType[]) player.statusManager.applyStatus({ type, duration: 20, potency: 1 });
+    addCurrencyToPlayer(player, 1000);
+    expect(TempleService.healAndRestore(player, undefined, undefined, engine).success).toBe(true);
+    expect(player.statusManager.getAll().map((s) => s.type)).toEqual(['haste']);
   });
 });
 

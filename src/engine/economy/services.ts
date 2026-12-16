@@ -19,6 +19,7 @@ import { familyModifier } from '../items/modifierRoller';
 import { RunAdvisor, type AdvisoryReport } from '../advisory/runAdvisor';
 import { growCompanion } from '../combat/lastStand';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
+import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { restatRefusal, type AltarRestat } from '../magic/altars';
 import { grimoireAxes, statPickFor } from '../magic/grimoires';
 
@@ -164,7 +165,8 @@ export class TempleService {
   }
 
   /**
-   * Cures all active status afflictions and fully restores Hit Points and Mana.
+   * Cures every affliction (`StatusHandler.affliction`) and fully restores Hit Points and Mana.
+   * A good effect stays, and is no reason to charge a healthy hero.
    */
   public static healAndRestore(
     player: Player,
@@ -188,9 +190,9 @@ export class TempleService {
 
     const isFullHp = player.hp >= player.maxHp;
     const isFullMana = player.mana >= player.maxMana;
-    const hasStatus = player.statusManager.getAll().length > 0;
+    const afflictions = player.statusManager.getAll().filter((s) => StatusHandlerRegistry.get(s.type)?.affliction);
 
-    if (isFullHp && isFullMana && !hasStatus) {
+    if (isFullHp && isFullMana && afflictions.length === 0) {
       return {
         success: false,
         message: 'Your body and mind are already in peak vitality. No healing is needed.',
@@ -215,8 +217,7 @@ export class TempleService {
       }
     }
 
-    // Clear all status effects
-    player.statusManager.clear();
+    for (const affliction of afflictions) player.statusManager.removeEffect(affliction);
     player.hp = player.maxHp;
     player.mana = player.maxMana;
 

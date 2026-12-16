@@ -35,6 +35,11 @@ export function meleeHitPercent(attacker: Entity, config: AttributeScalingConfig
   return Math.max(5, Math.min(100, Math.round(base + bonus)));
 }
 
+/** What a hero's Dexterity adds to a ranged hit chance, in percentage points; the Character tab previews it. */
+export function rangedDexterityBonus(dexterity: number): { hitPct: number } {
+  return { hitPct: (dexterity - 10) * 2 };
+}
+
 /** The evasion the defender's Dexterity gives, as a fraction; never below 0. */
 export function dexterityEvasion(defender: Entity, config: AttributeScalingConfig): number {
   return Math.max(0, above(defender.dexterity, config) * (config.evasionPerDexterity ?? 0));

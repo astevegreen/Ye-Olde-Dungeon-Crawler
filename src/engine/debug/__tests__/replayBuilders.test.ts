@@ -15,7 +15,6 @@ import { DisarmTrapAction } from '../../actions/disarm';
 import { SmartCloseDoorAction } from '../../actions/door';
 import { PickUpAction, DropAction, EquipAction, UnequipAction } from '../../actions/inventory-actions';
 import { MeleeAttackAction } from '../../actions/combat';
-import { RangedAttackAction } from '../../actions/rangedAttack';
 import { CastSpellAction, DrinkPotionAction } from '../../actions/spell-actions';
 import { PerformAltarRiteAction } from '../../magic/altars';
 import { IdentifyAction } from '../../actions/identificationActions';
@@ -83,7 +82,7 @@ describe('a rebuilt action is the action that was recorded', () => {
     engine.addEntity(goblin);
     const thing = (id: string) => new Item({ id, name: id, category: 'misc', weight: 10, bulk: 1, identified: true });
     map.addItemAt(2, 2, thing('on-ground'));
-    for (const id of ['in-pack', 'javelin', 'blade']) player.inventory.primaryPack.addItem(thing(id));
+    for (const id of ['in-pack', 'blade']) player.inventory.primaryPack.addItem(thing(id));
     const potion = new PotionItem({ id: 'pot', name: 'Healing', definitionId: 'heal', potionType: 'health', potency: 1, identified: true });
     player.inventory.primaryPack.addItem(potion);
     return { engine, player, goblin, potion, get: (id: string) => player.inventory.findItemById(id)! };
@@ -101,7 +100,6 @@ describe('a rebuilt action is the action that was recorded', () => {
       new EquipAction(player, 'blade', 'mainHand'),
       new UnequipAction(player, 'offHand'),
       new MeleeAttackAction(player, goblin),
-      new RangedAttackAction(player, 6, 7, get('javelin')),
       new CastSpellAction(player, 'magic_missile', 5, 6, 'in-pack', true),
       new PerformAltarRiteAction(player, 'tyr', 4, 4, { offeringKind: 'essence', offeringId: 'rune', slot: { grimoireId: 'mani', x: -1, y: 0 } }),
       new DrinkPotionAction(player, potion),
@@ -116,14 +114,22 @@ describe('a rebuilt action is the action that was recorded', () => {
     }
   });
 
+  it('stops at a retired action type (a bug report from before ranged attacks were removed) without throwing', () => {
+    const { engine } = world();
+    const entry = { seq: 4, turn: 9, floor: 1, action: 'RangedAttackAction', params: { targetX: 6, targetY: 7, weaponId: 'javelin' } };
+    expect(rebuildAction(engine, entry)).toBeNull();
+    const result = replayActionTrail(engine, [entry]);
+    expect(result.replayed).toBe(0);
+    expect(result.stoppedAt?.reason).toMatch(/no replay builder/);
+  });
+
   it('stops at an entry naming an item that is gone (R-dbg-7)', () => {
-    const { engine, player, get } = world();
+    const { engine, player } = world();
     const entries = [
-      describeAction(new RangedAttackAction(player, 6, 7, get('javelin'))),
       describeAction(new PickUpAction(player, 'on-ground', true)),
       describeAction(new EquipAction(player, 'blade')),
     ];
-    for (const id of ['javelin', 'blade']) player.inventory.primaryPack.removeItem(id);
+    for (const id of ['blade']) player.inventory.primaryPack.removeItem(id);
     engine.map.removeItemAt(2, 2, 'on-ground');
 
     for (const entry of entries) expect(rebuildAction(engine, { seq: 0, turn: 0, floor: 0, ...entry }), entry.action).toBeNull();

@@ -19,7 +19,6 @@ import {
   getTotalRuneMasteryPoints,
   levelUpHealShare,
   meleeHitPercent,
-  rangedDexterityBonus,
   resolveManaTerms,
   spellPowerMultiplier,
   statusDisplayName,
@@ -98,8 +97,8 @@ const ATTRIBUTES: AttributeMeta[] = [
     code: 'KeyD',
     description: ({ scaling }) =>
       scaling.meleeHitPercentPerDexterity || scaling.evasionPerDexterity
-        ? `Hitting in melee and at range, and evading blows (per point above ${scaling.baseline ?? 10}: ${scaling.meleeHitPercentPerDexterity ?? 0}% to hit, ${Math.round((scaling.evasionPerDexterity ?? 0) * 100)}% evasion); leaping clear of traps you spring, and disarming them.`
-        : 'Ranged hit chance and damage, leaping clear of traps you spring, and disarming them.',
+        ? `Hitting in melee and evading blows (per point above ${scaling.baseline ?? 10}: ${scaling.meleeHitPercentPerDexterity ?? 0}% to hit, ${Math.round((scaling.evasionPerDexterity ?? 0) * 100)}% evasion); leaping clear of traps you spring, and disarming them.`
+        : 'Leaping clear of traps you spring, and disarming them.',
     preview: (p, v, n, _mana, { scaling }) => {
       const parts = [];
       if (scaling.meleeHitPercentPerDexterity) {
@@ -108,9 +107,6 @@ const ATTRIBUTES: AttributeMeta[] = [
       if (scaling.evasionPerDexterity) {
         parts.push(`evasion ${fromTo(pct(dexterityEvasion(at(p, 'dexterity', v - n), scaling)), pct(dexterityEvasion(at(p, 'dexterity', v), scaling)))}`);
       }
-      const before = rangedDexterityBonus(v - n);
-      const after = rangedDexterityBonus(v);
-      parts.push(`ranged hit ${fromTo(signed(before.hitPct), signed(after.hitPct), '%')}`);
       parts.push(`trap dodge ${fromTo(pct(trapDodgeChance(at(p, 'dexterity', v - n))), pct(trapDodgeChance(at(p, 'dexterity', v))))}`);
       return parts.join(' · ');
     },
@@ -586,8 +582,6 @@ export class CharacterTab implements MenuTab {
       const later = at(player, 'dexterity', player.dexterity + dex);
       if (scaling.meleeHitPercentPerDexterity) rows.push(['Melee hit', meleeHitPercent(player, scaling), meleeHitPercent(later, scaling), '%']);
       if (scaling.evasionPerDexterity) rows.push(['Evasion', pct(dexterityEvasion(player, scaling)), pct(dexterityEvasion(later, scaling))]);
-      const hit = (d: number) => signed(rangedDexterityBonus(d).hitPct);
-      rows.push(['Ranged hit', hit(player.dexterity), hit(player.dexterity + dex), '%']);
     }
     const trackNames = resolveBranding(this.manifest()).runeTrackNames;
     for (const meta of RUNE_TRACK_META) {

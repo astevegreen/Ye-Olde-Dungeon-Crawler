@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { CURRENT_SCHEMA_VERSION, createSavePackage, type CharacterProfile, type ProfileManager, type SaveData, type VersionedSaveEnvelope } from '../../engine';
+import { createSavePackage, type CharacterProfile, type ProfileManager } from '../../engine';
 import { importSaveWithValidation, showManifestMismatchDialog } from '../saveImporter';
 import { ModalStackManager } from '../modalStack';
 import { KEYS, dialogKeyTools } from './dialogKeys';
+import { saveEnvelope } from './saveEnvelope';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /**
@@ -10,29 +11,6 @@ import { installDom, removeDom } from '../../../tests/setup/happyDom';
  * game) and the other-game warning is a real modal (ARCHITECTURE.md §6): keys go to it, Escape
  * cancels, Tab stays inside, and focus goes back.
  */
-
-function envelope(manifestId: string): VersionedSaveEnvelope<SaveData> {
-  return {
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentManifestId: manifestId,
-    timestamp: 1700000000000,
-    data: {
-      savedAt: 1700000000000,
-      turnCount: 1,
-      currentFloor: 1,
-      messages: [],
-      profile: { id: 'h1', name: 'Sven', level: 1, floor: 1, lastSaved: 1700000000000, hp: 30, maxHp: 30, strength: 14, manifestId },
-      player: {
-        id: 'h1', name: 'Sven', x: 1, y: 1, hp: 30, maxHp: 30, baseAttack: 5, baseDefense: 3, strength: 14, speed: 100, energy: 100,
-        inventory: {
-          paperdoll: {},
-          primaryPack: { id: 'p', name: 'Pack', unidentifiedName: 'Pack', category: 'container', weight: 1, bulk: 1, quality: 'normal', identified: true, stats: {}, description: '', isContainer: true, containerType: 'pack', maxWeightCapacity: 500, maxBulkCapacity: 300, items: [] },
-        },
-      },
-      map: { width: 20, height: 20, tilesRle: '20,20:0x400', groundItems: [], monsters: [] },
-    },
-  } as unknown as VersionedSaveEnvelope<SaveData>;
-}
 
 const hero = { id: 'h1', name: 'Sven' } as CharacterProfile;
 
@@ -67,7 +45,7 @@ describe('importSaveWithValidation routing', () => {
   });
 
   it('imports a save from this game at once', () => {
-    run(createSavePackage(envelope('cotw')));
+    run(createSavePackage(saveEnvelope('cotw')));
     expect(importHero).toHaveBeenCalledTimes(1);
     expect(onSuccess).toHaveBeenCalledWith(hero);
     expect(stack.isEmpty()).toBe(true);
@@ -77,13 +55,13 @@ describe('importSaveWithValidation routing', () => {
     importHero.mockImplementation(() => {
       throw new Error('storage full');
     });
-    run(createSavePackage(envelope('cotw')));
+    run(createSavePackage(saveEnvelope('cotw')));
     expect(onError).toHaveBeenCalledWith('storage full');
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it('asks before importing a save from another game, and imports only on "Import anyway"', () => {
-    run(createSavePackage(envelope('other')));
+    run(createSavePackage(saveEnvelope('other')));
     expect(importHero).not.toHaveBeenCalled();
     expect(stack.has('manifest-mismatch')).toBe(true);
     (doc.querySelector('#btn-mismatch-import') as HTMLElement).click();
@@ -93,7 +71,7 @@ describe('importSaveWithValidation routing', () => {
   });
 
   it('tells onCancel, when given one, that the player turned the save down', () => {
-    run(createSavePackage(envelope('other')), { onCancel });
+    run(createSavePackage(saveEnvelope('other')), { onCancel });
     (doc.querySelector('#btn-mismatch-cancel') as HTMLElement).click();
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
@@ -101,7 +79,7 @@ describe('importSaveWithValidation routing', () => {
   });
 
   it('without onCancel, a refusal is an error', () => {
-    run(createSavePackage(envelope('other')));
+    run(createSavePackage(saveEnvelope('other')));
     (doc.querySelector('#btn-mismatch-cancel') as HTMLElement).click();
     expect(onError).toHaveBeenCalledTimes(1);
     expect(importHero).not.toHaveBeenCalled();

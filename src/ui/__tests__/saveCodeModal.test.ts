@@ -1,36 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { CURRENT_SCHEMA_VERSION, encodeSaveCode, type CharacterProfile, type ProfileManager, type SaveData, type VersionedSaveEnvelope } from '../../engine';
+import { encodeSaveCode, type CharacterProfile, type ProfileManager } from '../../engine';
 import { SaveCodeModal } from '../saveCodeModal';
 import { ModalStackManager } from '../modalStack';
+import { saveEnvelope } from './saveEnvelope';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /**
  * The save-code window is a modal on the stack in play (ARCHITECTURE.md §6) and keeps its own
  * keys on the title screen, where there is no stack.
  */
-
-function envelope(manifestId = 'cotw'): VersionedSaveEnvelope<SaveData> {
-  return {
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    contentManifestId: manifestId,
-    timestamp: 1700000000000,
-    data: {
-      savedAt: 1700000000000,
-      turnCount: 1,
-      currentFloor: 2,
-      messages: [],
-      profile: { id: 'h1', name: 'Sven', level: 1, floor: 2, lastSaved: 1700000000000, hp: 30, maxHp: 30, strength: 14, manifestId },
-      player: {
-        id: 'h1', name: 'Sven', x: 1, y: 1, hp: 30, maxHp: 30, baseAttack: 5, baseDefense: 3, strength: 14, speed: 100, energy: 100,
-        inventory: {
-          paperdoll: {},
-          primaryPack: { id: 'p', name: 'Pack', unidentifiedName: 'Pack', category: 'container', weight: 1, bulk: 1, quality: 'normal', identified: true, stats: {}, description: '', isContainer: true, containerType: 'pack', maxWeightCapacity: 500, maxBulkCapacity: 300, items: [] },
-        },
-      },
-      map: { width: 20, height: 20, tilesRle: '20,20:0x400', groundItems: [], monsters: [] },
-    },
-  } as unknown as VersionedSaveEnvelope<SaveData>;
-}
 
 const hero = { id: 'h1', name: 'Sven' } as CharacterProfile;
 
@@ -48,7 +26,7 @@ describe('SaveCodeModal', () => {
   const openOnStack = (mode: 'copy' | 'paste' = 'copy') => {
     onStack = true;
     stack.push({ id: 'save-code', get isOpen() { return modal.isOpen(); }, set isOpen(v: boolean) { if (!v) modal.close(); }, handleKeyDown: () => false, close: () => modal.close(), focusRoot: () => modal.focusRoot() });
-    modal.open(mode, envelope());
+    modal.open(mode, saveEnvelope('cotw', 2));
   };
   /** A key as a player sends it: to whatever has focus, bubbling to the window and the stack's listener. */
   const send = (key: string, shiftKey = false) => {
@@ -92,9 +70,9 @@ describe('SaveCodeModal', () => {
   });
 
   it('shows the code for the active hero', () => {
-    modal.open('copy', envelope());
+    modal.open('copy', saveEnvelope('cotw', 2));
     expect(modal.isOpen()).toBe(true);
-    expect((doc.getElementById('savecode-copy-text') as HTMLTextAreaElement).value).toBe(encodeSaveCode(envelope()));
+    expect((doc.getElementById('savecode-copy-text') as HTMLTextAreaElement).value).toBe(encodeSaveCode(saveEnvelope('cotw', 2)));
     expect(status()).toContain('Sven');
   });
 
@@ -125,7 +103,7 @@ describe('SaveCodeModal', () => {
   });
 
   it('off the stack (title screen), Escape closes it and Tab stays inside', () => {
-    modal.open('copy', envelope());
+    modal.open('copy', saveEnvelope('cotw', 2));
     // Nothing is focused by hand: the window took focus itself.
     expect(modal.focusRoot()?.contains(doc.activeElement)).toBe(true);
     for (let i = 0; i < 6; i++) {
@@ -146,9 +124,9 @@ describe('SaveCodeModal', () => {
 
   it('a second restore within 750 ms keeps one timer: it closes 750 ms after the later one', () => {
     modal.open('paste');
-    paste(encodeSaveCode(envelope()));
+    paste(encodeSaveCode(saveEnvelope('cotw', 2)));
     vi.advanceTimersByTime(500);
-    paste(encodeSaveCode(envelope()));
+    paste(encodeSaveCode(saveEnvelope('cotw', 2)));
     vi.advanceTimersByTime(500);
     expect(modal.isOpen()).toBe(true);
     vi.advanceTimersByTime(250);
@@ -168,7 +146,7 @@ describe('SaveCodeModal', () => {
 
   it('restores a code from this game, then closes after 750 ms', () => {
     modal.open('paste');
-    paste(encodeSaveCode(envelope()));
+    paste(encodeSaveCode(saveEnvelope('cotw', 2)));
     expect(importHero).toHaveBeenCalledTimes(1);
     expect(onRestored).toHaveBeenCalledWith(hero);
     expect(modal.isOpen()).toBe(true);
@@ -178,18 +156,18 @@ describe('SaveCodeModal', () => {
 
   it('the delayed close does not shut a window opened again before it fires', () => {
     modal.open('paste');
-    paste(encodeSaveCode(envelope()));
+    paste(encodeSaveCode(saveEnvelope('cotw', 2)));
     vi.advanceTimersByTime(300);
-    modal.open('copy', envelope());
+    modal.open('copy', saveEnvelope('cotw', 2));
     vi.advanceTimersByTime(1000);
     expect(modal.isOpen()).toBe(true);
   });
 
   it('a code from another game right after a good restore keeps the window open under the warning', () => {
     modal.open('paste');
-    paste(encodeSaveCode(envelope()));
+    paste(encodeSaveCode(saveEnvelope('cotw', 2)));
     vi.advanceTimersByTime(300);
-    paste(encodeSaveCode(envelope('other')));
+    paste(encodeSaveCode(saveEnvelope('other')));
     expect(doc.getElementById('manifest-mismatch-modal')?.style.display).toBe('flex');
     vi.advanceTimersByTime(750);
     expect(modal.isOpen()).toBe(true);
@@ -198,14 +176,14 @@ describe('SaveCodeModal', () => {
 
   it('closing early cancels the delayed close, so onClose runs once', () => {
     modal.open('paste');
-    paste(encodeSaveCode(envelope()));
+    paste(encodeSaveCode(saveEnvelope('cotw', 2)));
     modal.close();
     vi.advanceTimersByTime(1000);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   describe('a code from another game', () => {
-    const otherGame = () => encodeSaveCode(envelope('other'));
+    const otherGame = () => encodeSaveCode(saveEnvelope('other'));
 
     it('asks first; Escape on the warning cancels it and leaves the window open', () => {
       openOnStack('paste');

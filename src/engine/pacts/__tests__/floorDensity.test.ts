@@ -6,6 +6,7 @@ import { DeathResolver } from '../../combat/deathResolver';
 import { SpawnSiteFilter } from '../../dungeon/spawnSites';
 import { WanderingMonsterSpawner } from '../../dungeon/wandering-spawner';
 import { CoinItem } from '../../economy/currency';
+import type { Entity } from '../../entities/entity';
 import { Monster } from '../../entities/monster';
 import { ItemFactory } from '../../items/factory';
 import { ProfileManager, MemoryStorage } from '../../storage/profile-manager';
@@ -27,7 +28,7 @@ const pact = (id: string, rest: Pick<RunPactDefinition, 'mutators' | 'rewards'>)
 const manifest = {
   ...fixtureManifest,
   pacts: [
-    pact('crowd', { mutators: { monsterDensityMultiplier: 2 }, rewards: { xpMultiplier: 3, goldMultiplier: 4 } }),
+    pact('crowd', { mutators: { monsterDensityMultiplier: 2 }, rewards: { xpMultiplier: 3, goldMultiplier: 4, magicFindBonus: 1000 } }),
     pact('throng', { mutators: { monsterDensityMultiplier: 1.5 }, rewards: { xpMultiplier: 5 } }),
     pact('frailty', { mutators: { playerDefenseBonus: -1 }, rewards: { xpMultiplier: 7 } }),
   ],
@@ -41,8 +42,15 @@ const reload = (engine: GameEngine, edit?: (flags: Record<string, boolean>) => v
   return deserializeGame(save, manifest).engine;
 };
 
-/** Goes to `floor` (if the hero isn't there), kills a foe worth 10 XP and 10 coins, and returns what it paid. */
-function payOn(engine: GameEngine, floor: number): { xp: number; coins: number } {
+/**
+ * Goes to `floor` (if the hero isn't there), has `killer` (the hero) kill a foe worth 10 XP and, at
+ * `chance` (always), 10 coins, and returns what it paid.
+ */
+function payOn(
+  engine: GameEngine,
+  floor: number,
+  { killer = (e) => e.player, chance = 1 }: { killer?: (e: GameEngine) => Entity | undefined; chance?: number } = {}
+): { xp: number; coins: number } {
   engine.changeFloor(floor);
   const at = new SpawnSiteFilter(engine.map, { anchor: engine.player, minDistance: 2 })
     .sites()
@@ -53,12 +61,12 @@ function payOn(engine: GameEngine, floor: number): { xp: number; coins: number }
     position: at,
     stats: { hp: 1, maxHp: 1, attack: 1, defense: 0 },
     xpValue: 10,
-    lootTable: [{ chance: 1, generate: (id) => ItemFactory.createGoldCoins(id, 10) }],
+    lootTable: [{ chance, generate: (id) => ItemFactory.createGoldCoins(id, 10) }],
   });
   engine.addEntity(foe);
-  DeathResolver.resolveDeath(engine, engine.player, foe);
+  DeathResolver.resolveDeath(engine, killer(engine), foe);
   const xp = Number(engine.messages.filter((m) => m.startsWith('Foe is slain!')).at(-1)!.match(/\+(\d+)/)![1]);
-  const coins = engine.map.getItemsAt(at.x, at.y).find((i): i is CoinItem => i instanceof CoinItem)!.count;
+  const coins = engine.map.getItemsAt(at.x, at.y).find((i): i is CoinItem => i instanceof CoinItem)?.count ?? 0;
   return { xp, coins };
 }
 
@@ -113,6 +121,42 @@ describe('a density pact pays only on the floors it made busier', () => {
     engine.pacts.activatePact('crowd');
     expect(payOn(engine, 0)).toEqual(ORDINARY);
     expect(payOn(engine, 5)).toEqual(ORDINARY);
+  });
+
+  it('marks the floor the hero stands on, sealed and renounced there', () => {
+    const engine = newRun();
+    engine.changeFloor(1);
+    engine.pacts.activatePact('crowd');
+    expect(payOn(engine, 1), 'sealed on a floor already made').toEqual(ORDINARY);
+
+    engine.changeFloor(2);
+    engine.pacts.deactivatePact('crowd');
+    expect(engine.pacts.floorDensity(2), 'renounced on a floor it made').toBe(2);
+    expect(payOn(engine, 2)).toEqual(ORDINARY);
+    engine.pacts.activatePact('crowd');
+    expect(payOn(engine, 2), 'sealed again there').toEqual(CROWDED);
+  });
+
+  const ally = () =>
+    new Monster({
+      id: 'ally',
+      name: 'Ally',
+      position: { x: 0, y: 0 },
+      stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 },
+      faction: 'player',
+    });
+
+  it.each([
+    ['a kill by an ally', { killer: ally }, ORDINARY, CROWDED],
+    ['a kill with no killer', { killer: () => undefined }, ORDINARY, CROWDED],
+    // One chance in a thousand, which the pact's magic find makes a certainty.
+    ['magic find', { chance: 0.001 }, { ...ORDINARY, coins: 0 }, CROWDED],
+  ])('%s is paid by the same rule', (_label, kill, ordinary, crowded) => {
+    const engine = runAcrossThePact();
+    engine.pacts.activatePact('crowd');
+
+    expect(payOn(engine, 1, kill)).toEqual(ordinary);
+    expect(payOn(engine, 2, kill)).toEqual(crowded);
   });
 
   it('judges each pact by its own floors, and a pact without a density pays everywhere', () => {

@@ -6,6 +6,9 @@ import { Player } from '../../entities/player';
 import { Monster } from '../../entities/monster';
 import { MonsterRegistry, type MonsterDefinition } from '../../bestiary/monsterDefinitions';
 import { populateDungeonFloor } from '../../dungeon/spawner';
+import { DungeonGeneratorRegistry } from '../../dungeon/generator';
+import { DungeonArc } from '../../quest/dungeonArc';
+import type { GameContentManifest, QuestArcDefinition } from '../../types/manifest';
 import { PRNG } from '../../dungeon/prng';
 
 const packDef = (overrides: Partial<MonsterDefinition> = {}): MonsterDefinition => ({
@@ -105,13 +108,45 @@ describe('packs', () => {
       }
     });
 
-    it('leaves no packmate in a vault or the arrival room, and takes the nearest cell outside them', () => {
+    it('leaves no packmate in a vault it is told of or the arrival room, and takes the nearest cell outside them', () => {
       // Each room's right half is a vault; the first room's way in is at its left edge.
       const vaults = ROOMS.slice(1).map((r) => ({ ...r, x1: r.x1 + 6 }));
       const shut = (x: number, y: number) => [...vaults, ROOMS[0]].some((r) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2);
       for (const [, ...rest] of packsOf(() => true, vaults)) {
         expect(rest.length).toBeGreaterThanOrEqual(1);
         expect(rest.filter((m) => shut(m.x, m.y))).toEqual([]);
+      }
+    });
+
+    it('keeps packmates out of the vaults and the arrival room a generated floor reports', () => {
+      // The pack's room is striped with vaults, so each first monster stands in one or beside one.
+      const stripes = [10, 12, 14, 16].map((x) => ({ x1: x, y1: 1, x2: x, y2: 7 }));
+      const [thresholdRect, ...vaultRects] = stripes;
+      const strategy = {
+        id: 'test_striped_room',
+        name: 'Striped room',
+        generate: () => {
+          const map = new GameMap(20, 9, TILES.WALL);
+          for (let y = 1; y <= 7; y++) for (let x = 1; x <= 18; x++) if (x !== 8 || y === 4) map.setTile(x, y, TILES.FLOOR);
+          const rooms = [
+            { x1: 1, y1: 1, x2: 7, y2: 7, centerX: 4, centerY: 4 },
+            { x1: 9, y1: 1, x2: 18, y2: 7, centerX: 13, centerY: 4 },
+          ];
+          return { map, playerSpawn: { x: 2, y: 4 }, stairsDown: { x: 2, y: 6 }, rooms, monsters: [], vaultRects, thresholdRect };
+        },
+      };
+      DungeonGeneratorRegistry.register(strategy);
+      try {
+        const mates = Array.from({ length: 20 }, (_, seed) => {
+          const manifest = { id: 'test', name: 'Test', monsters: [packDef()], items: [], spells: [] } as unknown as GameContentManifest;
+          const { map } = DungeonArc.generateFloor(4, seed + 1, { floorGenerators: { 4: strategy.id } } as unknown as QuestArcDefinition, manifest);
+          // `mon-<floor>-<room>-<draw>-<k>-<random>`: the first of a pack has no `k`.
+          return map.getAllEntities().filter((e) => e.id.split('-').length === 6);
+        }).flat();
+        expect(mates.length).toBeGreaterThanOrEqual(20);
+        expect(mates.filter((m) => stripes.some((r) => m.x === r.x1))).toEqual([]);
+      } finally {
+        DungeonGeneratorRegistry.unregister(strategy.id);
       }
     });
 

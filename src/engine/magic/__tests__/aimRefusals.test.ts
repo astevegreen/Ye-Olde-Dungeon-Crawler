@@ -52,6 +52,20 @@ describe('an aimed blink or swap that would come to nothing', () => {
     expect(state()).toEqual(before);
   });
 
+  it.each([
+    ['blink', 'steered_blink'],
+    ['swap', 'switch'],
+  ])('a %s at ground the hero sees, past a corner that bars the way, is refused for that, and spends nothing', (_, spellId) => {
+    const { engine, map, foe, cast, state } = build();
+    map.setTile(6, 3, TILES.WALL);
+    if (spellId === 'switch') foe(6, 2);
+    engine.updateFov();
+    expect(engine.fov.isVisible(6, 2)).toBe(true);
+    const before = state();
+    expect(cast(spellId, 6, 2)).toMatchObject({ success: false, message: SpellPipeline.NO_CLEAR_WAY });
+    expect(state()).toEqual(before);
+  });
+
   it('spends neither the scroll nor the charge it was cast from', () => {
     const { hero, order, state } = build();
     const scroll = new ScrollItem({ id: 'scroll', name: 'Scroll of Blinking', spellId: 'steered_blink' });

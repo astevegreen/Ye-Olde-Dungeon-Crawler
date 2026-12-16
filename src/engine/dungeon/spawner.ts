@@ -298,7 +298,7 @@ export function populateDungeonFloor(
   registries?: EngineRegistries,
   /** Where a monster may stand (`SpawnSiteFilter.allows`); else any passable, empty tile. */
   allows?: (x: number, y: number) => boolean,
-  /** Where a packmate never stands, beside the first room: the vaults and the arrival's own room. */
+  /** Where a packmate never stands, beside the first room: the vaults the layout reports and the arrival's own room. */
   keepOut: readonly Rect[] = []
 ): void {
   const fits = allows ?? ((x: number, y: number) => map.isPassable(x, y) && !map.getEntityAt(x, y));

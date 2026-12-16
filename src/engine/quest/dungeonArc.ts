@@ -244,6 +244,7 @@ export class DungeonArc {
     const populationRng = () => populationPrng.next();
     // Not in a cache or a sealed cage, not on the stairs, not within a few steps of the arrival.
     const sites = new SpawnSiteFilter(map, { anchor: playerSpawn, minDistance: 4 });
+    // Rooms and corridors, the layouts' fallback, report no vaults: there a packmate may stand in one.
     const keepOut = [...(dungeon.vaultRects ?? []), ...(dungeon.thresholdRect ? [dungeon.thresholdRect] : [])];
     populateDungeonFloor(
       map,

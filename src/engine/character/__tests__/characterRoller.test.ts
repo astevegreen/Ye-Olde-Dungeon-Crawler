@@ -107,7 +107,8 @@ describe('CharacterRoller & Attribute Engine', () => {
       position: { x: 5, y: 5 },
     });
 
-    CharacterRoller.equipStartingKit(player, 'test-hero-kit', undefined, undefined, Math.random);
+    const kitPrng = new PRNG(11);
+    CharacterRoller.equipStartingKit(player, 'test-hero-kit', undefined, undefined, () => kitPrng.next());
 
     // Equipped items
     const weapon = player.inventory.paperdoll.getItem('mainHand');

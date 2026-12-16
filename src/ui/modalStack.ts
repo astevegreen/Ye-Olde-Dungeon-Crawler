@@ -37,6 +37,19 @@ function isShown(el: HTMLElement): boolean {
   return el.isConnected && el.getClientRects().length > 0;
 }
 
+/** Tab and Shift+Tab move between the root's controls, wrapping at either end. */
+export function cycleFocusWithin(root: HTMLElement | null | undefined, backwards: boolean): void {
+  if (!root) return;
+  const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isShown);
+  if (items.length === 0) {
+    root.focus({ preventScroll: true });
+    return;
+  }
+  const at = items.indexOf(activeElement() as HTMLElement);
+  const next = backwards ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at === items.length - 1 ? 0 : at + 1;
+  items[next].focus({ preventScroll: true });
+}
+
 export class ModalStackManager {
   private stack: UIModal[] = [];
   private onPauseChange?: ModalPauseCallback;
@@ -153,16 +166,7 @@ export class ModalStackManager {
 
   /** Tab and Shift+Tab move between the root's controls, wrapping at either end. */
   private cycleFocus(modal: UIModal, backwards: boolean): void {
-    const root = modal.focusRoot?.();
-    if (!root) return;
-    const items = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(isShown);
-    if (items.length === 0) {
-      root.focus({ preventScroll: true });
-      return;
-    }
-    const at = items.indexOf(activeElement() as HTMLElement);
-    const next = backwards ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at === items.length - 1 ? 0 : at + 1;
-    items[next].focus({ preventScroll: true });
+    cycleFocusWithin(modal.focusRoot?.(), backwards);
   }
 
   /**
@@ -229,6 +233,11 @@ export class ModalStackManager {
   public isHeldPress(e: KeyboardEvent): boolean {
     if (!e.repeat) this.heldPress = null;
     return this.heldPress !== null && this.heldPress === e.code;
+  }
+
+  /** For a dialog outside the stack (the map viewer): this key's auto-repeats do nothing, as after a stack button press. */
+  public markHeldPress(e: KeyboardEvent): void {
+    if (!e.repeat) this.heldPress = e.code;
   }
 
   /**

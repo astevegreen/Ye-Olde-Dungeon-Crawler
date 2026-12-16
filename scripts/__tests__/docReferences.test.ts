@@ -41,12 +41,18 @@ const sections = new Set([
 const registered = new Set([...ARCH.matchAll(/^\*\*(P-\d+) —/gm)].map((m) => m[1]));
 const nextFree = Number(/Next free ID: P-(\d+)/.exec(ARCH)?.[1]);
 
-function citations(pattern: RegExp): { file: string; ref: string }[] {
-  return [...DOCS, ...SOURCES].flatMap((file) => {
+// Each file is read once, on first use, and shared by the three citation tests.
+let cited: { file: string; text: string }[] | undefined;
+function citedFiles(): { file: string; text: string }[] {
+  cited ??= [...DOCS, ...SOURCES].flatMap((file) => {
     const fullPath = path.join(ROOT, file);
-    if (!fs.existsSync(fullPath)) return [];
-    return [...fs.readFileSync(fullPath, 'utf-8').matchAll(pattern)].map((m) => ({ file, ref: m[1] }));
+    return fs.existsSync(fullPath) ? [{ file, text: fs.readFileSync(fullPath, 'utf-8') }] : [];
   });
+  return cited;
+}
+
+function citations(pattern: RegExp): { file: string; ref: string }[] {
+  return citedFiles().flatMap(({ file, text }) => [...text.matchAll(pattern)].map((m) => ({ file, ref: m[1] })));
 }
 
 describe('governance references resolve', () => {

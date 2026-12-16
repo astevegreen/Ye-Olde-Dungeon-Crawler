@@ -489,6 +489,8 @@ export class InputHandler {
     // and absorbs everything else, so no key reaches the simulation underneath it.
     if (this.mapOverlay?.isOpen) {
       this.mapOverlay.handleKeyDown(e, this.engine);
+      // Space or Enter may have just closed the viewer or pressed its button: the key still held does nothing more.
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') this.modalStack.markHeldPress(e);
       this.onActionProcessed();
       return true;
     }

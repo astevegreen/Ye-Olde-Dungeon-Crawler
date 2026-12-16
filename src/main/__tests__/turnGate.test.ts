@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from '../turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from '../turnGate';
 import { COMMAND_CATALOG, type CommandMetadata } from '../commandCatalog';
 import type { ActionResult, VisualEffectDescriptor } from '../../engine';
 
@@ -65,6 +65,21 @@ describe('closeRunOverlays: a new run does not start in Look mode', () => {
     closeRunOverlays([look, undefined, map]);
     expect(look.close).toHaveBeenCalledTimes(1);
     expect(map.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('openLookMode: Look from the HUD or the palette is the one thing open', () => {
+  it('closes aiming and the map viewer, then opens Look', () => {
+    const calls: string[] = [];
+    openLookMode(
+      {
+        targetingOverlay: { close: () => calls.push('targeting') },
+        mapOverlay: { close: () => calls.push('map') },
+        inspectOverlay: { open: (e: string) => calls.push(`look:${e}`) },
+      },
+      'engine'
+    );
+    expect(calls).toEqual(['targeting', 'map', 'look:engine']);
   });
 });
 

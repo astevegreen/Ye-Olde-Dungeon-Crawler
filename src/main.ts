@@ -55,7 +55,7 @@ import type { MeleeFxKind } from './rendering/fxRunner';
 import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from './main/turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
@@ -331,6 +331,8 @@ window.addEventListener('DOMContentLoaded', () => {
    *  Pacts, Story and the allocation UI; none of them opens on its own. */
   function openMenuTab(tabId: string): void {
     if (!activeEngine || !characterMenuModal) return;
+    // The viewer sits outside the stack on the dialog layer, above the menu: left open it keeps the keys.
+    renderer?.mapOverlay.close();
     inputHandler?.modalStack.push(characterMenuModal);
     characterMenuModal.open(tabId);
   }
@@ -1050,6 +1052,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function openMessageLog(): void {
     if (!activeEngine || !inputHandler || messageLogModal.isOpen) return;
     if (inputHandler.modalStack.size > 0) return;
+    renderer?.mapOverlay.close();
     messageLogModal.open(activeEngine.messages, activeEngine.player.name, criticalLines.set, logGroups.observe(activeEngine.messages));
     pushModal(messageLogModal.id, messageLogModal);
   }
@@ -1131,9 +1134,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   hudLookBtn?.addEventListener('click', () => {
     if (activeEngine && renderer) {
-      renderer.targetingOverlay.close();
-      renderer.mapOverlay.close();
-      renderer.inspectOverlay.open(activeEngine);
+      openLookMode(renderer, activeEngine);
       renderer.render();
     }
   });
@@ -1215,6 +1216,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (inputHandler) {
       inputHandler.enabled = false;
     }
+    // Look and the map viewer sit outside the modal stack: left open, the viewer stays over the title.
+    closeRunOverlays([renderer?.inspectOverlay, renderer?.mapOverlay]);
     mainMenu.show();
   }
 
@@ -1404,8 +1407,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const commandExecutors: Record<CommandId, (eng: GameEngine) => void> = {
       inspect: (eng) => {
         if (renderer) {
-          renderer.targetingOverlay.close();
-          renderer.inspectOverlay.open(eng);
+          openLookMode(renderer, eng);
           renderer.render();
         }
       },

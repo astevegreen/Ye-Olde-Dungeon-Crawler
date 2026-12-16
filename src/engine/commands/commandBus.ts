@@ -16,6 +16,7 @@ import {
   QuickLootAction,
   isLeftBehind,
   LEFT_BEHIND,
+  notInPack,
 } from '../actions/inventory-actions';
 import {
   CastSpellAction,
@@ -136,9 +137,12 @@ export class EngineCommandBus implements GameCommandBus {
         const item = this.resolveItem(p.itemId as string);
         if (item instanceof PotionItem) {
           const res = this.act(new DrinkPotionAction(this.engine.player, item));
+          // A draught refused at the level cap returns its reason without logging it.
+          const { messages } = this.engine;
+          if (!res.success && !res.pipelineError && res.message && messages[messages.length - 1] !== res.message) this.engine.log(res.message);
           return { success: res.success, message: res.message };
         }
-        return { success: false, message: 'Not a potion' };
+        return this.cannotUse(p.itemId, 'Not a potion');
       }
 
       case 'read_scroll': {
@@ -151,7 +155,7 @@ export class EngineCommandBus implements GameCommandBus {
           );
           return { success: res.success, message: res.message, effects: res.effects, aimAgain: res.aimAgain };
         }
-        return { success: false, message: 'Not a scroll' };
+        return this.cannotUse(p.itemId, 'Not a scroll');
       }
 
       case 'zap_wand': {
@@ -174,7 +178,7 @@ export class EngineCommandBus implements GameCommandBus {
           );
           return { success: res.success, message: res.message, effects: res.effects, aimAgain: res.aimAgain };
         }
-        return { success: false, message: 'Not a wand' };
+        return this.cannotUse(p.itemId, 'Not a wand');
       }
 
       case 'channel_rune_of_return': {
@@ -194,7 +198,7 @@ export class EngineCommandBus implements GameCommandBus {
       case 'equip_item': {
         const itemId = p.itemId as string;
         if (!itemId) return { success: false, message: 'No item specified to equip' };
-        const res = this.act(new EquipAction(this.engine.player, itemId));
+        const res = this.act(new EquipAction(this.engine.player, itemId, p.slot as EquipmentSlot | undefined));
         return { success: res.success, message: res.message };
       }
 
@@ -294,7 +298,9 @@ export class EngineCommandBus implements GameCommandBus {
         const room = destContainer.canContain(splitItem, false);
         if (!room.allowed) {
           item.quantity += amount;
-          return { success: false, message: room.reason ?? 'There is no room for the split stack.' };
+          const message = room.reason ?? 'There is no room for the split stack.';
+          this.engine.log(message);
+          return { success: false, message };
         }
         destContainer.addItem(splitItem, false);
         const message = `Split ${amount} ${splitItem.displayName}.`;
@@ -560,7 +566,7 @@ export class EngineCommandBus implements GameCommandBus {
         return { success: res.success, message: res.message };
       }
 
-      // Loose coins from the pack into the purse; `data` says how many stacks and how much.
+      // Loose coins from the pack into the purse, then a money-belt; `data` says how many stacks and how much.
       case 'consolidate_coins': {
         const res = this.engine.player.inventory.consolidateCoins();
         return { success: res.count > 0, data: res };
@@ -585,6 +591,14 @@ export class EngineCommandBus implements GameCommandBus {
           message: `Unknown command type: '${command.type}'`,
         };
     }
+  }
+
+  /** Refuses a use: an item out of reach (in a chest) says so in the log; one of the wrong kind is a caller's mistake. */
+  private cannotUse(itemId: unknown, wrongKind: string): GameCommandResult {
+    const item = typeof itemId === 'string' ? getItemById(itemId) : undefined;
+    if (!item || this.resolveItem(item.id)) return { success: false, message: wrongKind };
+    const { success, message } = notInPack(this.engine, item);
+    return { success, message };
   }
 
   /**

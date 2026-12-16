@@ -5,7 +5,11 @@ import type { SaveData, CharacterProfile } from '../engine';
 import type { ProfileManager } from '../engine';
 import { showManifestMismatchDialog } from './saveImporter';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
-import type { ModalStackManager } from './modalStack';
+import { cycleFocusWithin, type ModalStackManager } from './modalStack';
+
+function activeElementOrNull(): HTMLElement | null {
+  return typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+}
 
 export interface SaveCodeModalOptions {
   profileManager: ProfileManager;
@@ -30,6 +34,8 @@ export class SaveCodeModal {
   private restoreBtn: HTMLButtonElement | null = null;
   private statusEl: HTMLElement | null = null;
 
+  private closeTimer: ReturnType<typeof setTimeout> | null = null;
+  private returnFocusTo: HTMLElement | null = null;
   private options: SaveCodeModalOptions;
   private currentEnvelope: VersionedSaveEnvelope<SaveData> | null = null;
 
@@ -64,6 +70,9 @@ export class SaveCodeModal {
       actions: dialogButton('btn-savecode-close', 'Close', { key: 'Esc' }),
     });
     this.modalEl = modal;
+    // Focusable, so Escape and Tab still reach the window after a click on empty space.
+    modal.tabIndex = -1;
+    modal.style.outline = 'none';
 
     this.copyTabBtn = modal.querySelector('#tab-savecode-copy');
     this.pasteTabBtn = modal.querySelector('#tab-savecode-paste');
@@ -91,6 +100,8 @@ export class SaveCodeModal {
         }
       }
     });
+
+    modal.addEventListener('keydown', (e) => this.handleOwnKey(e));
 
     this.restoreBtn?.addEventListener('click', () => {
       this.handleRestore();
@@ -136,6 +147,7 @@ export class SaveCodeModal {
   }
 
   private handleRestore(): void {
+    this.cancelDelayedClose();
     const raw = this.pasteTextarea?.value?.trim();
     if (!raw) {
       this.setStatus('Please paste a save code first.', 'bad');
@@ -153,7 +165,11 @@ export class SaveCodeModal {
           if (this.options.onRestored) {
             this.options.onRestored(profile);
           }
-          setTimeout(() => this.close(), 750);
+          this.cancelDelayedClose();
+          this.closeTimer = setTimeout(() => {
+            this.closeTimer = null;
+            this.close();
+          }, 750);
         } catch (err) {
           this.setStatus(`Import failed: ${(err as Error).message}`, 'bad');
         }
@@ -193,9 +209,38 @@ export class SaveCodeModal {
     if (envelope) {
       this.currentEnvelope = envelope;
     }
-    this.setMode(mode);
+    // A close still pending from an earlier restore must not shut this opening.
+    this.cancelDelayedClose();
+    if (!this.isOpen()) this.returnFocusTo = activeElementOrNull();
+    // Shown first: a browser won't focus an element that is not displayed yet.
     if (this.modalEl) {
       this.modalEl.style.display = 'flex';
+    }
+    this.setMode(mode);
+    // The paste box has focus in paste mode; otherwise the window itself, so its keys work.
+    if (mode === 'copy') this.modalEl?.focus({ preventScroll: true });
+  }
+
+  private cancelDelayedClose(): void {
+    if (this.closeTimer !== null) {
+      clearTimeout(this.closeTimer);
+      this.closeTimer = null;
+    }
+  }
+
+  /**
+   * Keys for a window that is not on the modal stack (opened from the title screen, where
+   * there is no stack): Escape closes it and Tab stays inside. On the stack, the stack does both.
+   */
+  private handleOwnKey(e: KeyboardEvent): void {
+    if (this.options.getModalStack?.() || !this.isOpen()) return;
+    if (e.key === 'Escape' || e.code === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      this.close();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      cycleFocusWithin(this.modalEl, e.shiftKey);
     }
   }
 
@@ -205,9 +250,15 @@ export class SaveCodeModal {
   }
 
   public close(): void {
+    this.cancelDelayedClose();
+    const wasOpen = this.isOpen();
     if (this.modalEl) {
       this.modalEl.style.display = 'none';
     }
+    // Off the stack, nothing else hands focus back to where it was.
+    const back = this.returnFocusTo;
+    this.returnFocusTo = null;
+    if (wasOpen && !this.options.getModalStack?.() && back?.isConnected) back.focus({ preventScroll: true });
     if (this.options.onClose) {
       this.options.onClose();
     }

@@ -20,6 +20,30 @@ export interface ConfirmDialogOptions {
 
 const CONFIRM_ID = 'confirm-dialog';
 
+/** A key still held when a dialog closes must not act on what is behind it (a Raise button that
+ *  takes focus would be pressed by every repeat): its repeats are swallowed until it comes up. */
+export function swallowHeldKey(code: string): void {
+  const release = (): void => {
+    window.removeEventListener('keydown', onDown, true);
+    window.removeEventListener('keyup', onUp, true);
+  };
+  const onDown = (e: KeyboardEvent): void => {
+    if (e.code !== code) return;
+    // A fresh press means the keyup was lost (alt-tab, released elsewhere): stop swallowing, let it through.
+    if (!e.repeat) {
+      release();
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const onUp = (e: KeyboardEvent): void => {
+    if (e.code === code) release();
+  };
+  window.addEventListener('keydown', onDown, true);
+  window.addEventListener('keyup', onUp, true);
+}
+
 /**
  * Asks before something that can't be undone, in the one dialog frame, in place of the
  * browser's `confirm()`. It sits on the system layer above the dialog that asked, holds
@@ -49,29 +73,6 @@ export function showConfirmDialog(options: ConfirmDialogOptions): void {
     if (e.code === heldCode) heldCode = null;
   };
   window.addEventListener('keyup', onWindowKeyUp, true);
-  /** A key still held when the dialog closes must not act on what is behind it (a Raise button that
-   *  takes focus would be pressed by every repeat): its repeats are swallowed until it comes up. */
-  const swallowHeldKey = (code: string): void => {
-    const release = (): void => {
-      window.removeEventListener('keydown', onDown, true);
-      window.removeEventListener('keyup', onUp, true);
-    };
-    const onDown = (e: KeyboardEvent): void => {
-      if (e.code !== code) return;
-      // A fresh press means the keyup was lost (alt-tab, released elsewhere): stop swallowing, let it through.
-      if (!e.repeat) {
-        release();
-        return;
-      }
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    const onUp = (e: KeyboardEvent): void => {
-      if (e.code === code) release();
-    };
-    window.addEventListener('keydown', onDown, true);
-    window.addEventListener('keyup', onUp, true);
-  };
   const settle = (confirmed: boolean): void => {
     if (settled) return;
     settled = true;

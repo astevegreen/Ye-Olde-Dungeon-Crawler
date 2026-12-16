@@ -31,6 +31,8 @@ export interface SplitState {
   amount: number;
   /** 'drop' asks how many of the stack to drop (all of it allowed); 'split' how many to take off. */
   mode?: 'split' | 'drop';
+  /** A drop that must leave one behind: only part of a stack outside the pack can be dropped. */
+  leaveOne?: boolean;
 }
 
 export interface DragState {

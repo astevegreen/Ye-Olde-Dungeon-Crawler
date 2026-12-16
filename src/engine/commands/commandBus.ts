@@ -56,6 +56,8 @@ export interface GameCommandResult {
   readonly message?: string;
   readonly data?: unknown;
   readonly effects?: VisualEffectDescriptor[];
+  /** The cast was refused for free, for where it was aimed alone (`ActionResult.aimAgain`). */
+  readonly aimAgain?: boolean;
 }
 
 /**
@@ -147,7 +149,7 @@ export class EngineCommandBus implements GameCommandBus {
           const res = this.act(
             new ReadScrollAction(this.engine.player, item, targetX, targetY, p.itemTargetId as string | undefined)
           );
-          return { success: res.success, message: res.message, effects: res.effects };
+          return { success: res.success, message: res.message, effects: res.effects, aimAgain: res.aimAgain };
         }
         return { success: false, message: 'Not a scroll' };
       }
@@ -170,7 +172,7 @@ export class EngineCommandBus implements GameCommandBus {
           const res = this.act(
             new ZapWandAction(this.engine.player, item, targetX, targetY)
           );
-          return { success: res.success, message: res.message, effects: res.effects };
+          return { success: res.success, message: res.message, effects: res.effects, aimAgain: res.aimAgain };
         }
         return { success: false, message: 'Not a wand' };
       }
@@ -336,7 +338,7 @@ export class EngineCommandBus implements GameCommandBus {
         const res = this.act(
           new CastSpellAction(this.engine.player, spellId, targetX, targetY, p.itemTargetId as string | undefined)
         );
-        return { success: res.success, message: res.message, effects: res.effects };
+        return { success: res.success, message: res.message, effects: res.effects, aimAgain: res.aimAgain };
       }
 
       // ─────────────────────────────────────────────────────────────

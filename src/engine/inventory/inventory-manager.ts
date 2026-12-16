@@ -260,19 +260,21 @@ export class InventoryManager {
   /**
    * Wears `newPack`, which the current pack holds, as the pack: it takes everything the old
    * pack held, then the emptied old pack itself, and becomes the pack pickups and purchases go
-   * to. All or nothing: if anything doesn't fit, everything goes back where it was.
+   * to. All or nothing: if anything doesn't fit, everything goes back where it was, even into
+   * an old pack that held more than its limit (a dropped purse's coins).
    */
   private switchPrimaryPack(newPack: Container): { success: boolean; reason?: string } {
     const oldPack = this.primaryPack;
+    const newPackIndex = oldPack.getItems().indexOf(newPack);
     oldPack.removeItem(newPack.id);
 
     const moved: Item[] = [];
     const rollBack = (reason: string) => {
-      for (const item of moved) {
+      moved.forEach((item, index) => {
         newPack.removeItem(item.id);
-        oldPack.addItem(item, false);
-      }
-      oldPack.addItem(newPack, false);
+        oldPack.placeItem(item, index);
+      });
+      oldPack.placeItem(newPack, newPackIndex);
       return { success: false, reason };
     };
 
@@ -330,7 +332,8 @@ export class InventoryManager {
 
     this.paperdoll.unequip(slot);
     if (slot === 'purse' && item instanceof Container) this.spillPurse(item);
-    this.primaryPack.addItem(item);
+    // The check above made room; whatever it could not foresee, the item is kept.
+    if (!this.primaryPack.addItem(item)) this.primaryPack.placeItem(item);
     return { success: true };
   }
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch, TURN_COMMAND_IDS } from '../turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from '../turnGate';
+import { COMMAND_CATALOG, type CommandMetadata } from '../commandCatalog';
 import type { ActionResult, VisualEffectDescriptor } from '../../engine';
 
 describe('canPlayerAct: the gate HUD buttons and the mouse share with the keys', () => {
@@ -25,28 +26,35 @@ describe('canPlayerAct: the gate HUD buttons and the mouse share with the keys',
     expect(canPlayerAct(e, i)).toBe(false);
   });
 
-  it('refuses while Look mode is open, which sits outside the dialog stack', () => {
+  it('refuses while Look mode or the map viewer is open, both outside the dialog stack', () => {
     expect(canPlayerAct(engine(), input(), true)).toBe(false);
     expect(canPlayerAct(engine(), input(), false)).toBe(true);
   });
 });
 
 describe('gateTurnCommand: palette commands that spend a turn pass the one gate', () => {
-  it.each([...TURN_COMMAND_IDS])('%s spends no turn while the world is paused or Look is open', (id) => {
+  it('refuses while the gate says no (paused world, Look or the map open)', () => {
     const execute = vi.fn();
-    gateTurnCommand(id, execute, () => false)({});
+    gateTurnCommand(true, execute, () => false)({});
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it.each([...TURN_COMMAND_IDS])('%s runs when the hero may act', (id) => {
+  it('runs when the hero may act', () => {
     const execute = vi.fn();
-    gateTurnCommand(id, execute, () => true)({});
+    gateTurnCommand(true, execute, () => true)({});
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
   it('leaves commands that spend no turn alone, gate or not', () => {
     const execute = vi.fn();
-    expect(gateTurnCommand('inventory', execute, () => false)).toBe(execute);
+    expect(gateTurnCommand(false, execute, () => false)).toBe(execute);
+  });
+
+  it('the catalog marks exactly these commands as turn-spending', () => {
+    const turns = (COMMAND_CATALOG as readonly CommandMetadata[]).filter((c) => c.spendsTurn).map((c) => c.id).sort();
+    expect(turns).toEqual(
+      ['cast-quick-spell-1', 'channel_rune_of_return', 'quick-loot', 'rest', 'search', 'stairs', 'use_companion_skill', 'wait'].sort()
+    );
   });
 });
 

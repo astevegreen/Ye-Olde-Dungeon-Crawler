@@ -1156,7 +1156,7 @@ window.addEventListener('DOMContentLoaded', () => {
    * effect playback holding input, input enabled.
    */
   function playerCanAct(): boolean {
-    return canPlayerAct(activeEngine, inputHandler, renderer?.inspectOverlay.isOpen ?? false);
+    return canPlayerAct(activeEngine, inputHandler, (renderer?.inspectOverlay.isOpen || renderer?.mapOverlay.isOpen) ?? false);
   }
 
   hudRestBtn?.addEventListener('click', () => {
@@ -1541,7 +1541,7 @@ window.addEventListener('DOMContentLoaded', () => {
       catalogForPack(activeManifest).map((meta) => ({
         ...meta,
         shortcut: () => [meta.binding ? codesLabel(settingsManager.getCodesForAction(meta.binding)) : '', meta.fixedKeys ?? ''].filter(Boolean).join(' / '),
-        execute: gateTurnCommand(meta.id, commandExecutors[meta.id], playerCanAct),
+        execute: gateTurnCommand(meta.spendsTurn, commandExecutors[meta.id], playerCanAct),
       }))
     );
 

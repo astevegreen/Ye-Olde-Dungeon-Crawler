@@ -3,6 +3,7 @@ import { test, expect } from './fixtures';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createAndEmbark } from './newHero';
 
 /**
  * The opening a new hero gets, played through the shipped bundle's own keys: the controls
@@ -44,7 +45,7 @@ test.describe('the opening', () => {
     await page.goto(pathToFileURL(BUNDLE).href);
     await page.locator('#btn-menu-new-game').click();
     // No roll reaches an attribute milestone (cap 16, first tier 20), so none takes the keyboard.
-    await page.locator('#btn-create-embark').click();
+    await createAndEmbark(page);
     await expect.poll(() => page.evaluate(() => Boolean(window.__cotwEngine?.player))).toBe(true);
 
     // The controls note comes first and holds the keys until answered.
@@ -117,7 +118,7 @@ test.describe('the opening', () => {
     expect(existsSync(BUNDLE), `${BUNDLE} is missing; run \`npm run build\` first`).toBe(true);
     await page.goto(pathToFileURL(BUNDLE).href);
     await page.locator('#btn-menu-new-game').click();
-    await page.locator('#btn-create-embark').click();
+    await createAndEmbark(page);
     await expect.poll(() => page.evaluate(() => Boolean(window.__cotwEngine?.player))).toBe(true);
     await expect(page.locator('#controls-primer')).toBeVisible();
     await page.keyboard.press('Enter');

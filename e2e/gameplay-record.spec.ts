@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pastTheOpening } from './newHero';
+import { createAndEmbark, pastTheOpening } from './newHero';
 
 /**
  * Sustained Gameplay E2E Demo Test for Visual Verification.
@@ -39,7 +39,7 @@ test('continuous active gameplay loop for visual verification', { tag: '@record'
 
   // Roll stats for good starting values and embark
   await page.locator('#btn-roll-dice').click();
-  await page.locator('#btn-create-embark').click();
+  await createAndEmbark(page);
   await pastTheOpening(page);
 
   // 3. Confirm Canvas and HUD are mounted (the sidebar took over the ground bar's job)

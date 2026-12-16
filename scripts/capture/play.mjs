@@ -50,6 +50,9 @@ export const button = (page, label) =>
 export async function startRun(page, { opening = false } = {}) {
   await button(page, 'New game').click();
   await button(page, 'Create & Embark').click();
+  // Points left to place are asked about first; the capture hero is the rolled one, as before.
+  const embarkWithout = page.locator('#confirm-dialog #btn-confirm-ok');
+  if (await embarkWithout.isVisible()) await embarkWithout.click();
   await page.waitForFunction(() => !!window.__cotwEngine?.player);
   await page.evaluate(() => window.__unpinCaptureClock?.());
   if (opening) return; // stay on the controls note and the night raid

@@ -9,6 +9,10 @@ export interface ConfirmDialogOptions {
   confirmLabel: string;
   cancelLabel?: string;
   icon?: UiIconName;
+  /** The confirm button's look: red for something that can't be undone (the default), plain otherwise. */
+  danger?: boolean;
+  /** Where focus starts: the dialog itself (the default), or the cancel button, so a stray Enter backs out. */
+  initialFocus?: 'dialog' | 'cancel';
   onConfirm: () => void;
   onCancel?: () => void;
 }
@@ -32,7 +36,7 @@ export function showConfirmDialog(options: ConfirmDialogOptions): void {
     body: `<div class="ui-dialog-lede">${escapeHtml(options.message)}</div>`,
     actions:
       dialogButton('btn-confirm-cancel', options.cancelLabel ?? 'Cancel', { key: 'Esc' }) +
-      dialogButton('btn-confirm-ok', options.confirmLabel, { danger: true }),
+      dialogButton('btn-confirm-ok', options.confirmLabel, { danger: options.danger ?? true }),
   });
   scrim.tabIndex = -1;
   scrim.style.outline = 'none';
@@ -53,11 +57,21 @@ export function showConfirmDialog(options: ConfirmDialogOptions): void {
     if (e.key === 'Escape') {
       e.preventDefault();
       settle(false);
+    } else if (e.key === 'Tab') {
+      // Tab cycles the dialog's own buttons; it never reaches the screen behind.
+      const buttons = [...scrim.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      if (buttons.length === 0) return;
+      e.preventDefault();
+      const at = buttons.indexOf(document.activeElement as HTMLElement);
+      const step = e.shiftKey ? -1 : 1;
+      buttons[(Math.max(at, 0) + step + buttons.length) % buttons.length].focus();
     }
   };
   scrim.addEventListener('keydown', onKey);
   scrim.querySelector('#btn-confirm-cancel')?.addEventListener('click', () => settle(false));
   scrim.querySelector('#btn-confirm-ok')?.addEventListener('click', () => settle(true));
   scrim.style.display = 'flex';
-  scrim.focus();
+  const cancelBtn = scrim.querySelector<HTMLElement>('#btn-confirm-cancel');
+  if (options.initialFocus === 'cancel' && cancelBtn) cancelBtn.focus();
+  else scrim.focus();
 }

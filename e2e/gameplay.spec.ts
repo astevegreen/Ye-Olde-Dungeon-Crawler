@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { pastTheOpening } from './newHero';
+import { createAndEmbark, pastTheOpening } from './newHero';
 
 // Plays the shipped bundle, not the source: minification and bundling have broken
 // behavior that every unit test passed (class names hooks match on, input routing).
@@ -37,7 +37,7 @@ async function embarkNewHero(page: Page): Promise<void> {
   await page.locator('#btn-menu-new-game').click();
   // No roll reaches an attribute milestone (the cap is 16, the first tier 20), so the
   // first step never opens a choice modal over the keyboard.
-  await page.locator('#btn-create-embark').click();
+  await createAndEmbark(page);
   await pastTheOpening(page);
 }
 
@@ -157,7 +157,7 @@ test('the F1 card ends above the recent messages at 1366x768, and shows every ke
   await expect(help).toBeHidden();
 
   await page.locator('#btn-menu-new-game').click();
-  await page.locator('#btn-create-embark').click();
+  await createAndEmbark(page);
   await pastTheOpening(page);
   await page.keyboard.press('KeyZ');
   await expect(page.locator('.cm-recent .recent-messages')).toBeVisible();

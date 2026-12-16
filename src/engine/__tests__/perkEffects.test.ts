@@ -19,7 +19,6 @@ import { SpellPipeline } from '../magic/spellPipeline';
 import { MovementAction } from '../actions/movement';
 import { applyImpulse } from '../combat/impulse';
 import { DeathResolver } from '../combat/deathResolver';
-import { RangedAttackAction } from '../actions/rangedAttack';
 import { ExecuteChoiceAction } from '../actions/choiceAction';
 import { identifyCarriedSinceStairs } from '../actions/stairs';
 import { Item } from '../items/item';
@@ -144,19 +143,6 @@ describe('perk effects', () => {
     player.grantPerk(perk('breaker', { onHitStatus: { status: 'slow', chance: 1, duration: 1 } }));
     new MeleeAttackAction(player, foe).perform(engine);
     expect(foe.statusManager.hasStatus('slow')).toBe(true);
-  });
-
-  it('rangedHitBonus and rangedDamageBonus join the shooter’s roll', () => {
-    const { engine, player, foe } = build();
-    const bow = new Item({ id: 'bow', name: 'Bow', category: 'weapon', slot: 'mainHand', weight: 1000, bulk: 500, identified: true, rangedConfig: { range: 6, baseDamage: 5 } });
-    player.inventory.paperdoll.equip(bow, 'mainHand');
-    engine.rng = () => 0.5;
-    new RangedAttackAction(player, foe.x, foe.y).perform(engine);
-    const plain = 1000 - foe.hp; // 5 + the Dexterity bonus
-    player.grantPerk(perk('sure', { rangedHitBonus: 15, rangedDamageBonus: 2 }));
-    player.gainEnergy(100);
-    new RangedAttackAction(player, foe.x, foe.y).perform(engine);
-    expect(1000 - foe.hp).toBe(plain * 2 + 2);
   });
 
   it('shortenedAfflictions halves a bite’s poison on the bearer', () => {

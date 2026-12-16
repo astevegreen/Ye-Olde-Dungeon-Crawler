@@ -47,7 +47,6 @@ import {
   LootAllFromContainerAction,
 } from '../actions/inventory-actions';
 import { MeleeAttackAction } from '../actions/combat';
-import { RangedAttackAction } from '../actions/rangedAttack';
 import {
   CastSpellAction,
   ZapWandAction,
@@ -141,10 +140,6 @@ const BUILDERS: Record<string, Builder> = {
       ? new MeleeAttackAction(e.player, defender, { followUp: bool(p, 'followUp'), damageShare: num(p, 'damageShare') })
       : null;
   },
-  RangedAttackAction: (e, p) =>
-    lost(p, 'weaponId')
-      ? null
-      : new RangedAttackAction(e.player, num(p, 'targetX') ?? 0, num(p, 'targetY') ?? 0, item(p, 'weaponId') ?? undefined),
   CastSpellAction: (e, p) => {
     const spellId = str(p, 'spellId');
     return spellId

@@ -32,7 +32,7 @@ const MAP_ACTION = /Movement|Stairs|Door|Search|Disarm|Portal|Projection|Rest|Wa
  */
 const UNTRAILED = new Set(['ExecuteChoiceAction']);
 /** Player actions that attack or cast, for scoping. */
-const COMBAT_ACTION = /Attack|Spell|Zap|Ranged|WindUp/;
+const COMBAT_ACTION = /Attack|Spell|Zap|WindUp/;
 
 /** A new checkpoint is taken once the trail since the last one reaches this length. */
 const TRAIL_CAPACITY = 250;

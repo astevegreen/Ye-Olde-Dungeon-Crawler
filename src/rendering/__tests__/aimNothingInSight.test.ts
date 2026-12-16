@@ -104,12 +104,17 @@ describe('a chosen spot casts at once', () => {
 });
 
 describe('where nothing changes', () => {
-  it('a foe in sight: Enter casts at once, a held key too', () => {
+  it('a foe in sight: Enter casts at once', () => {
     const { engine, overlay, dispatch } = setup(bolt, true);
     overlay.handleKeyDown(key('Enter'), engine);
-    overlay.handleKeyDown(key('Enter', true), engine);
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(engine.messages).not.toContain(WARNING);
+  });
+
+  it('a foe in sight: a held Enter (a repeat as the only press) casts at once', () => {
+    const { engine, overlay, dispatch } = setup(bolt, true);
+    overlay.handleKeyDown(key('Enter', true), engine);
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
   it.each([

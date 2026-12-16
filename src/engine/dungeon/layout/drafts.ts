@@ -174,8 +174,8 @@ export function draftHalls(ctx: DraftContext): LayoutDraft | null {
   for (let x = rx1 + 2; x < hx1 - 1; x++) g[cy][x] = g[cy][mir(x)] = '.';
   g[cy][hx1 - 1] = g[cy][hx2 + 1] = door();
 
-  const addPair = (x1: number, y1: number, x2: number, y2: number, doors: Array<[number, number]>, stubs: Array<[number, number]>, p: number) => {
-    if (rand() > p) return;
+  const addPair = (x1: number, y1: number, x2: number, y2: number, doors: Array<[number, number]>, stubs: Array<[number, number]>, p: number): boolean => {
+    if (rand() > p) return false;
     for (const m of [false, true]) {
       const X1 = m ? mir(x2) : x1;
       const X2 = m ? mir(x1) : x2;
@@ -184,15 +184,17 @@ export function draftHalls(ctx: DraftContext): LayoutDraft | null {
       for (const [sx, sy] of stubs) g[sy][m ? mir(sx) : sx] = '.';
       for (const [dx, dy] of doors) g[dy][m ? mir(dx) : dx] = door();
     }
+    return true;
   };
   // Side rooms (8 wide) facing the ring, two per side.
   const s1 = { y1: ry1 + 2, y2: cy - 3 };
   const s2 = { y1: cy + 3, y2: ry2 - 2 };
   addPair(2, s1.y1, 9, s1.y2, [[10, Math.floor((s1.y1 + s1.y2) / 2)]], [], 1);
-  addPair(2, s2.y1, 9, s2.y2, [[10, Math.floor((s2.y1 + s2.y2) / 2)]], [], 0.85);
-  // Corner rooms reach the side rooms through a short passage.
+  const lowerSides = addPair(2, s2.y1, 9, s2.y2, [[10, Math.floor((s2.y1 + s2.y2) / 2)]], [], 0.85);
+  // Corner rooms reach the side rooms through a short passage, or the ring road where the side room was left out.
   addPair(2, 2, 9, ry1 - 2, [[5, ry1 + 1]], [[5, ry1 - 1], [5, ry1]], 0.8);
-  addPair(2, ry2 + 2, 9, H - 3, [[5, ry2 - 1]], [[5, ry2 + 1], [5, ry2]], 0.8);
+  if (lowerSides) addPair(2, ry2 + 2, 9, H - 3, [[5, ry2 - 1]], [[5, ry2 + 1], [5, ry2]], 0.8);
+  else addPair(2, ry2 + 2, 9, H - 3, [[10, ry2]], [[9, ry2 + 1], [9, ry2]], 0.8);
   // Top and bottom rooms open onto the ring.
   const topRooms: Rect[] = [];
   const bottomRooms: Rect[] = [];

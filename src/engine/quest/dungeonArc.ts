@@ -20,7 +20,7 @@ import { Container } from '../items/container';
 import type { Item } from '../items/item';
 import { RuneOfReturnItem, attunementNpcName } from '../magic/runeOfReturn';
 import type { EngineRegistries } from '../registries';
-import { SpawnSiteFilter } from '../dungeon/spawnSites';
+import { SpawnSiteFilter, standsInTheWay } from '../dungeon/spawnSites';
 import { placeFloorTraps } from '../dungeon/trapPlacement';
 import type { LearningStoneConfig, LearningStoneDefinition } from '../magic/magicConfig';
 export interface DungeonFloorResult {
@@ -288,7 +288,8 @@ export class DungeonArc {
           if (targetRoom) {
             // The room's centre, or the nearest cell to it the hero can walk to without a
             // secret door: a room's bounding box can wrap a cache (R-ai-6).
-            const site = nearestPlacementSite(map, { x: targetRoom.centerX, y: targetRoom.centerY }, sites, dungeon.vaultRects ?? []);
+            const arrivalRoom = dungeon.rooms.find((r) => within(r, playerSpawn.x, playerSpawn.y));
+            const site = nearestFixtureSite(arrivalRoom, map, { x: targetRoom.centerX, y: targetRoom.centerY }, sites, dungeon.vaultRects ?? []);
             if (site) map.setTile(site.x, site.y, tileDef);
           }
         }
@@ -677,25 +678,39 @@ export class DungeonArc {
   }
 }
 
+type Area = { x1: number; y1: number; x2: number; y2: number };
+const within = (r: Area, x: number, y: number): boolean => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2;
+
 /**
  * Where a fixed tile (a story altar, a runestone) goes near `centre`: plain walkable floor
  * the hero reaches without a secret door, outside every vault, bare of items, never a door,
- * staircase or water. The nearest such cell by rings around the centre; null if none.
+ * staircase, water or another fixture. The nearest such cell by rings around the centre that
+ * leaves the way past it clear (`standsInTheWay`) and the arrival room as it was drawn, else the
+ * nearest of any; null if none.
  */
+function nearestFixtureSite(arrival: Area | undefined, ...near: Parameters<typeof nearestPlacementSite>): Position | null {
+  const [map, centre, sites, vaults, alsoEmptyOfCreatures] = near;
+  const clear = (x: number, y: number) => !(arrival && within(arrival, x, y)) && !standsInTheWay(map, x, y);
+  return nearestPlacementSite(map, centre, sites, vaults, alsoEmptyOfCreatures, clear) ?? nearestPlacementSite(...near);
+}
+
+/** The nearest cell to `centre` a fixture could stand on, or a monster be put on, that `allows` accepts. */
 function nearestPlacementSite(
   map: GameMap,
   centre: Position,
   sites: SpawnSiteFilter,
-  vaults: ReadonlyArray<{ x1: number; y1: number; x2: number; y2: number }>,
-  alsoEmptyOfCreatures = false
+  vaults: readonly Area[],
+  alsoEmptyOfCreatures = false,
+  allows: (x: number, y: number) => boolean = () => true
 ): Position | null {
   const fits = (x: number, y: number): boolean => {
     if (!sites.reaches(x, y) || !map.isPassable(x, y)) return false;
     if (alsoEmptyOfCreatures && map.getEntityAt(x, y)) return false;
-    const type = map.getTile(x, y)?.type ?? '';
-    if (/door|stairs|water/.test(type)) return false;
-    if (vaults.some((r) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2)) return false;
-    return map.getItemsAt(x, y).length === 0;
+    const tile = map.getTile(x, y);
+    // Another fixture (an altar) keeps its cell.
+    if (tile?.interactionHandlerId || /door|stairs|water/.test(tile?.type ?? '')) return false;
+    if (vaults.some((r) => within(r, x, y))) return false;
+    return map.getItemsAt(x, y).length === 0 && allows(x, y);
   };
   const reach = Math.max(map.width, map.height);
   for (let r = 0; r < reach; r++) {
@@ -751,7 +766,7 @@ function placeLearningStone(
   const awayRooms = rooms.filter((r) => r !== arrivalRoom && !(ctx.stairsDown && inRoom(r, ctx.stairsDown)));
   const room = pick(awayRooms.filter((r) => !hasFixture(r))) ?? pick(awayRooms);
   if (!room) return;
-  const site = nearestPlacementSite(map, { x: room.centerX, y: room.centerY }, ctx.sites, ctx.vaults, true);
+  const site = nearestFixtureSite(arrivalRoom, map, { x: room.centerX, y: room.centerY }, ctx.sites, ctx.vaults, true);
   if (!site) return;
   map.setTile(site.x, site.y, tileDef);
 

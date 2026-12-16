@@ -18,7 +18,7 @@ import { FIRST_STONE_READ_FLAG, FIRST_STONE_READ_TRACKED_FLAG } from '../firstSp
 import { COTW_LEARNING_STONES } from '../learningStones';
 import { HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from '../relic';
 
-describe('"Learn your first spell" in the HUD objective', () => {
+describe('"Find a learning stone…" in the HUD objective', () => {
   const objectiveAt = (deepest: number, flags: string[]) => {
     const worldState = createWorldState();
     worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = deepest;
@@ -38,6 +38,7 @@ describe('"Learn your first spell" in the HUD objective', () => {
     expect(objectiveAt(0, afterRaid)).toBe('cotw_objective_descend');
     expect(objectiveAt(1, afterRaid)).toBe('cotw_objective_first_spell');
     expect(objectiveAt(4, afterRaid)).toBe('cotw_objective_first_spell');
+    expect(objectiveAt(5, afterRaid)).toBe('cotw_objective_first_spell_later');
     expect(objectiveAt(4, [...afterRaid, FIRST_STONE_READ_FLAG])).toBe('cotw_objective_act1');
   });
 
@@ -47,8 +48,19 @@ describe('"Learn your first spell" in the HUD objective', () => {
     expect(objectiveAt(25, [...afterRaid, RELIC_RECOVERED_FLAG, HEARTH_TEAR_RETURNED_FLAG])).toBe('cotw_objective_act2');
   });
 
-  it('reads "Learn your first spell."', () => {
-    expect(COTW_OBJECTIVES.find((o) => o.id === 'cotw_objective_first_spell')?.text).toBe('Learn your first spell.');
+  it('reads "Find a learning stone on floor 4 and learn a new spell."', () => {
+    expect(COTW_OBJECTIVES.find((o) => o.id === 'cotw_objective_first_spell')?.text).toBe('Find a learning stone on floor 4 and learn a new spell.');
+  });
+
+  it('drops the floor number from floor 5 on, and keeps it dropped', () => {
+    const text = (id: string) => COTW_OBJECTIVES.find((o) => o.id === id)?.text;
+    expect(text('cotw_objective_first_spell_later')).toBe('Find a learning stone and learn a new spell.');
+    // The deepest floor reached is what counts, so climbing back to floor 4 keeps the later line.
+    expect(objectiveAt(4, afterRaid)).toBe('cotw_objective_first_spell');
+    expect(objectiveAt(7, afterRaid)).toBe('cotw_objective_first_spell_later');
+    expect(objectiveAt(7, [...afterRaid, FIRST_STONE_READ_FLAG])).toBe('cotw_objective_act1');
+    expect(objectiveAt(7, [...afterRaid, RELIC_RECOVERED_FLAG])).not.toMatch(/first_spell/);
+    expect(objectiveAt(4, [...afterRaid, RELIC_RECOVERED_FLAG])).not.toMatch(/first_spell/);
   });
 
   it('never shows before the prologue has ended', () => {
@@ -56,7 +68,7 @@ describe('"Learn your first spell" in the HUD objective', () => {
   });
 
   it('labels the way to the stone', () => {
-    expect(COTW_OBJECTIVES.find((o) => o.id === 'cotw_objective_first_spell')?.pointToLearningStone).toEqual({
+    for (const id of ['cotw_objective_first_spell', 'cotw_objective_first_spell_later']) expect(COTW_OBJECTIVES.find((o) => o.id === id)?.pointToLearningStone).toEqual({
       carrier: 'shard-carrier',
       shard: 'shard',
       stone: 'broken stone',
@@ -70,8 +82,19 @@ describe('"Learn your first spell" in the HUD objective', () => {
     for (const f of afterRaid) engine.setWorldFlag(f, true);
     engine.worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 4;
     const line = getObjectiveLine(engine);
-    expect(line?.text).toBe('Learn your first spell.');
+    expect(line?.text).toBe('Find a learning stone on floor 4 and learn a new spell.');
     expect(line?.bearing).toMatch(/^shard-carrier \d+ [NSEW]+$/);
+  });
+
+  it.each([1, 2, 3])('still points toward a stone on a generated floor 6, past floor 4 (seed %i)', (seed) => {
+    const { map, playerSpawn } = DungeonArc.generateFloor(6, seed * 7919, cotwManifest.quest, cotwManifest);
+    const player = new Player({ position: playerSpawn, stats: { hp: 50, maxHp: 50, attack: 5, defense: 2 } });
+    const engine = new GameEngine({ map, player, floor: 6, manifest: cotwManifest, seed });
+    for (const f of afterRaid) engine.setWorldFlag(f, true);
+    engine.worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 6;
+    const line = getObjectiveLine(engine);
+    expect(line?.text).toBe('Find a learning stone and learn a new spell.');
+    expect(line?.bearing).toMatch(/^(shard-carrier|shard|broken stone) \d+ [NSEW]+$/);
   });
 });
 
@@ -106,11 +129,11 @@ describe('A hero saved before the flag existed', () => {
     expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(true);
   });
 
-  it('keeps "Learn your first spell" when no stone was read yet', () => {
+  it('keeps "Find a learning stone…" when no stone was read yet', () => {
     const engine = savedAndLoaded({ floor: 4, found: true }, { beforeTheFlag: true });
     engine.handlePlayerAction(new WaitAction(engine.player));
     expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(false);
-    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_first_spell');
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_first_spell_later');
   });
 
   it('is caught up only once: a shard fading later leaves the objective standing', () => {
@@ -127,11 +150,11 @@ describe('A new run', () => {
     expect(cotwManifest.initialWorldState?.flags[FIRST_STONE_READ_TRACKED_FLAG]).toBe(true);
   });
 
-  it('keeps "Learn your first spell" when a shard faded unread', () => {
+  it('keeps "Find a learning stone…" when a shard faded unread', () => {
     const engine = savedAndLoaded({ floor: 4, found: true, spent: true }, { beforeTheFlag: false });
     engine.handlePlayerAction(new WaitAction(engine.player));
     expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(false);
-    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_first_spell');
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_first_spell_later');
   });
 });
 

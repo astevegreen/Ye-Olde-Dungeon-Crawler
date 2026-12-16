@@ -33,10 +33,20 @@ export const COTW_OBJECTIVES: ObjectiveDefinition[] = [
     // Ahead of Act 1's line, which waits behind it until the first stone (floor 4) is read.
     // Recovering the Hearth-Tear ends it too, so a hero who reads no stone still sees the quest.
     id: 'cotw_objective_first_spell',
-    text: 'Learn your first spell.',
+    text: 'Find a learning stone on floor 4 and learn a new spell.',
     availableWhenFlag: PROLOGUE_ENDED_FLAG,
     doneWhenAnyFlag: [FIRST_STONE_READ_FLAG, RELIC_RECOVERED_FLAG],
+    // Done at floor 5 (the deepest reached, so it never comes back); the next entry takes over.
+    doneWhenCounterAtLeast: { counter: COTW_DEEPEST_FLOOR_COUNTER, value: 5 },
     // On floor 4 the bearing leads to the stone's shard, then the stone, not the stairs down.
+    pointToLearningStone: { carrier: 'shard-carrier', shard: 'shard', stone: 'broken stone' },
+  },
+  {
+    // The same errand from floor 5 on, without the floor number: any later stone will do.
+    id: 'cotw_objective_first_spell_later',
+    text: 'Find a learning stone and learn a new spell.',
+    availableWhenFlag: PROLOGUE_ENDED_FLAG,
+    doneWhenAnyFlag: [FIRST_STONE_READ_FLAG, RELIC_RECOVERED_FLAG],
     pointToLearningStone: { carrier: 'shard-carrier', shard: 'shard', stone: 'broken stone' },
   },
   {

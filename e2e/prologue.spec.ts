@@ -168,17 +168,17 @@ test.describe('the opening', () => {
     await expect(choice).toBeHidden();
     await unlocked(page);
 
-    // The owner's order (GitHub #33): "Gear up" in town, then "Learn your first spell" from the
+    // The owner's order (GitHub #33): "Gear up" in town, then "Find a learning stone" from the
     // first floor down until a stone is read.
     await expect(page.locator('#console-objective')).toContainText('Gear up');
     await page.evaluate(() => window.__cotwEngine!.diagnostics.jumpToFloor(1));
     await unlocked(page);
     await page.keyboard.press('Space');
-    await expect(page.locator('#console-objective')).toContainText('Learn your first spell');
+    await expect(page.locator('#console-objective')).toContainText('learn a new spell');
 
     // Reading a stone (unit-tested) sets the flag; the objective goes on the next action.
     await page.evaluate(() => window.__cotwEngine!.setWorldFlag('cotw_first_stone_read', true));
     await page.keyboard.press('Space');
-    await expect(page.locator('#console-objective')).not.toContainText('Learn your first spell');
+    await expect(page.locator('#console-objective')).not.toContainText('learn a new spell');
   });
 });

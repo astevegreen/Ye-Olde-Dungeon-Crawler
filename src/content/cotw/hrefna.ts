@@ -1,6 +1,6 @@
 import type { ActionHook, ChoiceDefinition, EngineContext, WorldState } from '../../engine';
 import { NPC, getFlag } from '../../engine';
-import { FIRST_ALTAR_RITE_FLAG, FIRST_STONE_READ_FLAG, FIRST_VOID_DEBT_FLAG } from './firstSpell';
+import { FIRST_ALTAR_RITE_FLAG, FIRST_STONE_READ_FLAG, FIRST_VOID_DEBT_FLAG, teachingOrder } from './firstSpell';
 import { PROLOGUE_ENDED_FLAG } from './prologue';
 
 /**
@@ -8,7 +8,7 @@ import { PROLOGUE_ENDED_FLAG } from './prologue';
  * just-in-time"). She comes to the plaza fountain once the night raid is over and stays: a hook
  * seats her, so a town saved after the raid, before she came, gains her on its next turn.
  * Talking to her gives her three lines on what Seiðr is; once the hero has read a stone, gone
- * into Void Debt or knelt at an altar, she speaks to the newest of those instead (sprint M7).
+ * into Void Debt or knelt at an altar, she speaks to the one the hero learned most recently instead (sprint M7).
  */
 
 export const HREFNA_ID = 'npc-hrefna';
@@ -51,7 +51,7 @@ function reaction(id: string, description: string, nodMessage: string): ChoiceDe
   };
 }
 
-/** Her reactions to what the hero has learned, newest teaching last. */
+/** Her reactions to what the hero has learned. */
 export const HREFNA_REACTION_CHOICES: readonly ChoiceDefinition[] = [
   reaction(
     HREFNA_FIRST_SPELL_CHOICE_ID,
@@ -76,12 +76,30 @@ export const HREFNA_REACTION_CHOICES: readonly ChoiceDefinition[] = [
   ),
 ];
 
-/** What Hrefna says now: the newest teaching wins (altar, then debt, then first spell), else her opening lines. */
+/** Her teachings in the fixed order she answers when none is dated: altar, then debt, then first spell. */
+const TEACHINGS: readonly (readonly [flag: string, choiceId: string])[] = [
+  [FIRST_ALTAR_RITE_FLAG, HREFNA_ALTAR_CHOICE_ID],
+  [FIRST_VOID_DEBT_FLAG, HREFNA_VOID_DEBT_CHOICE_ID],
+  [FIRST_STONE_READ_FLAG, HREFNA_FIRST_SPELL_CHOICE_ID],
+];
+
+/**
+ * What Hrefna says now: the teaching the hero learned most recently, else her opening lines. A
+ * teaching learned before the order was kept (an older save) ranks below every dated one, and
+ * those among themselves go altar, then debt, then first spell.
+ */
 export function hrefnaChoiceId(worldState: WorldState): string {
-  if (getFlag(worldState, FIRST_ALTAR_RITE_FLAG)) return HREFNA_ALTAR_CHOICE_ID;
-  if (getFlag(worldState, FIRST_VOID_DEBT_FLAG)) return HREFNA_VOID_DEBT_CHOICE_ID;
-  if (getFlag(worldState, FIRST_STONE_READ_FLAG)) return HREFNA_FIRST_SPELL_CHOICE_ID;
-  return HREFNA_CHOICE_ID;
+  let best: string | undefined;
+  let bestOrder = -1;
+  for (const [flag, choiceId] of TEACHINGS) {
+    if (!getFlag(worldState, flag)) continue;
+    const order = teachingOrder(worldState, flag);
+    if (order > bestOrder) {
+      best = choiceId;
+      bestOrder = order;
+    }
+  }
+  return best ?? HREFNA_CHOICE_ID;
 }
 
 function hrefnaNpc(choiceId: string): NPC {

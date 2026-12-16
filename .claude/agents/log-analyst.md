@@ -8,7 +8,7 @@ model: sonnet
 You read logs so the main session reads only your summary. Numbers go back; raw lines stay here.
 
 ## Before counting
-- Soak output: read the Output and Read sections of `.claude/skills/soak/SKILL.md` first; they define the files, the fields, and how to rank.
+- Soak output (long soaks are deferred, `CLAUDE.md` Verification; this covers existing logs): read the Output and Read sections of `.claude/skills/soak/SKILL.md` first; they define the files, the fields, and how to rank.
 - Balance: the header comment of `scripts/balance-report.ts` says what each figure counts.
 - Test and gate output: a failure is a test name plus its first assertion line; the rest is stack.
 

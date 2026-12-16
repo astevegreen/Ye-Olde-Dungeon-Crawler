@@ -5,6 +5,8 @@ description: Overnight soak runs of the built game by a seeded bot. Use when the
 
 # Soak
 
+> **Deferred (owner, 15 Dec 2026):** do not run or offer a soak, or any run of hundreds of games or more, until the owner says the rules and mechanics are locked in; a few seeded games to confirm a change are fine. The rule is in `CLAUDE.md`, Verification.
+
 A soak is `e2e/soak.spec.ts` played once per seed by a seeded bot through real input against the built bundle, with oracles checking the game after every action. No gate runs it; `npm run soak` (`scripts/soak.mjs`) loops it.
 
 ## Run

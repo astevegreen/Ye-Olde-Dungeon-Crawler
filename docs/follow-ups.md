@@ -3,6 +3,8 @@
 Known work that a session found outside its task. The list carries it forward, so session summaries stop repeating
 it. Sessions add to it. Moving an item into an issue deletes it here.
 
+> **Long-form testing is deferred** (owner, 15 Dec 2026; `CLAUDE.md`, Verification): items marked *deferred* below wait until the owner says the rules and mechanics are locked in.
+
 ## How to use
 - Grep this file before adding: an item already here gets nothing more.
 - One item per bullet: what is wrong or missing, and where (`path:line`, an issue number), then the date found and
@@ -36,7 +38,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`src/content/cotw/spells.ts:75`; `basePower` is only the HUD figure) that no defence reduces, every second hag turn
   at range 2-5, about 2 hags a floor on 7-10; with its slow spell it kites a hero at 10.5 damage a turn, against about
   1 from any melee monster there. The owner chose "Hag-only ray at 8": `hag_cold_ray` (`src/content/cotw/spells.ts`),
-  the hero's Cold Ray unchanged. A floor-7 to 11 soak would show its effect on `out_of_potions` deaths.
+  the hero's Cold Ray unchanged. A floor-7 to 11 soak would show its effect on `out_of_potions` deaths (soak deferred, 15 Dec).
 
 ## Engine
 - About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
@@ -106,11 +108,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
   specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
   plan without a sprint. [28 Nov 2026, sprint archive]
-- Whether WebKit crawls when soaked on purpose: its 1500-action soak was cut off at 22.0 min (1320 s) against Chromium 4.5
+- *Deferred (soak):* whether WebKit crawls when soaked on purpose: its 1500-action soak was cut off at 22.0 min (1320 s) against Chromium 4.5
   and Firefox 4.8, reason unknown (it stopped mid-run at `keyboard.press`). #157 ended the accidental soak in the
   pre-push hook. Its Playwright retry also dies in 0.2 s on "Tracing has been already started" (`soak.spec.ts:197`
   against `trace: 'on-first-retry'`), so `--retries=1` never reruns it. [2 Dec 2026, Y37 push]
-- Soak player bot, two caster stalls in 18 seeds: seed 1 (floor 11) pressed `KeyS` (search) for 1477 actions on one
+- *Deferred (soak rerun to confirm):* soak player bot, two caster stalls in 18 seeds: seed 1 (floor 11) pressed `KeyS` (search) for 1477 actions on one
   tile at full HP, with `trapCrossings` 0, so the walled-in escape never fired (load `1/save-4300.txt` to tell a
   closed pocket from unreachable stairs); seed 4 (floor 6) looped `G`, `I`, `Tab`, `ArrowRight` x5, `D`, `Escape` x2
   in the character menu for ~1340 actions (check what `D` does there, a bot or a menu bug). Both in
@@ -125,7 +127,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   ones engine words or atlas keys, so neither shrinks. [1 Dec 2026, overnight allowlist audit]
 - `e2e/soak/shedPlan.ts` (#169) has no unit test: Playwright ran a test placed beside it as an e2e spec, so it was
   taken out of the pull request. It belongs at `scripts/__tests__/soakShedPlan.test.ts`, importing
-  `../../e2e/soak/shedPlan`; a shard-pickup case and a floor-6 caster soak rerun would confirm the drop loop is gone.
+  `../../e2e/soak/shedPlan`; a shard-pickup case would confirm the drop loop is gone; the floor-6 caster soak rerun is deferred (15 Dec).
   [10 Dec 2026, workday push T4a]
 - Soak `runs.jsonl` `deepestFloor` keeps the last descent after a town trip, not the run's deepest: in the 10 Dec
   floor-10 soak, seeds 2, 5 and 6 reached 14, 15 and 18 but report 7, 8 and 14, and the by-floor tables mix in the

@@ -19,6 +19,10 @@
 - A commit that touches presentation runs `npm run gates` first: all of the above, then Playwright in Chromium. The pull request runs all three browsers, but Chromium before the commit has caught regressions the unit tests missed.
 - CSS or layout changed: `visual-check` captures the HUD before and after (`scripts/capture/menus.mjs 1366 g00`); menu screenshots hide the HUD behind the scrim.
 - Report real output, pasted. A change that "should" pass has not passed.
+- **Long-form testing is deferred (owner, 15 Dec 2026):** "For the near future, I want both Terminal Dusk and YODC to spend less time doing extensive tests like \"soaks\" or play testing en masse. They take a long time and are less helpful as long as the games' rules and mechanics are not actually finalized."
+  - Deferred: soaks, mass playtests and balance runs of hundreds of simulated or played games or more, or that take hours (`npm run soak`, `npm run balance` over many seeds, a soak rerun to confirm a fix). Do not start one, and do not offer one as a next step.
+  - Still done: a small playtest or a few seeded games to confirm a change works; the unit tests, Playwright and CI gates are unchanged ("hundreds" counts games, not the unit suite).
+  - Temporary: it ends when the owner says the rules and mechanics are locked in. Deferred runs stay listed in `docs/follow-ups.md` (marked "deferred") to pick up then.
 
 ## Commits
 - A subject line, at most three lines of why, and a `Requested: "<the owner's words>"` trailer. The diff says what changed.

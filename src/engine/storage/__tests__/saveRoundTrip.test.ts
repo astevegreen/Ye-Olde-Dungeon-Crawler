@@ -13,6 +13,8 @@ import { Item } from '../../items/item';
 import { PotionItem } from '../../items/consumables';
 import { createScaledItem } from '../../dungeon/lootSpawner';
 import { createScaledMonster } from '../../dungeon/spawner';
+import { DeathResolver } from '../../combat/deathResolver';
+import { SpellPipeline } from '../../magic/spellPipeline';
 import { cotwManifest } from '../../../content/cotw';
 
 /**
@@ -366,6 +368,28 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
       const loaded = roundTrip(engine, profile);
 
       expect(loaded.floorManager.checkClearedFloorRespawn(loaded)).toHaveLength(0);
+    },
+  ],
+  [
+    'monsters: a raised foe and a summoned ally still drop no loot after a load',
+    () => {
+      const { engine } = newCharacter('Raiser', { seed: 4 });
+      engine.changeFloor(1);
+      const { player } = engine;
+      // An ogre's table always pays, so a second payment can't hide behind a roll.
+      const foe = Monster.createFromDefinition('ogre', 'foe', { x: player.x + 1, y: player.y }, engine.registries);
+      engine.addEntity(foe);
+      foe.statusManager.applyStatus({ type: 'rises_when_slain', duration: 10, potency: 50 });
+      DeathResolver.resolveDeath(engine, player, foe);
+      SpellPipeline.executeSummonEffect(engine, player, { type: 'summon', monsterId: 'ogre', duration: 50, friendly: true });
+
+      const loaded = roundTrip(engine);
+      const allies = loaded.map.getAllEntities().filter((e): e is Monster => e instanceof Monster && e.faction === 'player');
+      const onTheGround = () => loaded.map.getAllGroundItems().reduce((n, pile) => n + pile.items.length, 0);
+      const before = onTheGround();
+      for (const ally of allies) DeathResolver.resolveDeath(loaded, undefined, ally);
+
+      expect({ allies: allies.length, newDrops: onTheGround() - before }).toEqual({ allies: 2, newDrops: 0 });
     },
   ],
 ];

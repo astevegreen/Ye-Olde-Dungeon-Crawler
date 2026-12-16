@@ -162,11 +162,14 @@ export class Paperdoll {
     }
 
     // A ring sent to no finger in particular takes the free one: with the first finger worn, it
-    // goes on the other rather than swapping the ring there.
-    if (!targetSlot && item.category === 'ring' && this.getItem(slot)) {
+    // goes on the other rather than swapping the ring there. With both worn, it swaps one that
+    // can come off.
+    const worn = this.getItem(slot);
+    if (!targetSlot && item.category === 'ring' && worn) {
       const otherFinger = slot === 'fingerLeft' ? 'fingerRight' : slot === 'fingerRight' ? 'fingerLeft' : undefined;
-      if (otherFinger && this.slots.has(otherFinger) && !this.getItem(otherFinger) && !this.isSlotBlocked(otherFinger, item)) {
-        slot = otherFinger;
+      if (otherFinger && this.slots.has(otherFinger) && !this.isSlotBlocked(otherFinger, item)) {
+        const other = this.getItem(otherFinger);
+        if (!other || (worn.isBound() && !other.isBound())) slot = otherFinger;
       }
     }
 

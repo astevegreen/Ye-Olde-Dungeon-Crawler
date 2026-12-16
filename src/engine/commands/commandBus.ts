@@ -192,7 +192,7 @@ export class EngineCommandBus implements GameCommandBus {
       case 'equip_item': {
         const itemId = p.itemId as string;
         if (!itemId) return { success: false, message: 'No item specified to equip' };
-        const res = this.act(new EquipAction(this.engine.player, itemId));
+        const res = this.act(new EquipAction(this.engine.player, itemId, p.slot as EquipmentSlot | undefined));
         return { success: res.success, message: res.message };
       }
 

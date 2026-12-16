@@ -86,6 +86,7 @@ export class InventoryController {
   /** Forgets selection, open containers, menus and drags. */
   public reset(): void {
     this.inspector.clearSelection();
+    this.inspector.aimedSlot = undefined;
     this.containerNavStack = [];
     this.selectedGroundContainer = null;
     this.selectedPackContainer = null;
@@ -242,6 +243,7 @@ export class InventoryController {
     if (!slot) return;
     this.inspector.clearMultiSelect();
     this.inspector.setFocus('paperdoll', index);
+    this.inspector.aimedSlot = slot.id;
     const item = engine.player.inventory.paperdoll.getItem(slot.id);
     if (item) this.inspector.select(item, 'paperdoll', slot.id);
     else this.inspector.clearSelection();
@@ -274,6 +276,11 @@ export class InventoryController {
     return this.engine ? this.engine.commandBus.dispatch(cmd) : { success: false };
   }
 
+  /** Equips an item in the slot it was dropped on, or the one the player selected for it. */
+  private equip(item: Item, droppedOn?: string): void {
+    this.dispatch(this.inspector.equipCommand(item, this.engine, droppedOn));
+  }
+
   /** Zaps a wand: aimed through the reticle when presentation offers one, else as the engine resolves it. */
   private zapWand(wand: WandItem): void {
     if (this.onAimWand?.(wand)) return;
@@ -289,7 +296,7 @@ export class InventoryController {
     if (item instanceof PotionItem) this.dispatch({ type: 'drink_potion', payload: { itemId: item.id } });
     else if (item instanceof ScrollItem) this.dispatch({ type: 'read_scroll', payload: { itemId: item.id } });
     else if (item instanceof WandItem) this.zapWand(item);
-    else this.dispatch({ type: 'equip_item', payload: { itemId: item.id } });
+    else this.equip(item);
     this.inspector.clearSelection();
   }
 
@@ -391,16 +398,16 @@ export class InventoryController {
   }
 
   /**
-   * A drop on a panel: on the paperdoll equips; on the backpack takes off, picks up,
+   * A drop on a panel: on the paperdoll equips, in the slot it landed on (`onSlot`); on the backpack takes off, picks up,
    * loots or takes back; on the third column drops, stores or gives.
    */
-  public dropOn(target: ItemPanel): void {
+  public dropOn(target: ItemPanel, onSlot?: string): void {
     const drag = this.drag;
     this.drag = null;
     if (!drag) return;
     const { item, source, slotId } = drag;
     if (target === 'paperdoll') {
-      if (source !== 'paperdoll') this.dispatch({ type: 'equip_item', payload: { itemId: item.id } });
+      if (source !== 'paperdoll') this.equip(item, onSlot);
     } else if (target === 'backpack') {
       if (source === 'paperdoll' && slotId) this.dispatch({ type: 'unequip_item', payload: { slot: slotId as EquipmentSlot } });
       else if (source === 'ground') this.dispatch({ type: 'pickup_item', payload: { itemId: item.id } });
@@ -554,6 +561,7 @@ export class InventoryController {
     if (panel === 'paperdoll') {
       const slot = engine.player.inventory.paperdoll.getSlotDefinitions()[index];
       const item = slot ? engine.player.inventory.paperdoll.getItem(slot.id) : null;
+      this.inspector.aimedSlot = slot?.id;
       if (slot && item) this.inspector.select(item, 'paperdoll', slot.id);
       else this.inspector.clearSelection();
     } else if (panel === 'backpack' || panel === 'ground') {
@@ -689,7 +697,7 @@ export class InventoryController {
           this.dispatch({ type: 'unequip_item', payload: { slot: this.inspector.selectedSlot } });
           this.reselectFocused();
         } else if (source === 'backpack' && selected) {
-          this.dispatch({ type: 'equip_item', payload: { itemId: selected.id } });
+          this.equip(selected);
           this.reselectFocused();
         } else {
           return false;
@@ -783,7 +791,7 @@ export class InventoryController {
     if (/^Digit[1-9]$/.test(code) && this.backpackFilter === 'all') {
       const group = this.groups('backpack')[Number(code.slice(5)) - 1];
       if (group) {
-        this.dispatch({ type: 'equip_item', payload: { itemId: group.leadItem.id } });
+        this.equip(group.leadItem);
         return done();
       }
     }

@@ -597,7 +597,8 @@ export class InventoryTab implements MenuTab {
       });
       zone.addEventListener('drop', (e) => {
         e.preventDefault();
-        c.dropOn(zone.dataset.drop as ItemPanel);
+        const slot = (e.target as Element | null)?.closest<HTMLElement>('[data-slot-id]');
+        c.dropOn(zone.dataset.drop as ItemPanel, slot?.dataset.slotId);
       });
     });
   }

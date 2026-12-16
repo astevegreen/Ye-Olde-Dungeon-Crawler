@@ -9,6 +9,8 @@ import { getSpell, getOverflowConfig, effectiveManaCost } from '../../engine';
 import type { Paperdoll } from '../../engine';
 import { resolveBranding } from '../branding';
 
+type Command = Parameters<GameEngine['commandBus']['dispatch']>[0];
+
 /** Engine spell id both the Identify scroll and spell cast (`spellPipeline.ts`'s `identify` effect). */
 const IDENTIFY_SPELL_ID = 'identify';
 
@@ -81,6 +83,38 @@ export class ItemInspector {
   public onDropStack?: (item: Item) => void;
   /** Zaps a wand when the Zap button is pressed; without it the wand is zapped untargeted. */
   public onZapWand?: (wand: WandItem) => void;
+
+  /** The paperdoll slot the player last selected, until something is equipped: where a ring goes. */
+  public aimedSlot?: string;
+
+  /** The slots a player may choose between for an item: either finger for a ring, else its own. */
+  private static slotChoices(item: Item, doll: Paperdoll): EquipmentSlot[] {
+    if (item.category !== 'ring') return item.slot ? [item.slot] : [];
+    return doll
+      .getSlotDefinitions()
+      .filter((def) => def.acceptedCategories.includes('ring'))
+      .map((def) => def.id);
+  }
+
+  /**
+   * The aimed slot, when it is one `item` can go in. A worn one only counts while no other is
+   * free and its item can come off: selecting it may have been just to look.
+   */
+  private slotFor(item: Item, doll: Paperdoll): EquipmentSlot | undefined {
+    const choices = ItemInspector.slotChoices(item, doll);
+    const aimed = choices.find((slot) => slot === this.aimedSlot);
+    const worn = aimed && doll.getItem(aimed);
+    if (worn && (worn.isBound() || choices.some((slot) => !doll.getItem(slot)))) return undefined;
+    return aimed;
+  }
+
+  /** The command that equips `item`, in the slot it was dropped on or else the aimed one. Spends the aim. */
+  public equipCommand(item: Item, engine: GameEngine | undefined, droppedOn?: string): Command {
+    const doll = engine?.player.inventory.paperdoll;
+    const slot = doll && (ItemInspector.slotChoices(item, doll).find((s) => s === droppedOn) ?? this.slotFor(item, doll));
+    this.aimedSlot = undefined;
+    return { type: 'equip_item', payload: { itemId: item.id, ...(slot ? { slot } : {}) } };
+  }
 
   private peek(container: Container): void {
     if (this.onPeek) this.onPeek(container);
@@ -449,7 +483,7 @@ export class ItemInspector {
       // Check if equippable
       // Offer Equip for anything some slot accepts (disabled, with the reason, when it
       // can't go on right now); never for a scroll or a potion.
-      const canEquipResult = player.inventory.paperdoll.canEquip(item);
+      const canEquipResult = player.inventory.paperdoll.canEquip(item, this.slotFor(item, player.inventory.paperdoll));
       const isEquippable = player.inventory.paperdoll
         .getSlotDefinitions()
         .some((def) => def.acceptedCategories.includes(item.category) || (item.slot !== undefined && def.id === item.slot));
@@ -461,7 +495,7 @@ export class ItemInspector {
           enabled: canEquipResult.allowed,
           reason: canEquipResult.reason,
           execute: (eng) => {
-            eng.commandBus.dispatch({ type: 'equip_item', payload: { itemId: item.id } });
+            eng.commandBus.dispatch(this.equipCommand(item, eng));
             this.clearSelection();
           },
         });

@@ -219,7 +219,8 @@ export class MapOverlay {
   /** Which control of the viewer has focus, so a redraw can put it back. */
   private focusKey(scrim: HTMLElement): string | null {
     const active = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
-    if (!active || !scrim.contains(active)) return null;
+    // The scrim itself (focus there since the viewer opened) is no control that a redraw could lose.
+    if (!active || active === scrim || !scrim.contains(active)) return null;
     if (active.id) return `#${active.id}`;
     return active.dataset.floor === undefined ? '' : `[data-floor="${active.dataset.floor}"]`;
   }

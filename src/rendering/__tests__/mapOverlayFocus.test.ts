@@ -118,6 +118,27 @@ describe('the map viewer as a keyboard dialog', () => {
     expect(doc.activeElement).toBe(hudButton);
   });
 
+  // Paging by key, with no Tab, leaves focus on the viewer itself, so Space still closes it.
+  it.each([
+    ['ArrowDown', { key: 'ArrowDown', code: 'ArrowDown' }, 2],
+    ['PageDown', { key: 'PageDown', code: 'PageDown' }, 2],
+    ['>', { key: '>', code: 'Period' }, 2],
+    ['.', { key: '.', code: 'Period' }, 2],
+    ['ArrowUp', { key: 'ArrowUp', code: 'ArrowUp' }, 0],
+    ['PageUp', { key: 'PageUp', code: 'PageUp' }, 0],
+    ['<', { key: '<', code: 'Comma' }, 0],
+    [',', { key: ',', code: 'Comma' }, 0],
+  ])('%s changes the floor, focus stays on the viewer, and Space closes it', (_name, init, floor) => {
+    vi.spyOn(engine, 'getVisitedFloors').mockReturnValue([0, 1, 2]);
+    mapOverlay.close();
+    mapOverlay.open(engine);
+    input.handleKeyDown(key(init));
+    expect(mapOverlay.viewedFloor).toBe(floor);
+    expect(doc.activeElement).toBe(scrim());
+    input.handleKeyDown(key({ key: ' ', code: 'Space' }));
+    expect(mapOverlay.isOpen).toBe(false);
+  });
+
   // The owner kept these as built ("R and Enter under the map: keep as built", 12 Dec).
   it('with no viewer button focused, R and Enter do nothing and Space closes', () => {
     const turn = engine.turnCount;

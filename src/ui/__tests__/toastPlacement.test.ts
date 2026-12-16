@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { showToast } from '../toast';
+import { ModalStackManager } from '../modalStack';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('toast placement', () => {
@@ -29,12 +30,14 @@ describe('toast placement', () => {
     expect(top()).toBe('104px');
   });
 
-  /** An element standing in for a part of the page, with the bottom edge it would be laid out at. */
-  const part = (selector: string, bottom: number): HTMLElement => {
+  /** An element standing in for a part of the page, with the box it would be laid out at: by
+   *  default a row 40px tall spanning most of the width, so it reaches the toast's place. */
+  const part = (selector: string, bottom: number, box: { top?: number; left?: number; right?: number } = {}): HTMLElement => {
     const el = document.createElement('div');
     if (selector.startsWith('#')) el.id = selector.slice(1);
     else el.className = selector.slice(1);
-    el.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+    const rect = { top: bottom - 40, left: 10, right: window.innerWidth - 10, ...box, bottom };
+    el.getBoundingClientRect = () => rect as DOMRect;
     document.body.appendChild(el);
     return el;
   };
@@ -60,6 +63,50 @@ describe('toast placement', () => {
     showToast('Level 3!');
 
     expect(top()).toBe('104px');
+  });
+
+  // A dialog centred lower down (Load a saved game) has nothing to do with the toast's place:
+  // pulling the toast down to it would cover the first save's Delete button.
+  it.each([
+    ['lower down the screen', { top: 300 }],
+    ['over on the left', { left: 0, right: 100 }],
+  ])('ignores a window\'s title row %s', (_name, box) => {
+    part('#game-header-bar', 96);
+    part('.ui-dialog-head', 340, box);
+
+    showToast('Level 3!');
+
+    expect(top()).toBe('104px');
+  });
+
+  // The usual route: a toast shows on the map, then E opens the Character tab over its place.
+  it('places a showing toast again when a window opens, and when it closes', async () => {
+    part('#game-header-bar', 96);
+    showToast('Level 3! E opens the Character tab');
+    expect(top()).toBe('104px');
+
+    const stack = new ModalStackManager();
+    const tabs = part('.cm-tabs', 150);
+    const menu = { id: 'character-menu', isOpen: false, handleKeyDown: () => true, close: () => tabs.remove() };
+    stack.push(menu);
+    await Promise.resolve();
+    expect(top()).toBe('158px');
+
+    stack.remove('character-menu');
+    await Promise.resolve();
+    expect(top()).toBe('104px');
+  });
+
+  it('does nothing about toasts when none is showing', async () => {
+    part('#game-header-bar', 96);
+    showToast('gone');
+    document.getElementById('retro-toast-container')!.replaceChildren();
+    document.getElementById('retro-toast-container')!.style.top = '5px';
+
+    new ModalStackManager().push({ id: 'x', isOpen: false, handleKeyDown: () => true, close: () => undefined });
+    await Promise.resolve();
+
+    expect(top()).toBe('5px');
   });
 
   it('uses the lowest of several open title rows, with the zoom correction', () => {

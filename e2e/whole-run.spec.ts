@@ -234,7 +234,7 @@ test.describe('a whole run', () => {
     });
     expect(spacing.shop.gap).toBeGreaterThan(spacing.base.gap);
     expect(spacing.shop.under).toBeGreaterThan(spacing.base.under);
-    expect(spacing.measuredGap).toBeGreaterThanOrEqual(spacing.shop.gap);
+    expect(spacing.measuredGap).toBeGreaterThanOrEqual(spacing.shop.gap - 0.5); // Firefox rounds rectangle edges
     // His window opens on the keeper's own lists; the pact keys 1-9 work on the Pacts tab.
     await page.locator('.st-subtab[data-act="view"][data-arg="pacts"]').click();
     await pressUntil(page, 'Digit1', async () => (await engineState(page)).pacts.length === 1, SHOP_ARMING_MS);

@@ -1,4 +1,5 @@
 import { pressFocusedButton } from './pressFocused';
+import { replaceToasts } from './toast';
 
 export interface UIModal {
   readonly id: string;
@@ -97,6 +98,7 @@ export class ModalStackManager {
       this.onPauseChange(true);
     }
     this.claimFocus(modal);
+    replaceToasts();
   }
 
   /**
@@ -186,6 +188,7 @@ export class ModalStackManager {
       this.onPauseChange(false);
     }
     this.settleFocus(topModal);
+    replaceToasts();
 
     return topModal;
   }
@@ -208,6 +211,7 @@ export class ModalStackManager {
       this.onPauseChange(false);
     }
     this.settleFocus(modal);
+    replaceToasts();
 
     return true;
   }

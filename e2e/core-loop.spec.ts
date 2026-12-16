@@ -211,3 +211,171 @@ test('a hostile coming into view breaks a rest off', async ({ page }) => {
   await expect(page.locator('#log-messages-stream .log-line-newest')).toContainText('in sight');
   expect(await turnOf(page)).toBe(stopped.turn);
 });
+
+// ---- Selling, wearing, dropping and loading ----------------------------------------------------
+
+const stackIds = (page: Page) => page.evaluate(() => window.__cotwInputHandler!.modalStack.getStackIds());
+
+/** Stands the hero on a free tile beside `target` (engine staging) and returns the arrow that steps into it. */
+async function standBeside(page: Page, target: { x: number; y: number }): Promise<string> {
+  const dir = await page.evaluate(({ x, y }) => {
+    const e = window.__cotwEngine!;
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+      const sx = x + dx;
+      const sy = y + dy;
+      if (!e.map.isPassable(sx, sy) || e.map.getEntityAt(sx, sy)) continue;
+      e.map.moveEntity(e.player, sx, sy);
+      e.updateFov();
+      window.__cotwRenderer?.render();
+      return `${-dx},${-dy}`;
+    }
+    return null;
+  }, target);
+  expect(dir, `no free tile beside ${target.x},${target.y}`).not.toBeNull();
+  await expect.poll(() => page.evaluate(() => window.__cotwInputHandler!.isInputLocked)).toBe(false);
+  return ARROWS[dir as keyof typeof ARROWS];
+}
+
+async function openInventory(page: Page): Promise<void> {
+  await page.keyboard.press('KeyI');
+  await expect(page.locator('[data-panel="backpack"]')).toBeVisible();
+}
+
+test('selling an item in a shop pays its price and moves it from the pack to the shelf', async ({ page }) => {
+  // Staging: the merchant and the item come from the engine, so the test never depends on who
+  // the town puts first or on what the kit holds; the hero carries something this merchant buys.
+  const deal = await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    for (const npc of e.map.getAllEntities() as any[]) {
+      const merchant = npc.shopId ? e.merchants.get(npc.shopId) : null;
+      if (!merchant) continue;
+      const item = e.player.inventory.primaryPack.getItems().find((i: any) => merchant.buysItem(i) && merchant.sellPrice(i) > 0);
+      if (item) return { x: npc.x, y: npc.y, itemId: item.id, name: item.displayName, shopId: npc.shopId as string };
+    }
+    return null;
+  });
+  expect(deal, 'a merchant who buys something the hero carries').not.toBeNull();
+  await page.keyboard.press(await standBeside(page, deal!));
+  await expect.poll(() => stackIds(page)).toContain('shop');
+
+  const shop = page.locator('#shop-dialog');
+  await shop.locator('.st-subtab[data-act="tab-sell"]').click();
+  const row = shop.locator('.shop-row', { hasText: deal!.name }).first();
+  await row.click();
+  const price = await shop.locator('.shop-detail .shop-price').innerText();
+  const purse = shop.locator('.shop-purse-total');
+  const purseBefore = await purse.innerText();
+  const sold = () => page.evaluate(({ id, shopId }) => {
+    const e = window.__cotwEngine!;
+    return { carried: Boolean(e.player.inventory.findItemById(id)), onShelf: e.merchants.get(shopId)!.stock.some((i: any) => i.id === id), turn: e.turnCount };
+  }, { id: deal!.itemId, shopId: deal!.shopId });
+  const before = await sold();
+  expect(before).toMatchObject({ carried: true, onShelf: false });
+
+  await shop.locator('[data-act="trade"]').click();
+
+  await expect(shop.locator('.shop-status')).toContainText(`Sold ${deal!.name} for ${price}`);
+  await expect(purse).not.toHaveText(purseBefore);
+  expect(await sold()).toEqual({ carried: false, onShelf: true, turn: before.turn });
+  await expect(page.locator('#log-messages-stream')).toContainText(`Sold ${deal!.name}`);
+  // The shop no longer lists it under Sell.
+  await expect(shop.locator('.shop-row', { hasText: deal!.name })).toHaveCount(0);
+});
+
+test('E takes the wielded weapon off into the pack, and E on it there wields it again', async ({ page }) => {
+  const weapon = await page.evaluate(() => {
+    const w = window.__cotwEngine!.player.inventory.paperdoll.getItem('mainHand') as any;
+    return w ? { id: w.id as string, name: w.displayName as string } : null;
+  });
+  expect(weapon, 'the hero starts wielding a weapon').not.toBeNull();
+  const where = () =>
+    page.evaluate((i) => {
+      const inv = window.__cotwEngine!.player.inventory;
+      return { wielded: inv.paperdoll.getItem('mainHand')?.id === i, inPack: inv.primaryPack.getItems().some((x: any) => x.id === i) };
+    }, weapon!.id);
+  expect(await where()).toEqual({ wielded: true, inPack: false });
+
+  await openInventory(page);
+  const slot = page.locator('[data-slot-id="mainHand"]');
+  await expect(slot).toHaveAttribute('draggable', 'true');
+  await slot.click();
+  await page.keyboard.press('KeyE');
+
+  await expect.poll(() => where(), 'E took the weapon off').toEqual({ wielded: false, inPack: true });
+  await expect(slot).not.toHaveAttribute('draggable', 'true');
+  const cell = page.locator('[data-cells="backpack"] .inv-cell', { hasText: weapon!.name }).first();
+  await expect(cell).toBeVisible();
+  await expect(page.locator('#log-messages-stream')).toContainText(weapon!.name);
+
+  await cell.click();
+  await page.keyboard.press('KeyE');
+
+  await expect.poll(() => where(), 'E wielded it again').toEqual({ wielded: true, inPack: false });
+  await expect(slot).toHaveAttribute('draggable', 'true');
+});
+
+test('D drops a carried item onto the ground and lists it in the ground panel', async ({ page }) => {
+  // A single item that is not a container or coins, so no stack question and no purse is touched.
+  const thing = await page.evaluate(() => {
+    const i = window.__cotwEngine!.player.inventory.primaryPack.getItems().find((x: any) => x.quantity === 1 && x.category !== 'currency' && !x.getItems);
+    return i ? { id: i.id as string, name: i.displayName as string } : null;
+  });
+  expect(thing, 'a single carried item').not.toBeNull();
+  const state = () =>
+    page.evaluate((i) => {
+      const e = window.__cotwEngine!;
+      return { carried: Boolean(e.player.inventory.findItemById(i)), underfoot: e.map.getItemsAt(e.player.x, e.player.y).some((x: any) => x.id === i) };
+    }, thing!.id);
+  expect(await state()).toEqual({ carried: true, underfoot: false });
+
+  await openInventory(page);
+  await page.locator('[data-cells="backpack"] .inv-cell', { hasText: thing!.name }).first().click();
+  await page.keyboard.press('KeyD');
+
+  await expect.poll(state, 'D dropped it').toEqual({ carried: false, underfoot: true });
+  await expect(page.locator('[data-cells="ground"] .inv-cell', { hasText: thing!.name })).toHaveCount(1);
+  await expect(page.locator('[data-cells="backpack"] .inv-cell', { hasText: thing!.name })).toHaveCount(0);
+  await expect(page.locator('#log-messages-stream')).toContainText(thing!.name);
+});
+
+test('Load a saved game brings back the hero as saved, on a fresh engine', async ({ page }) => {
+  // Two steps and a wound, so the save differs from a new hero's.
+  const dir = await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => e.map.isPassable(e.player.x + dx, e.player.y + dy) && !e.map.getEntityAt(e.player.x + dx, e.player.y + dy));
+    return open ? `${open[0]},${open[1]}` : null;
+  });
+  expect(dir, 'an open tile beside the hero').not.toBeNull();
+  const key = ARROWS[dir as keyof typeof ARROWS];
+  for (let step = 1; step <= 2; step++) {
+    const before = await turnOf(page);
+    await page.keyboard.press(key);
+    await expect.poll(() => turnOf(page)).toBeGreaterThan(before);
+  }
+  const saved = await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    e.player.hp = e.player.maxHp - 7;
+    (e as any).__beforeLoad = true;
+    return { name: e.player.name, hp: e.player.hp, x: e.player.x, y: e.player.y, turn: e.turnCount, floor: e.currentFloor };
+  });
+
+  await page.keyboard.press('Escape');
+  await page.locator('#btn-savequit-save-exit').click();
+  await page.locator('#btn-menu-load').click();
+  const card = page.locator('#save-slot-modal .slot-card[data-profile-id]', { hasText: saved.name });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(`Floor ${saved.floor}`);
+  await card.locator('.btn-load-profile').click();
+
+  await expect.poll(() => page.evaluate(() => Boolean(window.__cotwEngine?.player) && !(window.__cotwEngine as any).__beforeLoad), 'a fresh engine took over').toBe(true);
+  const loaded = await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    return { name: e.player.name, hp: e.player.hp, x: e.player.x, y: e.player.y, turn: e.turnCount, floor: e.currentFloor };
+  });
+  expect(loaded).toEqual(saved);
+  await expect(page.locator('#health-orb-text')).toHaveText(`${saved.hp}/${await page.evaluate(() => window.__cotwEngine!.player.maxHp)}`);
+  await expect(page.locator('#save-slot-modal')).toBeHidden();
+  // Play goes on: a key press spends a turn.
+  await page.keyboard.press('Period');
+  await expect.poll(() => turnOf(page)).toBeGreaterThan(saved.turn);
+});

@@ -14,7 +14,8 @@ import { COTW_CHOICES, cotwManifest } from '../index';
 import { COTW_TILES } from '../tiles';
 import { COTW_QUEST } from '../quest';
 import { OATH_BROKEN_FLAG, OATH_HONORED_FLAG } from '../oath';
-import { RELIC_RECOVERED_FLAG } from '../relic';
+import { HEARTH_TEAR_ID, RELIC_RECOVERED_FLAG } from '../relic';
+import { makeLootItem } from '../items/makeItem';
 import { HEARTH_COLD_STAGES, HEARTH_COLD_TURNS_COUNTER } from '../hearthCold';
 
 /** Story choices the town answers in its talk, played on a real engine. */
@@ -23,6 +24,12 @@ function engineOn(floor: number): { engine: GameEngine; player: Player; map: Gam
   const player = new Player({ id: 'hero', name: 'Sven', position: { x: 4, y: 5 }, stats: { hp: 40, maxHp: 40, attack: 10, defense: 5 }, grimoireSystem: COTW_GRIMOIRES });
   const engine = new GameEngine({ map, player, floor, manifest: cotwManifest });
   return { engine, player, map };
+}
+
+/** The hero holds the Hearth-Tear, as after the Warden's fall. */
+function winTheTear(engine: GameEngine): void {
+  engine.player.inventory.primaryPack.addItem(makeLootItem(HEARTH_TEAR_ID, 'shard', () => 0.5));
+  engine.setWorldFlag(RELIC_RECOVERED_FLAG, true);
 }
 
 /** Steps onto the tile east of the hero and answers its choice with `optionId`. */
@@ -67,7 +74,7 @@ describe('The Matriarch’s Blood-Oath, remembered', () => {
   /** Strikes the bargain on floor 25 with the Hearth-Tear won, then walks into town. */
   function strike(optionId: 'honor' | 'break') {
     const { engine, player } = engineOn(25);
-    engine.setWorldFlag(RELIC_RECOVERED_FLAG, true);
+    winTheTear(engine);
     engine.handlePlayerAction(new ExecuteChoiceAction(player, COTW_CHOICES.oath_hearth, optionId));
     engine.changeFloor(0);
     engine.handlePlayerAction(new WaitAction(player));
@@ -110,7 +117,7 @@ describe('The Matriarch’s Blood-Oath, remembered', () => {
 
   it('says nothing of the Oath before it is struck', () => {
     const { engine, player } = engineOn(25);
-    engine.setWorldFlag(RELIC_RECOVERED_FLAG, true);
+    winTheTear(engine);
     engine.changeFloor(0);
     engine.handlePlayerAction(new WaitAction(player));
     const ranvild = engine.map.getEntityById('npc-trainer') as NPC;
@@ -167,7 +174,7 @@ describe('Bjarnarhaven’s cold, while the Hearth-Tear is lost', () => {
     expect(bjorn.greeting).toBe(first.greeting);
 
     engine.changeFloor(25);
-    engine.setWorldFlag(RELIC_RECOVERED_FLAG, true);
+    winTheTear(engine);
     engine.handlePlayerAction(new WaitAction(player));
     expect(turnsBelow(engine)).toBe(first.turns);
     engine.changeFloor(0);
@@ -177,7 +184,7 @@ describe('Bjarnarhaven’s cold, while the Hearth-Tear is lost', () => {
 
   it('leaves the guard alone at the thaw if the cold never set in', () => {
     const { engine, player } = engineOn(25);
-    engine.setWorldFlag(RELIC_RECOVERED_FLAG, true);
+    winTheTear(engine);
     engine.changeFloor(0);
     engine.handlePlayerAction(new WaitAction(player));
     expect((engine.map.getEntityById('npc-guard') as NPC).greeting).toBe('Halt! Keep your weapons sheathed in Bjarnarhaven, adventurer.');

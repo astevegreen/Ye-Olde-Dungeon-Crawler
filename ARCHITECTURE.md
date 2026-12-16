@@ -83,7 +83,7 @@
 - **Forward-Only Schema Migrations (`migrator.ts`, §8.1):** its `CURRENT_SCHEMA_VERSION` is authoritative. A breaking save-format change increments it and adds exactly one forward-only `N -> N+1` step; existing steps change only as a confirmed bug fix.
 - **Version floor:** the current version is the oldest readable one: a save below it is refused (`migration-failed`), never mis-decoded. No path is added below the floor; deleting migration history needs §8.1 exception 4.
 - **Load Failure Handling:** a failed load never yields a partly loaded engine nor overwrites the stored payload; `load*Result()` returns a typed `LoadOutcome`, not a throw.
-- **Death Is Final for the Dead State:** a dead hero's state is never saved as loadable; death updates only the roster (`questStatus: 'fallen'`), and Continue never resumes a fallen run.
+- **Death Is Final for the Dead State:** a dead hero's state is never saved as loadable; death updates only the roster (`questStatus: 'fallen'`), and Continue never resumes a fallen or a won run.
 - **Autosave Never Erases Deeper Progress:** before overwriting, `AutosaveManager.autosave` moves an autosave that belongs to another hero, or is deeper, to a preserved slot.
 
 ## 6. Simulation Scoping & Input Architecture

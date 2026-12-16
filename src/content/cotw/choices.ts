@@ -392,7 +392,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
         id: 'drink_deep',
         label: 'Drink of the Bitter Deep',
         description:
-          "Drink from the icy mineral depths: learn Hliðskjálf, Odin's sight (or gain an Ansuz rune if you know it), and Haste for 30 turns.",
+          "Drink from the icy mineral depths: learn Hliðskjálf, Odin's sight (or gain an Ansuz rune if you know it or have forgotten it), and Haste for 30 turns.",
         consequences: [
           { type: 'setFlag', flag: 'urdr_pool_resolved', value: true },
           { type: 'setFlag', flag: 'urdr_pool_drank', value: true },
@@ -401,7 +401,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
           {
             type: 'logMessage',
             message:
-              'You cup your hands and drink of the bitter deep. A flash of silver clarity ignites your mind: you know now how to see the stone and all that moves in it (Hliðskjálf, or Ansuz if you knew it already; Haste).',
+              'You cup your hands and drink of the bitter deep. A flash of silver clarity ignites your mind: for a moment you see the stone and all that moves in it (Haste).',
           },
         ],
       },

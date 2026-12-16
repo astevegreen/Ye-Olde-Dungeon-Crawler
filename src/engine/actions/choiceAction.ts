@@ -4,6 +4,7 @@ import type { GameEngine } from '../engine';
 import type { Player } from '../entities/player';
 import type { Monster } from '../entities/monster';
 import type { ChoiceDefinition, ChoiceConsequence } from '../types/choice';
+import type { LearnOutcome } from '../magic/grimoires';
 import { evaluatePredicate } from '../predicates/predicateEvaluator';
 import { setFlag, incrementCounter, modifyFaction } from '../state/worldState';
 import { createScaledItem } from '../dungeon/lootSpawner';
@@ -11,6 +12,14 @@ import { Item } from '../items/item';
 import { recordMilestone } from '../renown/renownLedger';
 import { DeathResolver, settleWound } from '../combat/deathResolver';
 import { growCompanion } from '../combat/lastStand';
+
+/** What the log says of a `learnSpell` consequence, by what came of it. */
+const LEARN_LINES: Record<LearnOutcome, string> = {
+  learned: 'You have learned {spell}!',
+  known: 'You already know {spell}.',
+  forgotten: 'You have forgotten {spell}, and cannot learn it again this run.',
+  full: 'Every slot in your grimoires is full. {spell} waits in your spellbook until you make room.',
+};
 
 /**
  * Applies a list of `ChoiceConsequence`s to `player`/`engine`. Factored out of
@@ -155,8 +164,11 @@ export function applyConsequences(
         break;
       }
       case 'learnSpell': {
-        if (c.orGrantItem && player.spellsKnown.includes(c.spellId)) grantItem(c.orGrantItem);
-        else player.learnSpell(c.spellId);
+        const name = engine.manifest?.spells?.find((s) => s.id === c.spellId)?.name ?? c.spellId;
+        const { outcome } = player.learnSpellResult(c.spellId);
+        engine.log(LEARN_LINES[outcome].replace('{spell}', name));
+        // Neither a known spell nor a forgotten one can be taught: the item stands in for both.
+        if (c.orGrantItem && (outcome === 'known' || outcome === 'forgotten')) grantItem(c.orGrantItem);
         break;
       }
       case 'offerForge': {

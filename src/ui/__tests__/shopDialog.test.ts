@@ -823,6 +823,17 @@ describe('ShopDialog', () => {
     };
     const payloads = () => dispatch.mock.calls.map((c) => c[0] as { type: string; payload?: Record<string, unknown> });
 
+    it("shows the price the temple charges this hero, and why it won't heal one it has turned from", () => {
+      const e = cotwEngine();
+      const offer = (act: string) => servicePanelFor(e, npc('priest'))!.offers.find((o) => o.act === act)!;
+      expect([offer('cleanse').priceCp, offer('heal').priceCp]).toEqual([300, 100]);
+      e.worldState.factions.temple_standing = 10;
+      expect([offer('cleanse').priceCp, offer('heal').priceCp]).toEqual([150, 50]);
+      e.worldState.factions.temple_standing = -10;
+      expect(offer('cleanse').priceCp).toBe(600);
+      expect(offer('heal')).toMatchObject({ disabled: true, priceCp: undefined, detail: e.manifest.town!.services!.templeRefusalMessage });
+    });
+
     it('offers the chosen cursed item with O, and shows the piety the blessings need', () => {
       const e = cotwEngine();
       e.player.inventory.primaryPack.addItem(cursedRing('a'));

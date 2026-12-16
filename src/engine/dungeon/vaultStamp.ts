@@ -84,6 +84,26 @@ function guardForFloor(
   return selectDungeonMonsterDefinition(candidates, currentFloor, rng) ?? listed ?? null;
 }
 
+/**
+ * The layout symbols with a built-in meaning: the one list `parseSymbol` reads and
+ * `validateVaultBlueprints` checks layouts against. Any other character stamps as plain floor.
+ */
+export const BUILT_IN_VAULT_SYMBOLS: Readonly<Record<string, ParsedVaultSymbol>> = {
+  '.': { tile: TILES.FLOOR },
+  '#': { tile: TILES.WALL },
+  '~': { tile: TILES.SHALLOW_WATER },
+  X: { tile: TILES.CHASM },
+  '+': { tile: TILES.DOOR_CLOSED },
+  B: { tile: TILES.IRON_BARS },
+  P: { tile: TILES.PILLAR },
+  // Connector doorway / passage into the corridor network
+  '@': { tile: TILES.FLOOR, isConnector: true },
+  C: { tile: TILES.FLOOR, isChest: true },
+  M: { tile: TILES.FLOOR, isMonster: true },
+  K: { tile: TILES.FLOOR, isMonster: true, isMiniboss: true },
+  N: { tile: TILES.FLOOR, isNpcSpawn: true },
+};
+
 export class VaultStamper {
   /**
    * Translates an ASCII layout symbol into a TileDefinition, plus entity/item markers.
@@ -95,33 +115,7 @@ export class VaultStamper {
       // A legend may dress the `@` entrance (a cascade veil), but it stays the entrance.
       return { tile: getTileDefinition(legendType), isConnector: char === '@' };
     }
-    switch (char) {
-      case '#':
-        return { tile: TILES.WALL };
-      case '~':
-        return { tile: TILES.SHALLOW_WATER };
-      case 'X':
-        return { tile: TILES.CHASM };
-      case '+':
-        return { tile: TILES.DOOR_CLOSED };
-      case 'B':
-        return { tile: TILES.IRON_BARS };
-      case 'P':
-        return { tile: TILES.PILLAR };
-      case '@':
-        // Connector doorway / passage into the corridor network
-        return { tile: TILES.FLOOR, isConnector: true };
-      case 'C':
-        return { tile: TILES.FLOOR, isChest: true };
-      case 'M':
-        return { tile: TILES.FLOOR, isMonster: true };
-      case 'K':
-        return { tile: TILES.FLOOR, isMonster: true, isMiniboss: true };
-      case 'N':
-        return { tile: TILES.FLOOR, isNpcSpawn: true };
-      default:
-        return { tile: TILES.FLOOR };
-    }
+    return BUILT_IN_VAULT_SYMBOLS[char] ?? BUILT_IN_VAULT_SYMBOLS['.'];
   }
 
   /**

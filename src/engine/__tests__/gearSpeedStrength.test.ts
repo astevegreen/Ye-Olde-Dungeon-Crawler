@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { GameEngine } from '../engine';
 import { GameMap } from '../grid/map';
 import { Player } from '../entities/player';
@@ -28,6 +28,8 @@ function setup(): { engine: GameEngine; player: Player } {
 
 // The paperdoll summed these, but nothing read the sums: gear Speed and Strength did nothing.
 describe('gear Speed and Strength reach the hero', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('a worn Rime-Bit Chisel (+8 speed) makes the hero faster', () => {
     const { engine, player } = setup();
     const def = COTW_WEAPONS.find((d) => d.id === 'rime_bit_chisel')!;
@@ -41,6 +43,8 @@ describe('gear Speed and Strength reach the hero', () => {
     const scheduler = new EnergyScheduler();
     player.energy = 0;
     scheduler.addEntity(player);
+    // advanceToNextActor(1) ends on the scheduler's expected circuit-breaker warning; keep it out of the log.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     scheduler.advanceToNextActor(1);
     expect({
       speed: calculateAttribute(player, 'speed'),
@@ -77,6 +81,8 @@ describe('gear Speed and Strength reach the hero', () => {
     const scheduler = new EnergyScheduler();
     player.energy = 0;
     scheduler.addEntity(player);
+    // advanceToNextActor(1) ends on the scheduler's expected circuit-breaker warning; keep it out of the log.
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     scheduler.advanceToNextActor(1);
     expect({
       speed: calculateAttribute(player, 'speed'),

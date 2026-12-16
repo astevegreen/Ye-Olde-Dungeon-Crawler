@@ -130,7 +130,7 @@ function templePanel(engine: GameEngine, selected: number): ServicePanel {
   const chosen = choices[index];
   const next = nextBlessing(engine);
   const blessings = services?.templeBlessings ?? [];
-  const healFree = blessings.some((b) => b.effect.type === 'freeHealing' && engine.getWorldFlag(`temple_blessing:${b.id}`));
+  const heal = TempleService.quote('heal', engine.player, engine);
 
   const pietyNote = blessings.length
     ? `<div class="ui-note">Piety <b class="ui-num">${TempleService.piety(engine)}</b>. Blessings at ${blessings.map((b) => `${b.minPiety} (${escapeHtml(b.name)})`).join(', ')}.</div>`
@@ -145,14 +145,15 @@ function templePanel(engine: GameEngine, selected: number): ServicePanel {
       key: 'C',
       label: 'Cleanse curses',
       detail: 'Breaks every curse on the gear you wear. The freed items go to your pack.',
-      priceCp: TempleService.CURSE_CLEANSE_COST_CP,
+      priceCp: TempleService.quote('cleanse', engine.player, engine).costCp,
     },
     {
       act: 'heal',
       key: 'H',
       label: 'Heal and restore',
-      detail: `Cures poison, paralysis and slowness, and restores all your health and ${mana}.`,
-      priceCp: healFree ? 0 : TempleService.HEAL_RESTORE_COST_CP,
+      detail: heal.refusal ?? `Cures poison, paralysis and slowness, and restores all your health and ${mana}.`,
+      priceCp: heal.refusal ? undefined : heal.costCp,
+      disabled: heal.refusal !== undefined,
     },
   ];
   if (offerings) {
@@ -178,7 +179,7 @@ function templePanel(engine: GameEngine, selected: number): ServicePanel {
   }
   return {
     heading: 'Services',
-    facts: `<div class="ui-note">Your standing with the temple can raise or lower these prices.</div>${pietyNote}${offeringNote}`,
+    facts: `<div class="ui-note">These are your prices: your standing with the temple raises or lowers them.</div>${pietyNote}${offeringNote}`,
     choices: choices.map(
       (i) =>
         `<span class="bs-name${itemToneClass(i)}">${escapeHtml(i.displayName)}</span><span class="ui-faint">${offerable.includes(i) ? 'offering' : 'to hallow'}</span>`

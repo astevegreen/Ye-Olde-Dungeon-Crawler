@@ -55,7 +55,7 @@ import type { MeleeFxKind } from './rendering/fxRunner';
 import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from './main/turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
@@ -256,6 +256,7 @@ window.addEventListener('DOMContentLoaded', () => {
     engine: () => activeEngine,
     profile: () => activeProfile,
     runOnScreen: () => gameContainer?.style.display !== 'none',
+    choiceOpen: () => choiceModal.isOpen,
   });
   // Detects a session that stopped responding (see src/ui/sessionGuard.ts).
   const sessionGuard = new SessionGuard(getBrowserStorage(), {
@@ -318,6 +319,11 @@ window.addEventListener('DOMContentLoaded', () => {
     inputHandler?.modalStack.push(toUIModal(id, target));
   };
 
+  /** The id of the window the pause menu opened (Settings, Help or the save code): that
+   *  window closing, and nothing else open, brings the pause menu back instead of the map.
+   *  A new run (`launchGame`) clears it first: there is no pause menu to go back to. */
+  let pauseMenuReturn: 'settings' | 'context_help' | 'save-code' | null = null;
+
   const popModal = (id: string): void => {
     inputHandler?.modalStack.remove(id);
   };
@@ -331,6 +337,8 @@ window.addEventListener('DOMContentLoaded', () => {
    *  Pacts, Story and the allocation UI; none of them opens on its own. */
   function openMenuTab(tabId: string): void {
     if (!activeEngine || !characterMenuModal) return;
+    // The viewer sits outside the stack on the dialog layer, above the menu: left open it keeps the keys.
+    renderer?.mapOverlay.close();
     inputHandler?.modalStack.push(characterMenuModal);
     characterMenuModal.open(tabId);
   }
@@ -572,6 +580,7 @@ window.addEventListener('DOMContentLoaded', () => {
     afterChoice: () => {
       updateHeaderInfo();
       renderer?.render();
+      if (activeEngine) runSaves.autosaveIfDue(activeEngine);
     },
     afterRite: (engine) => {
       quickSpellsBar.update(engine);
@@ -984,6 +993,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onClose: () => {
       popModal('save-code');
+      returnToPauseMenu('save-code');
     },
     getModalStack: () => (inputHandler?.modalStack.has('save-code') ? inputHandler.modalStack : undefined),
   });
@@ -1011,7 +1021,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Like FeedbackModal, KeybindModal registers and removes its own modal-stack entry
   // (setModalStack below): it also opens from the main menu, before any stack exists.
-  const keybindModal = new KeybindModal({ settingsManager });
+  const keybindModal = new KeybindModal({ settingsManager, onClose: () => returnToPauseMenu('settings') });
 
   // The one dialog before a new hero's first step: moving, diagonals, where the keys are.
   const controlsPrimer = new ControlsPrimer({
@@ -1050,6 +1060,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function openMessageLog(): void {
     if (!activeEngine || !inputHandler || messageLogModal.isOpen) return;
     if (inputHandler.modalStack.size > 0) return;
+    renderer?.mapOverlay.close();
     messageLogModal.open(activeEngine.messages, activeEngine.player.name, criticalLines.set, logGroups.observe(activeEngine.messages));
     pushModal(messageLogModal.id, messageLogModal);
   }
@@ -1065,13 +1076,29 @@ window.addEventListener('DOMContentLoaded', () => {
       renderer?.render();
     },
     onOpenSettings: () => {
+      pauseMenuReturn = 'settings';
       keybindModal.open();
     },
     onOpenHelp: () => {
+      pauseMenuReturn = 'context_help';
       inputHandler?.openContextHelp();
+      if (!contextHelp.isOpen) pauseMenuReturn = null;
     },
-    onOpenSaveCode: openSaveCode,
+    onOpenSaveCode: (envelope) => {
+      pauseMenuReturn = 'save-code';
+      openSaveCode(envelope);
+    },
   });
+  contextHelp.onClosed = () => returnToPauseMenu('context_help');
+
+  function returnToPauseMenu(closed: 'settings' | 'context_help' | 'save-code'): void {
+    if (pauseMenuReturn !== closed) return;
+    pauseMenuReturn = null;
+    if (!inputHandler?.modalStack.isEmpty()) return; // another window is up: never stack the menu on it
+    if (!activeEngine || !activeProfile || gameOverDialog.isOpen) return;
+    if (!gameContainer || gameContainer.style.display === 'none') return;
+    promptSaveAndQuit();
+  }
 
   function promptSaveAndQuit(): void {
     if (activeEngine && activeProfile) {
@@ -1131,9 +1158,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   hudLookBtn?.addEventListener('click', () => {
     if (activeEngine && renderer) {
-      renderer.targetingOverlay.close();
-      renderer.mapOverlay.close();
-      renderer.inspectOverlay.open(activeEngine);
+      openLookMode(renderer, activeEngine);
       renderer.render();
     }
   });
@@ -1215,6 +1240,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (inputHandler) {
       inputHandler.enabled = false;
     }
+    // Look and the map viewer sit outside the modal stack: left open, the viewer stays over the title.
+    closeRunOverlays([renderer?.inspectOverlay, renderer?.mapOverlay]);
     mainMenu.show();
   }
 
@@ -1337,6 +1364,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (characterMenuModal?.isOpen) {
       characterMenuModal.close();
     }
+    pauseMenuReturn = null;
     if (inputHandler) {
       inputHandler.modalStack.closeAll();
       inputHandler.reset();
@@ -1404,8 +1432,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const commandExecutors: Record<CommandId, (eng: GameEngine) => void> = {
       inspect: (eng) => {
         if (renderer) {
-          renderer.targetingOverlay.close();
-          renderer.inspectOverlay.open(eng);
+          openLookMode(renderer, eng);
           renderer.render();
         }
       },

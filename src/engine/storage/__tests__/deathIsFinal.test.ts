@@ -91,27 +91,30 @@ describe('death is final for the dead state', () => {
       expect(resolveContinueTarget(profiles, autosaves)).toMatchObject({ kind: 'autosave', profileId: profile.id });
     });
 
-    it('is unavailable once the only run has fallen, though its saves remain', () => {
-      const { profile, engine } = profiles.createCharacter('Sven', { hp: 40 });
-      profiles.saveCharacter(engine, profile);
-      autosaves.autosave(engine, profile);
+    /** The run ends as the game-over write records it: a fallen hero is dead, a victorious one lives. */
+    function end(run: ReturnType<ProfileManager['createCharacter']>, questStatus: 'fallen' | 'victorious'): void {
+      if (questStatus === 'fallen') kill(run.engine);
+      profiles.saveCharacter(run.engine, { ...run.profile, questStatus });
+    }
 
-      kill(engine);
-      profiles.saveCharacter(engine, { ...profile, questStatus: 'fallen' });
+    it.each(['fallen', 'victorious'] as const)('is unavailable once the only run is %s, though its saves remain', (status) => {
+      const run = profiles.createCharacter('Sven', { hp: 40 });
+      profiles.saveCharacter(run.engine, run.profile);
+      autosaves.autosave(run.engine, run.profile);
+      end(run, status);
 
       expect(resolveContinueTarget(profiles, autosaves)).toBeNull();
       expect(autosaves.hasAutosave()).toBe(true);
-      expect(profiles.loadCharacter(profile.id)).not.toBeNull();
+      expect(profiles.loadCharacter(run.profile.id)).not.toBeNull();
     });
 
-    it('skips a fallen run and offers the latest living hero instead', () => {
+    it.each(['fallen', 'victorious'] as const)('skips a %s run and offers the latest hero still on the quest instead', (status) => {
       const living = profiles.createCharacter('Astrid', { hp: 35 });
       profiles.saveCharacter(living.engine, living.profile);
-      const fallen = profiles.createCharacter('Sven', { hp: 40 });
-      profiles.saveCharacter(fallen.engine, fallen.profile);
-      autosaves.autosave(fallen.engine, fallen.profile);
-      kill(fallen.engine);
-      profiles.saveCharacter(fallen.engine, { ...fallen.profile, questStatus: 'fallen' });
+      const ended = profiles.createCharacter('Sven', { hp: 40 });
+      profiles.saveCharacter(ended.engine, ended.profile);
+      autosaves.autosave(ended.engine, ended.profile);
+      end(ended, status);
 
       expect(resolveContinueTarget(profiles, autosaves)).toMatchObject({ kind: 'profile', profileId: living.profile.id });
     });

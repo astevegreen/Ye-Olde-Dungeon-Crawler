@@ -42,6 +42,11 @@ function respawnXpShare(engine: GameEngine): number {
   return engine.manifest?.progressionConfig?.respawnXpShare ?? 1;
 }
 
+/** `count` at the density `floor` was made with (`PactManager.floorDensity`). */
+function atFloorDensity(engine: GameEngine, floor: number, count: number): number {
+  return Math.round(count * (engine.pacts?.floorDensity(floor) ?? 1));
+}
+
 export class FloorManager {
   private floors = new Map<number, DungeonFloorRecord>();
   public readonly respawnInterval: number;
@@ -144,8 +149,8 @@ export class FloorManager {
 
     // 2. Batch respawn monsters outside player FOV up to density limit
     const currentDensity = livingMonsters.length;
-    const availableSlots = Math.max(0, this.densityLimit - currentDensity);
-    const spawnsToPerform = Math.min(batches, availableSlots);
+    const availableSlots = Math.max(0, atFloorDensity(engine, floorNumber, this.densityLimit) - currentDensity);
+    const spawnsToPerform = Math.min(atFloorDensity(engine, floorNumber, batches), availableSlots);
 
     if (spawnsToPerform > 0) {
       // Every site on the floor (stride 2 for speed) at least 8 from where the hero arrives
@@ -257,7 +262,7 @@ export class FloorManager {
 
     // Density check
     const currentDensity = livingMonsters.length;
-    const availableSlots = Math.max(0, this.densityLimit - currentDensity);
+    const availableSlots = Math.max(0, atFloorDensity(engine, engine.currentFloor, this.densityLimit) - currentDensity);
     if (availableSlots <= 0) {
       return [];
     }
@@ -272,7 +277,7 @@ export class FloorManager {
       return [];
     }
 
-    const spawnsToPerform = Math.min(this.maxBatchSpawns, availableSlots);
+    const spawnsToPerform = Math.min(atFloorDensity(engine, engine.currentFloor, this.maxBatchSpawns), availableSlots);
     const candidateTiles = new SpawnSiteFilter(map, {
       anchor: engine.player ? { x: engine.player.x, y: engine.player.y } : { x: 0, y: 0 },
       minDistance: 8,

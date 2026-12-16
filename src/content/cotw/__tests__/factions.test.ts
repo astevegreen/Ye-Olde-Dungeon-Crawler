@@ -19,6 +19,9 @@ function context(floor: number, x: number, y: number): { engine: EngineContext; 
     removeEntity: () => true,
     addEntity: () => true,
     compendium: null as never,
+    companion: null,
+    dismissedCompanion: null,
+    deadCompanionRecord: null,
   };
   return { engine, player };
 }

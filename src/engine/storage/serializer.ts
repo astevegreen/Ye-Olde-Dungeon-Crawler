@@ -24,6 +24,7 @@ import type { GameContentManifest, ItemDefinition } from '../types/manifest';
 import type { ItemQuality } from '../items/item';
 import type { ItemModifier } from '../items/modifiers';
 import { familyModifier, withPackNaming, type ItemFamilyConfig } from '../items/modifierRoller';
+import { unansweredOffers } from '../actions/progressOffer';
 import { cloneWorldState, createWorldState, type WorldState } from '../state/worldState';
 import { compactTilesWithDictionary, decompactTiles, compactFov, decompactFov } from './compaction';
 import { readGrimoireState, serializeGrimoireState } from '../magic/grimoires';
@@ -621,6 +622,8 @@ export function serializeGame(engine: GameEngine, profile?: CharacterProfile): S
     compendiumCategoryPerks,
     worldState: engine.worldState ? (() => {
       const cloned = cloneWorldState(engine.worldState);
+      // A choice still waiting for its answer is saved as not offered yet: the loaded run offers it again.
+      for (const flag of unansweredOffers(engine)) delete cloned.flags[flag];
       const serializedVaults: Record<string, SerializedItemNode[]> = {};
       if (cloned.remoteVaults) {
         for (const [k, items] of Object.entries(cloned.remoteVaults)) {
@@ -989,7 +992,8 @@ function restoreMonsterDefinitionFields(map: GameMap, registries: EngineRegistri
     if (!(entity instanceof Monster)) continue;
     const def = registries.monsters.get(entity.definitionId);
     if (!def) continue;
-    entity.lootTable = def.lootTable ? [...def.lootTable] : [];
+    // One raised or summoned to the hero's side pays nothing (raise.ts), so it gets no loot back.
+    entity.lootTable = def.lootTable && entity.faction !== 'player' ? [...def.lootTable] : [];
     entity.statusImmunities = def.statusImmunities ? [...def.statusImmunities] : entity.statusImmunities;
     entity.onHitAffliction = def.onHitAffliction;
     entity.hooks = def.hooks ? [...def.hooks] : [];

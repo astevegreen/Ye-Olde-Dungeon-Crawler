@@ -3,6 +3,8 @@ import { resolveThemeTokens } from './theme';
 import { drawFloorMap } from './floorMap';
 import { createDialogScrim, dialogButton, dialogHtml } from '../ui/dialog';
 import { escapeHtml } from '../ui/html';
+import { cycleFocusWithin } from '../ui/modalStack';
+import { focusedButton, pressFocusedButton } from '../ui/pressFocused';
 
 /** Floor 0 is the pack's town, named as the sidebar names it. */
 const floorName = (engine: GameEngine, f: number): string => (f === 0 ? engine.manifest?.town?.name ?? 'Town' : `Floor ${f}`);
@@ -19,6 +21,8 @@ export class MapOverlay {
   private onStateChanged?: () => void;
   private engine?: GameEngine;
   private scrim: HTMLElement | null = null;
+  /** What had focus when the viewer opened; it gets focus back when the viewer closes. */
+  private returnFocus: HTMLElement | null = null;
   /** Watches the open floor's canvas for size changes. */
   private resizeWatch?: ResizeObserver;
 
@@ -27,6 +31,7 @@ export class MapOverlay {
   }
 
   public open(engine: GameEngine): void {
+    if (!this.isOpen && typeof document !== 'undefined') this.returnFocus = document.activeElement as HTMLElement | null;
     this.engine = engine;
     this.isOpen = true;
     this.viewedFloor = engine.currentFloor;
@@ -34,8 +39,22 @@ export class MapOverlay {
   }
 
   public close(): void {
+    const wasOpen = this.isOpen;
     this.isOpen = false;
     this.notifyStateChanged();
+    if (wasOpen) this.restoreFocus();
+  }
+
+  /** Focus goes back to what had it before the viewer opened, once the viewer's own element is hidden. */
+  private restoreFocus(): void {
+    const back = this.returnFocus;
+    this.returnFocus = null;
+    if (typeof document === 'undefined') return;
+    const active = document.activeElement as HTMLElement | null;
+    const lost = !active || active === document.body || !active.isConnected || Boolean(this.scrim?.contains(active));
+    if (lost && back && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
+    // Focus must not stay on a hidden viewer control, whether or not the line above found a place for it.
+    if (active && this.scrim?.contains(active) && document.activeElement === active) active.blur();
   }
 
   public toggle(engine: GameEngine): void {
@@ -76,6 +95,20 @@ export class MapOverlay {
 
     const code = e.code;
     const key = e.key;
+
+    // Tab stays inside the viewer (§6), never out onto the HUD behind the scrim.
+    if (key === 'Tab') {
+      e.preventDefault();
+      cycleFocusWithin(this.scrim, e.shiftKey);
+      return true;
+    }
+
+    // A viewer button with focus takes Enter and Space. With none, Enter and R stay absorbed
+    // and Space closes, as built.
+    if ((key === 'Enter' || key === ' ') && focusedButton(this.scrim)) {
+      pressFocusedButton(e, this.scrim);
+      return true;
+    }
 
     if (code === 'KeyM' || key === 'Escape' || code === 'Space') {
       this.close();
@@ -123,6 +156,7 @@ export class MapOverlay {
     const here = this.viewedFloor === engine.currentFloor;
     const map = engine.getFloorMap(this.viewedFloor);
     const landmarks = TileInspector.floorLandmarks(engine, this.viewedFloor);
+    const focusKey = this.focusKey(scrim);
 
     const chips = visited
       .map((f) => `<button type="button" class="st-subtab" data-floor="${f}" aria-selected="${f === this.viewedFloor}">${f === 0 ? escapeHtml(floorName(engine, 0)) : f}</button>`)
@@ -154,6 +188,7 @@ export class MapOverlay {
       ],
     });
     scrim.style.display = 'flex';
+    this.claimFocus(scrim, focusKey);
 
     scrim.querySelector('#btn-map-close')?.addEventListener('click', () => this.close());
     scrim.querySelector('#btn-map-up')?.addEventListener('click', () => this.prevFloor(engine));
@@ -179,6 +214,34 @@ export class MapOverlay {
       this.resizeWatch = new ResizeObserver(() => this.drawFloor(canvas));
       this.resizeWatch.observe(canvas);
     }
+  }
+
+  /** Which control of the viewer has focus, so a redraw can put it back. */
+  private focusKey(scrim: HTMLElement): string | null {
+    const active = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+    // The scrim itself (focus there since the viewer opened) is no control that a redraw could lose.
+    if (!active || active === scrim || !scrim.contains(active)) return null;
+    if (active.id) return `#${active.id}`;
+    return active.dataset.floor === undefined ? '' : `[data-floor="${active.dataset.floor}"]`;
+  }
+
+  /** Focus moves into the viewer when it opens, and stays on the same control through a redraw. */
+  private claimFocus(scrim: HTMLElement, focusKey: string | null): void {
+    const same = focusKey ? scrim.querySelector<HTMLElement>(focusKey) : null;
+    // The control that had focus is gone or went disabled (Down at the last floor): the floor
+    // on view's chip is the next stop, so a Space pages on or stays put and doesn't close the viewer.
+    let target: HTMLElement | null = null;
+    if (same && !(same as HTMLButtonElement).disabled) target = same;
+    else if (focusKey !== null) target = scrim.querySelector<HTMLElement>(`[data-floor="${this.viewedFloor}"]`);
+    if (target) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+    if (!scrim.hasAttribute('tabindex')) {
+      scrim.tabIndex = -1;
+      scrim.style.outline = 'none';
+    }
+    if (typeof document !== 'undefined' && !scrim.contains(document.activeElement)) scrim.focus({ preventScroll: true });
   }
 
   private drawFloor(canvas: HTMLCanvasElement): void {

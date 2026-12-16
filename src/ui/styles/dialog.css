@@ -270,7 +270,7 @@
 .saga-preview.is-bad { color: var(--ui-bad); }
 
 /* The command palette: a search box over a list, near the top of the window. */
-.ui-scrim.cp-scrim { align-items: flex-start; padding-top: 10vh; }
+.ui-scrim.cp-scrim { align-items: flex-start; padding-top: 10vh; z-index: var(--ui-z-palette); }
 .cp-list { height: 300px; overflow-y: auto; padding: var(--ui-space-1); }
 .cp-item { display: flex; align-items: center; gap: var(--ui-space-3); padding: 6px var(--ui-space-2); border-radius: var(--ui-radius); cursor: pointer; }
 .cp-item:hover { background: var(--ui-surface-2); }

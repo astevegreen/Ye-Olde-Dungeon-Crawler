@@ -4,7 +4,7 @@ import { COTW_MONSTERS } from './monsters';
 import { COTW_MONSTER_SCALING } from './monsterScaling';
 import { URDR_POOL_FLOOR } from './vaults';
 import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
-import { HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
+import { HEARTH_TEAR_RETURNED_FLAG, hearthTearHome } from './relic';
 import { prologueVillagerSaved } from './prologue';
 import { altarMark, captiveNamesForThanks, listNames, raidVillagersStillCaptive, ritualOutcome } from './hostageRitual';
 import { ZEALOT_CLAIM_HEARD_FLAG } from './siphonPylon';
@@ -183,7 +183,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
     if (actor !== engine.player || engine.currentFloor !== 0) return;
 
     const deepest = getCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER);
-    const hasRelic = getFlag(engine.worldState, RELIC_RECOVERED_FLAG);
+    const tearHome = hearthTearHome(engine);
     const isSavior = getFlag(engine.worldState, 'savior_of_jarnvidr');
     // Any of the altar's mark, half or full, darkens how the town speaks to the hero.
     const isTainted = altarMark(engine) !== 'none';
@@ -192,7 +192,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
     const oathSide = getFlag(engine.worldState, OATH_HONORED_FLAG) ? 'honored' : getFlag(engine.worldState, OATH_BROKEN_FLAG) ? 'broken' : 'none';
 
     // Announce the Great Thaw once upon first entering town with the relic
-    if (hasRelic && !getFlag(engine.worldState, HEARTH_TEAR_RETURNED_FLAG)) {
+    if (tearHome && !getFlag(engine.worldState, HEARTH_TEAR_RETURNED_FLAG)) {
       setFlag(engine.worldState, HEARTH_TEAR_RETURNED_FLAG, true);
       engine.log(
         'THE GREAT THAW! Sól’s warmth returns to Bjarnarhaven! The plaza fountain flows freely, but ominous subterranean tremors shake the village longhouses...'
@@ -223,7 +223,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
           'Black sap is seeping up into our cellar floors! The roots are bleeding, hero!',
           'You carry the saga of Midgard on your shoulders. Descend to the Heartwood and confront whatever lurks beneath!'
         );
-      } else if (hasRelic) {
+      } else if (tearHome) {
         olaf.setDialogue(
           'The Hearth-Tear is restored to our halls! But the bedrock groans beneath us...',
           'The permafrost is melting, but Mimir warns of deep quakes in the mountain roots. We may have saved our village only to face a greater doom.'
@@ -280,7 +280,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
           'Níðhögg’s fang itself is in your grasp! The final battle draws near.',
           'Whether you slay or seal the beast, strike true. Duergar steel and frost-giant blood will see you through.'
         );
-      } else if (hasRelic) {
+      } else if (tearHome) {
         // The Oath's side, in the smith's trade: the cold stood firm (+Defense), the fire struck harder (+Attack).
         gunther.setDialogue(
           'The forge fire burns hot again without choking on ice! But the anvil vibrates with deep tremors.',
@@ -309,7 +309,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
           'The air from the cellar smells of primordial venom and dragon bile...',
           'Drink deeply of anti-venom and restorative drafts before stepping into the Heartwood. One drop of dragon spit can rot bone in seconds.'
         );
-      } else if (hasRelic) {
+      } else if (tearHome) {
         astrid.setDialogue(
           'The herbs in our garden are sprouting through the melted frost!',
           'Go on past the silver veins, and I will have new rune tablets on my shelf for the World-Bark. Prepare yourself against decay.'
@@ -329,7 +329,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
           'The zealot was right about one thing. Níðhögg is real, and it gnaws the root.',
           'Whether only blood can touch it, my well will not tell me. Spells the saved kin gave bite a wyrm as deep as spells the altar sold, and the root can be sealed by either hand. Judge her by what you find below.'
         );
-      } else if (hasRelic) {
+      } else if (tearHome) {
         mimir.setDialogue(
           'The mystery unknots itself: diverting the sun’s fire scorched the frost-wards of Yggdrasil!',
           'Níðhögg has awakened in the deep root! It is chewing through the taproot of the world. Reclaiming the sun was only the first chapter—you must save the World Tree!'
@@ -371,7 +371,7 @@ export const COTW_TOWN_REACTIVE_HOOK: ActionHook = {
           'Thor’s holy thunder attend your final duel in the Heartwood!',
           'May the gods grant you the strength to vanquish evil and the divine wisdom to preserve the World Tree from ruin.'
         );
-      } else if (hasRelic) {
+      } else if (tearHome) {
         torvald.setDialogue(
           'Thor’s lightning cleared the blizzard skies, yet the chapel bells ring of their own accord from subterranean quakes.',
           'A primordial dragon walks the roots of Midgard. May holy light guide your steel in the dark below.'

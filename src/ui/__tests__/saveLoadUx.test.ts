@@ -143,6 +143,32 @@ describe('Menu Streamlining & Save/Load UX', () => {
     expect(summary).not.toContain('floor 0');
   });
 
+  it.each([
+    ['fallen', ['fallen'], 'Your last hero has fallen. Load a saved game or roll a new hero.'],
+    ['fallen, several', ['fallen', 'fallen'], 'Your last hero has fallen. Load a saved game or roll a new hero.'],
+    ['won', ['victorious'], 'Your last hero has won. Load a saved game or roll a new hero.'],
+    ['won, several', ['victorious', 'victorious'], 'Your last hero has won. Load a saved game or roll a new hero.'],
+    ['both', ['victorious', 'fallen'], 'Your heroes have all won or fallen. Load a saved game or roll a new hero.'],
+  ] as const)('says how the runs ended when none is left to continue: %s', (_how, statuses, summary) => {
+    mockProfileManager.listProfiles.mockReturnValue(
+      statuses.map((questStatus, i) => ({ id: `hero-${i}`, name: `Hero ${i}`, floor: 50, lastSaved: i, questStatus }))
+    );
+    const menu = new MainMenu({
+      profileManager: mockProfileManager,
+      autosaveManager: mockAutosaveManager,
+      onNewGame: vi.fn(),
+      onContinue: vi.fn(),
+      onLoadGame: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onOpenHelp: vi.fn(),
+      onOpenValhalla: vi.fn(),
+    });
+    menu.show();
+
+    expect((mockDoc.getElementById('btn-menu-continue') as HTMLButtonElement).hidden).toBe(true);
+    expect(mockDoc.getElementById('main-menu-save-summary')?.textContent).toBe(summary);
+  });
+
   it('renders SaveSlotModal with metadata for both autosave and profiles', () => {
     mockAutosaveManager.getAutosaveMetadata.mockReturnValue({
       profileName: 'Astrid',

@@ -18,6 +18,7 @@ import type { MenuFooter, MenuHost, MenuTab } from './menuTab';
 import { escapeHtml, keyChip } from '../html';
 import { spellPower } from '../spellPower';
 import { resolveBranding } from '../branding';
+import { focusIsOn, focusMark, restoreFocus } from '../keepFocus';
 import { GRIMOIRE_INFO_DEFAULT, castFromSlot, renderGrimoires } from './spellbookGrimoires';
 
 export interface SpellbookTabOptions {
@@ -217,7 +218,11 @@ export class SpellbookTab implements MenuTab {
     // A new view starts at the top.
     const scrolled = this.drawnView === this.view ? scrollers().map((c) => c.scrollTop) : [];
     this.drawnView = this.view;
+    const focused = focusMark(root);
+    const onRow = focusIsOn(root, '.bs-row');
     this.draw(this.engine, this.engine.player);
+    // The redraw replaced the focused button: a row follows the selection, any other control goes back to itself (else the chosen row).
+    restoreFocus(root, focused, '.bs-row.is-selected', onRow);
     scrollers().forEach((c, i) => {
       if (scrolled[i]) c.scrollTop = scrolled[i];
     });
@@ -489,9 +494,9 @@ export class SpellbookTab implements MenuTab {
   private renderForget(spell: SpellDefinition): string {
     if (this.confirmForget === spell.id) {
       return `<div class="ui-card"><div class="ui-note">Forget ${escapeHtml(spell.name)} for the rest of this run? You will not learn it again.</div>
-        <div class="sb-slots"><button type="button" class="sb-slot" data-forget="yes">Forget it</button><button type="button" class="sb-slot" data-forget="no">Keep it</button></div></div>`;
+        <div class="sb-slots"><button type="button" class="ui-btn ui-btn--sm" data-forget="yes">Forget it</button><button type="button" class="ui-btn ui-btn--sm" data-forget="no">Keep it</button></div></div>`;
     }
-    return `<div class="ui-card"><button type="button" class="sb-slot" data-forget="ask">Forget ${escapeHtml(spell.name)}</button></div>`;
+    return `<div class="ui-card"><button type="button" class="ui-btn ui-btn--sm" data-forget="ask">Forget ${escapeHtml(spell.name)}</button></div>`;
   }
 
   /**

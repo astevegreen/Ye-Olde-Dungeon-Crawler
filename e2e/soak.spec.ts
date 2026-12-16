@@ -18,7 +18,7 @@ import {
   normalizeSignature,
   type ActionContext,
 } from './soak/oracles';
-import { countFindings, findingTagsOf } from './soak/oracleRules';
+import { countFindings, deepestFloorOf, findingTagsOf } from './soak/oracleRules';
 import type { Finding, FindingCategory, FindingSeverity, FindingTag, ActionLogEntry, FloorPace, SoakSummary, SoakPolicy, SoakOpening } from './soak/types';
 
 /**
@@ -429,7 +429,7 @@ test.describe('soak @soak', () => {
         partial,
         endedBy,
         turnsPlayed: state.turn,
-        deepestFloor: Math.max(state.floor, oracleState.currentFloor),
+        deepestFloor: deepestFloorOf(state.floor, oracleState.currentFloor, oracleState.deepestFloor),
         causeOfDeath,
         wallTimeMs: Date.now() - runStartedAt,
         actionsPlayed,

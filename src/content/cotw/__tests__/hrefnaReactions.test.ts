@@ -10,7 +10,7 @@ import {
   HREFNA_VOID_DEBT_CHOICE_ID,
   hrefnaChoiceId,
 } from '../hrefna';
-import { FIRST_ALTAR_RITE_FLAG, FIRST_STONE_READ_FLAG, FIRST_VOID_DEBT_FLAG, recordFirstTeaching } from '../firstSpell';
+import { FIRST_ALTAR_RITE_FLAG, FIRST_STONE_READ_FLAG, FIRST_STONE_READ_TRACKED_FLAG, FIRST_VOID_DEBT_FLAG, recordFirstTeaching } from '../firstSpell';
 import { COTW_GRIMOIRES } from '../grimoires';
 import { COTW_MAGIC } from '../magic';
 import { ProfileManager, MemoryStorage } from '../../../engine/storage/profile-manager';
@@ -25,6 +25,9 @@ import { WaitAction } from '../../../engine/actions/wait';
 import { MovementAction } from '../../../engine/actions/movement';
 import { CastSpellAction } from '../../../engine/actions/spell-actions';
 import { PerformAltarRiteAction } from '../../../engine/magic/altars';
+import { ReadLearningStoneAction } from '../../../engine/magic/learningStones';
+import { Item } from '../../../engine/items/item';
+import { COTW_LEARNING_STONES } from '../learningStones';
 import { createWorldState, setFlag } from '../../../engine/state/worldState';
 import type { Action } from '../../../engine/actions/action';
 import type { Entity } from '../../../engine/entities/entity';
@@ -99,7 +102,7 @@ describe('the first altar rite flag', () => {
 });
 
 describe('what Hrefna says, by what the hero has learned', () => {
-  it('keeps her opening lines until a teaching, then the newest wins: altar, then debt, then first spell', () => {
+  it('with no recorded order (an older save), keeps her opening lines until a teaching, then answers altar, then debt, then first spell', () => {
     const state = createWorldState();
     expect(hrefnaChoiceId(state)).toBe(HREFNA_CHOICE_ID);
     setFlag(state, FIRST_STONE_READ_FLAG, true);
@@ -225,6 +228,59 @@ describe('Hrefna answers the teaching the hero learned most recently', () => {
       expect(engine.getWorldFlag(FIRST_VOID_DEBT_FLAG)).toBe(true);
       expect(hrefnaChoiceId(engine.worldState)).toBe(expected);
     }
+  });
+
+  /** A hero on floor 4 holding its shard, standing on the stone at (3, 2) with the card open. */
+  const atTheStone = () => {
+    const { engine, hero } = smallEngine();
+    const stoneTile = cotwManifest.tiles!.find((t) => t.type === COTW_LEARNING_STONES.tileId)!;
+    engine.currentFloor = 4;
+    engine.map.setTile(3, 2, stoneTile);
+    engine.map.moveEntity(hero, 2, 2);
+    hero.addItem(new Item({ id: 'shard-4', definitionId: COTW_LEARNING_STONES.shardItemId, name: 'Shard', category: 'quest', weight: 1, bulk: 1 }));
+    hero.energy = 100;
+    engine.handlePlayerAction(new MovementAction(hero, 1, 0));
+    expect(hero.x).toBe(3);
+    return { engine, hero };
+  };
+
+  it('the real stone hook records its place: a stone read after an altar rite is what she answers', () => {
+    const { engine, hero } = atTheStone();
+    hero.energy = 100;
+    hero.assignGrimoireStat('mani', 'x', 'power');
+    engine.actionPipeline.executeWithHooks(
+      new PerformAltarRiteAction(hero, 'galdr_altar_hel', 6, 2, { restat: { grimoireId: 'mani', stats: { x: 'swift' } } }),
+      engine
+    );
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_ALTAR_CHOICE_ID);
+    expect(engine.handlePlayerAction(new ReadLearningStoneAction(hero, 'firebolt')).success).toBe(true);
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_FIRST_SPELL_CHOICE_ID);
+  });
+
+  it('the catch-up hook sets an unrecorded stone flag that ranks below a dated teaching', () => {
+    const { engine, hero } = smallEngine();
+    delete engine.worldState.flags[FIRST_STONE_READ_TRACKED_FLAG];
+    hero.learningStones.stones.push({ floor: 4, spent: true });
+    recordFirstTeaching(engine, FIRST_VOID_DEBT_FLAG);
+    engine.handlePlayerAction(new WaitAction(hero));
+    expect(engine.getWorldFlag(FIRST_STONE_READ_FLAG)).toBe(true);
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_VOID_DEBT_CHOICE_ID);
+  });
+
+  it('one action that sets two flags: the altar, set after the debt, wins as it did', () => {
+    const { engine, hero } = smallEngine();
+    // Named as the real action so the altar hook matches it; it also draws the hero into debt.
+    class PerformAltarRiteAction implements Action {
+      constructor(public actor: Entity) {}
+      perform() {
+        hero.accrueVoidDebt(4);
+        return { success: true, cost: 100 };
+      }
+    }
+    engine.actionPipeline.executeWithHooks(new PerformAltarRiteAction(hero), engine);
+    expect(engine.getWorldFlag(FIRST_ALTAR_RITE_FLAG)).toBe(true);
+    expect(engine.getWorldFlag(FIRST_VOID_DEBT_FLAG)).toBe(true);
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_ALTAR_CHOICE_ID);
   });
 
   it('she is re-seated with the newest words (not the fixed order), in town, and a save keeps them', () => {

@@ -1,5 +1,5 @@
 import type { ActionHook, EngineContext, WorldState } from '../../engine';
-import { getCounter, incrementCounter } from '../../engine';
+import { getCounter, incrementCounter, setCounter } from '../../engine';
 
 /** Set the first time the hero reads a learning stone: ends "Find a learning stone on floor 4 and learn a new spell" (objectives.ts). */
 export const FIRST_STONE_READ_FLAG = 'cotw_first_stone_read';
@@ -23,7 +23,7 @@ const teachingOrderCounter = (flag: string) => `cotw_teaching_order:${flag}`;
 export function recordFirstTeaching(engine: EngineContext, flag: string): void {
   if (engine.getWorldFlag(flag)) return;
   engine.setWorldFlag(flag, true);
-  engine.worldState.counters[teachingOrderCounter(flag)] = incrementCounter(engine.worldState, TEACHING_SEQUENCE_COUNTER);
+  setCounter(engine.worldState, teachingOrderCounter(flag), incrementCounter(engine.worldState, TEACHING_SEQUENCE_COUNTER));
 }
 
 /** Where the teaching stands in time (1 = learned first): 0 for a flag a save made before the order was kept. */

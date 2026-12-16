@@ -50,6 +50,8 @@ const TOWN_ROLE_HELP: Partial<Record<string, string>> = {
 export class ContextHelp {
   private overlayEl: HTMLElement | null = null;
   private isOpenState = false;
+  /** Runs after the card closes, by any route and once its own dismiss callback has run. */
+  public onClosed?: () => void;
   private onDismissCallback?: () => void;
   private screenContext?: () => GameHelpContext | null;
 
@@ -454,6 +456,7 @@ export class ContextHelp {
       this.onDismissCallback = undefined;
       cb();
     }
+    this.onClosed?.();
   }
 
   public toggle(

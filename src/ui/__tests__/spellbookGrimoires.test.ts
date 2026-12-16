@@ -136,6 +136,20 @@ describe('Spellbook under the three-grimoire model', () => {
     expect(tab.selectedSpell?.id).toBe(KNOWN[1]);
   });
 
+  // The Forget buttons are real buttons, not the faint `.sb-slot` chips they once borrowed (D1-6).
+  it('draws the three Forget buttons as small buttons, not slot chips', () => {
+    const { box } = setup();
+    const classes = (answer: string) => box.find('data-forget', answer)[0].attrs.class.split(' ');
+    expect(classes('ask')).toEqual(expect.arrayContaining(['ui-btn', 'ui-btn--sm']));
+    expect(classes('ask')).not.toContain('sb-slot');
+
+    box.find('data-forget', 'ask')[0].handlers.click[0]();
+    for (const answer of ['yes', 'no']) {
+      expect(classes(answer)).toEqual(expect.arrayContaining(['ui-btn', 'ui-btn--sm']));
+      expect(classes(answer)).not.toContain('sb-slot');
+    }
+  });
+
   it('switches between opened grimoires and shows each one\'s own cells', () => {
     const { box, tab } = setup({}, ['row', 'star']);
     expect(box.find('data-grimoire').map((e) => e.attrs['data-grimoire'])).toEqual(['row', 'star']);

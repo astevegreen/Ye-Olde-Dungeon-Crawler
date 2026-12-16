@@ -96,6 +96,20 @@ describe('SaveQuitModal input', () => {
     expect(input.modalStack.isEmpty()).toBe(true);
   });
 
+  // A held Escape closes Settings, Help or the save code, and the pause menu returns: the
+  // key's auto-repeat must not close it again at once.
+  it('ignores the auto-repeat of an Escape, and closes on a fresh press', () => {
+    openAsMainDoes();
+
+    win.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', repeat: true, bubbles: true, cancelable: true }));
+    expect(modal.isOpen).toBe(true);
+    expect(onResume).not.toHaveBeenCalled();
+
+    win.dispatchEvent(keydown('Escape'));
+    expect(modal.isOpen).toBe(false);
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
   it('resumes once when the Resume button closes it', () => {
     openAsMainDoes();
 

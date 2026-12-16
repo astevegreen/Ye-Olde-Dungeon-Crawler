@@ -340,10 +340,11 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
     () => {
       const { engine, profile } = newCharacter('Keeper', { seed: 8 });
       engine.changeFloor(2);
-      const free = engine.map.getAllEntities()[0];
-      const at = { x: free.x + 1, y: free.y };
+      const { width, height } = engine.map;
+      const [at, beside] = Array.from({ length: width * height }, (_, i) => ({ x: i % width, y: Math.floor(i / width) }))
+        .filter((p) => engine.map.isPassable(p.x, p.y) && !engine.map.getEntityAt(p.x, p.y));
       engine.map.addEntity(new NPC({ id: 'stand-in', name: 'Eir', role: 'villager', position: at, spriteKey: 'prologue-eir' }));
-      engine.map.addEntity(new NPC({ id: 'plain', name: 'Leif', role: 'villager', position: { x: at.x + 1, y: at.y } }));
+      engine.map.addEntity(new NPC({ id: 'plain', name: 'Leif', role: 'villager', position: beside }));
 
       const loaded = roundTrip(engine, profile);
 

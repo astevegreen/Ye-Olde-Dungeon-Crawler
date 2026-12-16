@@ -72,18 +72,55 @@ describe('packs', () => {
     expect(chebyshev(second, first)).toBe(1);
   });
 
-  it('a room drawn a pack monster holds the pack', () => {
-    const map = new GameMap(60, 12, TILES.WALL);
-    const rooms = [0, 1, 2, 3].map((i) => ({ x1: 1 + i * 14, y1: 1, x2: 12 + i * 14, y2: 10 }));
-    for (const r of rooms) for (let y = r.y1; y <= r.y2; y++) for (let x = r.x1; x <= r.x2; x++) map.setTile(x, y, TILES.FLOOR);
-    const rng = new PRNG(7);
+  describe('arriving', () => {
+    const ROOMS = [0, 1, 2, 3].map((i) => ({ x1: 1 + i * 14, y1: 1, x2: 12 + i * 14, y2: 10 }));
+    /** Four rooms side by side with an open way between them; each cell after the first room's is floor where `isFloor`. */
+    const floorOf = (isFloor: (x: number, y: number) => boolean) => {
+      const map = new GameMap(60, 12, TILES.WALL);
+      for (const r of ROOMS) for (let y = r.y1; y <= r.y2; y++) for (let x = r.x1; x <= r.x2; x++) if (r === ROOMS[0] || isFloor(x, y)) map.setTile(x, y, TILES.FLOOR);
+      for (let x = 1; x < 55; x++) map.setTile(x, 5, TILES.FLOOR);
+      return map;
+    };
+    /** Every pack of 40 floors populated so, by the room it was drawn for. */
+    const packsOf = (isFloor: (x: number, y: number) => boolean, vaults: typeof ROOMS = []) =>
+      Array.from({ length: 40 }, (_, seed) => {
+        const map = floorOf(isFloor);
+        const rng = new PRNG(seed + 1);
+        populateDungeonFloor(map, ROOMS, 5, [packDef()], () => rng.next(), 1, undefined, undefined, undefined, undefined, vaults);
+        return ROOMS.map((_room, i) => map.getAllEntities().filter((e) => e.id.startsWith(`mon-5-${i}-`)));
+      })
+        .flat()
+        .filter((pack) => pack.length > 0);
 
-    populateDungeonFloor(map, rooms, 5, [packDef()], () => rng.next());
+    it.each<[string, (x: number, y: number) => boolean]>([
+      ['an open room', () => true],
+      ['a room of pillars', (x, y) => x % 2 === 0 || y % 2 === 0],
+      ['a room all rock but one row', () => false],
+    ])('in %s, a pack comes whole and stands together', (_, isFloor) => {
+      const packs = packsOf(isFloor);
+      expect(packs.length).toBeGreaterThan(20);
+      for (const [first, ...rest] of packs) {
+        expect([1, 2]).toContain(rest.length);
+        for (const mate of rest) expect(chebyshev(first, mate)).toBeLessThanOrEqual(2);
+      }
+    });
 
-    for (const r of rooms.slice(1)) {
-      const inRoom = map.getAllEntities().filter((e) => e.x >= r.x1 && e.x <= r.x2);
-      expect(inRoom.length).toBeGreaterThanOrEqual(2);
-      expect(inRoom.length).toBeLessThanOrEqual(3);
-    }
+    it('leaves no packmate in a vault or the arrival room, and takes the nearest cell outside them', () => {
+      // Each room's right half is a vault; the first room's way in is at its left edge.
+      const vaults = ROOMS.slice(1).map((r) => ({ ...r, x1: r.x1 + 6 }));
+      const shut = (x: number, y: number) => [...vaults, ROOMS[0]].some((r) => x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2);
+      for (const [, ...rest] of packsOf(() => true, vaults)) {
+        expect(rest.length).toBeGreaterThanOrEqual(1);
+        expect(rest.filter((m) => shut(m.x, m.y))).toEqual([]);
+      }
+    });
+
+    it('is smaller only where the floor has no cell left', () => {
+      const map = new GameMap(8, 8, TILES.WALL);
+      map.setTile(5, 5, TILES.FLOOR);
+      const rng = new PRNG(7);
+      populateDungeonFloor(map, [{ x1: 1, y1: 1, x2: 2, y2: 2 }, { x1: 4, y1: 4, x2: 6, y2: 6 }], 5, [packDef()], () => rng.next());
+      expect(map.getAllEntities()).toHaveLength(1);
+    });
   });
 });

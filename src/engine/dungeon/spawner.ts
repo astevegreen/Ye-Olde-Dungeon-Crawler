@@ -4,6 +4,8 @@ import type { MonsterDefinition } from '../bestiary/monsterDefinitions';
 import type { MonsterScalingConfig } from '../types/monsterScaling';
 import type { EngineRegistries } from '../registries';
 import { Monster } from '../entities/monster';
+import { inRect, type Rect } from './layout/charGrid';
+import { nearestOnFoot } from './spawnSites';
 
 export interface ScaledMonsterStats {
   hp: number;
@@ -295,8 +297,13 @@ export function populateDungeonFloor(
   difficulty?: GameDifficulty,
   registries?: EngineRegistries,
   /** Where a monster may stand (`SpawnSiteFilter.allows`); else any passable, empty tile. */
-  allows?: (x: number, y: number) => boolean
+  allows?: (x: number, y: number) => boolean,
+  /** Where a packmate never stands, beside the first room: the vaults and the arrival's own room. */
+  keepOut: readonly Rect[] = []
 ): void {
+  const fits = allows ?? ((x: number, y: number) => map.isPassable(x, y) && !map.getEntityAt(x, y));
+  const offLimits = [...rooms.slice(0, 1), ...keepOut];
+  const fitsPackmate = (x: number, y: number) => fits(x, y) && !offLimits.some((r) => inRect(r, x, y));
   const effectiveCandidates =
     candidates.length > 0
       ? candidates
@@ -314,29 +321,24 @@ export function populateDungeonFloor(
       const def = selectDungeonMonsterDefinition(effectiveCandidates, currentFloor, rng);
       if (!def) continue;
 
-      // A pack monster brings its pack, and the pack is the room's population (Q14).
+      // A pack monster brings its pack, and the pack is the room's population (Q14). Each member
+      // draws a cell of the room until one fits; the rest stand as near that one as they can.
       const [fewest, most] = def.pack?.size ?? [1, 1];
       const members = def.pack ? fewest + Math.floor(rng() * (most - fewest + 1)) : 1;
-      for (let k = 0; k < members; k++) {
-        const mx = room.x1 + 1 + Math.floor(rng() * (room.x2 - room.x1 - 1));
-        const my = room.y1 + 1 + Math.floor(rng() * (room.y2 - room.y1 - 1));
-
-        if (allows ? allows(mx, my) : map.isPassable(mx, my) && !map.getEntityAt(mx, my)) {
-          const randId = Math.floor(rng() * 1000000);
-          const uniqueId = k === 0 ? `mon-${currentFloor}-${i}-${j}-${randId}` : `mon-${currentFloor}-${i}-${j}-${k}-${randId}`;
-          const monster = createScaledMonster(
-            def,
-            uniqueId,
-            { x: mx, y: my },
-            currentFloor,
-            undefined,
-            undefined,
-            scalingConfig,
-            difficulty,
-            registries
-          );
-          map.addEntity(monster);
-        }
+      let site: Position | null = null;
+      for (let draws = 0; draws < members && !site; draws++) {
+        const x = room.x1 + 1 + Math.floor(rng() * (room.x2 - room.x1 - 1));
+        const y = room.y1 + 1 + Math.floor(rng() * (room.y2 - room.y1 - 1));
+        if (fits(x, y)) site = { x, y };
+      }
+      const first = site;
+      for (let k = 0; k < members && first && site; k++) {
+        const randId = Math.floor(rng() * 1000000);
+        const uniqueId = k === 0 ? `mon-${currentFloor}-${i}-${j}-${randId}` : `mon-${currentFloor}-${i}-${j}-${k}-${randId}`;
+        map.addEntity(
+          createScaledMonster(def, uniqueId, site, currentFloor, undefined, undefined, scalingConfig, difficulty, registries)
+        );
+        if (k + 1 < members) site = nearestOnFoot(map, first, fitsPackmate);
       }
       if (def.pack) break;
     }

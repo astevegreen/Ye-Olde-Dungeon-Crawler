@@ -111,8 +111,26 @@ function isOpenGround(tile: TileDefinition | null): boolean {
   return !!tile && (tile.walkable || tile.type === 'door_closed' || tile.type === 'door_open');
 }
 
-/** The cells reached from `starts` by 4-way steps over cells that `crosses` allows. */
-function walkFrom(map: GameMap, starts: readonly Position[], crosses: (x: number, y: number) => boolean): Uint8Array {
+/** The cell that `fits`, fewest steps on foot from `from` (doors opened on the way); null if none does. */
+export function nearestOnFoot(map: GameMap, from: Position, fits: (x: number, y: number) => boolean): Position | null {
+  let found: Position | null = null;
+  walkFrom(map, [from], (x, y) => isOpenGround(map.getTile(x, y)), (x, y) => {
+    if (fits(x, y)) found = { x, y };
+    return found !== null;
+  });
+  return found;
+}
+
+/**
+ * The cells reached from `starts` by 4-way steps over cells that `crosses` allows, nearest
+ * first; the walk ends early at a cell `stopsAt` accepts.
+ */
+function walkFrom(
+  map: GameMap,
+  starts: readonly Position[],
+  crosses: (x: number, y: number) => boolean,
+  stopsAt?: (x: number, y: number) => boolean
+): Uint8Array {
   const W = map.width;
   const H = map.height;
   const seen = new Uint8Array(W * H);
@@ -121,6 +139,7 @@ function walkFrom(map: GameMap, starts: readonly Position[], crosses: (x: number
   for (let k = 0; k < queue.length; k++) {
     const x = queue[k] % W;
     const y = (queue[k] - x) / W;
+    if (stopsAt?.(x, y)) break;
     for (const [dx, dy] of DIR4) {
       const nx = x + dx;
       const ny = y + dy;

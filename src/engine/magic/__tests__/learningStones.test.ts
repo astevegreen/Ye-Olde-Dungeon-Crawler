@@ -13,6 +13,7 @@ import { PickUpAction } from '../../actions/inventory-actions';
 import { ClimbStairsAction } from '../../actions/stairs';
 import { effectiveManaCost } from '../castNumbers';
 import { DungeonArc } from '../../quest/dungeonArc';
+import { DungeonGeneratorRegistry } from '../../dungeon/generator';
 import { Visibility } from '../../fov/types';
 import { deserializeGame, serializeGame } from '../../storage/serializer';
 import {
@@ -460,6 +461,37 @@ describe('Placing a stone on a generated floor', () => {
   it('places nothing on a floor without a stone', () => {
     const { map } = DungeonArc.generateFloor(5, 7919, withStones.quest, withStones);
     expect(stoneAt(map)).toBeUndefined();
+  });
+
+  it("stands beside the altar that has the only room's centre, never on it", () => {
+    const strategy = {
+      id: 'test_two_rooms',
+      name: 'Two rooms',
+      generate: () => {
+        const map = new GameMap(20, 9, TILES.WALL);
+        for (let y = 1; y <= 7; y++) for (let x = 1; x <= 18; x++) if (x !== 8 || y === 4) map.setTile(x, y, TILES.FLOOR);
+        const rooms = [
+          { x1: 1, y1: 1, x2: 7, y2: 7, centerX: 4, centerY: 4 },
+          { x1: 9, y1: 1, x2: 18, y2: 7, centerX: 13, centerY: 4 },
+        ];
+        return { map, playerSpawn: { x: 4, y: 4 }, stairsDown: { x: 6, y: 6 }, rooms, monsters: [] };
+      },
+    };
+    const altar: TileDefinition = { ...TILES.FLOOR, type: 'test_altar', name: 'Altar', interactionHandlerId: 'test_altar' };
+    const pack = {
+      ...withStones,
+      tiles: [...withStones.tiles!, altar],
+      fixedTilePlacements: [{ floor: 4, tileId: 'test_altar', placement: 'middle_room_center' }],
+    } as typeof cotwManifest;
+    DungeonGeneratorRegistry.register(strategy);
+    try {
+      const { map } = DungeonArc.generateFloor(4, 7919, { ...pack.quest!, floorGenerators: { 4: strategy.id } }, pack);
+      const altars = Array.from({ length: 20 * 9 }, (_, i) => map.getTile(i % 20, Math.floor(i / 20))).filter((t) => t?.type === 'test_altar');
+      expect(altars).toHaveLength(1);
+      expect(stoneAt(map)).toBeDefined();
+    } finally {
+      DungeonGeneratorRegistry.unregister(strategy.id);
+    }
   });
 
   it('leaves the rest of the floor as it was', () => {

@@ -5,7 +5,7 @@ import type { GameEngine } from '../engine';
 import { Player } from '../entities/player';
 import type { Item, EquipmentSlot } from '../items/item';
 import { Container } from '../items/container';
-import { itemIndex } from '../items/itemIndex';
+import { getItemById, itemIndex } from '../items/itemIndex';
 import { CombatLogger } from '../logging/combatLogger';
 import { notePickedUp } from '../magic/learningStones';
 
@@ -24,6 +24,21 @@ function takeOut(player: Player, container: Container, item: Item, except?: Cont
   const stored = player.inventory.storeItem(removed, except);
   if (!stored.success) container.placeItem(removed, index);
   return { name, ...stored };
+}
+
+/**
+ * Why the hero can't drop, wear or use an item that isn't in the pack, by where it lies, in the
+ * log: what to do about it first. `onGround` overrides the answer for one lying on the floor.
+ */
+export function notInPack(engine: GameEngine, item: Item | undefined, onGround?: string): { success: false; cost: 0; message: string } {
+  const where = item && itemIndex.locationOf(item.id)?.kind;
+  let message = 'That is not in your pack.';
+  if (item && isLeftBehind(engine, item)) message = LEFT_BEHIND;
+  else if (item && where === 'ground') message = onGround ?? `Pick up the ${item.unitDisplayName} first.`;
+  else if (item && engine.companion?.inventory.findItemById(item.id)) message = `Take the ${item.unitDisplayName} back from ${engine.companion.name} first.`;
+  else if (item && where === 'container') message = `Take the ${item.unitDisplayName} out first.`;
+  engine.log(message);
+  return { success: false, cost: 0, message };
 }
 
 export class PickUpAction implements Action {
@@ -135,9 +150,7 @@ export class DropAction implements Action {
       }
     } else {
       const removed = this.player.inventory.primaryPack.removeItem(this.item.id);
-      if (!removed) {
-        return { success: false, cost: 0, message: 'Item is not in your pack.' };
-      }
+      if (!removed) return notInPack(engine, this.item, `The ${this.item.unitDisplayName} is already on the ground.`);
     }
 
     this.item.parentId = null;
@@ -174,9 +187,7 @@ export class EquipAction implements Action {
     }
 
     const item = this.player.inventory.primaryPack.getItem(this.itemId);
-    if (!item) {
-      return { success: false, cost: 0, message: 'Item not found in pack.' };
-    }
+    if (!item) return notInPack(engine, getItemById(this.itemId));
 
     const result = this.player.inventory.equipFromPack(this.itemId, this.targetSlot);
     if (!result.success) {

@@ -445,16 +445,19 @@ export class InventoryController {
     this.changed();
   }
 
-  /** Asks how many of a stack to drop; the whole stack is the default, so Enter drops it all. */
-  public openDropDialog(item: Item): void {
+  /**
+   * Asks how many of a stack to drop; the most is the default, so Enter drops it. Only a stack in
+   * the pack can go whole: `leaveOne` for one that lies elsewhere.
+   */
+  public openDropDialog(item: Item, leaveOne = false): void {
     if (item.quantity <= 1) return;
-    this.splitDialog = { item, maxQuantity: item.quantity, amount: item.quantity, mode: 'drop' };
+    this.splitDialog = { item, maxQuantity: item.quantity, amount: item.quantity - (leaveOne ? 1 : 0), mode: 'drop', leaveOne };
     this.changed();
   }
 
   /** The most the open dialog's amount may reach: a split leaves one behind, a drop may take all. */
   public splitMax(sd: SplitState): number {
-    return sd.mode === 'drop' ? sd.maxQuantity : sd.maxQuantity - 1;
+    return sd.mode === 'drop' && !sd.leaveOne ? sd.maxQuantity : sd.maxQuantity - 1;
   }
 
   public adjustSplit(delta: number): void {
@@ -728,8 +731,10 @@ export class InventoryController {
       case 'KeyD': {
         if (!selected) return false;
         const worn = source === 'paperdoll';
-        if (!worn && selected.quantity > 1) {
-          this.openDropDialog(selected);
+        // Of a stack in a chest or the companion's pack, D drops a part; the whole, like a single
+        // item or anything on the ground, is refused with the reason in the log.
+        if (!worn && source !== 'ground' && selected.quantity > 1) {
+          this.openDropDialog(selected, source !== 'backpack');
           return true;
         }
         this.dispatch({

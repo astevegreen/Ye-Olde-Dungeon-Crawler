@@ -100,4 +100,26 @@ describe('the map viewer as a keyboard dialog', () => {
     input.handleKeyDown(key({ key: ' ', code: 'Space' }));
     expect(mapOverlay.isOpen).toBe(false);
   });
+
+  // A held key that pressed Close, or closed the viewer with Space, must not repeat into play.
+  it.each([
+    ['Enter', { key: 'Enter', code: 'Enter' }, true],
+    ['NumpadEnter', { key: 'Enter', code: 'NumpadEnter' }, true],
+    ['Space on Close', { key: ' ', code: 'Space' }, true],
+    ['Space with no button focused', { key: ' ', code: 'Space' }, false],
+  ])('%s held: the repeats do nothing, and a fresh press after the key is let go works', (_name, init, onClose) => {
+    if (onClose) (doc.getElementById('btn-map-close') as HTMLElement).focus();
+    const turn = engine.turnCount;
+    input.handleKeyDown(key(init));
+    expect(mapOverlay.isOpen).toBe(false);
+    for (let i = 0; i < 4; i += 1) input.handleKeyDown(key({ ...init, repeat: true }));
+    expect(engine.turnCount).toBe(turn);
+    expect(mapOverlay.isOpen).toBe(false);
+    // Let go, open again: the same key closes it once more.
+    input.handleKeyDown(key({ key: 'm', code: 'KeyM' }));
+    expect(mapOverlay.isOpen).toBe(true);
+    if (onClose) (doc.getElementById('btn-map-close') as HTMLElement).focus();
+    input.handleKeyDown(key(init));
+    expect(mapOverlay.isOpen).toBe(false);
+  });
 });

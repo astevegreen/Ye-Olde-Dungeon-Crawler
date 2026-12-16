@@ -235,6 +235,11 @@ export class ModalStackManager {
     return this.heldPress !== null && this.heldPress === e.code;
   }
 
+  /** For a dialog outside the stack (the map viewer): this key's auto-repeats do nothing, as after a stack button press. */
+  public markHeldPress(e: KeyboardEvent): void {
+    if (!e.repeat) this.heldPress = e.code;
+  }
+
   /**
    * Traps keystrokes and routes them exclusively to the top active modal. One the modal does
    * not handle still closes it (Escape) or presses its focused button (Enter, Space).

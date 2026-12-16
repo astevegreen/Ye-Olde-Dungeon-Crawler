@@ -1,10 +1,15 @@
 // The audit comment scripts/gemini-audit.mjs posts: the model-list note (a new Gemini family in agy, or none of the
 // fast ones) has to reach the comment, not only stderr, or a log nobody reads is the only place it shows.
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AgyRun, QuotaStore } from '../lib/agy.mjs';
 import { askGemini, cleanUp, report } from '../gemini-audit.mjs';
 
 afterAll(cleanUp);
+// askGemini prints its model-list note to stderr; the tests read it from the comment, so keep the log clean.
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => vi.restoreAllMocks());
 
 const MODELS = [
   'gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)',

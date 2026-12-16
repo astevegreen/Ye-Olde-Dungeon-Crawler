@@ -4,6 +4,7 @@ import { TownMapGenerator } from '../../town/townMap';
 import { DungeonArc } from '../../quest/dungeonArc';
 import { Player } from '../../entities/player';
 import { CharacterRoller } from '../../character/characterRoller';
+import { PRNG } from '../../dungeon/prng';
 import { serializeGame, deserializeGame } from '../serializer';
 import { CURRENT_SCHEMA_VERSION, type VersionedSaveEnvelope } from '../migrator';
 import { compactTilesWithDictionary, decompactTiles, compactFov, decompactFov } from '../compaction';
@@ -75,7 +76,8 @@ describe('Storage Payload Compaction & RLE Benchmarking', () => {
       position: town.playerSpawn,
       stats: { hp: 50, maxHp: 50, attack: 12, defense: 6 },
     });
-    CharacterRoller.equipStartingKit(player, 'hero-campaign', undefined, undefined, Math.random);
+    const kitPrng = new PRNG(11);
+    CharacterRoller.equipStartingKit(player, 'hero-campaign', undefined, undefined, () => kitPrng.next());
 
     const engine = new GameEngine({
       map: town.map,

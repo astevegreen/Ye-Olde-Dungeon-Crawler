@@ -518,6 +518,10 @@ export class TitleScreen {
 
   public hide(): void {
     if (this.container) {
+      // The name box and the first-stat select vanish with the screen, but a hidden element can
+      // keep focus and take the game's first keys as typing.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && this.container.contains(focused)) focused.blur();
       this.container.style.display = 'none';
     }
   }

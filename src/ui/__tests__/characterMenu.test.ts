@@ -235,28 +235,45 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
     expect(menu.isOpen).toBe(false);
   });
 
-  it('U opens the Character tab from the other tabs, as on the map, except on Inventory where U is Use (D1-1)', () => {
-    menu.open('spellbook');
-    menu.handleKeyDown(makeKey('u', 'KeyU'));
-    expect(menu.activeTabId).toBe('character');
-
-    // On Character, U toggles the menu closed like E does.
-    menu.handleKeyDown(makeKey('u', 'KeyU'));
-    expect(menu.isOpen).toBe(false);
-
-    // Inventory keeps U for Use: the shell leaves the tab alone.
-    menu.open('inventory');
-    expect(menu.handleKeyDown(makeKey('u', 'KeyU'))).toBe(true);
-    expect(menu.activeTabId).toBe('inventory');
+  it.each(['spellbook', 'bestiary', 'pacts', 'story'])('U opens the Character tab from %s, as on the map (D1-1)', (from) => {
+    const all = new CharacterMenuModal(
+      [tab1, tab2, tab3, new MockTab('bestiary', 'Bestiary', 'compendium'), new MockTab('pacts', 'Pacts', 'pact'), new MockTab('story', 'Story', 'story')],
+      () => createMockGameState(engine),
+    );
+    all.open(from);
+    all.handleKeyDown(makeKey('u', 'KeyU'));
+    expect(all.activeTabId).toBe('character');
   });
 
-  it('a held U neither flickers between tabs nor closes the menu (D1-1)', () => {
+  it('U still opens the Character tab when the player rebinds its own key (D1-1)', () => {
+    menu.setKeyResolver((id) => (id === 'character_menu' ? ['KeyK'] : []));
     menu.open('spellbook');
     menu.handleKeyDown(makeKey('u', 'KeyU'));
     expect(menu.activeTabId).toBe('character');
+  });
+
+  it('U does nothing on the Character tab, pressed or held: it neither closes the menu nor flickers (D1-1)', () => {
+    menu.open('character');
+    for (const repeat of [false, true, true, false]) {
+      const ev = makeKey('u', 'KeyU', false, repeat);
+      expect(menu.handleKeyDown(ev)).toBe(true);
+    }
+    expect(menu.isOpen).toBe(true);
+    expect(menu.activeTabId).toBe('character');
+  });
+
+  it('a held U from another tab lands on Character once and stays there (D1-1)', () => {
+    menu.open('spellbook');
+    menu.handleKeyDown(makeKey('u', 'KeyU'));
     for (let i = 0; i < 5; i++) menu.handleKeyDown(makeKey('u', 'KeyU', false, true));
     expect(menu.activeTabId).toBe('character');
     expect(menu.isOpen).toBe(true);
+  });
+
+  it('Inventory keeps U: the shell leaves the tab alone (D1-1)', () => {
+    menu.open('inventory');
+    expect(menu.handleKeyDown(makeKey('u', 'KeyU'))).toBe(true);
+    expect(menu.activeTabId).toBe('inventory');
   });
 
   it("marks a codex tab's page so the pack's codex material applies to it alone (Q16, Q62, tracker 4.8)", () => {
@@ -524,7 +541,7 @@ describe('InputHandler legacy keybind routing to Consolidated Character Menu', (
     const inputHandler = new InputHandler(engine, () => {});
 
     const inventoryTab = new MockTab('inventory', 'Inventory');
-    const charTab = new MockTab('character', 'Character');
+    const charTab = new MockTab('character', 'Character', 'character_menu');
     const spellTab = new MockTab('spellbook', 'Spellbook');
     const bestiaryTab = new MockTab('bestiary', 'Bestiary');
     const pactsTab = new MockTab('pacts', 'Pacts');
@@ -533,6 +550,18 @@ describe('InputHandler legacy keybind routing to Consolidated Character Menu', (
     const charMenu = new CharacterMenuModal([inventoryTab, charTab, spellTab, bestiaryTab, pactsTab, storyTab]);
     charMenu.setModalStack(inputHandler.modalStack);
     inputHandler.characterMenuModal = charMenu;
+
+    // KeyU from the map opens Character; pressed and held in the menu, it neither closes it nor moves it.
+    inputHandler.handleKeyDown(makeKey('u', 'KeyU'));
+    expect(charMenu.activeTabId).toBe('character');
+    charMenu.activateTab('spellbook');
+    inputHandler.handleKeyDown(makeKey('u', 'KeyU'));
+    expect(charMenu.activeTabId).toBe('character');
+    for (let i = 0; i < 4; i++) inputHandler.handleKeyDown(makeKey('u', 'KeyU', false, true));
+    expect(charMenu.isOpen).toBe(true);
+    expect(charMenu.activeTabId).toBe('character');
+    expect(inputHandler.modalStack.top()?.id).toBe(charMenu.id);
+    charMenu.close();
 
     // KeyE -> opens character tab
     inputHandler.handleKeyDown(makeKey('e', 'KeyE'));

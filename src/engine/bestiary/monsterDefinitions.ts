@@ -28,7 +28,7 @@ export interface MonsterSpellPreference {
   spellId: string;
   /** Skip this choice when the target already carries the status (e.g. do not re-apply a slow). */
   skipIfTargetHasStatus?: string;
-  /** Chance to take this choice when it is eligible, 0..1. Defaults to always. */
+  /** Chance to take this choice when it is eligible, 0..1. Omitted: always eligible (see `spellPreferences`). */
   chance?: number;
 }
 
@@ -69,8 +69,9 @@ export interface MonsterDefinition {
   };
   spells?: string[];
   /**
-   * Ordered spell preference for the caster AI. The first entry whose conditions hold is
-   * cast; without it the AI falls back to the first known spell. Content decides what a
+   * Spell preference for the caster AI: entries with a condition or a chance are tried in order,
+   * and the first that holds is cast; else one of the rest, in even shares (`ai/casterRules.ts`).
+   * With no entry that applies the AI falls back to the known spells. Content decides what a
    * monster favours — the engine no longer names specific spells (ARCHITECTURE.md §3).
    */
   spellPreferences?: MonsterSpellPreference[];
@@ -79,6 +80,7 @@ export interface MonsterDefinition {
    * shape in the content pack instead of the engine's AI (§3, No Engine Creep).
    */
   telegraphedAbility?: MonsterTelegraphedAbility;
+  /** Its own turns from one cast to the next (2 when omitted); a telegraphed ability has its own `cooldown`. */
   spellCooldown?: number;
   /**
    * Never drawn at random (floor population, vault fill, wandering spawns): the

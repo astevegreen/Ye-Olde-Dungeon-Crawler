@@ -419,7 +419,9 @@ describe('ShopDialog', () => {
       addCoinsToContainer(pack, 'copper', 500);
       const shop = new ShopDialog();
       shop.open(npc('merchant'), merchant(), engine);
-      const read = (label: string) => new RegExp(`<dt>${label}</dt><dd[^>]*>([^<]*)</dd>`).exec(html())?.[1] ?? '';
+      // One row, "Pack <figure> · Load <figure>": a reader of the text hears both labels.
+      const figures = () => /<dt>Pack<\/dt><dd[^>]*>([^<]*)<span[^>]*>· Load<\/span>([^<]*)<\/dd>/.exec(html());
+      const read = (label: string) => figures()?.[label === 'Pack' ? 1 : 2].trim() ?? '';
       const expected = () => ({
         pack: formatLoad(pack.totalWeight(), pack.maxWeightCapacity),
         load: formatLoad(player.inventory.totalWeight(), getMaxCarryWeight(player.carryStrength)),
@@ -444,6 +446,38 @@ describe('ShopDialog', () => {
       const sold = shows();
       expect(sold.pack).not.toBe(worn.pack);
       expect(sold.load).not.toBe(worn.load);
+    });
+
+    it('reads Load from the strength the hero carries with, so a carry-multiplier perk moves it', () => {
+      dispatch.mockRestore();
+      const shop = new ShopDialog();
+      shop.open(npc('merchant'), merchant(), engine);
+      const limit = () => /· Load<\/span>[^/]*\/ ([\d.]+) kg/.exec(html())?.[1];
+      const plain = limit();
+      engine.player.grantPerk({ id: 'ox', name: 'ox', description: 'ox', source: 'saga', effects: { carryMultiplier: 1.5 } } as Parameters<Player['grantPerk']>[0]);
+      expect(getMaxCarryWeight(engine.player.carryStrength)).toBeGreaterThan(getMaxCarryWeight(engine.player.strength));
+      shop.handleKeyDown(key('ArrowDown'), engine); // a redraw
+      expect(limit()).not.toBe(plain);
+      expect(limit()).toBe((getMaxCarryWeight(engine.player.carryStrength) / 1000).toString());
+    });
+
+    it('sells a stack whole: two stacks of unequal size are two rows, and the button names the amount it moves', () => {
+      dispatch.mockRestore();
+      const torch = (id: string, quantity: number) => new Item({ id, name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity, identified: true, value: 5 });
+      engine.player.inventory.primaryPack.addItem(torch('t5', 5));
+      engine.player.inventory.primaryPack.addItem(torch('t3', 3));
+      const shop = new ShopDialog();
+      shop.open(npc('merchant'), merchant(), engine);
+      shop.handleKeyDown(key('s'), engine);
+      const names = Array.from(html().matchAll(/class="bs-name[^"]*">([^<]*)</g), (m) => m[1]);
+      expect(names).toEqual(expect.arrayContaining(['Torch ×5', 'Torch ×3']));
+      expect(names.join()).not.toContain('stacks of');
+      const label = () => doc.getElementById('shop-trade')?.textContent ?? '';
+      const row = names.indexOf('Torch ×5');
+      (doc.querySelector(`[data-row="${row}"]`) as HTMLElement).click();
+      expect(label()).toMatch(/^Sell ×5 for /);
+      (doc.querySelector(`[data-row="${names.indexOf('Torch ×3')}"]`) as HTMLElement).click();
+      expect(label()).toMatch(/^Sell ×3 for /);
     });
 
     describe('after a row sells out (D1-8)', () => {
@@ -559,6 +593,53 @@ describe('ShopDialog', () => {
         expect(html()).not.toContain('is-selected"');
         shop.handleKeyDown(key('b'), engine);
         expect(shop.selectedBuyIndex).toBe(0);
+      });
+
+      const clickRow = (index: number, detail: number) =>
+        doc.querySelector(`[data-row="${index}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+
+      it('trades on an even click count only: a quick third click on what moved into a sold-out row only selects', () => {
+        const shop = open();
+        clickRow(0, 1);
+        expect(selectedRow()).toBe('0');
+        const purse = coins();
+        clickRow(0, 2); // Alpha Cap has one in stock: it sells out
+        expect(rowNames()).toEqual(['Bravo Cap ×2', 'Charlie Cap', 'Delta Cap']);
+        const afterDouble = coins();
+        expect(afterDouble).toBeLessThan(purse);
+        clickRow(0, 3);
+        expect(coins()).toBe(afterDouble);
+        expect(selectedRow()).toBe('0');
+        clickRow(0, 4); // repeated double-clicks still buy a run
+        expect(coins()).toBeLessThan(afterDouble);
+        expect(shop.isOpen).toBe(true);
+      });
+
+      it('lands Down on the ware that really follows the gap when junk above it was sold too', () => {
+        const junk = (id: string, name: string) => Object.assign(ware(id, name), { junk: true });
+        const shop = open(new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', []));
+        const pack = engine.player.inventory.primaryPack;
+        for (const item of [junk('a', 'Aged Boot'), junk('b', 'Bent Nail'), ware('c', 'Clean Cloak'), ware('d', 'Dull Dagger')]) pack.addItem(item);
+        shop.handleKeyDown(key('s'), engine);
+        shop.handleKeyDown(key('ArrowDown'), engine); // Bent Nail
+        shop.handleKeyDown(key('j'), engine); // sells it and the junk above it
+        expect(rowNames()).toEqual(['Clean Cloak', 'Dull Dagger']);
+        expect(selectedRow()).toBeUndefined();
+        shop.handleKeyDown(key('ArrowDown'), engine);
+        expect(selectedRow()).toBe('0');
+      });
+
+      it('lands Down on the ware that really follows the gap when a number key sold a row above it', () => {
+        const merch = new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'].map((n) => ware(n, `${n} Cap`)));
+        const shop = open(merch);
+        shop.handleKeyDown(key('ArrowDown'), engine);
+        shop.handleKeyDown(key('ArrowDown'), engine);
+        shop.handleKeyDown(key('Enter'), engine); // Charlie Cap sells out
+        shop.handleKeyDown(key('1'), engine); // so does Alpha Cap, above the gap
+        expect(rowNames()).toEqual(['Bravo Cap', 'Delta Cap', 'Echo Cap']);
+        expect(selectedRow()).toBeUndefined();
+        shop.handleKeyDown(key('ArrowDown'), engine);
+        expect(selectedRow()).toBe('1');
       });
 
       it('holds for selling: the sold-out row leaves nothing selected, and a stray Enter sells nothing', () => {

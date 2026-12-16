@@ -55,8 +55,10 @@ export interface MenuTab {
   handleKeyDown(e: KeyboardEvent): boolean;
   /** Footer keys and actions while this tab is active. */
   footer?(): MenuFooter;
-  /** Short badge beside the tab's label, e.g. "+9" for unspent points; null hides it. */
+  /** Short badge beside the tab's label, e.g. "+9 pts" for unspent points; null hides it. */
   badge?(state: GameState): string | null;
+  /** Spoken form of the badge; the tab's accessible name uses it in place of the badge text. */
+  badgeLabel?(state: GameState): string | null;
   /** Called once when the shell registers the tab. */
   bindHost?(host: MenuHost): void;
 }

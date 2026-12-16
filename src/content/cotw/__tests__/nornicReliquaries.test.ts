@@ -459,6 +459,7 @@ describe('Nornic Reliquaries & Mythic Encounters', () => {
 
     const potion = createScaledItem(itemDef!, 'test-urdr-water', 30, () => 0.5) as PotionItem;
     expect(potion).toBeInstanceOf(PotionItem);
+    player.inventory.primaryPack.addItem(potion);
 
     const engine: any = {
       player,

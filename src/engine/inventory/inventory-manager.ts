@@ -419,13 +419,30 @@ export class InventoryManager {
    * Returns false when the item is not carried.
    */
   public consumeOne(itemId: string): boolean {
+    return this.takeOne(itemId) !== null;
+  }
+
+  /**
+   * As `consumeOne`, returning what puts the unit back in its place: null when the item is not
+   * carried.
+   */
+  public takeOne(itemId: string): (() => void) | null {
     const item = this.findItemById(itemId);
-    if (!item) return false;
+    if (!item) return null;
     if ((item.quantity ?? 1) > 1) {
       item.quantity -= 1;
-      return true;
+      return () => {
+        item.quantity += 1;
+      };
     }
-    return this.removeItem(itemId) !== null;
+    const holder = this.holderOf(itemId);
+    const index = holder?.getItems().indexOf(item);
+    const slot = this.paperdoll.getAllEquipped().find((eq) => eq.item === item)?.slot;
+    this.removeItem(itemId);
+    return () => {
+      if (holder) holder.placeItem(item, index);
+      else if (slot) this.paperdoll.restore(item, slot);
+    };
   }
 
   /**

@@ -254,7 +254,8 @@ export interface SpellDefinition {
   lends?: string[];
   /**
    * What this spell makes of a flavour a neighbour lends it, by flavour id, in place of the
-   * flavour's own effects (`LendOverride`). A spell with no `spellType` borrows only these.
+   * flavour's own effects (`LendOverride`). A spell with no `spellType` borrows only these; an
+   * override of `{ effects: [] }` alone refuses the flavour, which is then not borrowed at all.
    */
   lendOverrides?: Record<string, LendOverride>;
   /**

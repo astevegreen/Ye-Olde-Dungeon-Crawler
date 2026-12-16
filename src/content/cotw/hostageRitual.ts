@@ -561,7 +561,7 @@ export const SIPHON_GIFT_CHOICES: Record<string, ChoiceDefinition> = {
     'The captives you saved send their thanks down the recall ward, and with it frith, the peace between kin. Take one of their two spells.',
     FLAG_FRITH_PICK,
     [
-      { spellId: 'grith', label: 'Grið', description: 'A foe lays down its arms for 8 turns, until a blow breaks the peace. 10 Seiðr.' },
+      { spellId: 'grith', label: 'Grið', description: 'A foe lays down its arms for 8 turns, until any wound breaks the peace. 10 Seiðr.' },
       { spellId: 'disir', label: 'The Dísir', description: 'Two ancestral spirits guard you for 15 turns. 14 Seiðr.' },
     ]
   ),

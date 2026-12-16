@@ -1021,6 +1021,7 @@ export class SpellPipeline {
       });
       if (!result.isHeal && result.affinity !== 'immune') dispatchDamageHooks(engine, caster, nextTarget, result.damageDealt);
 
+      // `settleWound` checks this too: the guard goes when this file's lint suppressions are next pruned.
       if (result.damageDealt > 0) {
         settleWound(engine, nextTarget, result, caster, {
           damageElement: hopElement,

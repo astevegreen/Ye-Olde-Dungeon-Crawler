@@ -28,6 +28,7 @@ function setup(run: { engine: GameEngine; profile: CharacterProfile } | null = {
   const profileManager = { saveCharacter: vi.fn(), loadCharacterResult: vi.fn() };
   const autosaveManager = { autosave: vi.fn(), shouldAutosave: vi.fn(() => true), loadAutosaveResult: vi.fn() };
   const hallOfFame = { recordRun: vi.fn(() => true) };
+  const choice = { open: false };
   const saves = createRunSaves({
     profileManager: profileManager as unknown as ProfileManager,
     autosaveManager: autosaveManager as unknown as AutosaveManager,
@@ -37,8 +38,9 @@ function setup(run: { engine: GameEngine; profile: CharacterProfile } | null = {
     engine: () => run?.engine ?? null,
     profile: () => run?.profile ?? null,
     runOnScreen: () => onScreen,
+    choiceOpen: () => choice.open,
   });
-  return { saves, profileManager, autosaveManager, hallOfFame, run };
+  return { saves, profileManager, autosaveManager, hallOfFame, choice, run };
 }
 
 beforeEach(() => vi.mocked(showToast).mockClear());
@@ -53,6 +55,17 @@ describe('createRunSaves', () => {
     const title = setup(undefined, false);
     title.saves.saveRunOnScreen('restore');
     expect(title.profileManager.saveCharacter).not.toHaveBeenCalled();
+  });
+
+  it('holds a due autosave back while a story choice is open, and writes it after the answer', () => {
+    const { saves, autosaveManager, choice, run } = setup();
+    choice.open = true;
+    saves.autosaveIfDue(run!.engine);
+    expect(autosaveManager.autosave).not.toHaveBeenCalled();
+
+    choice.open = false;
+    saves.autosaveIfDue(run!.engine);
+    expect(autosaveManager.autosave).toHaveBeenCalledWith(run!.engine, run!.profile);
   });
 
   it('never autosaves a replayed report hero over its real save', () => {

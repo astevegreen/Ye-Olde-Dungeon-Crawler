@@ -31,6 +31,8 @@ interface RunSavesDeps {
   profile: () => CharacterProfile | null;
   /** Whether the game, not the title screen or main menu, is on screen. */
   runOnScreen: () => boolean;
+  /** Whether a story choice waits for its answer. */
+  choiceOpen: () => boolean;
 }
 
 type Loaded = { engine: GameEngine; profile: CharacterProfile };
@@ -79,8 +81,9 @@ export function createRunSaves(deps: RunSavesDeps) {
   return {
     saveLiveRun,
 
-    /** The periodic background autosave, every 50 turns. */
+    /** The periodic background autosave, every 50 turns. Under an open choice it stays due until the answer. */
     autosaveIfDue(engine: GameEngine): void {
+      if (deps.choiceOpen()) return;
       const profile = deps.profile();
       if (profile && autosaveManager.shouldAutosave(engine.turnCount)) autosave(engine, profile);
     },

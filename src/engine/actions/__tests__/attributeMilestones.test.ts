@@ -143,11 +143,12 @@ describe('AttributeMilestoneTrigger', () => {
     expect(engine.getWorldFlag('missing_choice_offered')).toBe(false);
   });
 
-  it('the <id>_offered flag survives a save/load round trip, so the choice is not re-offered', () => {
+  it('the <id>_offered flag of an answered choice survives a save/load round trip, so it is not re-offered', () => {
     const { engine, player } = buildEngine({}, 15);
     let offerCount = 0;
-    engine.onChoiceInteract = () => {
+    engine.onChoiceInteract = (_choice, pick) => {
       offerCount++;
+      pick('opt_attack');
     };
 
     // First move offers the choice and sets dex_15_offered flag

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
+import { COTW_PACTS } from '../../content/cotw/pacts';
 import { getObjectiveLine, getTrayChips, getCompanionCard, resolveContextAction } from '../console/consoleModel';
 
 function buildEngine(manifest?: unknown, floor?: number) {
@@ -152,6 +153,23 @@ describe('getTrayChips', () => {
       getTrayChips(engine, 'the smith', keyFor).find((c) => c.id === 'rune')?.title ?? '';
     expect(recall((id) => (id === 'channel_rune_of_return' ? 'Y' : undefined))).toContain('Click or press Y to channel a recall.');
     expect(recall()).toContain('Click to channel a recall.');
+  });
+});
+
+describe("the pacts chip's tooltip", () => {
+  const tooltip = (...sealed: string[]) => {
+    const engine = buildEngine({ id: 'test', name: 'Test', monsters: [], items: [], spells: [], pacts: COTW_PACTS });
+    for (const id of sealed) engine.pacts.activatePact(id);
+    return getTrayChips(engine, 'the smith').find((c) => c.id === 'pacts')!.title;
+  };
+
+  it('says where a pact pays, once, whether its cost is shown beside it or not', () => {
+    const pays = '2.5x Gold drops, 1.5x Megin Gained on floors first entered while sealed (not the final floor)';
+    for (const title of [tooltip('pact_swarm'), tooltip('pact_blood', 'pact_swarm')]) {
+      expect(title).toContain(pays);
+      expect(title!.match(/while sealed/g)).toHaveLength(1);
+    }
+    expect(tooltip('pact_blood', 'pact_swarm')).toBe(`Pact of the Blood Moon: 2.0x Gold drops, +20% Magic Find\nPact of the Swarm: ${pays}`);
   });
 });
 

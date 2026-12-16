@@ -153,7 +153,7 @@ export const COTW_TOWN: TownLayoutDefinition = {
       position: { x: 26, y: 14 },
       greeting: 'Halt! Keep your weapons sheathed in Bjarnarhaven, adventurer.',
       dialogText: 'The cellar to the north-east leads into the depths. Nobody went down it in living memory, till the troll-wives. Now you will.',
-      advice: 'The raid is over, but the cellar entrance north-east holds terrors from old myths. Buy sturdy armor and healing draughts before you venture down, and a torch from Olaf: past the fire-rift, they say, something drinks the light. And call on Sage Mimir before you go: a pact sealed at his well pays its bonus on every kill after, so the sooner you swear one, the more it gives. The Swarm alone pays only on floors you have yet to tread.',
+      advice: 'The raid is over, but the cellar entrance north-east holds terrors from old myths. Buy sturdy armor and healing draughts before you venture down, and a torch from Olaf: past the fire-rift, they say, something drinks the light. And call on Sage Mimir before you go: a pact sealed at his well pays its bonus on every kill after, so the sooner you swear one, the more it gives. The Swarm alone pays only on floors you have yet to tread, and never on the last.',
     },
     {
       id: 'npc-trainer',

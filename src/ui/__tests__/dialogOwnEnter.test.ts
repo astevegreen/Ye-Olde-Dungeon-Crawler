@@ -5,6 +5,7 @@ import { ChoiceModal } from '../choiceModal';
 import { ControlsPrimer } from '../controlsPrimer';
 import { MasteryChoiceModal } from '../masteryChoiceModal';
 import { RuneOfReturnDiscoveryModal } from '../runeOfReturnDiscoveryModal';
+import { KEYS, dialogKeyTools } from './dialogKeys';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 /**
@@ -12,11 +13,6 @@ import { installDom, removeDom } from '../../../tests/setup/happyDom';
  * the button with focus. The key presses what visibly has focus; with focus on the dialog
  * itself, Enter keeps doing what the dialog always did with it.
  */
-const KEYS = [
-  ['Enter', 'Enter'],
-  ['Space', ' '],
-  ['NumpadEnter', 'Enter'],
-] as const;
 const ENTERS = KEYS.filter(([, key]) => key === 'Enter');
 
 describe('dialogs that handled Enter themselves', () => {
@@ -59,16 +55,7 @@ describe('dialogs that handled Enter themselves', () => {
     removeDom();
   });
 
-  const button = (selector: string) => {
-    const found = doc.querySelector<HTMLElement>(selector);
-    expect(found, selector).not.toBeNull();
-    return found!;
-  };
-  const keydown = ([code, key]: readonly [string, string], repeat = false) => {
-    const e = new KeyboardEvent('keydown', { code, key, repeat, bubbles: true, cancelable: true });
-    (doc.activeElement ?? doc.body).dispatchEvent(e);
-    return e;
-  };
+  const { button, keydown } = dialogKeyTools(() => doc);
 
   function openChoice() {
     const modal = new ChoiceModal();

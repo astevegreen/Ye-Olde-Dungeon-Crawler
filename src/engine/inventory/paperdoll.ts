@@ -98,6 +98,12 @@ export class Paperdoll {
    */
   public shieldBesideTwoHanded: () => boolean = () => false;
 
+  /**
+   * Called once what is worn has changed, for whatever the bearer counts by it; the owner
+   * installs it (`Player`, whose HP stays within a maximum that gear may raise).
+   */
+  public onWornChange: () => void = () => {};
+
   /** A two-hander in the main hand leaves this off-hand item be (a shield, under Giant's Grip). */
   private sitsBesideTwoHanded(offHand: Item | null | undefined): boolean {
     return Boolean(offHand && offHand.category === 'shield' && this.shieldBesideTwoHanded());
@@ -156,11 +162,14 @@ export class Paperdoll {
     }
 
     // A ring sent to no finger in particular takes the free one: with the first finger worn, it
-    // goes on the other rather than swapping the ring there.
-    if (!targetSlot && item.category === 'ring' && this.getItem(slot)) {
+    // goes on the other rather than swapping the ring there. With both worn, it swaps one that
+    // can come off.
+    const worn = this.getItem(slot);
+    if (!targetSlot && item.category === 'ring' && worn) {
       const otherFinger = slot === 'fingerLeft' ? 'fingerRight' : slot === 'fingerRight' ? 'fingerLeft' : undefined;
-      if (otherFinger && this.slots.has(otherFinger) && !this.getItem(otherFinger) && !this.isSlotBlocked(otherFinger, item)) {
-        slot = otherFinger;
+      if (otherFinger && this.slots.has(otherFinger) && !this.isSlotBlocked(otherFinger, item)) {
+        const other = this.getItem(otherFinger);
+        if (!other || (worn.isBound() && !other.isBound())) slot = otherFinger;
       }
     }
 
@@ -228,6 +237,7 @@ export class Paperdoll {
 
     this.slots.set(slot, item);
     itemIndex.register(item, { kind: 'equipped', ownerId: item.ownerId ?? 'unknown', slot });
+    this.onWornChange();
     return {
       success: true,
       unequippedItem: previousItem ?? (unequippedItems[0] ?? null),
@@ -260,6 +270,7 @@ export class Paperdoll {
     const item = this.getItem(slot);
     this.slots.set(slot, null);
     if (item) itemIndex.unregister(item.id);
+    this.onWornChange();
     return { success: true, item };
   }
 

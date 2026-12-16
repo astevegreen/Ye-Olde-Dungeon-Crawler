@@ -45,6 +45,7 @@ import {
   LootFromContainerAction,
   StoreInContainerAction,
   LootAllFromContainerAction,
+  isLeftBehind,
 } from '../actions/inventory-actions';
 import { MeleeAttackAction } from '../actions/combat';
 import {
@@ -74,6 +75,11 @@ const bool = (p: Params, k: string): boolean => p[k] === true;
 function item<T extends Item = Item>(p: Params, k: string): T | null {
   const id = str(p, k);
   return id ? ((getItemById(id) as T | undefined) ?? null) : null;
+}
+/** An item to spend: one on a floor the hero has left, which an old report may name, is refused (§6). */
+function spendable<T extends Item>(engine: GameEngine, p: Params, k: string): T | null {
+  const it = item<T>(p, k);
+  return it && !isLeftBehind(engine, it) ? it : null;
 }
 /** An item id the entry names that no longer resolves: the replay has diverged. */
 const lost = (p: Params, k: string): boolean => str(p, k) !== undefined && item(p, k) === null;
@@ -205,17 +211,17 @@ const BUILDERS: Record<string, Builder> = {
       : null;
   },
   ZapWandAction: (e, p) => {
-    const wand = item<WandItem>(p, 'wandId');
+    const wand = spendable<WandItem>(e, p, 'wandId');
     return wand ? new ZapWandAction(e.player, wand, num(p, 'targetX') ?? 0, num(p, 'targetY') ?? 0) : null;
   },
   ReadScrollAction: (e, p) => {
-    const scroll = item<ScrollItem>(p, 'scrollId');
+    const scroll = spendable<ScrollItem>(e, p, 'scrollId');
     return scroll
       ? new ReadScrollAction(e.player, scroll, num(p, 'targetX') ?? 0, num(p, 'targetY') ?? 0, str(p, 'itemTargetId'))
       : null;
   },
   DrinkPotionAction: (e, p) => {
-    const potion = item<PotionItem>(p, 'potionId');
+    const potion = spendable<PotionItem>(e, p, 'potionId');
     return potion ? new DrinkPotionAction(e.player, potion) : null;
   },
   IdentifyAction: (e, p) => {
@@ -249,7 +255,7 @@ export function replayActionTrail(engine: GameEngine, trail: readonly TrailEntry
     const action = rebuildAction(engine, entry);
     if (!action) {
       const reason = BUILDERS[entry.action]
-        ? 'an item or entity it names no longer exists (the replay has diverged)'
+        ? 'an item or entity it names is gone, or on a floor the hero has left (the replay has diverged)'
         : 'no replay builder for this action type (add one in src/engine/debug/replay.ts)';
       return { replayed, total: trail.length, stoppedAt: { seq: entry.seq, action: entry.action, reason } };
     }

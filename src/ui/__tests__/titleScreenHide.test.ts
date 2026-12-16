@@ -16,7 +16,6 @@ describe('TitleScreen.hide', () => {
     const screen = new TitleScreen({
       profileManager: new ProfileManager(new MemoryStorage(), cotwManifest),
       onResume: () => {},
-      onImport: () => {},
       onNewCharacter: () => {},
     });
     screen.show();

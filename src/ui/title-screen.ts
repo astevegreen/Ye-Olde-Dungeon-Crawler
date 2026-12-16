@@ -35,7 +35,6 @@ export interface TitleScreenOptions {
       firstGrimoireStat?: string;
     }
   ) => void;
-  onImport: (fileContent: string) => void;
   saveCodeModal?: SaveCodeModal;
   sagaShareModal?: SagaShareModal;
   onBackToMenu?: () => void;
@@ -54,7 +53,6 @@ export class TitleScreen {
       firstGrimoireStat?: string;
     }
   ) => void;
-  private onImportCallback: (fileContent: string) => void;
   public saveCodeModal?: SaveCodeModal;
   public sagaShareModal?: SagaShareModal;
   public autosaveManager?: AutosaveManager;
@@ -101,7 +99,6 @@ export class TitleScreen {
     this.profileManager = options.profileManager;
     this.onResumeCallback = options.onResume;
     this.onNewCharacterCallback = options.onNewCharacter;
-    this.onImportCallback = options.onImport;
     this.saveCodeModal = options.saveCodeModal;
     this.sagaShareModal = options.sagaShareModal;
     this.autosaveManager = options.autosaveManager;
@@ -324,7 +321,6 @@ export class TitleScreen {
             activeManifestId: this.profileManager.manifestId,
             onSuccess: (p) => {
               this.refresh();
-              this.onImportCallback(content);
               this.setStatus(`Restored character ${p.name} successfully!`);
             },
             onError: (err) => {
@@ -351,7 +347,6 @@ export class TitleScreen {
             activeManifestId: this.profileManager.manifestId,
             onSuccess: (p) => {
               this.refresh();
-              this.onImportCallback(content);
               this.setStatus(`Restored character ${p.name} from ${filename}!`);
             },
             onError: (err) => {

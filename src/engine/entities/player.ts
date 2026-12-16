@@ -197,6 +197,10 @@ export class Player extends Actor {
     for (const perk of config.perks ?? []) this.grantPerk(perk);
     // A shield beside a two-hander, for a hero whose perks allow it (Giant's Grip).
     this.inventory.paperdoll.shieldBesideTwoHanded = () => wearsFlag(this, 'shieldWithTwoHanded');
+    // Gear that raises max HP takes its share with it when it comes off.
+    this.inventory.paperdoll.onWornChange = () => {
+      this.hp = Math.min(this.hp, this.maxHp);
+    };
     this.progressionConfig = config.progressionConfig;
     this.tutorialFlags = config.tutorialFlags ? { ...config.tutorialFlags } : {};
     this.deepestRecallFloor = config.deepestRecallFloor;

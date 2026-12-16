@@ -1,5 +1,6 @@
 import type { GameEngine } from '../engine';
 import { getFlag, setFlag } from '../state/worldState';
+import { resolveLastFloor } from '../actions/stairs';
 
 export interface RunPactMutatorRules {
   playerMaxHpPercent?: number; // e.g. -0.25 (-25% max HP)
@@ -24,6 +25,16 @@ export interface RunPactDefinition {
   rewardDescription: string;
   mutators: RunPactMutatorRules;
   rewards: Partial<RunPactRewardModifiers>;
+}
+
+/** Whether the pact changes how many monsters a floor is made with. */
+function changesDensity(pact: RunPactDefinition): boolean {
+  return (pact.mutators.monsterDensityMultiplier ?? 1) !== 1;
+}
+
+/** The saved world flag that says whether `floor` was made at the pact's density. */
+function madeAtDensityFlag(pactId: string, floor: number): string {
+  return `pact_density_${pactId}_floor_${floor}`;
 }
 
 export class PactManager {
@@ -64,6 +75,7 @@ export class PactManager {
     const pact = this.registry.get(id);
     if (!pact) return false;
     if (this.engine?.worldState) {
+      this.rememberFloors(pact);
       setFlag(this.engine.worldState, `pact_active_${id}`, true);
       // A pact that lowers max HP takes the excess with it.
       const player = this.engine.player;
@@ -83,6 +95,7 @@ export class PactManager {
     const pact = this.registry.get(id);
     if (!pact) return false;
     if (this.engine?.worldState) {
+      this.rememberFloors(pact);
       setFlag(this.engine.worldState, `pact_active_${id}`, false);
       this.engine.log(`[Pact Renounced] ${pact.name} has been broken.`);
       return true;
@@ -100,6 +113,36 @@ export class PactManager {
 
   public getActivePacts(): RunPactDefinition[] {
     return this.getAllPacts().filter((p) => this.isPactActive(p.id));
+  }
+
+  /**
+   * Before a density pact is sealed or renounced: every floor already made and not yet marked was
+   * made with the pact as it stands now, so mark it so. An unmarked floor therefore always reads
+   * as the pact stands, which also covers a save from before floors were marked.
+   */
+  private rememberFloors(pact: RunPactDefinition): void {
+    if (!this.engine || !changesDensity(pact)) return;
+    const sealed = this.isPactActive(pact.id);
+    for (const floor of this.engine.getVisitedFloors()) {
+      const flag = madeAtDensityFlag(pact.id, floor);
+      if (this.engine.worldState.flags[flag] === undefined) setFlag(this.engine.worldState, flag, sealed);
+    }
+  }
+
+  /** Whether `floor` was made at this pact's density. The town and the boss lair never are. */
+  private madeAtDensity(pact: RunPactDefinition, floor: number): boolean {
+    if (!this.engine || !changesDensity(pact) || floor < 1 || floor >= resolveLastFloor(this.engine)) return false;
+    return this.engine.worldState.flags[madeAtDensityFlag(pact.id, floor)] ?? this.isPactActive(pact.id);
+  }
+
+  /**
+   * How many times the ordinary number of monsters `floor` was made with, and so refills to. It
+   * is the floor's own: renouncing the pact later does not change it.
+   */
+  public floorDensity(floor: number): number {
+    return this.getAllPacts()
+      .filter((pact) => this.madeAtDensity(pact, floor))
+      .reduce((density, pact) => density * pact.mutators.monsterDensityMultiplier!, 1);
   }
 
   public getAggregatedMutators(): RunPactMutatorRules {
@@ -137,8 +180,14 @@ export class PactManager {
     return result;
   }
 
-  public getAggregatedRewards(): RunPactRewardModifiers {
-    const active = this.getActivePacts();
+  /**
+   * The sealed pacts' rewards together; given a `floor`, what a kill there pays: a pact that
+   * changes density pays only on a floor made at its density.
+   */
+  public getAggregatedRewards(floor?: number): RunPactRewardModifiers {
+    const active = this.getActivePacts().filter(
+      (pact) => floor === undefined || !changesDensity(pact) || this.madeAtDensity(pact, floor)
+    );
     let goldMult = 1.0;
     let xpMult = 1.0;
     let magicFind = 0.0;

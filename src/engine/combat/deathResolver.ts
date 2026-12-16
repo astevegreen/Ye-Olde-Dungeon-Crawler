@@ -104,7 +104,7 @@ export class DeathResolver {
 
       if (isPlayerKill && engine.player.isAlive()) {
         const xpBase = victim.xpValue ?? 15;
-        const rewards = engine.pacts?.getAggregatedRewards();
+        const rewards = engine.pacts?.getAggregatedRewards(engine.currentFloor);
         // The hero's family perk against the victim's family may pay more (Iron Will).
         const xp = Math.round(xpBase * (rewards?.xpMultiplier ?? 1.0) * productAgainst(engine, engine.player, victim, 'xpMultiplier'));
         engine.log(`${victim.name} is slain! (+${xp} ${engine.manifest?.branding?.xpName ?? 'XP'})`);
@@ -223,7 +223,7 @@ export class DeathResolver {
       // Generate loot drops on victim's position
       if (victim.lootTable && victim.lootTable.length > 0) {
         const isPlunderer = killer instanceof Player && hasMasteryPerk(engine, victim.definitionId, 'plunderer');
-        const rewards = engine.pacts?.getAggregatedRewards();
+        const rewards = engine.pacts?.getAggregatedRewards(engine.currentFloor);
         const mf = rewards?.magicFindBonus ?? 0;
         const goldMult = (rewards?.goldMultiplier ?? 1.0) * (isPlunderer ? 2.0 : 1.0) * (killer instanceof Player ? productAgainst(engine, killer, victim, 'coinMultiplier') : 1);
         let dropCount = 0;

@@ -58,16 +58,18 @@ export class WanderingMonsterSpawner {
       return null;
     }
 
-    // 2b. The floor's cap: its band's `maxMonsters`, else the floor manager's density limit.
+    // 2b. The floor's cap: its band's `maxMonsters`, else the floor manager's density limit. A
+    // floor made busier (`PactManager.floorDensity`) refills at that density, cap and chance both.
     // Resting for thousands of turns used to add a sleeper every few hundred, unbounded.
+    const density = engine.pacts?.floorDensity(engine.currentFloor) ?? 1;
     const cap = encounterBandFor(engine.manifest.quest?.floorEncounters, engine.currentFloor)?.maxMonsters ?? engine.floorManager.densityLimit;
     const hostiles = engine.map.getAllEntities().filter((e) => e instanceof Monster && e.isAlive() && e.faction !== 'player').length;
-    if (hostiles >= cap) {
+    if (hostiles >= Math.round(cap * density)) {
       return null;
     }
 
     // 3. Probability roll
-    if (rng() > this.spawnChance) {
+    if (rng() > this.spawnChance * density) {
       return null;
     }
 

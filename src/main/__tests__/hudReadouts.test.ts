@@ -96,12 +96,14 @@ describe('renderHeaderInfo', () => {
   });
 
   it.each([
-    [0, true],
-    [3, false],
-  ])('with %i unspent points the allocate button hidden=%s', (points, hidden) => {
+    [0, true, '', null],
+    [1, false, '+1 pt', '1 stat point to spend'],
+    [3, false, '+3 pts', '3 stat points to spend'],
+  ])('with %i unspent points the allocate button hidden=%s, reads "%s"', (points, hidden, text, label) => {
     renderHeaderInfo(fakeEngine({ unspentStatPoints: points }).engine, 'A', brand);
     expect(byId('btn-alloc-points').hidden).toBe(hidden);
-    expect(byId('btn-alloc-points').textContent).toBe(`+${points}`);
+    expect(byId('btn-alloc-points').textContent).toBe(text);
+    expect(byId('btn-alloc-points').getAttribute('aria-label')).toBe(label);
   });
 
   it('does not throw when the page has none of the elements', () => {

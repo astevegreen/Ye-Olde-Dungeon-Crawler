@@ -713,9 +713,49 @@ test('windows opened from save & quit each hold one stack entry and keep keys fr
   await expect(pause).toBeVisible();
   expect(await stackIds(page)).toEqual(['save-quit']);
 
+  // F1 over the save code: the card's close returns to the save code, not the pause menu; the
+  // window's own Close button then brings the pause menu back.
+  await page.locator('#btn-savequit-copy-code').click();
+  await expect(saveCode).toBeVisible();
+  await page.keyboard.press('F1');
+  await expect(helpCard).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(helpCard).toBeHidden();
+  await expect(pause).toBeHidden();
+  expect(await stackIds(page)).toEqual(['save-code']);
+  await page.locator('#btn-savecode-close').click();
+  await expect(saveCode).toBeHidden();
+  await expect(pause).toBeVisible();
+  expect(await stackIds(page)).toEqual(['save-quit']);
+
   // Escape from the pause menu itself still reaches the map.
   await page.keyboard.press('Escape');
   await expect(pause).toBeHidden();
+  expect(await stackIds(page)).toEqual([]);
+
+  // Restoring a hero from a save code opened in the pause menu brings no pause menu back.
+  await page.keyboard.press('Escape');
+  await page.locator('#btn-savequit-copy-code').click();
+  await expect(saveCode).toBeVisible();
+  const code = await page.locator('#savecode-copy-text').inputValue();
+  await page.locator('#tab-savecode-paste').click();
+  await page.locator('#savecode-paste-text').fill(code);
+  await page.locator('#btn-savecode-restore-action').click();
+  await expect(saveCode).toBeHidden();
+  await expect(pause).toBeHidden();
+  expect(await stackIds(page)).toEqual([]);
+});
+
+// Settings opened some other way than the pause menu closes to the map, as before.
+test('Settings opened from the command palette closes to the map, not the pause menu', async ({ page }) => {
+  await embarkNewHero(page);
+  await page.keyboard.press('Control+KeyK');
+  await page.locator('#cmd-palette-input').fill('settings');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#settings-keybind-modal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settings-keybind-modal')).toBeHidden();
+  await expect(page.locator('#save-quit-modal')).toBeHidden();
   expect(await stackIds(page)).toEqual([]);
 });
 

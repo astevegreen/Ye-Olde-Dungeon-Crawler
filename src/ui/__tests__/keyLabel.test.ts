@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { keyLabel, codesLabel } from '../keyLabel';
+import { keyChip } from '../html';
 
 describe('keyLabel', () => {
   // Courier New draws the arrow glyphs as dashes, so the arrows are triangles (D1-4).
@@ -15,6 +16,17 @@ describe('keyLabel', () => {
 
   it('keeps every arrow label one character wide, so a keycap does not grow', () => {
     for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) expect([...keyLabel(code)]).toHaveLength(1);
+  });
+
+  // The hint chips write the thin arrows by hand; keyChip draws them as the same triangles.
+  it.each([
+    ['↑', '▲'],
+    ['↓', '▼'],
+    ['←', '◀'],
+    ['→', '▶'],
+    ['PgDn', 'PgDn'],
+  ])('keyChip(%s) draws %s', (key, drawn) => {
+    expect(keyChip(key)).toBe(`<span class="ui-key">${drawn}</span>`);
   });
 
   it('joins several keys', () => {

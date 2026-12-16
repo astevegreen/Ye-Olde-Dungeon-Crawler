@@ -975,7 +975,7 @@ window.addEventListener('DOMContentLoaded', () => {
     getActiveEnvelope: () => runSaves.liveEnvelope(),
     onRestored: (profile) => {
       titleScreen.refresh();
-      pauseMenuReturn = false; // the restored hero replaces the run: no pause menu to go back to
+      pauseMenuReturn = null; // the restored hero replaces the run: no pause menu to go back to
       // The restored hero replaces the live run: save that run first, as Save & Quit does (R-main-11).
       runSaves.saveRunOnScreen('save before restore');
       const loaded = runSaves.loadProfile(profile.id);
@@ -985,7 +985,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onClose: () => {
       popModal('save-code');
-      returnToPauseMenu();
+      returnToPauseMenu('save-code');
     },
     getModalStack: () => (inputHandler?.modalStack.has('save-code') ? inputHandler.modalStack : undefined),
   });
@@ -1013,7 +1013,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Like FeedbackModal, KeybindModal registers and removes its own modal-stack entry
   // (setModalStack below): it also opens from the main menu, before any stack exists.
-  const keybindModal = new KeybindModal({ settingsManager, onClose: () => returnToPauseMenu() });
+  const keybindModal = new KeybindModal({ settingsManager, onClose: () => returnToPauseMenu('settings') });
 
   // The one dialog before a new hero's first step: moving, diagonals, where the keys are.
   const controlsPrimer = new ControlsPrimer({
@@ -1067,27 +1067,28 @@ window.addEventListener('DOMContentLoaded', () => {
       renderer?.render();
     },
     onOpenSettings: () => {
-      pauseMenuReturn = true;
+      pauseMenuReturn = 'settings';
       keybindModal.open();
     },
     onOpenHelp: () => {
-      pauseMenuReturn = true;
+      pauseMenuReturn = 'context_help';
       inputHandler?.openContextHelp();
-      if (!contextHelp.isOpen) pauseMenuReturn = false;
+      if (!contextHelp.isOpen) pauseMenuReturn = null;
     },
     onOpenSaveCode: (envelope) => {
-      pauseMenuReturn = true;
+      pauseMenuReturn = 'save-code';
       openSaveCode(envelope);
     },
   });
-  contextHelp.onClosed = () => returnToPauseMenu();
+  contextHelp.onClosed = () => returnToPauseMenu('context_help');
 
-  /** Set when Settings, Help or the save code was opened from the pause menu: closing it
-   *  (by any route) brings the pause menu back, instead of dropping onto the map. */
-  let pauseMenuReturn = false;
-  function returnToPauseMenu(): void {
-    if (!pauseMenuReturn) return;
-    pauseMenuReturn = false;
+  /** The id of the window the pause menu opened (Settings, Help or the save code): that
+   *  window closing, and nothing else open, brings the pause menu back instead of the map. */
+  let pauseMenuReturn: 'settings' | 'context_help' | 'save-code' | null = null;
+  function returnToPauseMenu(closed: 'settings' | 'context_help' | 'save-code'): void {
+    if (pauseMenuReturn !== closed) return;
+    pauseMenuReturn = null;
+    if (!inputHandler?.modalStack.isEmpty()) return; // another window is up: never stack the menu on it
     if (!activeEngine || !activeProfile || gameOverDialog.isOpen) return;
     if (!gameContainer || gameContainer.style.display === 'none') return;
     promptSaveAndQuit();

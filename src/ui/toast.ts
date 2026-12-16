@@ -24,6 +24,8 @@ function ensureToastContainer(): HTMLElement | null {
         fontFamily: '"Courier New", Courier, monospace',
       });
       document.body.appendChild(el);
+      const container = el;
+      window.addEventListener('resize', () => placeBelowHeader(container)); // the header's height follows the width
     }
     toastContainer = el;
   }

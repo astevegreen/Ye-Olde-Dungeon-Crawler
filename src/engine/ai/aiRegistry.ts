@@ -16,6 +16,7 @@ import { fleeAction } from './flight';
 import { FLANK_RADIUS, flankAction } from './packTactics';
 import { computeDangerTiles } from './intent';
 import { findNearestHostileActor, selectAttackTarget } from './targetSelection';
+import { preferredSpell, startSpellCooldown } from './casterRules';
 import type { SpellDefinition } from '../magic/types';
 
 export interface QueuedAction {
@@ -216,7 +217,7 @@ export class KitingRangedStrategy implements AIStrategy {
         const chosenSpell = chooseSpell(engine, monster, player);
         // A flight that a corner would stop: it closes in for a clear shot instead (step 4).
         if (castWouldReach(engine, monster, chosenSpell, player.position)) {
-          monster.spellCooldown = 2;
+          startSpellCooldown(monster);
           monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
           return new CastSpellAction(monster, chosenSpell, player.x, player.y);
         }
@@ -298,7 +299,7 @@ export class ImmobileTurretStrategy implements AIStrategy {
     if (dist <= 6 && inSight) {
       const chosenSpell = monster.spells?.length && monster.spellCooldown <= 0 ? chooseSpell(engine, monster, player) : undefined;
       if (chosenSpell && castWouldReach(engine, monster, chosenSpell, player.position)) {
-        monster.spellCooldown = 2;
+        startSpellCooldown(monster);
         monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
         return new CastSpellAction(monster, chosenSpell, player.x, player.y);
       }
@@ -423,17 +424,13 @@ function spellStatus(spell: SpellDefinition | undefined): string | undefined {
 }
 
 /**
- * The spell a caster (a kiting caster or a turret) casts at `target`: the first of its content
- * preferences that applies (content declares the order; the engine only applies the rules), else
- * the first spell that does something, skipping one whose status the target already suffers.
+ * The spell a caster (a kiting caster or a turret) casts at `target`: the one its content prefers
+ * (`preferredSpell`), else the first that does something, skipping one whose status the target
+ * already suffers.
  */
 function chooseSpell(engine: GameEngine, monster: Monster, target: Entity): string {
-  for (const pref of getMonsterDefinition(monster.definitionId)?.spellPreferences ?? []) {
-    if (!monster.spells.includes(pref.spellId)) continue;
-    if (pref.skipIfTargetHasStatus && target.statusManager.hasStatus(pref.skipIfTargetHasStatus)) continue;
-    if (pref.chance !== undefined && engine.rng() >= pref.chance) continue;
-    return pref.spellId;
-  }
+  const preferred = preferredSpell(engine, monster, target);
+  if (preferred) return preferred;
   const useful = monster.spells.find((id) => {
     const status = spellStatus(engine.registries.spells.get(id));
     return !status || !target.statusManager.hasStatus(status);

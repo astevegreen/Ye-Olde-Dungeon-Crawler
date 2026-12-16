@@ -55,7 +55,7 @@ import type { MeleeFxKind } from './rendering/fxRunner';
 import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, playEffectBatch } from './main/turnGate';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
@@ -1131,9 +1131,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   hudLookBtn?.addEventListener('click', () => {
     if (activeEngine && renderer) {
-      renderer.targetingOverlay.close();
-      renderer.mapOverlay.close();
-      renderer.inspectOverlay.open(activeEngine);
+      openLookMode(renderer, activeEngine);
       renderer.render();
     }
   });
@@ -1215,6 +1213,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (inputHandler) {
       inputHandler.enabled = false;
     }
+    // Look and the map viewer sit outside the modal stack: left open, the viewer stays over the title.
+    closeRunOverlays([renderer?.inspectOverlay, renderer?.mapOverlay]);
     mainMenu.show();
   }
 
@@ -1404,8 +1404,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const commandExecutors: Record<CommandId, (eng: GameEngine) => void> = {
       inspect: (eng) => {
         if (renderer) {
-          renderer.targetingOverlay.close();
-          renderer.inspectOverlay.open(eng);
+          openLookMode(renderer, eng);
           renderer.render();
         }
       },

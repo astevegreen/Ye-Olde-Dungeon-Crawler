@@ -1,0 +1,103 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installDom, removeDom } from '../../../tests/setup/happyDom';
+import { InputHandler } from '../input-handler';
+import { MapOverlay } from '../map-overlay';
+import { GameEngine, GameMap, Player, TILES } from '../../engine';
+
+// The canvas drawer needs a 2d context, which the test page has none of.
+vi.mock('../floorMap', () => ({ drawFloorMap: vi.fn() }));
+
+function key(init: KeyboardEventInit): KeyboardEvent {
+  return new KeyboardEvent('keydown', { cancelable: true, ...init });
+}
+
+const tab = (shiftKey = false): KeyboardEvent => key({ key: 'Tab', code: 'Tab', shiftKey });
+
+/**
+ * W13: the map viewer sits outside the modal stack but is a dialog all the same (ARCHITECTURE.md
+ * §6): Tab stays inside it, its buttons take Enter and Space, and closing returns focus.
+ */
+describe('the map viewer as a keyboard dialog', () => {
+  let doc: Document;
+  let hudButton: HTMLElement;
+  let engine: GameEngine;
+  let mapOverlay: MapOverlay;
+  let input: InputHandler;
+
+  const scrim = (): HTMLElement => doc.getElementById('map-viewer') as HTMLElement;
+  const focusables = (): HTMLElement[] => Array.from(scrim().querySelectorAll<HTMLElement>('button:not([disabled])'));
+
+  beforeEach(() => {
+    doc = installDom();
+    hudButton = doc.createElement('button');
+    hudButton.id = 'hud-button';
+    doc.body.appendChild(hudButton);
+    hudButton.focus();
+    engine = new GameEngine({ map: new GameMap(10, 10, TILES.FLOOR), player: new Player({ position: { x: 5, y: 5 } }) });
+    mapOverlay = new MapOverlay();
+    input = new InputHandler(engine, vi.fn(), vi.fn(), undefined, undefined, undefined, undefined, undefined, undefined, mapOverlay);
+    input.enabled = true;
+    mapOverlay.open(engine);
+  });
+
+  afterEach(() => {
+    input.destroy();
+    removeDom();
+  });
+
+  it('keeps Tab inside the viewer and wraps at both ends', () => {
+    const items = focusables();
+    expect(items.length).toBeGreaterThan(1);
+    for (let i = 0; i < items.length + 1; i += 1) {
+      const e = tab();
+      input.handleKeyDown(e);
+      expect(e.defaultPrevented).toBe(true);
+      expect(scrim().contains(doc.activeElement)).toBe(true);
+    }
+    const back = tab(true);
+    input.handleKeyDown(back);
+    expect(scrim().contains(doc.activeElement)).toBe(true);
+    expect(doc.activeElement).not.toBe(hudButton);
+  });
+
+  it('gives focus back to where it was when the viewer closes', () => {
+    input.handleKeyDown(tab());
+    expect(doc.activeElement).not.toBe(hudButton);
+    input.handleKeyDown(key({ key: 'Escape', code: 'Escape' }));
+    expect(mapOverlay.isOpen).toBe(false);
+    expect(doc.activeElement).toBe(hudButton);
+  });
+
+  it.each([
+    ['Enter', { key: 'Enter', code: 'Enter' }],
+    ['NumpadEnter', { key: 'Enter', code: 'NumpadEnter' }],
+    ['Space', { key: ' ', code: 'Space' }],
+  ])('%s presses the focused viewer button', (_name, init) => {
+    const close = doc.getElementById('btn-map-close') as HTMLElement;
+    close.focus();
+    input.handleKeyDown(key(init));
+    expect(mapOverlay.isOpen).toBe(false);
+  });
+
+  it('Space on a focused floor button pages the floor and does not close the viewer', () => {
+    const spy = vi.spyOn(mapOverlay, 'nextFloor');
+    const down = doc.getElementById('btn-map-down') as HTMLButtonElement;
+    down.disabled = false;
+    down.focus();
+    input.handleKeyDown(key({ key: ' ', code: 'Space' }));
+    expect(mapOverlay.isOpen).toBe(true);
+    expect(spy).toHaveBeenCalled();
+  });
+
+  // The owner kept these as built ("R and Enter under the map: keep as built", 12 Dec).
+  it('with no viewer button focused, R and Enter do nothing and Space closes', () => {
+    const turn = engine.turnCount;
+    for (const init of [{ key: 'r', code: 'KeyR' }, { key: 'Enter', code: 'Enter' }]) {
+      expect(input.handleKeyDown(key(init))).toBe(true);
+      expect(mapOverlay.isOpen).toBe(true);
+    }
+    expect(engine.turnCount).toBe(turn);
+    input.handleKeyDown(key({ key: ' ', code: 'Space' }));
+    expect(mapOverlay.isOpen).toBe(false);
+  });
+});

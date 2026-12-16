@@ -50,8 +50,9 @@ export class CommandPalette implements UIModal {
   }
 
   private createDom(): void {
+    // The system layer, above the map viewer and every dialog it opens over (Ctrl+K works under all of them).
     // Near the top of the window, so the list grows downward as the filter narrows it.
-    this.overlayEl = createDialogScrim('command-palette-modal');
+    this.overlayEl = createDialogScrim('command-palette-modal', 'system');
     this.overlayEl?.classList.add('cp-scrim');
   }
 

@@ -70,6 +70,9 @@ export class SaveCodeModal {
       actions: dialogButton('btn-savecode-close', 'Close', { key: 'Esc' }),
     });
     this.modalEl = modal;
+    // Focusable, so Escape and Tab still reach the window after a click on empty space.
+    modal.tabIndex = -1;
+    modal.style.outline = 'none';
 
     this.copyTabBtn = modal.querySelector('#tab-savecode-copy');
     this.pasteTabBtn = modal.querySelector('#tab-savecode-paste');
@@ -144,6 +147,7 @@ export class SaveCodeModal {
   }
 
   private handleRestore(): void {
+    this.cancelDelayedClose();
     const raw = this.pasteTextarea?.value?.trim();
     if (!raw) {
       this.setStatus('Please paste a save code first.', 'bad');
@@ -208,10 +212,13 @@ export class SaveCodeModal {
     // A close still pending from an earlier restore must not shut this opening.
     this.cancelDelayedClose();
     if (!this.isOpen()) this.returnFocusTo = activeElementOrNull();
-    this.setMode(mode);
+    // Shown first: a browser won't focus an element that is not displayed yet.
     if (this.modalEl) {
       this.modalEl.style.display = 'flex';
     }
+    this.setMode(mode);
+    // The paste box has focus in paste mode; otherwise the window itself, so its keys work.
+    if (mode === 'copy') this.modalEl?.focus({ preventScroll: true });
   }
 
   private cancelDelayedClose(): void {

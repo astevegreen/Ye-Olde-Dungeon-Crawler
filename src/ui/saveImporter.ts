@@ -162,15 +162,35 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
       <div class="ui-fact is-warn">The hero may arrive with abilities this game doesn't know, items without art, and different balance.</div>`,
     actions: dialogButton('btn-mismatch-cancel', 'Cancel') + dialogButton('btn-mismatch-import', 'Import anyway', { primary: true }),
   });
+  // Focusable, so Escape and Tab still reach the dialog after a click on empty space.
+  scrim.tabIndex = -1;
+  scrim.style.outline = 'none';
   scrim.style.display = 'flex';
+
+  // Off the stack (the title screen has none) the dialog keeps Tab and Escape itself, and
+  // gives focus back to where it was; on the stack, the stack does all of that.
+  const back = modalStack ? null : (document.activeElement as HTMLElement | null);
+  const onOwnKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.code === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      settle(false);
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      cycleFocusWithin(scrim, e.shiftKey);
+    }
+  };
 
   // Settles once, however the dialog closes: a button, or the stack's Escape.
   let settled = false;
-  const settle = (confirmed: boolean) => {
+  const settle = (confirmed: boolean): void => {
     if (settled) return;
     settled = true;
     scrim.style.display = 'none';
+    scrim.removeEventListener('keydown', onOwnKey);
     modalStack?.remove(MISMATCH_MODAL_ID);
+    // Before the callbacks, which may open or close the window behind.
+    if (back?.isConnected) back.focus({ preventScroll: true });
     if (confirmed) onConfirm();
     else onCancel?.();
   };
@@ -187,20 +207,7 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
       focusRoot: () => scrim,
     });
   } else {
-    // Off the stack (the title screen has none): the dialog keeps Tab and Escape itself,
-    // and gives focus back to where it was.
-    const back = document.activeElement as HTMLElement | null;
-    scrim.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' || e.code === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        settle(false);
-        if (back?.isConnected) back.focus({ preventScroll: true });
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        cycleFocusWithin(scrim, e.shiftKey);
-      }
-    });
+    scrim.addEventListener('keydown', onOwnKey);
     scrim.querySelector<HTMLElement>('#btn-mismatch-cancel')?.focus({ preventScroll: true });
   }
 }

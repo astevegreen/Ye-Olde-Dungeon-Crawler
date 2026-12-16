@@ -46,13 +46,14 @@ describe('SaveCodeModal', () => {
 
   /** Opens the window as main.ts does in play: open, then one stack entry that closes it. */
   const openOnStack = (mode: 'copy' | 'paste' = 'copy') => {
-    modal.open(mode, envelope());
     onStack = true;
     stack.push({ id: 'save-code', get isOpen() { return modal.isOpen(); }, set isOpen(v: boolean) { if (!v) modal.close(); }, handleKeyDown: () => false, close: () => modal.close(), focusRoot: () => modal.focusRoot() });
+    modal.open(mode, envelope());
   };
+  /** A key as a player sends it: to whatever has focus, bubbling to the window and the stack's listener. */
   const send = (key: string, shiftKey = false) => {
     const e = new KeyboardEvent('keydown', { key, code: key, shiftKey, bubbles: true, cancelable: true });
-    stack.handleKeyDown(e);
+    (doc.activeElement ?? doc.body).dispatchEvent(e);
     return e;
   };
   const paste = (text: string) => {
@@ -66,6 +67,10 @@ describe('SaveCodeModal', () => {
     doc = installDom();
     doc.body.innerHTML = '<div id="app"></div>';
     stack = new ModalStackManager();
+    // The game's key handler: every key that reaches the document goes to the stack.
+    doc.addEventListener('keydown', (e) => {
+      stack.handleKeyDown(e);
+    });
     onStack = false;
     importHero = vi.fn(() => hero);
     onRestored = vi.fn();
@@ -121,14 +126,34 @@ describe('SaveCodeModal', () => {
 
   it('off the stack (title screen), Escape closes it and Tab stays inside', () => {
     modal.open('copy', envelope());
-    (doc.getElementById('btn-savecode-copy-action') as HTMLElement).focus();
-    const tab = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true });
-    doc.activeElement!.dispatchEvent(tab);
-    expect(tab.defaultPrevented).toBe(true);
+    // Nothing is focused by hand: the window took focus itself.
     expect(modal.focusRoot()?.contains(doc.activeElement)).toBe(true);
-    doc.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+    for (let i = 0; i < 6; i++) {
+      expect(send('Tab', i > 3).defaultPrevented).toBe(true);
+      expect(modal.focusRoot()?.contains(doc.activeElement)).toBe(true);
+    }
+    send('Escape');
     expect(modal.isOpen()).toBe(false);
     expect(doc.activeElement).toBe(outside);
+  });
+
+  it('opened to paste off the stack, the paste box has focus', () => {
+    modal.open('paste');
+    expect(doc.activeElement).toBe(doc.getElementById('savecode-paste-text'));
+    send('Escape');
+    expect(modal.isOpen()).toBe(false);
+  });
+
+  it('a second restore within 750 ms keeps one timer: it closes 750 ms after the later one', () => {
+    modal.open('paste');
+    paste(encodeSaveCode(envelope()));
+    vi.advanceTimersByTime(500);
+    paste(encodeSaveCode(envelope()));
+    vi.advanceTimersByTime(500);
+    expect(modal.isOpen()).toBe(true);
+    vi.advanceTimersByTime(250);
+    expect(modal.isOpen()).toBe(false);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -180,6 +205,55 @@ describe('SaveCodeModal', () => {
       expect(stack.top()?.id).toBe('save-code');
       expect(modal.isOpen()).toBe(true);
       expect(status()).toContain('another game');
+    });
+
+    /** Opens the warning from the window, off the stack, as the title screen does. */
+    const warnOffStack = () => {
+      modal.open('paste');
+      paste(otherGame());
+      return doc.getElementById('manifest-mismatch-modal')!;
+    };
+
+    it('off the stack, Tab reaches Import anyway even on a second warning, once per press', () => {
+      for (let round = 0; round < 2; round++) {
+        const warning = warnOffStack();
+        expect(warning.contains(doc.activeElement)).toBe(true);
+        send('Tab');
+        expect(doc.activeElement?.id).toBe('btn-mismatch-import');
+        send('Tab');
+        expect(doc.activeElement?.id).toBe('btn-mismatch-cancel');
+        (doc.getElementById('btn-mismatch-cancel') as HTMLElement).click();
+      }
+    });
+
+    it('off the stack, Cancel by button gives focus back so Escape then closes the window behind', () => {
+      warnOffStack();
+      (doc.getElementById('btn-mismatch-cancel') as HTMLElement).click();
+      expect(modal.focusRoot()?.contains(doc.activeElement)).toBe(true);
+      expect(importHero).not.toHaveBeenCalled();
+      send('Escape');
+      expect(modal.isOpen()).toBe(false);
+    });
+
+    it('off the stack, Escape on the warning cancels it and leaves the window open', () => {
+      warnOffStack();
+      send('Escape');
+      expect(modal.isOpen()).toBe(true);
+      expect(modal.focusRoot()?.contains(doc.activeElement)).toBe(true);
+      send('Escape');
+      expect(modal.isOpen()).toBe(false);
+    });
+
+    it('a warning shown off the stack leaves nothing behind to swallow Escape in play', () => {
+      warnOffStack();
+      (doc.getElementById('btn-mismatch-cancel') as HTMLElement).click();
+      modal.close();
+      openOnStack('paste');
+      paste(otherGame());
+      send('Escape');
+      expect(stack.top()?.id).toBe('save-code');
+      send('Escape');
+      expect(stack.isEmpty()).toBe(true);
     });
 
     it('imports on Import anyway', () => {

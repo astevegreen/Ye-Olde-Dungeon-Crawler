@@ -120,13 +120,17 @@ describe('the other-game warning as a modal', () => {
     showManifestMismatchDialog({ detectedManifestId: 'other', activeGameName: 'Castle', heroName: 'Sven', onConfirm, onCancel, modalStack: withStack ? stack : undefined });
   const send = (key: string, code = key, shiftKey = false) => {
     const e = new KeyboardEvent('keydown', { key, code, shiftKey, bubbles: true, cancelable: true });
-    stack.handleKeyDown(e);
+    // As a player's key goes: to what has focus, then up to the game's handler.
+    (doc.activeElement ?? doc.body).dispatchEvent(e);
     return e;
   };
 
   beforeEach(() => {
     doc = installDom();
     stack = new ModalStackManager();
+    doc.addEventListener('keydown', (e) => {
+      stack.handleKeyDown(e);
+    });
     onConfirm = vi.fn();
     onCancel = vi.fn();
     outside = doc.createElement('button');
@@ -170,6 +174,39 @@ describe('the other-game warning as a modal', () => {
     send(key, code);
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Cancel', '#btn-mismatch-cancel'],
+    ['Import anyway', '#btn-mismatch-import'],
+  ])('off the stack, %s by button gives focus back before its callback runs', (_name, selector) => {
+    let focusInCallback: Element | null = null;
+    onConfirm.mockImplementation(() => (focusInCallback = doc.activeElement));
+    onCancel.mockImplementation(() => (focusInCallback = doc.activeElement));
+    open(false);
+    (doc.querySelector(selector) as HTMLElement).click();
+    expect(focusInCallback).toBe(outside);
+    expect(doc.activeElement).toBe(outside);
+  });
+
+  it('off the stack, a second warning still takes one Tab per press', () => {
+    for (let i = 0; i < 2; i++) {
+      open(false);
+      expect(doc.activeElement?.id).toBe('btn-mismatch-cancel');
+      tools.keydown(['Tab', 'Tab']);
+      expect(doc.activeElement?.id).toBe('btn-mismatch-import');
+      (doc.querySelector('#btn-mismatch-cancel') as HTMLElement).click();
+    }
+  });
+
+  it('after an off-stack warning, one on the stack still gets Escape from the stack', () => {
+    open(false);
+    (doc.querySelector('#btn-mismatch-cancel') as HTMLElement).click();
+    onCancel.mockClear();
+    open(true);
+    send('Escape');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(stack.isEmpty()).toBe(true);
   });
 
   it('off the stack, Tab stays inside and Escape cancels and returns focus', () => {

@@ -41,6 +41,7 @@ import { resolveBranding } from '../branding';
 import { isAmbientDuration } from '../sidebar/sidebarModel';
 import { escapeHtml, keyChip } from '../html';
 import { formatKg, formatPlayerLoad } from '../units';
+import { focusMark, restoreFocus } from '../keepFocus';
 
 /** The pack's rules the previews read: what attributes do in combat, and what a level heals. */
 interface AttributeRules {
@@ -364,6 +365,7 @@ export class CharacterTab implements MenuTab {
       typeof this.container?.querySelectorAll === 'function' ? [...this.container.querySelectorAll<HTMLElement>('.ch-grid > .ui-col')] : [];
     const scrolled = columns().map((c) => c.scrollTop);
 
+    const focused = focusMark(this.container);
     this.container.innerHTML = `
       <div class="ui-tabgrid ch-grid">
         <div class="ui-col ui-scroll">${this.renderIdentity(player, mana)}</div>
@@ -371,6 +373,8 @@ export class CharacterTab implements MenuTab {
         <div class="ui-col ui-scroll">${this.renderDiff(player, mana)}${this.renderRune(player)}</div>
       </div>
     `;
+    // The + that was pressed keeps focus while it can still add; else the first button that can.
+    restoreFocus(this.container, focused, 'button[data-plan]:not([disabled])');
     columns().forEach((c, i) => {
       if (scrolled[i]) c.scrollTop = scrolled[i];
     });

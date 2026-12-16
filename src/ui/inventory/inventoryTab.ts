@@ -11,6 +11,7 @@ import { itemDetailHtml } from './itemDetail';
 import { InventoryController } from './inventoryController';
 import { BACKPACK_FILTERS, type BackpackFilter, type DisplayItemGroup, cellLabel } from './itemGroups';
 import type { ItemPanel } from './inventoryTypes';
+import { focusMark, restoreFocus } from '../keepFocus';
 
 /** Things the inventory draws that live in src/rendering, which src/ui may not import. */
 export interface InventoryTabOptions {
@@ -158,6 +159,7 @@ export class InventoryTab implements MenuTab {
     const scroll = (name: string) => this.root?.querySelector?.(`[data-cells="${name}"]`)?.scrollTop ?? 0;
     const keep = { backpack: scroll('backpack'), ground: scroll('ground'), inspector: this.root?.querySelector?.('.inv-inspect-body')?.scrollTop ?? 0 };
 
+    const focused = focusMark(container);
     container.innerHTML = `
       <div class="inv-root">
         <div class="ui-tabgrid inv-grid">
@@ -171,6 +173,7 @@ export class InventoryTab implements MenuTab {
         <div class="inv-hover" hidden></div>
       </div>`;
     this.root = container.querySelector?.('.inv-root') ?? null;
+    restoreFocus(container, focused, '.inv-cell.is-focused, .inv-slot.is-focused');
     this.host?.refreshChrome();
     const root = this.root;
     if (!root || typeof root.querySelectorAll !== 'function') return;

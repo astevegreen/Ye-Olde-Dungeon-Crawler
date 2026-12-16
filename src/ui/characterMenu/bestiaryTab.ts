@@ -18,6 +18,7 @@ import type { MenuFooter, MenuTab } from './menuTab';
 import { fillManaTerms } from './characterTab';
 import { resolveBranding } from '../branding';
 import { escapeHtml } from '../html';
+import { focusMark, restoreFocus } from '../keepFocus';
 
 type BestiaryFilter = 'all' | 'discovered' | 'mastered';
 
@@ -154,6 +155,7 @@ export class BestiaryTab implements MenuTab {
       })
       .join('');
 
+    const focused = focusMark(this.container);
     this.container.innerHTML = `
       <div class="ui-tabgrid bs-grid">
         <div class="ui-col">
@@ -169,6 +171,7 @@ export class BestiaryTab implements MenuTab {
         </div>
         <div class="ui-col ui-scroll bs-detail">${selected ? this.renderDetail(selected) : ''}</div>
       </div>`;
+    restoreFocus(this.container, focused, '.bs-row.is-selected');
 
     this.bind();
     if (selected) this.paintPicture(selected);

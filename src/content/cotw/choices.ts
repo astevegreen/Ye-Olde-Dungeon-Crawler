@@ -115,7 +115,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
         id: 'desecrate',
         label: 'Desecrate the Altar for Dark Relics',
         description:
-          'Shatter the sacred seals to seize the sacrifice dagger. Inflicts 5 backlash damage, -10 Temple standing, and alerts crypt undead.',
+          'Shatter the sacred seals to seize the sacrifice dagger. Inflicts 5 backlash damage, -10 Temple standing, and alerts the monsters nearby.',
         consequences: [
           { type: 'setFlag', flag: 'tyr_desecrated', value: true },
           { type: 'modifyFaction', faction: 'temple_standing', delta: -10 },

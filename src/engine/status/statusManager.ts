@@ -11,6 +11,9 @@ export interface StatusTickResult {
   messages: string[];
 }
 
+/** The statuses that take their bearer's turns. */
+const HOLDS: readonly StatusType[] = ['stunned', 'paralysis'];
+
 /** The effect `applyStatus(type, duration?, potency?)` names: a turn long when no duration is given. */
 function statusFromType(
   type: StatusType,
@@ -29,6 +32,8 @@ export class StatusManager {
   private effects: Map<string, StatusEffect> = new Map();
   /** HP its ticks have taken so far (poison, bleeding), unsaved: a rest tells it from a blow. */
   public tickDamageTotal = 0;
+  /** The holds landed since `watchHolds`, unsaved; undefined while nobody watches. */
+  private watchedHolds?: Set<StatusEffect>;
 
   public hasStatus(type: StatusType): boolean {
     return this.keyOf(type) !== undefined;
@@ -79,6 +84,18 @@ export class StatusManager {
     return false;
   }
 
+  /** Starts noting the holds that land here, until `takeLandedHolds`. */
+  public watchHolds(): void {
+    this.watchedHolds = new Set();
+  }
+
+  /** Ends the watch: the holds that landed, or were renewed for as long or longer, during it. */
+  public takeLandedHolds(): ReadonlySet<StatusEffect> {
+    const landed = this.watchedHolds ?? new Set<StatusEffect>();
+    this.watchedHolds = undefined;
+    return landed;
+  }
+
   public applyStatus(
     statusOrType: StatusEffect | StatusType,
     durationOrImmunities?: number | readonly StatusType[],
@@ -113,13 +130,16 @@ export class StatusManager {
     const handler = StatusHandlerRegistry.get(status.type);
     const existing = handler?.stacks ? undefined : this.getStatus(status.type);
     if (existing) {
+      if (status.duration >= existing.duration) this.noteHold(existing);
       existing.duration = Math.max(existing.duration, status.duration);
       if (status.potency !== undefined) {
         existing.potency = Math.max(existing.potency ?? 0, status.potency);
       }
       return { applied: true };
     }
-    this.effects.set(this.freeKey(status.type), { ...status });
+    const landed = { ...status };
+    this.effects.set(this.freeKey(status.type), landed);
+    this.noteHold(landed);
     if (handler?.onApply && entity && engine) {
       const message = handler.onApply(entity, status, engine);
       if (message) {
@@ -128,6 +148,10 @@ export class StatusManager {
       }
     }
     return { applied: true };
+  }
+
+  private noteHold(effect: StatusEffect): void {
+    if (HOLDS.includes(effect.type)) this.watchedHolds?.add(effect);
   }
 
   public removeStatus(type: StatusType): boolean {
@@ -169,13 +193,15 @@ export class StatusManager {
     return moved;
   }
 
-  public tick(entity: Entity, engine: GameEngine): StatusTickResult {
+  /** One turn of every status but `spared`: the holds whose turns have not begun. */
+  public tick(entity: Entity, engine: GameEngine, spared?: ReadonlySet<StatusEffect>): StatusTickResult {
     const expired: StatusType[] = [];
     const messages: string[] = [];
     let damageTaken = 0;
     let killed = false;
 
     for (const [key, effect] of Array.from(this.effects.entries())) {
+      if (spared?.has(effect)) continue;
       const type = effect.type;
       const handler = StatusHandlerRegistry.get(type);
 

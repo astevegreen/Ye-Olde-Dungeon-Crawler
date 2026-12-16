@@ -56,6 +56,7 @@ import { findSafeSpawnPosition } from './spatial/collisionSolver';
 import { ActionPipeline } from './actions/actionPipeline';
 import { MonsterRegistry } from './bestiary/monsterDefinitions';
 import type { StatusHandler } from './status/statusHandlers';
+import type { StatusEffect } from './status/types';
 import {
   type WorldState,
   createWorldState,
@@ -970,7 +971,10 @@ export class GameEngine {
       }
     }
 
+    // A hold the hero takes during their own action costs the turns after it, not this one.
+    this.player.statusManager.watchHolds();
     const result = this.actionPipeline.executeWithHooks(action, this);
+    const ownHolds = this.player.statusManager.takeLandedHolds();
     this.lastActionResult = result;
     this.lastActionName = action.actionType ?? action.constructor.name;
     if (result.effects && result.effects.length > 0) {
@@ -987,7 +991,7 @@ export class GameEngine {
     // that crashed before it acted carries cost 0 and advances nothing; one whose post-hook
     // crashed after it acted keeps its cost, marked pipelineError, and its turn passes (R-pipe-24).
     if (result.cost > 0) {
-      this.advanceTurn();
+      this.advanceTurn(ownHolds);
 
       // Close call discovery (HP <= 20%)
       if (
@@ -1012,16 +1016,16 @@ export class GameEngine {
    * The world's share of one player turn, whether the hero acted or was forced to pass:
    * the turn counters, every per-turn environmental update (a status tick that kills the
    * hero resolves the death here), the detection timers, and the monsters' moves until the
-   * hero can act again.
+   * hero can act again. The status tick passes over `ownHolds`, landed by the hero's own action.
    */
-  private advanceTurn(): void {
+  private advanceTurn(ownHolds?: ReadonlySet<StatusEffect>): void {
     this.turnCount += 1;
     if (this.currentFloor >= 1) {
       this.map.floorTurnCount = (this.map.floorTurnCount ?? 0) + 1;
     }
     // Per-turn environmental updates, each inside its own boundary (ARCHITECTURE.md §4).
     this.runEnvironmentalUpdate('player-status-tick', () => {
-      const tickRes = this.player.statusManager.tick(this.player, this);
+      const tickRes = this.player.statusManager.tick(this.player, this, ownHolds);
       if (tickRes.killed) {
         DeathResolver.resolveDeath(this, undefined, this.player);
       }

@@ -209,3 +209,32 @@ describe('Character-grid layout strategies', () => {
     });
   }
 });
+
+/** The doors of a floor that no one can walk through: neither pair of opposite sides is open. */
+function doorsOntoRock(map: GameMap): string[] {
+  const open = (x: number, y: number) => {
+    const t = map.getTile(x, y);
+    return !!t && (t.passable || t.type === 'door_closed');
+  };
+  const out: string[] = [];
+  for (let y = 1; y < map.height - 1; y++) {
+    for (let x = 1; x < map.width - 1; x++) {
+      const type = map.getTile(x, y)?.type;
+      if (type !== 'door_closed' && type !== 'door_open') continue;
+      if ((open(x - 1, y) && open(x + 1, y)) || (open(x, y - 1) && open(x, y + 1))) continue;
+      out.push(`${x},${y}`);
+    }
+  }
+  return out;
+}
+
+describe('D2-4: a door leads somewhere', () => {
+  it.each(CASES.map((c) => [c.strategy, c.floor, c] as const))('%s, floor %i: no door onto rock', (_, __, c) => {
+    const strategy = strategyFor(c.strategy, () => {});
+    const bad: string[] = [];
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      bad.push(...doorsOntoRock(strategy.generate(params(c, seed * 7919)).map).map((at) => `seed ${seed * 7919}: ${at}`));
+    }
+    expect(bad).toEqual([]);
+  });
+});

@@ -3,6 +3,7 @@ import type { Entity } from '../entities/entity';
 import { Player } from '../entities/player';
 import type { VisualEffectDescriptor } from '../types';
 import { settleWound } from '../combat/deathResolver';
+import { StairsReach } from '../dungeon/spawnSites';
 import { formatMagicMessage, type ManaOverflowConfig, type OverflowOutcome, type OverflowTier } from './magicConfig';
 
 export interface ManaOverflowResolution {
@@ -204,8 +205,10 @@ function applyOutcome(
           }
         }
       }
-      if (cells.length === 0) return { message: format(outcome.blockedMessage), damageToCaster: 0 };
-      const dest = engine.prng.choice(cells);
+      // The hero is never thrown where no staircase can be walked to (a barred cage).
+      const landings = player ? new StairsReach(engine.map).landingsWithWayOut(player, cells) : cells;
+      if (landings.length === 0) return { message: format(outcome.blockedMessage), damageToCaster: 0 };
+      const dest = engine.prng.choice(landings);
       engine.map.moveEntity(caster, dest.x, dest.y);
       if (player) engine.updateFov();
       return { message: format(outcome.message), damageToCaster: 0 };

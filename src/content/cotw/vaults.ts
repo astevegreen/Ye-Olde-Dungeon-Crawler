@@ -193,13 +193,15 @@ export const COTW_VAULTS: VaultBlueprint[] = [
     name: 'The Chasm Crossing',
     description: 'A precarious stone bridge spanning a dizzying abyss, guarded by lurking subterranean predators.',
     minFloor: 12,
+    // One tile wide from side to side: without the bridge the guard stood on a rock mid-abyss
+    // that neither it nor the hero could ever cross to.
     layout: [
       '#############',
       '#...XXXXX...#',
       '#...XXXXX...#',
       '@...XXXXX...@',
-      '#...X...X...#',
-      '#...X.M.X...#',
+      '#.....M.....#',
+      '#...XXXXX...#',
       '@...XXXXX...@',
       '#...XXXXX...#',
       '#############',

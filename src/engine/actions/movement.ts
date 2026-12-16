@@ -18,6 +18,7 @@ import { isPrologueHoldingChoices } from '../quest/prologue';
 import { burnOnSacredGround } from '../combat/sacredGround';
 import { productWorn, wornModifiers } from '../items/wornModifiers';
 import { strikeTempWall } from '../surfaces/tempWalls';
+import { StairsReach } from '../dungeon/spawnSites';
 
 /** Tile type identifier for shallow water terrain that imposes a movement energy penalty. */
 const SHALLOW_WATER_TILE = 'shallow_water';
@@ -254,8 +255,10 @@ export class MovementAction implements Action {
           spots.push({ x: bx, y: by });
         }
       }
-      if (spots.length === 0) continue;
-      const dest = spots[Math.floor(engine.rng() * spots.length)];
+      // The hero is never flung where no staircase can be walked to (a barred cage).
+      const landings = this.entity.type === 'player' ? new StairsReach(engine.map).landingsWithWayOut(this.entity, spots) : spots;
+      if (landings.length === 0) continue;
+      const dest = landings[Math.floor(engine.rng() * landings.length)];
       engine.map.moveEntity(this.entity, dest.x, dest.y);
       engine.log(`${mod.name} flings ${this.entity.name} across the floor!`);
       engine.emitGameEvent({ type: 'chaotic_proc', turn: engine.turnCount, actorId: this.entity.id, procType: 'trickster_step', description: mod.name, teleportDestination: dest });

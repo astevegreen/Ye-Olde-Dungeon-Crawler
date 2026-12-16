@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { GameEngine, GameMap, MemoryStorage, Player, TILES } from '../../engine';
+import { GameEngine, GameMap, MemoryStorage, MovementAction, Player, TILES } from '../../engine';
 import { InputHandler } from '../../rendering/input-handler';
 import { SettingsManager } from '../settings/settingsManager';
 import { formatGroundStatus } from '../sidebar/sidebarModel';
@@ -13,6 +13,13 @@ function eventFor(name: string): { code: string; key: string; shiftKey: boolean 
   if (name === 'Enter') return { code: 'Enter', key: 'Enter', shiftKey: false };
   throw new Error(`the stairs hint names [${name}], which this test cannot press`);
 }
+
+it("the message on stepping onto up stairs names '>' (not '<', which quick-loots)", () => {
+  const engine = new GameEngine({ map: new GameMap(10, 10, TILES.FLOOR), player: new Player({ position: { x: 5, y: 4 } }), floor: 2 });
+  engine.map.setTile(5, 5, TILES.STAIRS_UP);
+  new MovementAction(engine.player, 0, 1).perform(engine);
+  expect(engine.messages.some((m) => m.includes("Press '>' or [Enter] to ascend"))).toBe(true);
+});
 
 describe.each([
   ['down', TILES.STAIRS_DOWN, 2, 3],

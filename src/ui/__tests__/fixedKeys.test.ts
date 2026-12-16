@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flattenFixedKeys, isConditionalKey, isFixedKey } from '../settings/fixedKeys';
-import { ACTION_METADATA, HARD_WIRED_KEYS, SETTINGS_STORAGE_KEY, SettingsManager, hardWiredConflict } from '../settings/settingsManager';
+import { ACTION_METADATA, HARD_WIRED_KEYS, isHardWiredChord, SETTINGS_STORAGE_KEY, SettingsManager, hardWiredConflict } from '../settings/settingsManager';
 import { InputHandler } from '../../rendering/input-handler';
-import { ClimbStairsAction, GameEngine, GameMap, MemoryStorage, Player, TILES, WaitAction } from '../../engine';
+import { ClimbStairsAction, GameEngine, PickUpAction, QuickLootAction, GameMap, MemoryStorage, Player, TILES, WaitAction } from '../../engine';
 
 // MNT-2: Settings' list of fixed keys is the table InputHandler reads, so a key the handler
 // answers first cannot be missing from it.
@@ -88,6 +88,16 @@ describe('the fixed-key table', () => {
   });
 });
 
+describe('Quick-Loot owns Shift+G and Shift+Comma', () => {
+  it.each(['Shift+KeyG', 'Shift+Comma'])('%s is refused to Pick Up and to every action but Quick-Loot', (code) => {
+    expect(hardWiredConflict('quick_loot', code)).toBeNull();
+    for (const action of ACTION_METADATA.filter((a) => a.id !== 'quick_loot')) {
+      expect(hardWiredConflict(action.id, code), action.id).toBe('quick-loots');
+    }
+    expect(isHardWiredChord(code)).toBe(true); // named whole: the key screen leaves out "(Shift or not)"
+  });
+});
+
 describe('InputHandler and the fixed stairs keys', () => {
   function setup(saved?: unknown, standOnStairs = true) {
     const storage = new MemoryStorage();
@@ -103,6 +113,39 @@ describe('InputHandler and the fixed stairs keys', () => {
       input.handleKeyDown({ code, key, shiftKey, repeat: false, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as KeyboardEvent);
     return { press, handled, input, settings };
   }
+
+  it.each([
+    ['KeyG', false, PickUpAction],
+    ['Comma', false, PickUpAction],
+    ['KeyG', true, QuickLootAction],
+    ['Comma', true, QuickLootAction],
+  ])('%s (Shift %s) does what its row says in play', (code, shift, expected) => {
+    const { press, handled, input } = setup();
+    press(code, code, shift);
+    expect(handled.mock.calls.at(-1)?.[0]).toBeInstanceOf(expected);
+    input.destroy();
+  });
+
+  // An action that owns a fixed bare key may be given its Shift chord. In play, the chord must
+  // do what the bare key does, or the binding Settings accepted never fires (Shift+G once
+  // quick-looted instead of picking up). Compared by what the handler does, per owner.
+  const ownedChords = Object.entries(flattenFixedKeys()).flatMap(([code, { actionId }]) =>
+    actionId && !code.startsWith('Shift+') && hardWiredConflict(actionId, `Shift+${code}`) === null ? [[actionId, code]] : []
+  );
+
+  it.each(ownedChords)('%s given Shift+%s does what the bare key does', (actionId, code) => {
+    const signature = (h: ReturnType<typeof setup>, shift: boolean) => {
+      const returned = h.press(code, code, shift);
+      return { returned, actions: h.handled.mock.calls.map((c) => (c[0] as object).constructor.name) };
+    };
+    const bare = setup();
+    const expected = signature(bare, false);
+    bare.input.destroy();
+    const chord = setup(undefined, false);
+    chord.settings.bindKey(actionId, `Shift+${code}`);
+    expect(signature(chord, true)).toEqual(expected);
+    chord.input.destroy();
+  });
 
   it('Enter climbs on a stair tile as it does today', () => {
     const { press, handled, input } = setup();

@@ -45,6 +45,8 @@ export const FIXED_KEYS = {
   map: { codes: ['KeyM'], does: 'opens the map', actionId: 'map' },
   quit: { codes: ['KeyQ'], does: 'saves and quits' },
   pickup: { codes: ['KeyG', 'Comma'], does: 'picks up', actionId: 'pickup' },
+  // Read before `pickup`: the chord is Quick-Loot's, not a bare G/comma with Shift held.
+  quickLoot: { codes: ['Shift+KeyG', 'Shift+Comma'], does: 'quick-loots', actionId: 'quick_loot' },
   quickSpell: {
     codes: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'],
     does: 'casts quick spell',

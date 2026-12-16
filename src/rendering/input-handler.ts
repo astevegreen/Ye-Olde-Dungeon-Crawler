@@ -706,7 +706,7 @@ export class InputHandler {
     }
 
     // Ground Loot Pick Up Action: Shift+KeyG / Shift+Comma for Quick-Loot All, or KeyG/Comma for single top item
-    if (e.shiftKey && isFixedKey('pickup', e)) {
+    if (isFixedKey('quickLoot', e)) {
       const quickLoot = new QuickLootAction(p);
       this.engine.handlePlayerAction(quickLoot);
       this.onActionProcessed();

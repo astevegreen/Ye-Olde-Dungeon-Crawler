@@ -491,7 +491,7 @@ export class SpellbookTab implements MenuTab {
       return `<div class="ui-card"><div class="ui-note">Forget ${escapeHtml(spell.name)} for the rest of this run? You will not learn it again.</div>
         <div class="sb-slots"><button type="button" class="sb-slot" data-forget="yes">Forget it</button><button type="button" class="sb-slot" data-forget="no">Keep it</button></div></div>`;
     }
-    return `<div class="ui-card"><button type="button" class="sb-slot" data-forget="ask">Forget ${escapeHtml(spell.name)}</button></div>`;
+    return `<div class="ui-card"><button type="button" class="ui-btn ui-btn--sm" data-forget="ask">Forget ${escapeHtml(spell.name)}</button></div>`;
   }
 
   /**

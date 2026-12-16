@@ -27,7 +27,21 @@ function ensureToastContainer(): HTMLElement | null {
     }
     toastContainer = el;
   }
+  placeBelowHeader(toastContainer);
   return toastContainer;
+}
+
+const TOAST_EDGE_PX = 20;
+
+/** Toasts sit under the HUD header, so they never cover its buttons (Stairs) or the
+ *  sidebar's minimap header. With no header showing (the title screen) they keep the corner. */
+function placeBelowHeader(container: HTMLElement): void {
+  const header = document.getElementById('game-header-bar');
+  const bottom = header ? header.getBoundingClientRect().bottom : 0;
+  // The container is zoomed by the UI scale, so its own pixels are scaled too.
+  const zoom = Number.parseFloat(getComputedStyle(container).zoom) || 1;
+  const top = bottom > 0 ? bottom / zoom + 8 : TOAST_EDGE_PX;
+  container.style.top = `${Math.max(TOAST_EDGE_PX, Math.round(top))}px`;
 }
 
 export function showToast(message: string, type: ToastType = 'info', durationMs = 4000): HTMLElement | null {

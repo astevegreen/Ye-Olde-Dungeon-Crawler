@@ -319,6 +319,11 @@ window.addEventListener('DOMContentLoaded', () => {
     inputHandler?.modalStack.push(toUIModal(id, target));
   };
 
+  /** The id of the window the pause menu opened (Settings, Help or the save code): that
+   *  window closing, and nothing else open, brings the pause menu back instead of the map.
+   *  A new run (`launchGame`) clears it first: there is no pause menu to go back to. */
+  let pauseMenuReturn: 'settings' | 'context_help' | 'save-code' | null = null;
+
   const popModal = (id: string): void => {
     inputHandler?.modalStack.remove(id);
   };
@@ -988,6 +993,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onClose: () => {
       popModal('save-code');
+      returnToPauseMenu('save-code');
     },
     getModalStack: () => (inputHandler?.modalStack.has('save-code') ? inputHandler.modalStack : undefined),
   });
@@ -1015,7 +1021,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Like FeedbackModal, KeybindModal registers and removes its own modal-stack entry
   // (setModalStack below): it also opens from the main menu, before any stack exists.
-  const keybindModal = new KeybindModal({ settingsManager });
+  const keybindModal = new KeybindModal({ settingsManager, onClose: () => returnToPauseMenu('settings') });
 
   // The one dialog before a new hero's first step: moving, diagonals, where the keys are.
   const controlsPrimer = new ControlsPrimer({
@@ -1070,13 +1076,29 @@ window.addEventListener('DOMContentLoaded', () => {
       renderer?.render();
     },
     onOpenSettings: () => {
+      pauseMenuReturn = 'settings';
       keybindModal.open();
     },
     onOpenHelp: () => {
+      pauseMenuReturn = 'context_help';
       inputHandler?.openContextHelp();
+      if (!contextHelp.isOpen) pauseMenuReturn = null;
     },
-    onOpenSaveCode: openSaveCode,
+    onOpenSaveCode: (envelope) => {
+      pauseMenuReturn = 'save-code';
+      openSaveCode(envelope);
+    },
   });
+  contextHelp.onClosed = () => returnToPauseMenu('context_help');
+
+  function returnToPauseMenu(closed: 'settings' | 'context_help' | 'save-code'): void {
+    if (pauseMenuReturn !== closed) return;
+    pauseMenuReturn = null;
+    if (!inputHandler?.modalStack.isEmpty()) return; // another window is up: never stack the menu on it
+    if (!activeEngine || !activeProfile || gameOverDialog.isOpen) return;
+    if (!gameContainer || gameContainer.style.display === 'none') return;
+    promptSaveAndQuit();
+  }
 
   function promptSaveAndQuit(): void {
     if (activeEngine && activeProfile) {
@@ -1342,6 +1364,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (characterMenuModal?.isOpen) {
       characterMenuModal.close();
     }
+    pauseMenuReturn = null;
     if (inputHandler) {
       inputHandler.modalStack.closeAll();
       inputHandler.reset();

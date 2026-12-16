@@ -92,3 +92,6 @@
 .shop-status.is-bad { color: var(--ui-bad); }
 .shop-status.is-warn { color: var(--ui-warn); }
 .shop-status.is-info { color: var(--ui-info); }
+
+/* The sage's and banker's tabs: breathing room above the content they switch. */
+.shop-service .st-subtabs { gap: var(--ui-space-1); margin-bottom: var(--ui-space-2); }

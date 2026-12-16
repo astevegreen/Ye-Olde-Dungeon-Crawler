@@ -992,7 +992,8 @@ function restoreMonsterDefinitionFields(map: GameMap, registries: EngineRegistri
     if (!(entity instanceof Monster)) continue;
     const def = registries.monsters.get(entity.definitionId);
     if (!def) continue;
-    entity.lootTable = def.lootTable ? [...def.lootTable] : [];
+    // One raised or summoned to the hero's side pays nothing (raise.ts), so it gets no loot back.
+    entity.lootTable = def.lootTable && entity.faction !== 'player' ? [...def.lootTable] : [];
     entity.statusImmunities = def.statusImmunities ? [...def.statusImmunities] : entity.statusImmunities;
     entity.onHitAffliction = def.onHitAffliction;
     entity.hooks = def.hooks ? [...def.hooks] : [];

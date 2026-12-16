@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InventoryTab } from '../inventory/inventoryTab';
-import { Companion, GameEngine, GameMap, Item, Player } from '../../engine';
+import { COIN_BULK_CM3, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
 
 describe('InventoryTab', () => {
@@ -72,6 +72,31 @@ describe('InventoryTab', () => {
     expect(figures).toHaveLength(1);
     // Behind the slots: the first thing in the slot grid.
     expect(el.innerHTML).toMatch(/<div class="inv-doll">\s*<i class="ui-icon inv-doll-figure"/);
+  });
+
+  it('drags a stack under its interface name, not the engine\'s "(5x)" tag', () => {
+    player.inventory.primaryPack.addItem(new Item({ id: 'torches', name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity: 5, identified: true }));
+    tab.onActivate(state());
+    const cell = Array.from(el.querySelectorAll<HTMLElement>('[data-cell]')).find((c) => c.innerHTML.includes('Torch'));
+    expect(cell).toBeDefined();
+    const data: Record<string, string> = {};
+    const event = new Event('dragstart', { bubbles: true, cancelable: true });
+    Object.assign(event, { dataTransfer: { setData: (type: string, value: string) => (data[type] = value), effectAllowed: '' } });
+    cell!.dispatchEvent(event);
+    expect(data['text/plain']).toBe('Torch ×5');
+  });
+
+  it.each([
+    ['a count of coins against the room', 62, 300, '62 / 300 coins'],
+    ['the thousands separator', 62, 1000, '62 / 1,000 coins'],
+    ['the singular', 1, 1, '1 / 1 coin'],
+  ])('reads the purse as %s, not as money', (_name, held, capacity, expected) => {
+    player.inventory.paperdoll.equip(ItemFactory.createCoinPurse('purse'), 'purse');
+    const purse = player.inventory.purse!;
+    Object.defineProperty(purse, 'maxBulkCapacity', { value: capacity * COIN_BULK_CM3 });
+    player.inventory.storeItem(new CoinItem({ id: 'copper', denomination: 'copper', count: held }));
+    tab.onActivate(state());
+    expect(/<dt>Purse<\/dt><dd class="ui-num">([^<]*)</.exec(el.innerHTML)?.[1]).toBe(expected);
   });
 
   it('shows the +N badge on a worn item only once it is identified', () => {

@@ -1,3 +1,5 @@
+import { getMaxCarryWeight, type Player } from '../engine';
+
 /**
  * Weight as players read it. The engine counts grams; every screen shows kilograms,
  * because a bare "g" beside coins reads as gold.
@@ -17,4 +19,12 @@ export function formatWeight(grams: number): string {
 /** "8.7 / 27.5 kg": a load against its limit. */
 export function formatLoad(grams: number, limitGrams: number): string {
   return `${formatKg(grams)} / ${formatKg(limitGrams)} kg`;
+}
+
+/**
+ * The hero's Load as the character menu and the shop read it: everything carried, worn
+ * and packed, over the limit that pins them (`carryStrength`), not the backpack's own.
+ */
+export function formatPlayerLoad(player: Player): string {
+  return formatLoad(player.inventory.totalWeight(), getMaxCarryWeight(player.carryStrength));
 }

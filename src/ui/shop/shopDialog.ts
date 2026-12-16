@@ -16,7 +16,8 @@ import {
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml, keyChip } from '../html';
 import { focusMark, restoreFocus, type FocusMark } from '../keepFocus';
-import { formatLoad, formatWeight } from '../units';
+import { formatLoad, formatPlayerLoad, formatWeight } from '../units';
+import { rowLabel } from '../stackLabel';
 import { itemFrameClass, itemToneClass } from '../inventory/itemTone';
 import { itemDetailHtml } from '../inventory/itemDetail';
 import { ItemInspector } from '../inventory/itemInspector';
@@ -54,6 +55,13 @@ export interface ShopDialogOptions {
 
 type Tone = 'good' | 'bad' | 'warn' | 'info';
 type ShopTab = 'buy' | 'sell' | 'forge';
+
+/** The selected row's key, with the keys of the rows above it (nearest first) and below it. */
+interface RowSnapshot {
+  key?: string;
+  before: string[];
+  after: string[];
+}
 
 /** How long after opening the dialog ignores the keys that trade (R-ui-7). */
 const ARMING_MS = 250;
@@ -107,6 +115,11 @@ export class ShopDialog {
   private freshList = false;
   /** The selection just moved by hand: the redraw gives a focused row's focus to the new one. */
   private selectionMoved = false;
+  /**
+   * Where a Buy or Sell row stood when its last ware sold out, so the first arrow after it
+   * picks the row now standing there (Down) or the one above (Up). The index is -1 meanwhile.
+   */
+  private gap: RowSnapshot = { before: [], after: [] };
 
   constructor(options: ShopDialogOptions = {}) {
     this.options = options;
@@ -212,7 +225,8 @@ export class ShopDialog {
       }
       if (key === 'Enter' || key === ' ') {
         event.preventDefault();
-        if (!this.holdsBack(event)) this.trade(engine, this.selectedIndex);
+        // Nothing is selected after a row sells out: a stray Enter buys nothing.
+        if (!this.holdsBack(event) && this.selectedIndex >= 0) this.trade(engine, this.selectedIndex);
         return true;
       }
       return true;
@@ -304,14 +318,48 @@ export class ShopDialog {
     const items = tab === 'buy' ? this.getBuyableItems(engine) : this.getSellableItems(engine);
     const rows = new Map<string, Item[]>();
     for (const item of items) {
-      const price = tab === 'buy' ? this.buyPrice(item, engine) : this.sellPrice(item);
-      // A container holds its own things: it never stacks.
-      const key = item instanceof Container ? `#${item.id}` : [item.definitionId ?? item.name, item.displayName, item.quality, item.identified, item.junk, price].join('|');
+      const key = this.rowKey(item, tab, engine);
       const row = rows.get(key);
       if (row) row.push(item);
       else rows.set(key, [item]);
     }
     return [...rows.values()];
+  }
+
+  /** What makes goods one row: same kind, name, state and price. A container never stacks. */
+  private rowKey(item: Item, tab: ShopTab, engine: GameEngine): string {
+    if (item instanceof Container) return `#${item.id}`;
+    const price = tab === 'buy' ? this.buyPrice(item, engine) : this.sellPrice(item);
+    return [item.definitionId ?? item.name, item.displayName, item.quality, item.identified, item.junk, price].join('|');
+  }
+
+  /** The selected row of Buy or Sell by its key, and its neighbours', to find them again after a trade. */
+  private selectedKey(engine: GameEngine, tab: 'buy' | 'sell'): RowSnapshot {
+    const at = tab === 'buy' ? this.selectedBuyIndex : this.selectedSellIndex;
+    const keys = this.rowsFor(engine, tab).map((row) => this.rowKey(row[0], tab, engine));
+    if (at < 0 || at >= keys.length) return { before: [], after: [] };
+    return { key: keys[at], before: keys.slice(0, at).reverse(), after: keys.slice(at + 1) };
+  }
+
+  /**
+   * After a trade the selection stays on its ware, wherever the list closed up. A ware that
+   * sold out leaves nothing selected (-1), so a stray Enter buys nothing, and the arrows pick
+   * up from the wares that stood beside it, whichever of them are still on the list.
+   */
+  private settleSelection(engine: GameEngine, tab: 'buy' | 'sell', snap: RowSnapshot): void {
+    const keys = this.rowsFor(engine, tab).map((row) => this.rowKey(row[0], tab, engine));
+    const at = snap.key === undefined ? -1 : keys.indexOf(snap.key);
+    if (snap.key !== undefined && at < 0) this.gap = snap;
+    if (tab === 'buy') this.selectedBuyIndex = at;
+    else this.selectedSellIndex = at;
+  }
+
+  /** With nothing selected: the nearest surviving ware below the gap (Down) or above it (Up). */
+  private gapTarget(engine: GameEngine, step: number): number {
+    const keys = this.rowsFor(engine).map((row) => this.rowKey(row[0], this.activeTab, engine));
+    const near = (step > 0 ? this.gap.after : this.gap.before).find((key) => keys.includes(key));
+    if (near !== undefined) return keys.indexOf(near);
+    return step > 0 ? keys.length - 1 : 0;
   }
 
   private priceOf(item: Item, engine: GameEngine): number {
@@ -332,6 +380,9 @@ export class ShopDialog {
 
   private setTab(tab: ShopTab): void {
     this.activeTab = tab;
+    // A list entered afresh starts at its top, not on the gap a sell-out left.
+    if (tab === 'buy' && this.selectedBuyIndex < 0) this.selectedBuyIndex = 0;
+    if (tab === 'sell' && this.selectedSellIndex < 0) this.selectedSellIndex = 0;
     this.freshList = true;
     this.changed();
   }
@@ -349,11 +400,14 @@ export class ShopDialog {
   private moveSelection(step: number, engine: GameEngine): void {
     const count = this.rowsFor(engine).length;
     if (count === 0) return;
-    this.select(Math.max(0, Math.min(count - 1, this.selectedIndex + step)));
+    // With nothing selected, Down lands on the ware that followed the sold one and Up on the one above it.
+    if (this.selectedIndex < 0) this.select(this.gapTarget(engine, step));
+    else this.select(Math.max(0, Math.min(count - 1, this.selectedIndex + step)));
   }
 
   /** Buys, sells or raises the item at `index` of the open list. */
   public trade(engine: GameEngine, index: number): void {
+    if (index < 0) return;
     if (this.activeTab === 'forge') this.executeUpgrade(engine, index);
     else if (this.activeTab === 'buy') this.executeBuy(engine, index);
     else this.executeSell(engine, index);
@@ -391,13 +445,14 @@ export class ShopDialog {
       this.report({ success: false, message: 'That item is no longer available.' });
       return;
     }
+    const key = this.selectedKey(engine, 'buy');
     // Resolve by item ID rather than a raw stock-array index, since the displayed
     // (predicate-filtered) list can be a strict subset of the merchant's full stock.
     const result = engine.commandBus.dispatch({
       type: 'buy_item',
       payload: { merchant: this.merchant, itemIndex: item.id },
     });
-    this.selectedBuyIndex = Math.max(0, Math.min(this.selectedBuyIndex, this.rowsFor(engine, 'buy').length - 1));
+    this.settleSelection(engine, 'buy', key);
     this.report(result);
   }
 
@@ -405,11 +460,12 @@ export class ShopDialog {
     if (!this.merchant) return;
     const item = this.rowsFor(engine, 'sell')[itemIndex]?.[0];
     if (!item) return;
+    const key = this.selectedKey(engine, 'sell');
     const result = engine.commandBus.dispatch({
       type: 'sell_item',
       payload: { merchant: this.merchant, itemIndex: this.getSellableItems(engine).indexOf(item), item },
     });
-    this.selectedSellIndex = Math.max(0, Math.min(this.selectedSellIndex, this.rowsFor(engine, 'sell').length - 1));
+    this.settleSelection(engine, 'sell', key);
     this.report(result);
   }
 
@@ -431,8 +487,9 @@ export class ShopDialog {
       this.report({ success: false, message: 'Nothing in your pack is marked as junk. Mark it with J in your inventory.' }, 'info');
       return;
     }
+    const key = this.selectedKey(engine, 'sell');
     const result = engine.commandBus.dispatch({ type: 'sell_junk', payload: { merchant: this.merchant } });
-    this.selectedSellIndex = Math.max(0, Math.min(this.selectedSellIndex, this.rowsFor(engine, 'sell').length - 1));
+    this.settleSelection(engine, 'sell', key);
     this.report(result);
   }
 
@@ -649,7 +706,8 @@ export class ShopDialog {
       const el = scrim.querySelector?.(sel);
       if (el) el.scrollTop = top;
     }
-    restoreFocus(scrim, focused, '.shop-row.is-selected, .shop-choice.is-selected');
+    const noneSelected = this.merchant !== null && this.activeTab !== 'forge' && this.selectedIndex < 0;
+    restoreFocus(scrim, focused, noneSelected ? '.shop-list' : '.shop-row.is-selected, .shop-choice.is-selected');
     this.bind(scrim, engine);
   }
 
@@ -658,8 +716,11 @@ export class ShopDialog {
    * selected, not back to the row it was on: the focused row and the highlighted one agree.
    */
   private followSelection(mark: FocusMark | null): FocusMark | null {
-    if (!mark || !this.selectionMoved) return mark;
-    if (mark.some((a) => a.startsWith('data-row='))) return [`data-row="${this.selectedIndex}"`];
+    if (!mark) return mark;
+    // Nothing selected: focus waits on the list itself, not on whatever ware moved into the sold row's place.
+    if (this.merchant && this.activeTab !== 'forge' && this.selectedIndex < 0 && mark.some((a) => a.startsWith('data-row=') || a === 'data-list="rows"')) return ['data-list="rows"'];
+    if (!this.selectionMoved) return mark;
+    if (mark.some((a) => a.startsWith('data-row=') || a === 'data-list="rows"')) return [`data-row="${this.selectedIndex}"`];
     if (mark.some((a) => a.startsWith('data-choice='))) return [`data-choice="${this.selectedChoiceIndex}"`];
     return mark;
   }
@@ -680,7 +741,7 @@ export class ShopDialog {
           showPurse
             ? `<dl class="ui-kv shop-purse">
           <dt>Purse</dt><dd class="ui-num shop-purse-total">${escapeHtml(formatCurrency(getPlayerTotalCp(engine.player)))}</dd>
-          <dt>Pack</dt><dd class="ui-num">${escapeHtml(formatLoad(pack.totalWeight(), pack.maxWeightCapacity))}</dd>
+          <dt>Pack</dt><dd class="ui-num">${escapeHtml(formatLoad(pack.totalWeight(), pack.maxWeightCapacity))} <span class="ui-faint">· Load</span> ${escapeHtml(formatPlayerLoad(engine.player))}</dd>
         </dl>`
             : ''
         }
@@ -708,14 +769,19 @@ export class ShopDialog {
 
     const rows = rowItems
       .map(
-        ([item, ...more], i) => `
+        (stacks, i) => {
+          const item = stacks[0];
+          const { name, perPress } = rowLabel(stacks);
+          const countNote = perPress ? ' <span class="ui-faint shop-count">' + perPress + '</span>' : '';
+          return `
         <button type="button" class="bs-row shop-row${i === selected ? ' is-selected' : ''}" role="option" aria-selected="${i === selected}" data-row="${i}">
           <span class="shop-row-key">${i < 9 ? keyChip(String(i + 1)) : ''}</span>
           <canvas class="shop-icon${itemFrameClass(item)}" width="24" height="24" data-item="${i}" aria-hidden="true"></canvas>
-          <span class="bs-name${itemToneClass(item)}">${escapeHtml(item.displayName)}${more.length ? ` <span class="ui-faint shop-count">×${more.length + 1}</span>` : ''}${item.junk ? ' <span class="ui-faint shop-junk">junk</span>' : ''}</span>
+          <span class="bs-name${itemToneClass(item)}">${escapeHtml(name)}${countNote}${item.junk ? ' <span class="ui-faint shop-junk">junk</span>' : ''}</span>
           <span class="ui-num ui-faint">${escapeHtml(stepCell(item))}</span>
           <span class="ui-num shop-price">${escapeHtml(priceCell(item))}</span>
-        </button>`
+        </button>`;
+        }
       )
       .join('');
     const empty =
@@ -735,19 +801,25 @@ export class ShopDialog {
         <div class="ui-col">
           <div class="st-subtabs" role="tablist">${tab('buy', 'Buy', 'B', buyCount)}${tab('sell', 'Sell', 'S', sellCount)}${smith ? tab('forge', 'Forge', 'F', this.getForgeItems(engine).length) : ''}</div>
           ${sellJunk}
-          <div class="ui-inset ui-scroll shop-list" role="listbox" aria-label="${this.activeTab === 'buy' ? 'For sale' : forge ? 'Your gear' : 'Your pack'}">
+          <div class="ui-inset ui-scroll shop-list" role="listbox" data-list="rows" tabindex="-1" aria-label="${this.activeTab === 'buy' ? 'For sale' : forge ? 'Your gear' : 'Your pack'}">
             ${rows || `<div class="ui-note bs-empty">${empty}</div>`}
           </div>
         </div>
-        ${this.detailHtml(engine, rowItems[selected]?.[0])}
+        ${this.detailHtml(engine, rowItems[selected]?.[0], rowItems.length > 0)}
       </div>`;
   }
 
-  private detailHtml(engine: GameEngine, item: Item | undefined): string {
-    if (!item) return '<div class="ui-card shop-detail"><div class="ui-note">Choose an item to see it here.</div></div>';
+  /** `hasRows`: the list has wares but none is selected, so the button stays, with no ware named. */
+  private detailHtml(engine: GameEngine, item: Item | undefined, hasRows: boolean): string {
+    if (!item) {
+      const idleLabel = this.activeTab === 'buy' ? 'Buy' : 'Sell';
+      const showIdle = hasRows && this.activeTab !== 'forge';
+      const idle = showIdle ? dialogButton('shop-trade', idleLabel, { primary: true, disabled: true, key: 'Enter', attrs: 'data-act="trade"' }) : '';
+      return `<div class="ui-card shop-detail"><div class="ui-note">Choose an item to see it here.</div>${idle}</div>`;
+    }
     if (this.activeTab === 'forge') return this.forgeDetailHtml(engine, item);
     const price = formatCurrency(this.priceOf(item, engine));
-    const verb = this.activeTab === 'buy' ? 'Buy' : 'Sell';
+    const verb = (this.activeTab === 'buy' ? 'Buy' : 'Sell') + (item.quantity > 1 ? ' ×' + item.quantity : '');
     // The inventory's own item panel (N20): stats, slot, comparison, and an unidentified
     // item's description kept hidden.
     return `
@@ -831,9 +903,10 @@ export class ShopDialog {
     scrim.querySelectorAll<HTMLElement>('[data-row]').forEach((el) => {
       const index = Number(el.dataset.row);
       // A click selects and re-renders, replacing this row, so a double-click is read
-      // from the second click's count rather than a dblclick on a node now gone.
+      // from the second click's count rather than a dblclick on a node now gone. Only an even
+      // count trades: a quick third click, on whatever moved into a sold-out row's place, selects.
       el.addEventListener('click', (e) => {
-        if (e.detail >= 2) this.trade(engine, index);
+        if (e.detail > 0 && e.detail % 2 === 0) this.trade(engine, index);
         else this.select(index);
       });
     });

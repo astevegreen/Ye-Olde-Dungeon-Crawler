@@ -80,11 +80,12 @@ function createMockGameState(engine?: GameEngine): GameState {
   };
 }
 
-function makeKey(key: string, code?: string, shiftKey: boolean = false): KeyboardEvent {
+function makeKey(key: string, code?: string, shiftKey: boolean = false, repeat: boolean = false): KeyboardEvent {
   return {
     key,
     code: code ?? key,
     shiftKey,
+    repeat,
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as KeyboardEvent;
@@ -232,6 +233,30 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
     // Press KeyE again -> toggles/closes the menu
     menu.handleKeyDown(keyE);
     expect(menu.isOpen).toBe(false);
+  });
+
+  it('U opens the Character tab from the other tabs, as on the map, except on Inventory where U is Use (D1-1)', () => {
+    menu.open('spellbook');
+    menu.handleKeyDown(makeKey('u', 'KeyU'));
+    expect(menu.activeTabId).toBe('character');
+
+    // On Character, U toggles the menu closed like E does.
+    menu.handleKeyDown(makeKey('u', 'KeyU'));
+    expect(menu.isOpen).toBe(false);
+
+    // Inventory keeps U for Use: the shell leaves the tab alone.
+    menu.open('inventory');
+    expect(menu.handleKeyDown(makeKey('u', 'KeyU'))).toBe(true);
+    expect(menu.activeTabId).toBe('inventory');
+  });
+
+  it('a held U neither flickers between tabs nor closes the menu (D1-1)', () => {
+    menu.open('spellbook');
+    menu.handleKeyDown(makeKey('u', 'KeyU'));
+    expect(menu.activeTabId).toBe('character');
+    for (let i = 0; i < 5; i++) menu.handleKeyDown(makeKey('u', 'KeyU', false, true));
+    expect(menu.activeTabId).toBe('character');
+    expect(menu.isOpen).toBe(true);
   });
 
   it("marks a codex tab's page so the pack's codex material applies to it alone (Q16, Q62, tracker 4.8)", () => {

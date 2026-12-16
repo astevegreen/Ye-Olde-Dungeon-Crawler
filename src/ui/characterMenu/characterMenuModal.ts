@@ -441,7 +441,17 @@ export class CharacterMenuModal implements UIModal {
 
     // 4. A tab's key switches to it; the active tab's own key closes the menu.
     const pressed = e.shiftKey ? `Shift+${code}` : code;
-    const target = this.tabs.find((t) => this.codesFor(t).includes(pressed));
+    // U is hard-wired to the Character tab on the map (input-handler.ts), where level points
+    // are spent, and Settings lists it so; here it does the same. Inventory keeps U for Use.
+    // A held U (the press that opened the menu, still repeating) is trapped, so it cannot
+    // bounce between tabs or close the menu.
+    const viaU = code === 'KeyU' && !e.shiftKey && this.activeTabId !== 'inventory';
+    if (viaU && e.repeat) {
+      e.preventDefault();
+      e.stopPropagation();
+      return true;
+    }
+    const target = this.tabs.find((t) => (viaU ? t.hotkeyActionId === 'character_menu' : this.codesFor(t).includes(pressed)));
     if (target) {
       e.preventDefault();
       e.stopPropagation();

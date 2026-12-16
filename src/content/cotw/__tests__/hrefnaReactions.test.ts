@@ -10,7 +10,7 @@ import {
   HREFNA_VOID_DEBT_CHOICE_ID,
   hrefnaChoiceId,
 } from '../hrefna';
-import { FIRST_ALTAR_RITE_FLAG, FIRST_STONE_READ_FLAG, FIRST_VOID_DEBT_FLAG } from '../firstSpell';
+import { FIRST_ALTAR_RITE_FLAG, FIRST_STONE_READ_FLAG, FIRST_VOID_DEBT_FLAG, recordFirstTeaching } from '../firstSpell';
 import { COTW_GRIMOIRES } from '../grimoires';
 import { COTW_MAGIC } from '../magic';
 import { ProfileManager, MemoryStorage } from '../../../engine/storage/profile-manager';
@@ -162,6 +162,90 @@ describe('what Hrefna says, by what the hero has learned', () => {
     engine.handlePlayerAction(new MovementAction(engine.player, 1, 0));
     expect(opened).toBe(HREFNA_FIRST_SPELL_CHOICE_ID);
     expect(engine.messages.at(-1)).toBe('Hrefna smiles, and turns back to the water.');
+  }, 30_000);
+});
+
+describe('Hrefna answers the teaching the hero learned most recently', () => {
+  const REPLY: Record<string, string> = {
+    [FIRST_ALTAR_RITE_FLAG]: HREFNA_ALTAR_CHOICE_ID,
+    [FIRST_VOID_DEBT_FLAG]: HREFNA_VOID_DEBT_CHOICE_ID,
+    [FIRST_STONE_READ_FLAG]: HREFNA_FIRST_SPELL_CHOICE_ID,
+  };
+  const FLAGS = [FIRST_ALTAR_RITE_FLAG, FIRST_VOID_DEBT_FLAG, FIRST_STONE_READ_FLAG];
+  const ORDERS = FLAGS.flatMap((a) => FLAGS.filter((b) => b !== a).map((b) => [a, b, FLAGS.find((f) => f !== a && f !== b)!]));
+
+  it.each(ORDERS)('learned %s, then %s, then %s: she answers the last', (first, second, third) => {
+    const { engine } = smallEngine();
+    for (const flag of [first, second, third]) {
+      recordFirstTeaching(engine, flag);
+      expect(hrefnaChoiceId(engine.worldState)).toBe(REPLY[flag]);
+    }
+  });
+
+  it('counts only the first time: a teaching recorded again keeps its place', () => {
+    const { engine } = smallEngine();
+    recordFirstTeaching(engine, FIRST_STONE_READ_FLAG);
+    recordFirstTeaching(engine, FIRST_ALTAR_RITE_FLAG);
+    recordFirstTeaching(engine, FIRST_STONE_READ_FLAG);
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_ALTAR_CHOICE_ID);
+  });
+
+  it('an old save with flags and no recorded order keeps the fixed order: altar, then debt, then first spell', () => {
+    const flagged = (flags: string[]) => {
+      const state = createWorldState();
+      for (const f of flags) setFlag(state, f, true);
+      return hrefnaChoiceId(state);
+    };
+    expect(flagged(FLAGS)).toBe(HREFNA_ALTAR_CHOICE_ID);
+    expect(flagged([FIRST_VOID_DEBT_FLAG, FIRST_STONE_READ_FLAG])).toBe(HREFNA_VOID_DEBT_CHOICE_ID);
+    expect(flagged([FIRST_STONE_READ_FLAG])).toBe(HREFNA_FIRST_SPELL_CHOICE_ID);
+  });
+
+  it('a teaching learned after the upgrade beats the unrecorded ones before it', () => {
+    const { engine } = smallEngine();
+    setFlag(engine.worldState, FIRST_ALTAR_RITE_FLAG, true);
+    setFlag(engine.worldState, FIRST_STONE_READ_FLAG, true);
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_ALTAR_CHOICE_ID);
+    recordFirstTeaching(engine, FIRST_VOID_DEBT_FLAG);
+    expect(hrefnaChoiceId(engine.worldState)).toBe(HREFNA_VOID_DEBT_CHOICE_ID);
+  });
+
+  it('the real hooks record the order: debt after an altar rite is what she answers, and the reverse', () => {
+    const rite = (engine: GameEngine, hero: Player) =>
+      engine.handlePlayerAction(new PerformAltarRiteAction(hero, 'galdr_altar_hel', 6, 2, { restat: { grimoireId: 'mani', stats: { x: 'swift' } } }));
+    for (const [firstIsAltar, expected] of [[true, HREFNA_VOID_DEBT_CHOICE_ID], [false, HREFNA_ALTAR_CHOICE_ID]] as const) {
+      const { engine, hero } = smallEngine();
+      engine.currentFloor = 7;
+      hero.assignGrimoireStat('mani', 'x', 'power');
+      if (firstIsAltar) rite(engine, hero);
+      else engine.actionPipeline.executeWithHooks(debtAction(hero, hero), engine);
+      if (firstIsAltar) engine.actionPipeline.executeWithHooks(debtAction(hero, hero), engine);
+      else rite(engine, hero);
+      expect(engine.getWorldFlag(FIRST_ALTAR_RITE_FLAG)).toBe(true);
+      expect(engine.getWorldFlag(FIRST_VOID_DEBT_FLAG)).toBe(true);
+      expect(hrefnaChoiceId(engine.worldState)).toBe(expected);
+    }
+  });
+
+  it('she is re-seated with the newest words (not the fixed order), in town, and a save keeps them', () => {
+    const engine = new ProfileManager(new MemoryStorage(), cotwManifest).createCharacter('Seer', { seed: 3, prologue: true }).engine;
+    engine.diagnostics.endPrologue?.();
+    engine.handlePlayerAction(new WaitAction(engine.player));
+    const hrefnas = (e: GameEngine) => e.map.getAllEntities().filter((x) => x.id === HREFNA_ID) as NPC[];
+
+    recordFirstTeaching(engine, FIRST_ALTAR_RITE_FLAG);
+    recordFirstTeaching(engine, FIRST_STONE_READ_FLAG);
+    engine.handlePlayerAction(new WaitAction(engine.player));
+    expect(hrefnas(engine)).toHaveLength(1);
+    expect(hrefnas(engine)[0].choiceId).toBe(HREFNA_FIRST_SPELL_CHOICE_ID);
+
+    const { engine: loaded } = deserializeGame(JSON.parse(JSON.stringify(serializeGame(engine))), cotwManifest);
+    expect(hrefnas(loaded)[0].choiceId).toBe(HREFNA_FIRST_SPELL_CHOICE_ID);
+    expect(hrefnaChoiceId(loaded.worldState)).toBe(HREFNA_FIRST_SPELL_CHOICE_ID);
+    // A teaching after the load goes after the two before it.
+    recordFirstTeaching(loaded, FIRST_VOID_DEBT_FLAG);
+    loaded.handlePlayerAction(new WaitAction(loaded.player));
+    expect(hrefnas(loaded)[0].choiceId).toBe(HREFNA_VOID_DEBT_CHOICE_ID);
   }, 30_000);
 });
 

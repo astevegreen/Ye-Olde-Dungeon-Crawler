@@ -1,4 +1,5 @@
-import type { ActionHook } from '../../engine';
+import type { ActionHook, EngineContext, WorldState } from '../../engine';
+import { getCounter, incrementCounter } from '../../engine';
 
 /** Set the first time the hero reads a learning stone: ends "Find a learning stone on floor 4 and learn a new spell" (objectives.ts). */
 export const FIRST_STONE_READ_FLAG = 'cotw_first_stone_read';
@@ -9,6 +10,27 @@ export const FIRST_STONE_READ_FLAG = 'cotw_first_stone_read';
  */
 export const FIRST_STONE_READ_TRACKED_FLAG = 'cotw_first_stone_read_tracked';
 
+/** Counts the first-time teachings (stone, debt, altar) in the order the hero learned them; saved with the world state. */
+const TEACHING_SEQUENCE_COUNTER = 'cotw_teaching_sequence';
+
+/** A teaching's place in that order, under its flag's name: 0 when never recorded. */
+const teachingOrderCounter = (flag: string) => `cotw_teaching_order:${flag}`;
+
+/**
+ * Sets a first-time teaching's flag and notes its place in time, for Hrefna (hrefna.ts). Only the
+ * first time counts: a flag already set keeps its place.
+ */
+export function recordFirstTeaching(engine: EngineContext, flag: string): void {
+  if (engine.getWorldFlag(flag)) return;
+  engine.setWorldFlag(flag, true);
+  engine.worldState.counters[teachingOrderCounter(flag)] = incrementCounter(engine.worldState, TEACHING_SEQUENCE_COUNTER);
+}
+
+/** Where the teaching stands in time (1 = learned first): 0 for a flag a save made before the order was kept. */
+export function teachingOrder(worldState: WorldState, flag: string): number {
+  return getCounter(worldState, teachingOrderCounter(flag));
+}
+
 /** Marks the first stone read, whichever face the hero took, or the rune (taking the rune counts as read). */
 export const COTW_FIRST_STONE_READ_HOOK: ActionHook = {
   id: 'cotw-first-stone-read',
@@ -16,7 +38,7 @@ export const COTW_FIRST_STONE_READ_HOOK: ActionHook = {
   actionType: 'ReadLearningStoneAction',
   execute: ({ actor, engine, result }) => {
     if (actor !== engine.player || !result?.success || engine.getWorldFlag(FIRST_STONE_READ_FLAG)) return;
-    engine.setWorldFlag(FIRST_STONE_READ_FLAG, true);
+    recordFirstTeaching(engine, FIRST_STONE_READ_FLAG);
   },
 };
 
@@ -54,7 +76,7 @@ export const COTW_FIRST_VOID_DEBT_HOOK: ActionHook = {
     if (actor !== engine.player || engine.getWorldFlag(FIRST_VOID_DEBT_FLAG)) return;
     const before = debtBefore.get(action);
     debtBefore.delete(action);
-    if (before !== undefined && engine.player.voidDebt > before) engine.setWorldFlag(FIRST_VOID_DEBT_FLAG, true);
+    if (before !== undefined && engine.player.voidDebt > before) recordFirstTeaching(engine, FIRST_VOID_DEBT_FLAG);
   },
 };
 
@@ -65,7 +87,7 @@ export const COTW_FIRST_ALTAR_RITE_HOOK: ActionHook = {
   actionType: 'PerformAltarRiteAction',
   execute: ({ actor, engine, result }) => {
     if (actor !== engine.player || !result?.success || engine.getWorldFlag(FIRST_ALTAR_RITE_FLAG)) return;
-    engine.setWorldFlag(FIRST_ALTAR_RITE_FLAG, true);
+    recordFirstTeaching(engine, FIRST_ALTAR_RITE_FLAG);
   },
 };
 

@@ -1,12 +1,8 @@
-import { hasTileDefinition } from '../grid/tile';
-import { getMonsterDefinition } from '../bestiary/monsterDefinitions';
-import type { VaultBlueprint } from './vaultStamp';
+import { TILES } from '../grid/tile';
+import { BUILT_IN_VAULT_SYMBOLS, type VaultBlueprint } from './vaultStamp';
 
-/**
- * Layout symbols `VaultStamper.parseSymbol` gives a meaning, plus `.` (plain floor). Any other
- * character not in the blueprint's `legend` would silently stamp as floor.
- */
-const BUILT_IN_SYMBOLS = new Set(['.', '#', '~', 'X', '+', 'B', 'P', '@', 'C', 'M', 'K', 'N']);
+/** Tile types a legend may name without the pack declaring them. */
+const BUILT_IN_TILE_TYPES = new Set(Object.values(TILES).map((t) => t.type));
 
 /** What the manifest registers, so a check at registration sees the pack's own content. */
 export interface VaultValidationContext {
@@ -30,7 +26,7 @@ function checkLayout(vault: VaultBlueprint, fail: Fail): void {
   layout.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) {
       const ch = row[c];
-      if (!BUILT_IN_SYMBOLS.has(ch) && !(ch in legend)) {
+      if (!(ch in BUILT_IN_VAULT_SYMBOLS) && !(ch in legend)) {
         fail(`layout row ${r} column ${c} has symbol '${ch}', which is not built in or in its legend`);
       }
     }
@@ -41,8 +37,8 @@ function checkLayout(vault: VaultBlueprint, fail: Fail): void {
 }
 
 function checkReferences(vault: VaultBlueprint, ctx: VaultValidationContext, fail: Fail): void {
-  const knownMonster = (id: string): boolean => ctx.monsterIds.has(id) || getMonsterDefinition(id) !== undefined;
-  const knownTile = (id: string): boolean => ctx.tileIds.has(id) || hasTileDefinition(id);
+  const knownMonster = (id: string): boolean => ctx.monsterIds.has(id);
+  const knownTile = (id: string): boolean => ctx.tileIds.has(id) || BUILT_IN_TILE_TYPES.has(id);
 
   for (const [glyph, tileId] of Object.entries(vault.legend ?? {})) {
     if (!knownTile(tileId)) fail(`legend '${glyph}' names unknown tile '${tileId}'`);

@@ -259,6 +259,7 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
   it('owns the chrome: key chips, a badge, and a footer with the tab\'s keys and actions', () => {
     const run = vi.fn();
     (tab2 as MenuTab).badge = () => '+9';
+    (tab2 as MenuTab).badgeLabel = () => '9 stat points to spend';
     (tab2 as MenuTab).footer = () => ({
       keys: [{ keys: ['S', 'D'], label: 'plan a point' }],
       escLabel: 'close, keep points',
@@ -271,7 +272,7 @@ describe('CharacterMenuModal & Consolidated Character Menu', () => {
     const nav = win?.querySelector('.character-menu-tabs');
     const footer = win?.querySelector('.cm-foot');
     const tabHtml = Array.from(nav?.children ?? []).map((c) => c.innerHTML).join('');
-    expect(tabHtml).toContain('<span class="ui-key">E</span><span>Character</span><span class="cm-badge">+9</span>');
+    expect(tabHtml).toContain('<span class="ui-key">E</span><span>Character</span><span class="cm-badge" role="img" aria-label="9 stat points to spend">+9</span>');
     expect(tabHtml).toContain('<span class="ui-key">I</span><span>Inventory</span>');
     expect(footer?.innerHTML).toContain('plan a point');
     expect(footer?.innerHTML).toContain('next tab');
@@ -430,6 +431,21 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
     // Pressing allocation hotkey does nothing when 0 points available
     const keyS = makeKey('S', 'KeyS');
     expect(charTab.handleKeyDown(keyS)).toBe(false);
+  });
+});
+
+describe('CharacterTab unspent-points badge', () => {
+  it.each([
+    [1, '+1 pt', '1 stat point to spend'],
+    [3, '+3 pts', '3 stat points to spend'],
+    [0, null, null],
+  ])('with %i unspent point(s) shows %s, read as %s', (points, text, label) => {
+    const engine = createTestEngine();
+    engine.player.unspentStatPoints = points;
+    const state = createMockGameState(engine);
+    const tab = new CharacterTab();
+    expect(tab.badge(state)).toBe(text);
+    expect(tab.badgeLabel(state)).toBe(label);
   });
 });
 

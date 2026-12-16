@@ -214,17 +214,26 @@ export class CharacterMenuModal implements UIModal {
       btn.setAttribute('data-tab-id', tab.id);
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
       const code = this.codesFor(tab)[0];
-      const badge = state ? tab.badge?.(state) : null;
+      const badgeHtml = state ? this.badgeHtml(tab, state) : '';
       btn.innerHTML =
         (code ? chip(keyLabel(code)) : '') +
         `<span>${escapeHtml(tab.label)}</span>` +
-        (badge ? `<span class="cm-badge">${escapeHtml(badge)}</span>` : '');
+        badgeHtml;
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         this.activateTab(tab.id);
       });
       this.navEl.appendChild(btn);
     }
+  }
+
+  /** The tab's badge; role="img" lets its spoken label stand in for the text in the tab's name. */
+  private badgeHtml(tab: MenuTab, state: GameState): string {
+    const badge = tab.badge?.(state);
+    if (!badge) return '';
+    const label = tab.badgeLabel?.(state);
+    const attrs = label ? ` role="img" aria-label="${escapeHtml(label)}"` : '';
+    return `<span class="cm-badge"${attrs}>${escapeHtml(badge)}</span>`;
   }
 
   private renderFooter(): void {

@@ -217,10 +217,20 @@ export class CharacterTab implements MenuTab {
     this.focusRuneOnActivate = true;
   }
 
-  /** "+N" on the tab while points wait to be spent. */
+  /** "+1 pt" / "+N pts" on the tab while stat points wait to be spent. */
   public badge(state: GameState): string | null {
     const points = state.player.unspentStatPoints;
-    return points > 0 ? `+${points}` : null;
+    if (points <= 0) return null;
+    const unit = points === 1 ? 'pt' : 'pts';
+    return `+${points} ${unit}`;
+  }
+
+  /** What a screen reader says for the badge: "1 stat point to spend". */
+  public badgeLabel(state: GameState): string | null {
+    const points = state.player.unspentStatPoints;
+    if (points <= 0) return null;
+    const noun = points === 1 ? 'point' : 'points';
+    return `${points} stat ${noun} to spend`;
   }
 
   public mount(container: HTMLElement): void {

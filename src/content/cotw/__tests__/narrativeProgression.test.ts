@@ -1,3 +1,4 @@
+import { makeLootItem } from '../items/makeItem';
 import { describe, it, expect } from 'vitest';
 import { cotwManifest, COTW_TILES, COTW_CHOICES } from '../index';
 import { SKALDIC_RUNESTONE_TILES } from '../runestones';
@@ -183,7 +184,7 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
     expect(olaf.greeting).toContain('Dwarven Works');
 
     // Sun recovered (Act 1 boss slain, deepest floor 26)
-    setFlag(worldState, 'relic_recovered', true);
+    player.inventory.primaryPack.addItem(makeLootItem('hearth_tear_fragment', 'shard', () => 0.5));
     worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 26;
     COTW_TOWN_REACTIVE_HOOK.execute({ action: null as any, actionType: 'wait', actor: player, engine: engineContext });
     expect(logs.some((l) => l.includes('THE GREAT THAW'))).toBe(true);

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cotwManifest, COTW_CHOICES } from '../index';
 import { HERALD_GATHERING, populateHomecoming, RETURNED_CAPTIVE_POSITIONS } from '../homecoming';
 import { COTW_DEEPEST_FLOOR_COUNTER } from '../spellTablets';
-import { RELIC_RECOVERED_FLAG } from '../relic';
+import { HEARTH_TEAR_RETURNED_FLAG } from '../relic';
 import { TOWN_BUILDINGS } from '../townLayout';
 import { ProfileManager, MemoryStorage } from '../../../engine/storage/profile-manager';
 import { WaitAction } from '../../../engine/actions/wait';
@@ -120,7 +120,7 @@ describe('the saved come home to Bjarnarhaven', () => {
       () => descend(10),
       () => descend(18),
       () => setFlag(worldState, 'siphon_ritual_resolved', true),
-      () => setFlag(worldState, RELIC_RECOVERED_FLAG, true),
+      () => setFlag(worldState, HEARTH_TEAR_RETURNED_FLAG, true),
       () => descend(34),
       () => setFlag(worldState, 'vidnir_slain', true),
     ];

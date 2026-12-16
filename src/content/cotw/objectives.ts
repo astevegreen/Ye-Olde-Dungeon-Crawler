@@ -1,6 +1,6 @@
 import type { ObjectiveDefinition } from '../../engine';
 import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
-import { HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
+import { HEARTH_TEAR_LEFT_FLAG, HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
 import { PROLOGUE_ENDED_FLAG, PROLOGUE_OBJECTIVES } from './prologue';
 import { FIRST_STONE_READ_FLAG } from './firstSpell';
 
@@ -55,6 +55,12 @@ export const COTW_OBJECTIVES: ObjectiveDefinition[] = [
     // Found when the Hearth-Tear is: the siphon's outcomes on floor 22 come before it.
     doneWhenAnyFlag: [RELIC_RECOVERED_FLAG],
     doneWhenCounterAtLeast: { counter: COTW_DEEPEST_FLOOR_COUNTER, value: 26 },
+  },
+  {
+    id: 'cotw_objective_tear_left',
+    text: 'You left the Hearth-Tear behind. Go back for it.',
+    availableWhenFlag: HEARTH_TEAR_LEFT_FLAG,
+    doneWhenAnyFlag: [HEARTH_TEAR_RETURNED_FLAG],
   },
   {
     // Ahead of Act 2's line, so the errand shows as soon as the shard is in hand.

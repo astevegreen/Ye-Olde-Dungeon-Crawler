@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { Container, GameMap, Player, createWorldState, setFlag, getCurrentObjective, type EngineContext } from '../../../engine';
+import { Container, GameEngine, GameMap, NPC, Player, TILES, WaitAction, createWorldState, setFlag, getCurrentObjective, type EngineContext } from '../../../engine';
+import { DropAction, QuickLootAction } from '../../../engine/actions/inventory-actions';
+import { deserializeGame, serializeGame } from '../../../engine/storage/serializer';
+import { cotwManifest } from '../index';
+import { COTW_GRIMOIRES } from '../grimoires';
+import { HEARTH_COLD_STAGES, HEARTH_COLD_TURNS_COUNTER } from '../hearthCold';
 import { createScaledItem } from '../../../engine';
 import { COTW_ITEMS } from '../items';
 import { COTW_RELIC_HOOK, HEARTH_TEAR_ID, HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from '../relic';
@@ -73,12 +78,66 @@ describe('The Hearth-Tear: reclaimed, carried home, the thaw', () => {
     const town = context(0);
     town.engine.worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 26;
     setFlag(town.engine.worldState, RELIC_RECOVERED_FLAG, true);
+    town.player.inventory.primaryPack.addItem(shard());
     expect(getCurrentObjective(view(town) as never)?.id).toBe('cotw_objective_return');
 
     act(COTW_TOWN_REACTIVE_HOOK, town);
     expect(town.engine.getWorldFlag(HEARTH_TEAR_RETURNED_FLAG)).toBe(true);
     expect(town.logs.some((l) => l.includes('THE GREAT THAW'))).toBe(true);
     expect(getCurrentObjective(view(town) as never)?.id).toBe('cotw_objective_act2');
+  });
+});
+
+describe('The Hearth-Tear dropped below', () => {
+  const played = () => {
+    const player = new Player({ id: 'hero', name: 'Sven', position: { x: 4, y: 5 }, stats: { hp: 40, maxHp: 40, attack: 10, defense: 5 }, grimoireSystem: COTW_GRIMOIRES });
+    const engine = new GameEngine({ map: new GameMap(12, 12, TILES.FLOOR), player, floor: 24, manifest: cotwManifest });
+    player.inventory.primaryPack.addItem(shard());
+    engine.handlePlayerAction(new WaitAction(player));
+    expect(engine.getWorldFlag(RELIC_RECOVERED_FLAG)).toBe(true);
+    return engine;
+  };
+  const wait = (engine: GameEngine) => engine.handlePlayerAction(new WaitAction(engine.player));
+  const drop = (engine: GameEngine) => engine.handlePlayerAction(new DropAction(engine.player, engine.player.inventory.primaryPack.getItem('shard-1')!));
+  const greeting = (engine: GameEngine, id: string) => (engine.map.getEntityById(id) as NPC).greeting;
+  const reload = (engine: GameEngine) => deserializeGame(JSON.parse(JSON.stringify(serializeGame(engine))), cotwManifest).engine;
+
+  it('brings no thaw, and the town and the objective say it is missing', () => {
+    const engine = played();
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_return');
+    engine.worldState.counters[HEARTH_COLD_TURNS_COUNTER] = HEARTH_COLD_STAGES[0].turns;
+    drop(engine);
+    expect(engine.messages.some((m) => m.includes('lies where you left it, on floor 24'))).toBe(true);
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_left');
+
+    engine.changeFloor(0);
+    wait(engine);
+    expect(engine.getWorldFlag(HEARTH_TEAR_RETURNED_FLAG)).toBe(false);
+    expect(engine.messages.some((m) => m.includes('THE GREAT THAW'))).toBe(false);
+    expect(greeting(engine, 'npc-olaf')).not.toContain('Hearth-Tear is restored');
+    expect(greeting(engine, 'npc-guard')).toBe(HEARTH_COLD_STAGES[0].greeting);
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_tear_left');
+  });
+
+  it('waits on its floor, through saves and loads, and brings the thaw once carried home', () => {
+    let engine = played();
+    const at = { x: engine.player.x, y: engine.player.y };
+    drop(engine);
+    engine = reload(engine);
+    engine.changeFloor(0);
+    wait(engine);
+    engine = reload(engine);
+
+    engine.changeFloor(24, at);
+    expect(engine.map.getItemsAt(at.x, at.y).map((i) => i.definitionId)).toEqual([HEARTH_TEAR_ID]);
+    engine.handlePlayerAction(new QuickLootAction(engine.player));
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_return');
+
+    engine.changeFloor(0);
+    wait(engine);
+    expect(engine.getWorldFlag(HEARTH_TEAR_RETURNED_FLAG)).toBe(true);
+    expect(greeting(engine, 'npc-olaf')).toContain('Hearth-Tear is restored');
+    expect(getCurrentObjective(engine)?.id).toBe('cotw_objective_act2');
   });
 });
 

@@ -57,7 +57,7 @@ export class SpawnSiteFilter {
 }
 
 /**
- * Where a staircase can be walked to, so where the hero's own blink or swap may set them down:
+ * Where a staircase can be walked to, so where a blink, swap or fling may set the hero down:
  * never a sealed vault cage or a rock in a chasm. The walk starts at the stairs, not at the hero,
  * so one already cut off can still blink out. Every door counts as open (locked and secret ones
  * too), and a temporary wall as the floor it will give back. A floor with no staircase is all in reach.
@@ -84,6 +84,12 @@ export class StairsReach {
   /** Whether going from `from` to `to` would cut the hero off from the stairs, when they aren't already. */
   public strands(from: Position, to: Position): boolean {
     return !this.reaches(to.x, to.y) && this.reaches(from.x, from.y);
+  }
+
+  /** The random landings open to a hero at `from`: those with a way to the stairs, or all of them when a hero already cut off has none such. */
+  public landingsWithWayOut(from: Position, landings: Position[]): Position[] {
+    const safe = landings.filter((p) => this.reaches(p.x, p.y));
+    return safe.length === 0 && !this.reaches(from.x, from.y) ? landings : safe;
   }
 }
 

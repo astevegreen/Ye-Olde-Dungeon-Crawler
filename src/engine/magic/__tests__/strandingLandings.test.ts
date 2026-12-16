@@ -7,8 +7,12 @@ import { Player } from '../../entities/player';
 import { Monster } from '../../entities/monster';
 import type { Entity } from '../../entities/entity';
 import { CastSpellAction } from '../../actions/spell-actions';
+import { MovementAction } from '../../actions/movement';
+import { Item } from '../../items/item';
+import { ManaOverflowManager } from '../manaOverflow';
 import { SpellPipeline } from '../spellPipeline';
 import type { Position } from '../../types';
+import type { GameContentManifest } from '../../types/manifest';
 
 /**
  * D2-1: the hero's own blink or swap never sets them down where no staircase can be walked to
@@ -28,13 +32,16 @@ const SHORE = { x: 5, y: 3 };
 const ROCK = { x: 8, y: 3 };
 const onRock = (p: Position) => p.x >= 7 && p.x <= 9 && (p.y === 3 || p.y === 4);
 
-function build(at: Position, rows = FLOOR) {
-  const types: Record<string, string> = { '#': 'wall', X: 'chasm', '<': 'stairs_up' };
+/** The same floor with the rock a cage behind iron bars, as floor 22 has. */
+const CAGE_FLOOR = FLOOR.map((row) => row.replaceAll('X', 'B'));
+
+function build(at: Position, rows = FLOOR, manifest: GameContentManifest = fixtureManifest) {
+  const types: Record<string, string> = { '#': 'wall', X: 'chasm', B: 'iron_bars', '<': 'stairs_up' };
   const map = new GameMap(rows[0].length, rows.length);
   rows.forEach((row, y) => [...row].forEach((ch, x) => map.setTile(x, y, getTileDefinition(types[ch] ?? 'floor'))));
   const hero = new Player({ position: at, spellsKnown: ['switch', 'steered_blink'] });
   map.addEntity(hero);
-  const engine = new GameEngine({ map, player: hero, manifest: fixtureManifest });
+  const engine = new GameEngine({ map, player: hero, manifest });
   hero.restoreMana(hero.maxMana);
   const foe = (p: Position) => {
     const m = new Monster({ id: `foe_${p.x}_${p.y}`, name: 'Foe', position: p, stats: { hp: 50, maxHp: 50, attack: 1, defense: 0 } });
@@ -119,5 +126,33 @@ describe('a blink or a swap the player aims', () => {
   it('that would fail anyway says why, not that the ground is cut off', () => {
     const { cast } = build({ x: 1, y: 6 });
     expect(cast('steered_blink', { x: 9, y: 3 }).message).not.toBe(SpellPipeline.WOULD_STRAND);
+  });
+});
+
+describe('a move the hero does not choose, beside a cage', () => {
+  it("a Trickster's fling never lands in it", () => {
+    const { engine, map, hero } = build(SHORE, CAGE_FLOOR);
+    const ring = new Item({ id: 'ring', name: 'Ring', category: 'ring', slot: 'fingerLeft', weight: 1, bulk: 1, identified: true });
+    ring.addModifier({ id: 'fling', name: 'Fling', alignment: 'chaotic', category: 'chaotic', blinkEverySteps: 1, blinkRange: [2, 4] });
+    hero.inventory.paperdoll.equip(ring, 'fingerLeft');
+    const landed = Array.from({ length: 200 }, () => {
+      map.moveEntity(hero, SHORE.x - 1, SHORE.y);
+      expect(new MovementAction(hero, 1, 0).perform(engine).success).toBe(true);
+      return { x: hero.x, y: hero.y };
+    });
+    expect(landed.filter((p) => p.x === SHORE.x && p.y === SHORE.y)).toEqual([]);
+    expect(landed.filter(onRock)).toEqual([]);
+  });
+
+  it('a surge that displaces the caster never lands them in it', () => {
+    const displace = { kind: 'displace' as const, weight: 1, radius: 4, message: 'Displaced.', blockedMessage: 'Blocked.' };
+    const tier = { minDebt: 1, label: 'Surge', color: '#fff', burstRadius: 1, burstDurationMs: 1, outcomes: [displace] };
+    const { engine, map, hero } = build(SHORE, CAGE_FLOOR, { ...fixtureManifest, magic: { ...fixtureManifest.magic, overflow: { debtName: 'Debt', tiers: [tier] } } });
+    const landed = Array.from({ length: 200 }, () => {
+      map.moveEntity(hero, SHORE.x, SHORE.y);
+      expect(ManaOverflowManager.evaluateOverflow(engine, hero, 5).message).toBe('Displaced.');
+      return { x: hero.x, y: hero.y };
+    });
+    expect(landed.filter(onRock)).toEqual([]);
   });
 });

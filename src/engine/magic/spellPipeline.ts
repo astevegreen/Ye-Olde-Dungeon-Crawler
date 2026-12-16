@@ -1138,13 +1138,6 @@ export class SpellPipeline {
     return findSafeSpawnPosition(engine.map, aim, 3, caster, allows);
   }
 
-  /** A hero's random landings: those with a way to the stairs, or all of them when a hero already cut off has none such. */
-  private static landingsWithWayOut(engine: GameEngine, hero: Player, landings: Position[]): Position[] {
-    const reach = new StairsReach(engine.map);
-    const safe = landings.filter((p) => reach.reaches(p.x, p.y));
-    return safe.length === 0 && !reach.reaches(hero.x, hero.y) ? landings : safe;
-  }
-
   /**
    * Moves `entity` to a random free tile, within `range` when it has one. The hero only lands
    * where the stairs can be walked to; any other creature lands anywhere.
@@ -1183,7 +1176,7 @@ export class SpellPipeline {
       }
     }
 
-    const landings = entity instanceof Player ? SpellPipeline.landingsWithWayOut(engine, entity, validTiles) : validTiles;
+    const landings = entity instanceof Player ? new StairsReach(engine.map).landingsWithWayOut(entity, validTiles) : validTiles;
     if (landings.length === 0) return false;
 
     const rawDest = engine.prng.choice(landings);

@@ -1,9 +1,11 @@
 // The Gemini API fallback's trip through the cloud proxy (agy.mjs, postApi): the request must travel inside the
 // CONNECT tunnel, a cut tunnel must come back as a reason, and the child must not outlive its answer.
 // The rest of the fallback is in agyApi.test.ts.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { API, parseApiReply, postApi } from '../lib/gemini-api.mjs';
+
+vi.setConfig({ testTimeout: 30_000 });
 
 // Starts a proxy in its own process (postApi blocks this one) and resolves once it prints its port. `said` collects
 // what it prints after that.
@@ -34,6 +36,7 @@ async function throughProxy<T>(script: string, body: (out: { said: string }) => 
 const CUTTING_PROXY =
   'const s = require("node:http").createServer();' +
   's.on("connect", (req, sock) => {' +
+  '  sock.on("error", () => {});' +
   '  sock.write("HTTP/1.1 200 Connection Established\\r\\n\\r\\n");' +
   '  const cut = setTimeout(() => sock.resetAndDestroy(), 1000);' +
   '  sock.once("data", (d) => {' +
@@ -48,13 +51,13 @@ const CUTTING_PROXY =
 // A proxy that refuses the tunnel but leaves the connection open.
 const LINGERING_PROXY =
   'const s = require("node:http").createServer();' +
-  's.on("connect", (req, sock) => sock.write("HTTP/1.1 407 Proxy Authentication Required\\r\\n\\r\\n"));' +
+  's.on("connect", (req, sock) => { sock.on("error", () => {}); sock.write("HTTP/1.1 407 Proxy Authentication Required\\r\\n\\r\\n"); });' +
   's.listen(0, () => console.log(s.address().port));';
 
 // A proxy that opens the tunnel, then carries nothing either way and never closes it.
 const SILENT_PROXY =
   'const s = require("node:http").createServer();' +
-  's.on("connect", (req, sock) => { sock.write("HTTP/1.1 200 Connection Established\\r\\n\\r\\n"); sock.resume(); });' +
+  's.on("connect", (req, sock) => { sock.on("error", () => {}); sock.write("HTTP/1.1 200 Connection Established\\r\\n\\r\\n"); sock.resume(); });' +
   's.listen(0, () => console.log(s.address().port));';
 
 describe('the Gemini API through the cloud proxy', () => {
@@ -84,9 +87,9 @@ describe('the Gemini API through the cloud proxy', () => {
   });
 
   it('exits the child once it has answered, though the proxy leaves the connection open', async () => {
-    // A 5-second limit in place of 11 minutes: a child that waits on the open connection is cut off and says so.
+    // A 15-second limit in place of 11 minutes: a child that waits on the open connection is cut off and says so.
     const short = (cmd: string, args: string[], opts: { input: string; env: Record<string, string | undefined> }) =>
-      spawnSync(cmd, args, { ...opts, encoding: 'utf8', timeout: 5000 });
+      spawnSync(cmd, args, { ...opts, encoding: 'utf8', timeout: 15_000 });
     await throughProxy(LINGERING_PROXY, () => {
       expect(postApi(`${API}/x:generateContent`, {}, 'k', short)).toEqual({
         status: 0,

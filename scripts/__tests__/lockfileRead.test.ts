@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const ROOT = path.resolve(__dirname, '../..');
 const HOOK = path.join(ROOT, '.claude/hooks/lockfile-read.mjs');

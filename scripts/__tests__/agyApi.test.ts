@@ -286,7 +286,7 @@ describe('the Gemini API fallback, round two', () => {
     // A proxy in its own process (postApi blocks this one) that refuses every tunnel and prints its port.
     const refusing =
       'const s = require("node:http").createServer();' +
-      's.on("connect", (req, sock) => sock.end("HTTP/1.1 407 Proxy Authentication Required\\r\\n\\r\\n"));' +
+      's.on("connect", (req, sock) => { sock.on("error", () => {}); sock.end("HTTP/1.1 407 Proxy Authentication Required\\r\\n\\r\\n"); });' +
       's.listen(0, () => console.log(s.address().port));';
     const proxy = spawn(process.execPath, ['-e', refusing], { stdio: ['ignore', 'pipe', 'inherit'] });
     const port = await new Promise<string>((resolve) => proxy.stdout.once('data', (d) => resolve(String(d).trim())));

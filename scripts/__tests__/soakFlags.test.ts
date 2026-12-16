@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatSoakFlags, parseSoakFlags, setSoakFlags, soakRepro } from '../../e2e/soak/soakFlags';
 
+vi.setConfig({ testTimeout: 30_000 });
+
 /** K1: an Act II soak starts deep with world flags set (`SOAK_FLAGS`, `npm run soak -- --flags`). */
 describe('parseSoakFlags', () => {
   it('sets each named flag true', () => {

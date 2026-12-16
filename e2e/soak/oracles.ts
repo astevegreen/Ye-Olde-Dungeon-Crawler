@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { RAID_SKIPPED, adjacentRepeats, diedAfterRaid } from './oracleRules';
+import { RAID_SKIPPED, adjacentRepeats, deepestFloorOf, diedAfterRaid } from './oracleRules';
 import type { Finding, FindingCategory, FindingSeverity, FindingTag, SoakOpening } from './types';
 
 export interface ActionContext {
@@ -108,6 +108,8 @@ export interface OracleState {
   drinkCueShowed: boolean;
   potionDrunk: boolean;
   currentFloor: number;
+  /** The deepest floor any action reached; `currentFloor` is only where the hero stands now. */
+  deepestFloor: number;
   turnsOnCurrentFloor: number;
   stairsFoundOnFloor: boolean;
   interruptions: Record<string, number>;
@@ -131,6 +133,7 @@ export function createInitialOracleState(boundKeys: BoundKeys): OracleState {
     drinkCueShowed: false,
     potionDrunk: false,
     currentFloor: 0,
+    deepestFloor: 0,
     turnsOnCurrentFloor: 0,
     stairsFoundOnFloor: false,
     interruptions: {},
@@ -483,6 +486,7 @@ export async function runOracles(
     addFinding('ux', 'S4', `bound key ${key} on the open map gave no feedback and changed nothing`);
   }
 
+  state.deepestFloor = deepestFloorOf(state.deepestFloor, live.floor);
   if (live.floor !== state.currentFloor) {
     state.currentFloor = live.floor;
     state.turnsOnCurrentFloor = 0;

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { castPaidNothing, type CastObservation } from './castMana';
 import type { MagicTelemetry } from './types';
 
 /**
@@ -52,6 +53,8 @@ export async function tapMagic(page: Page): Promise<void> {
       // Events since the last time new spells were put down to a route.
       recent: [] as string[],
       anomalies: [] as string[],
+      // Casts that spent the turn, with what they did to mana and Void Debt, for `castPaidNothing`.
+      castChecks: [] as Array<{ spellId: string; obs: CastObservation }>,
     });
 
     // A floor entered for the first time: its stone and altars start as `missed`.
@@ -172,6 +175,7 @@ export async function tapMagic(page: Page): Promise<void> {
       }
       const bucket = floorOf();
       const manaBefore = e.player.mana;
+      const debtBefore = e.player.voidDebt ?? 0;
       const result = handle(action);
       if (spellId && action.caster === e.player) {
         const cost = result?.cost ?? 0;
@@ -186,17 +190,16 @@ export async function tapMagic(page: Page): Promise<void> {
         } else bucket.failed[spellId] = (bucket.failed[spellId] ?? 0) + 1;
         const sp = (e.manifest?.spells ?? []).find((d: any) => d.id === spellId);
         if (result?.success && cost <= 0) m.anomalies.push(`cast of ${spellId} succeeded without spending its turn`);
-        // Blood magic pays in HP; a cast that raises mana (a drain) is not a missing payment.
-        // Worn flat discounts (Archmage's −6) stack down to a free cast (`effectiveManaCost`).
+        // What the cast did to mana and Void Debt is queued; `drainMagicAnomalies` judges it with `castPaidNothing` (castMana.ts).
         const mods = [
           ...e.player.inventory.paperdoll.getEquippedItems().flatMap((it: any) => [...(it.modifiers ?? []), it.wornEffects ?? {}]),
           ...(e.player.perkModifiers ?? []),
         ];
         const discount = mods.reduce((sum: number, mod: any) => sum + (mod.manaCostDiscount ?? 0), 0);
-        const free = discount >= (sp?.manaCost ?? 0);
-        if (cost > 0 && result?.success && (sp?.manaCost ?? 0) > 0 && !free && sp?.school !== 'BloodMagic' && e.player.mana === manaBefore) {
-          m.anomalies.push(`cast of ${spellId} spent its turn and no mana`);
-        }
+        m.castChecks.push({ spellId, obs: {
+          cost, success: !!result?.success, manaCost: sp?.manaCost ?? 0, discount, school: sp?.school,
+          manaBefore, manaAfter: e.player.mana, debtBefore, debtAfter: e.player.voidDebt ?? 0,
+        } });
       }
       return result;
     };
@@ -236,7 +239,7 @@ export async function readMagic(page: Page): Promise<MagicTelemetry | null> {
     .evaluate(() => {
       const m = (window as any).__soakMagic;
       if (!m) return null;
-      const { known, recent: _recent, anomalies: _anomalies, lastFloor: _lastFloor, ...rest } = m;
+      const { known, recent: _recent, anomalies: _anomalies, castChecks: _castChecks, lastFloor: _lastFloor, ...rest } = m;
       return { ...rest, spellsKnown: [...known] };
     })
     .catch(() => null);
@@ -247,7 +250,9 @@ export async function drainMagicAnomalies(page: Page): Promise<string[]> {
   return page
     .evaluate(() => {
       const m = (window as any).__soakMagic;
-      return m ? (m.anomalies.splice(0) as string[]) : [];
+      if (!m) return null;
+      return { anomalies: m.anomalies.splice(0) as string[], casts: (m.castChecks ?? []).splice(0) as Array<{ spellId: string; obs: CastObservation }> };
     })
+    .then((q) => (q ? [...q.anomalies, ...q.casts.filter((c) => castPaidNothing(c.obs)).map((c) => `cast of ${c.spellId} spent its turn and no mana`)] : []))
     .catch(() => []);
 }

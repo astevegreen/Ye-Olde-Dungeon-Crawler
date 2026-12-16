@@ -1,6 +1,7 @@
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
+import { focusMark, restoreFocus } from './keepFocus';
 
 export interface ForgeOfferView {
   /** The offer's place among the hero's waiting forge offers. */
@@ -62,10 +63,9 @@ export class ForgeOfferCard implements UIModal {
 
   public handleKeyDown(e: KeyboardEvent): boolean {
     if (!this.isOpen) return false;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      this.close();
-    }
+    if (e.key !== 'Escape') return false;
+    e.preventDefault();
+    this.close();
     return true;
   }
 
@@ -104,7 +104,9 @@ export class ForgeOfferCard implements UIModal {
       ${preview ? `<div class="ui-fact${preview.ok ? '' : ' is-warn'}">${preview.html}</div>` : ''}`;
     const actions =
       dialogButton('forge-offer-forge', 'Forge it', { primary: true, disabled: !preview?.ok }) + dialogButton('forge-offer-later', 'Not now', { key: 'Esc' });
+    const focused = focusMark(this.scrim);
     this.scrim.innerHTML = dialogHtml({ title: offer.source, kicker: 'A free forge', body, actions });
+    restoreFocus(this.scrim, focused);
     this.scrim.querySelector('#forge-offer-forge')?.addEventListener('click', () => {
       if (!this.spellId || !this.element || !preview?.ok) return;
       this.options.onForge(offer.index, this.spellId, this.element);

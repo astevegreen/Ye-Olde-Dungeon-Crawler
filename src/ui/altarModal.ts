@@ -3,6 +3,8 @@ import { listAltarOfferings, forgeRefusal, forgedTitle, previewForge, getSpell, 
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
+import { focusMark, restoreFocus } from './keepFocus';
+import { focusedButton } from './pressFocused';
 import { AXIS_WORD, slotPositionName } from './characterMenu/spellbookGrimoires';
 import { bindRestatPicker, restatPickerHtml, restatVerdict, type RestatChoice } from './restatPicker';
 
@@ -77,11 +79,21 @@ export class AltarModal implements UIModal {
       this.leave();
       return true;
     }
-    if (e.key === 'Enter' && this.request()) {
-      this.confirm();
+    if (e.key === 'Enter' && !this.focusTakesEnter() && this.request()) {
+      if (!e.repeat) this.confirm(); // the rite is irreversible: never on a held key
       return true;
     }
-    return true; // modal: swallow other keys
+    return false; // the stack presses the focused button, and keeps every key from the game
+  }
+
+  /**
+   * A focused button takes Enter before the rite does: Enter on Leave leaves. The exception is
+   * a row already picked, which pressing again would not change: there Enter performs the rite,
+   * so pick, then Enter still works. A picked grimoire does change (its stats start over).
+   */
+  private focusTakesEnter(): boolean {
+    const button = focusedButton(this.overlayEl);
+    return button !== null && !button.matches('.is-selected:not([data-restat-grimoire])');
   }
 
   private leave(): void {
@@ -237,6 +249,7 @@ export class AltarModal implements UIModal {
     const overlay = this.overlayEl;
     const bodyTop = overlay.querySelector<HTMLElement>(BODY_SELECTOR)?.scrollTop ?? 0;
     const listTops = Array.from(overlay.querySelectorAll<HTMLElement>(LIST_SELECTOR), (el) => el.scrollTop);
+    const focused = focusMark(overlay);
     this.overlayEl.innerHTML = dialogHtml({
       title: altar.name,
       kicker: 'Altar',
@@ -264,6 +277,7 @@ export class AltarModal implements UIModal {
     overlay.querySelectorAll<HTMLElement>(LIST_SELECTOR).forEach((el, i) => {
       el.scrollTop = listTops[i] ?? 0;
     });
+    restoreFocus(overlay, focused);
 
     this.overlayEl.querySelectorAll<HTMLElement>('[data-offering]').forEach((el) =>
       el.addEventListener('click', () => {

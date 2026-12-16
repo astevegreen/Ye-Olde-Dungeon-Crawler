@@ -89,7 +89,7 @@
 ## 6. Simulation Scoping & Input Architecture
 *History: [ADR-0001](docs/decisions/0001-scheduler-partitioning-evaluated-not-adopted.md) (scheduler partitioning).*
 - **Bounded Simulation Scoping:** only the active floor is simulated. Per-actor work (AI, pathfinding, combat, awakening and bestiary checks) is bounded by dormant-actor short-circuiting and bounded FOV; a lit floor (`GameMap.lit`) is seen to the line of sight, but wakes monsters only within the hero's own radius. `EnergyScheduler` stays linear in the floor's actor count: a partition was rejected on measured evidence.
-- **Focus & Modal Isolation:** every open modal sits on the LIFO `ModalStackManager`: the top one gets every key, unhandled `Escape` pops it, and nothing reaches the simulation. A modal with a `focusRoot` keeps focus and Tab inside it; closing the last returns focus to where it was.
+- **Focus & Modal Isolation:** every open modal sits on the LIFO `ModalStackManager`: the top one gets every key, unhandled `Escape` pops it, unhandled `Enter` or `Space` presses its focused button, and nothing reaches the simulation. A modal with a `focusRoot` keeps focus and Tab inside it; closing the last returns focus to where it was.
 - **Input ownership:** `InputHandler` owns the `window` key and blur listeners, `ModalStackManager` and `ChordBuffer`.
 
 ## 7. Build Configuration & Automated Quality Gates

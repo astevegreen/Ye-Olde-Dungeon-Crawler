@@ -106,7 +106,7 @@ describe('Shop focus across redraws', () => {
     expect(scrim().contains(doc.activeElement)).toBe(true);
   });
 
-  it('gives focus to the selected row when the focused row was sold', () => {
+  it('gives focus to the list, with nothing selected, when the focused row was sold out (D1-8)', () => {
     const pack = engine.player.inventory.primaryPack;
     pack.addItem(ware('axe', 'Spare Axe'));
     pack.addItem(ware('lantern', 'Old Lantern'));
@@ -120,6 +120,11 @@ describe('Shop focus across redraws', () => {
     shop.handleKeyDown(key('Enter'), engine);
     expect(scrim().querySelector('[data-row="1"]')).toBeNull();
     expect(doc.activeElement).not.toBe(doc.body);
+    expect(doc.activeElement?.getAttribute('data-list')).toBe('rows');
+    expect(scrim().contains(doc.activeElement)).toBe(true);
+    expect(scrim().querySelector('.shop-row.is-selected')).toBeNull();
+    // The first arrow picks the row now standing where the sold one stood, and focus follows.
+    shop.handleKeyDown(key('ArrowDown'), engine);
     expect(doc.activeElement?.getAttribute('data-row')).toBe('0');
     expect(doc.activeElement?.className).toContain('is-selected');
   });

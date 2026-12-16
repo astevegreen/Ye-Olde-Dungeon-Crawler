@@ -108,6 +108,11 @@ export class ShopDialog {
   private freshList = false;
   /** The selection just moved by hand: the redraw gives a focused row's focus to the new one. */
   private selectionMoved = false;
+  /**
+   * Where a Buy or Sell row stood when its last ware sold out, so the first arrow after it
+   * picks the row now standing there (Down) or the one above (Up). The index is -1 meanwhile.
+   */
+  private gapAt = 0;
 
   constructor(options: ShopDialogOptions = {}) {
     this.options = options;
@@ -213,7 +218,8 @@ export class ShopDialog {
       }
       if (key === 'Enter' || key === ' ') {
         event.preventDefault();
-        if (!this.holdsBack(event)) this.trade(engine, this.selectedIndex);
+        // Nothing is selected after a row sells out: a stray Enter buys nothing.
+        if (!this.holdsBack(event) && this.selectedIndex >= 0) this.trade(engine, this.selectedIndex);
         return true;
       }
       return true;
@@ -305,14 +311,39 @@ export class ShopDialog {
     const items = tab === 'buy' ? this.getBuyableItems(engine) : this.getSellableItems(engine);
     const rows = new Map<string, Item[]>();
     for (const item of items) {
-      const price = tab === 'buy' ? this.buyPrice(item, engine) : this.sellPrice(item);
-      // A container holds its own things: it never stacks.
-      const key = item instanceof Container ? `#${item.id}` : [item.definitionId ?? item.name, item.displayName, item.quality, item.identified, item.junk, price].join('|');
+      const key = this.rowKey(item, tab, engine);
       const row = rows.get(key);
       if (row) row.push(item);
       else rows.set(key, [item]);
     }
     return [...rows.values()];
+  }
+
+  /** What makes goods one row: same kind, name, state and price. A container never stacks. */
+  private rowKey(item: Item, tab: ShopTab, engine: GameEngine): string {
+    if (item instanceof Container) return `#${item.id}`;
+    const price = tab === 'buy' ? this.buyPrice(item, engine) : this.sellPrice(item);
+    return [item.definitionId ?? item.name, item.displayName, item.quality, item.identified, item.junk, price].join('|');
+  }
+
+  /** The selected row of Buy or Sell by its key, to find it again after a trade; unset when none. */
+  private selectedKey(engine: GameEngine, tab: 'buy' | 'sell'): string | undefined {
+    const at = tab === 'buy' ? this.selectedBuyIndex : this.selectedSellIndex;
+    const item = this.rowsFor(engine, tab)[at]?.[0];
+    return item ? this.rowKey(item, tab, engine) : undefined;
+  }
+
+  /**
+   * After a trade the selection stays on its ware, wherever the list closed up. A ware that
+   * sold out leaves nothing selected (-1), so a stray Enter buys nothing, and the arrows pick
+   * up from where it stood.
+   */
+  private settleSelection(engine: GameEngine, tab: 'buy' | 'sell', key: string | undefined): void {
+    const was = tab === 'buy' ? this.selectedBuyIndex : this.selectedSellIndex;
+    const at = key === undefined ? -1 : this.rowsFor(engine, tab).findIndex((row) => this.rowKey(row[0], tab, engine) === key);
+    if (key !== undefined && at < 0) this.gapAt = was;
+    if (tab === 'buy') this.selectedBuyIndex = at;
+    else this.selectedSellIndex = at;
   }
 
   private priceOf(item: Item, engine: GameEngine): number {
@@ -333,6 +364,9 @@ export class ShopDialog {
 
   private setTab(tab: ShopTab): void {
     this.activeTab = tab;
+    // A list entered afresh starts at its top, not on the gap a sell-out left.
+    if (tab === 'buy' && this.selectedBuyIndex < 0) this.selectedBuyIndex = 0;
+    if (tab === 'sell' && this.selectedSellIndex < 0) this.selectedSellIndex = 0;
     this.freshList = true;
     this.changed();
   }
@@ -350,11 +384,15 @@ export class ShopDialog {
   private moveSelection(step: number, engine: GameEngine): void {
     const count = this.rowsFor(engine).length;
     if (count === 0) return;
-    this.select(Math.max(0, Math.min(count - 1, this.selectedIndex + step)));
+    // With nothing selected, Down lands on the row at the gap and Up on the one above it.
+    let from = this.selectedIndex;
+    if (from < 0) from = step > 0 ? this.gapAt - 1 : this.gapAt;
+    this.select(Math.max(0, Math.min(count - 1, from + step)));
   }
 
   /** Buys, sells or raises the item at `index` of the open list. */
   public trade(engine: GameEngine, index: number): void {
+    if (index < 0) return;
     if (this.activeTab === 'forge') this.executeUpgrade(engine, index);
     else if (this.activeTab === 'buy') this.executeBuy(engine, index);
     else this.executeSell(engine, index);
@@ -392,13 +430,14 @@ export class ShopDialog {
       this.report({ success: false, message: 'That item is no longer available.' });
       return;
     }
+    const key = this.selectedKey(engine, 'buy');
     // Resolve by item ID rather than a raw stock-array index, since the displayed
     // (predicate-filtered) list can be a strict subset of the merchant's full stock.
     const result = engine.commandBus.dispatch({
       type: 'buy_item',
       payload: { merchant: this.merchant, itemIndex: item.id },
     });
-    this.selectedBuyIndex = Math.max(0, Math.min(this.selectedBuyIndex, this.rowsFor(engine, 'buy').length - 1));
+    this.settleSelection(engine, 'buy', key);
     this.report(result);
   }
 
@@ -406,11 +445,12 @@ export class ShopDialog {
     if (!this.merchant) return;
     const item = this.rowsFor(engine, 'sell')[itemIndex]?.[0];
     if (!item) return;
+    const key = this.selectedKey(engine, 'sell');
     const result = engine.commandBus.dispatch({
       type: 'sell_item',
       payload: { merchant: this.merchant, itemIndex: this.getSellableItems(engine).indexOf(item), item },
     });
-    this.selectedSellIndex = Math.max(0, Math.min(this.selectedSellIndex, this.rowsFor(engine, 'sell').length - 1));
+    this.settleSelection(engine, 'sell', key);
     this.report(result);
   }
 
@@ -432,8 +472,9 @@ export class ShopDialog {
       this.report({ success: false, message: 'Nothing in your pack is marked as junk. Mark it with J in your inventory.' }, 'info');
       return;
     }
+    const key = this.selectedKey(engine, 'sell');
     const result = engine.commandBus.dispatch({ type: 'sell_junk', payload: { merchant: this.merchant } });
-    this.selectedSellIndex = Math.max(0, Math.min(this.selectedSellIndex, this.rowsFor(engine, 'sell').length - 1));
+    this.settleSelection(engine, 'sell', key);
     this.report(result);
   }
 
@@ -650,7 +691,8 @@ export class ShopDialog {
       const el = scrim.querySelector?.(sel);
       if (el) el.scrollTop = top;
     }
-    restoreFocus(scrim, focused, '.shop-row.is-selected, .shop-choice.is-selected');
+    const noneSelected = this.merchant !== null && this.activeTab !== 'forge' && this.selectedIndex < 0;
+    restoreFocus(scrim, focused, noneSelected ? '.shop-list' : '.shop-row.is-selected, .shop-choice.is-selected');
     this.bind(scrim, engine);
   }
 
@@ -659,8 +701,11 @@ export class ShopDialog {
    * selected, not back to the row it was on: the focused row and the highlighted one agree.
    */
   private followSelection(mark: FocusMark | null): FocusMark | null {
-    if (!mark || !this.selectionMoved) return mark;
-    if (mark.some((a) => a.startsWith('data-row='))) return [`data-row="${this.selectedIndex}"`];
+    if (!mark) return mark;
+    // Nothing selected: focus waits on the list itself, not on whatever ware moved into the sold row's place.
+    if (this.merchant && this.activeTab !== 'forge' && this.selectedIndex < 0 && mark.some((a) => a.startsWith('data-row=') || a === 'data-list="rows"')) return ['data-list="rows"'];
+    if (!this.selectionMoved) return mark;
+    if (mark.some((a) => a.startsWith('data-row=') || a === 'data-list="rows"')) return [`data-row="${this.selectedIndex}"`];
     if (mark.some((a) => a.startsWith('data-choice='))) return [`data-choice="${this.selectedChoiceIndex}"`];
     return mark;
   }
@@ -742,16 +787,22 @@ export class ShopDialog {
         <div class="ui-col">
           <div class="st-subtabs" role="tablist">${tab('buy', 'Buy', 'B', buyCount)}${tab('sell', 'Sell', 'S', sellCount)}${smith ? tab('forge', 'Forge', 'F', this.getForgeItems(engine).length) : ''}</div>
           ${sellJunk}
-          <div class="ui-inset ui-scroll shop-list" role="listbox" aria-label="${this.activeTab === 'buy' ? 'For sale' : forge ? 'Your gear' : 'Your pack'}">
+          <div class="ui-inset ui-scroll shop-list" role="listbox" data-list="rows" tabindex="-1" aria-label="${this.activeTab === 'buy' ? 'For sale' : forge ? 'Your gear' : 'Your pack'}">
             ${rows || `<div class="ui-note bs-empty">${empty}</div>`}
           </div>
         </div>
-        ${this.detailHtml(engine, rowItems[selected]?.[0])}
+        ${this.detailHtml(engine, rowItems[selected]?.[0], rowItems.length > 0)}
       </div>`;
   }
 
-  private detailHtml(engine: GameEngine, item: Item | undefined): string {
-    if (!item) return '<div class="ui-card shop-detail"><div class="ui-note">Choose an item to see it here.</div></div>';
+  /** `hasRows`: the list has wares but none is selected, so the button stays, with no ware named. */
+  private detailHtml(engine: GameEngine, item: Item | undefined, hasRows: boolean): string {
+    if (!item) {
+      const idleLabel = this.activeTab === 'buy' ? 'Buy' : 'Sell';
+      const showIdle = hasRows && this.activeTab !== 'forge';
+      const idle = showIdle ? dialogButton('shop-trade', idleLabel, { primary: true, disabled: true, key: 'Enter', attrs: 'data-act="trade"' }) : '';
+      return `<div class="ui-card shop-detail"><div class="ui-note">Choose an item to see it here.</div>${idle}</div>`;
+    }
     if (this.activeTab === 'forge') return this.forgeDetailHtml(engine, item);
     const price = formatCurrency(this.priceOf(item, engine));
     const verb = (this.activeTab === 'buy' ? 'Buy' : 'Sell') + (item.quantity > 1 ? ' ×' + item.quantity : '');

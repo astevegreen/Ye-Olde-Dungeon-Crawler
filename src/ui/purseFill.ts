@@ -17,7 +17,7 @@ export function purseFill(player: Player): PurseFill | null {
   let loose = 0;
   for (const coin of getPlayerCoinItems(player)) {
     if (coin.container === purse) held += coin.parsed.count;
-    else loose += coin.parsed.count;
+    else if (coin.container === player.inventory.primaryPack) loose += coin.parsed.count;
   }
   return { held, capacity: Math.floor(purse.maxBulkCapacity / COIN_BULK_CM3), loose };
 }

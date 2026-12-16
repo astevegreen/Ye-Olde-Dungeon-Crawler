@@ -254,8 +254,9 @@ export class Entity {
     };
   }
 
+  /** Heals up to max HP, never below what it had. Returns the HP regained. */
   public heal(amount: number): number {
-    if (!this.isAlive() || amount <= 0) {
+    if (!this.isAlive() || amount <= 0 || this.hp >= this.maxHp) {
       return 0;
     }
     const previousHp = this.hp;

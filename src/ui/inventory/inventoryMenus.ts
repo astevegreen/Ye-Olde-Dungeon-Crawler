@@ -38,7 +38,7 @@ function useOption(host: MenuHost, item: Item, done: () => void): MenuOption | n
   if (item instanceof PotionItem) return act('Drink', { type: 'drink_potion', payload: { itemId: item.id } });
   if (item instanceof ScrollItem) return act('Read', { type: 'read_scroll', payload: { itemId: item.id } });
   if (item instanceof WandItem) return { label: 'Zap', run: () => { host.zapWand(item); done(); } };
-  if (host.slotsFor(item).length > 0) return act('Equip', { type: 'equip_item', payload: { itemId: item.id } });
+  if (host.slotsFor(item).length > 0) return { label: 'Equip', run: () => { host.dispatch(host.inspector.equipCommand(item, host.engine())); done(); } };
   return null;
 }
 

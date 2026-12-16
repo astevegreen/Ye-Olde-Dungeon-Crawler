@@ -29,6 +29,7 @@ import type { GrimoireAxis } from '../magic/magicConfig';
 import { forgedTitle, type StatPickOutcome } from '../magic/grimoires';
 import { forgeOfferElements, forgeRefusal } from '../magic/altars';
 import { StatusHandlerRegistry } from '../status/statusHandlers';
+import { outOfReach, useUp } from './useUp';
 import type { SpellDefinition } from '../magic/types';
 
 /**
@@ -330,6 +331,10 @@ export class ReadScrollAction implements Action {
   }
 
   public perform(engine: GameEngine): ActionResult {
+    // Off the hero's hands, tile or companion before the cast, which may take the hero elsewhere.
+    const putBack = useUp(engine, this.user, this.scroll);
+    if (!putBack) return outOfReach(engine, this.scroll);
+
     this.scroll.identified = true;
     const name = this.scroll.unitDisplayName;
     const isPlayer = this.user instanceof Player;
@@ -343,11 +348,19 @@ export class ReadScrollAction implements Action {
       this.itemTargetId,
       true
     );
-    const result = castAction.perform(engine);
+    let result: ActionResult;
+    try {
+      result = castAction.perform(engine);
+    } catch (error) {
+      // The pipeline isolates a broken cast and charges no turn for it, so it takes no scroll either.
+      putBack();
+      throw error;
+    }
     // Only a cast that takes spends the scroll, and only one of a stack.
     if (result.success) {
-      this.user.inventory.consumeOne(this.scroll.id);
       engine.log(isPlayer ? `The ${name} crumbles to dust in your hands!` : `The ${name} crumbles to dust!`);
+    } else {
+      putBack();
     }
     return result;
   }
@@ -378,10 +391,9 @@ export class DrinkPotionAction implements Action {
       return { success: false, cost: 0, message: `${this.user.name} is already at the height of their power; the draught would be wasted.` };
     }
 
+    // One draught of a stack; a single bottle is gone, wherever it stood.
+    if (!useUp(engine, this.user, this.potion)) return outOfReach(engine, this.potion);
     this.potion.identified = true;
-
-    // One draught of a stack; a single bottle leaves the inventory.
-    this.user.inventory.consumeOne(this.potion.id);
 
     const actionCost = this.user.getActionCost(100);
     this.user.consumeEnergy(actionCost);

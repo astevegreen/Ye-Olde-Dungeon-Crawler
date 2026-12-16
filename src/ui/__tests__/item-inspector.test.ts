@@ -302,6 +302,21 @@ describe('ItemInspector: selection, item breakdown and actions', () => {
     });
   });
 
+  it('offers [Put] for a bag in the same pack, which the item already weighs on, and puts it there', () => {
+    const pack = engine.player.inventory.primaryPack;
+    const sack = new Container({ id: 'sack', name: 'Sack', category: 'container', containerType: 'pack', weight: 1, bulk: 1, maxWeightCapacity: pack.maxWeightCapacity, maxBulkCapacity: pack.maxBulkCapacity });
+    const anvil = new Item({ id: 'anvil', name: 'Anvil', category: 'misc', weight: pack.maxWeightCapacity * 0.8, bulk: 1, identified: true });
+    for (const item of [sack, anvil]) pack.placeItem(item);
+    inspector.selectedContainer = sack;
+    inspector.select(anvil, 'backpack');
+
+    const put = inspector.getAvailableActions(engine).find((a) => a.id === 'put');
+    expect(put).toMatchObject({ enabled: true });
+    put?.execute(engine);
+
+    expect(sack.getItems()).toEqual([anvil]);
+  });
+
   describe('Focus & Panel Navigation', () => {
     it('cycles focus panel forward and backward through all 4 panels', () => {
       expect(inspector.focusedPanel).toBe('paperdoll');

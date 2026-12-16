@@ -175,7 +175,7 @@ export function parseCoinItem(item: Item): { denomination: CoinDenomination; cou
 }
 
 /**
- * Gathers all coin items across the player's equipped purse and primary backpack.
+ * Gathers all coin items in the player's equipped purse, money-belt and primary backpack.
  */
 export function getPlayerCoinItems(player: Player): Array<{ container: Container; item: Item; parsed: { denomination: CoinDenomination; count: number } }> {
   const results: Array<{ container: Container; item: Item; parsed: { denomination: CoinDenomination; count: number } }> = [];
@@ -190,7 +190,7 @@ export function getPlayerCoinItems(player: Player): Array<{ container: Container
     }
   };
 
-  checkContainer(player.inventory.purse);
+  for (const { container } of player.inventory.coinPurses) checkContainer(container);
   checkContainer(player.inventory.primaryPack);
 
   return results;
@@ -209,7 +209,7 @@ export function getPlayerCurrencyBreakdown(player: Player): CurrencyBreakdown {
 }
 
 /**
- * Calculates total purchasing power in CP across player's purse and backpack.
+ * Calculates total purchasing power in CP across player's purse, money-belt and backpack.
  */
 export function getPlayerTotalCp(player: Player): number {
   return breakdownToCp(getPlayerCurrencyBreakdown(player));
@@ -272,7 +272,7 @@ export function stowCoins(container: Container, coins: CoinItem): void {
 }
 
 /**
- * Pays coins to the hero: the purse while it has room, then the pack (`storeItem`). Coins
+ * Pays coins to the hero: the purse, a money-belt, then the pack (`storeItem`). Coins
  * neither can hold go to the pack anyway, past its room, so a sale or a reward is never lost.
  */
 export function addCurrencyToPlayer(player: Player, amount: CurrencyBreakdown | number): boolean {
@@ -316,7 +316,7 @@ export function deductCurrencyFromPlayer(player: Player, costInCp: number): Tran
   const changeCp = totalCp - costInCp;
   const changeBreakdown = breakdownChange(changeCp);
 
-  // Remove all existing coin items from purse and pack
+  // Remove all existing coin items
   const coins = getPlayerCoinItems(player);
   for (const { container, item } of coins) {
     container.removeItem(item.id);

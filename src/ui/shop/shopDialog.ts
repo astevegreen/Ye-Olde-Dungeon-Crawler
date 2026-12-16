@@ -17,6 +17,7 @@ import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml, keyChip } from '../html';
 import { focusMark, restoreFocus, type FocusMark } from '../keepFocus';
 import { formatLoad, formatWeight } from '../units';
+import { rowLabel } from '../stackLabel';
 import { itemFrameClass, itemToneClass } from '../inventory/itemTone';
 import { itemDetailHtml } from '../inventory/itemDetail';
 import { ItemInspector } from '../inventory/itemInspector';
@@ -708,14 +709,19 @@ export class ShopDialog {
 
     const rows = rowItems
       .map(
-        ([item, ...more], i) => `
+        (stacks, i) => {
+          const item = stacks[0];
+          const { name, perPress } = rowLabel(stacks);
+          const countNote = perPress ? ' <span class="ui-faint shop-count">' + perPress + '</span>' : '';
+          return `
         <button type="button" class="bs-row shop-row${i === selected ? ' is-selected' : ''}" role="option" aria-selected="${i === selected}" data-row="${i}">
           <span class="shop-row-key">${i < 9 ? keyChip(String(i + 1)) : ''}</span>
           <canvas class="shop-icon${itemFrameClass(item)}" width="24" height="24" data-item="${i}" aria-hidden="true"></canvas>
-          <span class="bs-name${itemToneClass(item)}">${escapeHtml(item.displayName)}${more.length ? ` <span class="ui-faint shop-count">×${more.length + 1}</span>` : ''}${item.junk ? ' <span class="ui-faint shop-junk">junk</span>' : ''}</span>
+          <span class="bs-name${itemToneClass(item)}">${escapeHtml(name)}${countNote}${item.junk ? ' <span class="ui-faint shop-junk">junk</span>' : ''}</span>
           <span class="ui-num ui-faint">${escapeHtml(stepCell(item))}</span>
           <span class="ui-num shop-price">${escapeHtml(priceCell(item))}</span>
-        </button>`
+        </button>`;
+        }
       )
       .join('');
     const empty =
@@ -747,7 +753,7 @@ export class ShopDialog {
     if (!item) return '<div class="ui-card shop-detail"><div class="ui-note">Choose an item to see it here.</div></div>';
     if (this.activeTab === 'forge') return this.forgeDetailHtml(engine, item);
     const price = formatCurrency(this.priceOf(item, engine));
-    const verb = this.activeTab === 'buy' ? 'Buy' : 'Sell';
+    const verb = (this.activeTab === 'buy' ? 'Buy' : 'Sell') + (item.quantity > 1 ? ' ×' + item.quantity : '');
     // The inventory's own item panel (N20): stats, slot, comparison, and an unidentified
     // item's description kept hidden.
     return `

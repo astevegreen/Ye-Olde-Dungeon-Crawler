@@ -74,6 +74,18 @@ describe('InventoryTab', () => {
     expect(el.innerHTML).toMatch(/<div class="inv-doll">\s*<i class="ui-icon inv-doll-figure"/);
   });
 
+  it('drags a stack under its interface name, not the engine\'s "(5x)" tag', () => {
+    player.inventory.primaryPack.addItem(new Item({ id: 'torches', name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity: 5, identified: true }));
+    tab.onActivate(state());
+    const cell = Array.from(el.querySelectorAll<HTMLElement>('[data-cell]')).find((c) => c.innerHTML.includes('Torch'));
+    expect(cell).toBeDefined();
+    const data: Record<string, string> = {};
+    const event = new Event('dragstart', { bubbles: true, cancelable: true });
+    Object.assign(event, { dataTransfer: { setData: (type: string, value: string) => (data[type] = value), effectAllowed: '' } });
+    cell!.dispatchEvent(event);
+    expect(data['text/plain']).toBe('Torch ×5');
+  });
+
   it('shows the +N badge on a worn item only once it is identified', () => {
     player.inventory.paperdoll.equip(
       new Item({ id: 'ring', name: 'Band', category: 'ring', slot: 'fingerLeft', weight: 20, bulk: 10, enchantmentLevel: 3, identified: false }),

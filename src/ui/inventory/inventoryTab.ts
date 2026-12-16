@@ -603,7 +603,7 @@ export class InventoryTab implements MenuTab {
       e.preventDefault();
       return;
     }
-    e.dataTransfer?.setData('text/plain', drag.item.displayName);
+    e.dataTransfer?.setData('text/plain', stackLabel(drag.item));
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
     this.hideHover(root);
     // Mark the slots it fits, without a re-render (which would cancel the drag).

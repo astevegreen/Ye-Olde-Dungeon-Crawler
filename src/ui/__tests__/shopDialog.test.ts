@@ -396,6 +396,19 @@ describe('ShopDialog', () => {
       expect(ids).toEqual(['bread', 'torch-1']);
     });
 
+    it('counts a stack once: two stacks of five torches read "×10", and a press moves one stack at its own price', () => {
+      const torch = (id: string) => new Item({ id, name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity: 5, identified: true, value: 5 });
+      const shop = new ShopDialog();
+      shop.open(npc('merchant'), new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', [torch('t1'), torch('t2')]), engine);
+      const markup = html();
+      expect(markup).toContain('Torch ×10');
+      expect(markup).toContain('stacks of 5');
+      expect(markup).not.toContain('(5x)');
+      expect(markup).toContain('Buy ×5 for');
+      shop.handleKeyDown(key('Enter'), engine);
+      expect((dispatch.mock.calls[0][0] as unknown as { payload: { itemIndex: string } }).payload.itemIndex).toBe('t1');
+    });
+
     it('ignores a trading key held into the shop: its repeats, and any press in the first moment (R-ui-7)', () => {
       const pack = engine.player.inventory.primaryPack;
       const marked = ware('junk-boot', 'Old Boot');

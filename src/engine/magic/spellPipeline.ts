@@ -32,6 +32,7 @@ import { getAreaOfEffectTiles } from './targeting';
 import { settleWound } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
+import { StairsReach } from '../dungeon/spawnSites';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
 import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
 import { castGeometry } from './castTrace';
@@ -226,9 +227,7 @@ export class SpellPipeline {
     EffectPrimitiveRegistry.register<SwapEffect>('swap', (effect, ctx) => {
       const target = ctx.targets.find((t) => t !== ctx.caster && t.isAlive());
       if (!target) return;
-      // No further than the spell reaches.
-      const range = ctx.spell.range;
-      if (range > 0 && Math.max(Math.abs(target.x - ctx.caster.x), Math.abs(target.y - ctx.caster.y)) > range) {
+      if (!SpellPipeline.withinSwapRange(ctx.spell, ctx.caster, target)) {
         ctx.engine.log(`${target.name} is too far away to trade places with.`);
         return;
       }
@@ -1059,10 +1058,47 @@ export class SpellPipeline {
     }
   }
 
+  /** No further than the spell reaches. */
+  private static withinSwapRange(spell: SpellDefinition, caster: Entity, target: Entity): boolean {
+    return spell.range <= 0 || Math.max(Math.abs(target.x - caster.x), Math.abs(target.y - caster.y)) <= spell.range;
+  }
+
+  private static canSwapWith(engine: GameEngine, caster: Entity, target: Entity, sensed: boolean): boolean {
+    return hasLineOfSight(engine, caster, target) || (sensed && caster === engine.player && sensesThroughWalls(engine, target));
+  }
+
+  /** Whether a blink aimed at `aim` finds it within `range`, in sight and standable. */
+  private static canLandOn(engine: GameEngine, caster: Entity, aim: Position, range: number): boolean {
+    const { dx, dy } = SpellPipeline.offset(caster, aim);
+    return (
+      engine.map.inBounds(aim.x, aim.y) &&
+      Math.hypot(dx, dy) <= range &&
+      engine.map.isPassable(aim.x, aim.y) &&
+      hasLineOfSight(engine, caster, aim)
+    );
+  }
+
+  public static readonly WOULD_STRAND = 'You would be stranded there: no way leads from it to the stairs.';
+
+  /**
+   * Whether an aimed blink or a swap would set the hero down where no staircase can be walked to
+   * (`StairsReach`), from somewhere one can. Asked before any cost is paid; a cast that would fail
+   * anyway (out of range or sight) is not refused here, so the refusal tells nothing of unseen ground.
+   */
+  public static wouldStrand(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): boolean {
+    const moves = spell.effects.some((effect) => {
+      if (effect.type === 'teleport') return effect.aimed === true && SpellPipeline.canLandOn(engine, hero, aim, effect.range);
+      if (effect.type !== 'swap') return false;
+      const target = engine.map.getEntityAt(aim.x, aim.y);
+      if (!target || target === hero || !SpellPipeline.withinSwapRange(spell, hero, target)) return false;
+      return SpellPipeline.canSwapWith(engine, hero, target, effect.sensed === true);
+    });
+    return moves && new StairsReach(engine.map).strands(hero, aim);
+  }
+
   /** The caster and a creature it can see trade places; with `sensed`, also one the hero senses through walls. */
   public static swapPlaces(engine: GameEngine, caster: Entity, target: Entity, sensed = false): boolean {
-    const reachable = hasLineOfSight(engine, caster, target) || (sensed && caster === engine.player && sensesThroughWalls(engine, target));
-    if (!reachable) {
+    if (!SpellPipeline.canSwapWith(engine, caster, target, sensed)) {
       engine.log(`${caster.name} cannot see ${target.name} to trade places.`);
       return false;
     }
@@ -1080,27 +1116,32 @@ export class SpellPipeline {
 
   /**
    * Moves the caster to the tile it aimed at: within `range`, in sight and standable. A
-   * creature on that tile puts the caster down on the nearest free tile beside it.
+   * creature on that tile puts the caster down on the nearest free tile beside it, one with a
+   * way to the stairs for a hero who has one (`StairsReach`).
    */
   public static teleportToAim(engine: GameEngine, caster: Entity, aim: Position | undefined, range: number): boolean {
     if (!aim) return false;
-    const { dx, dy } = SpellPipeline.offset(caster, aim);
-    const reachable =
-      engine.map.inBounds(aim.x, aim.y) &&
-      Math.hypot(dx, dy) <= range &&
-      engine.map.isPassable(aim.x, aim.y) &&
-      hasLineOfSight(engine, caster, aim);
-    if (!reachable) {
+    if (!SpellPipeline.canLandOn(engine, caster, aim, range)) {
       engine.log(`${caster.name} cannot land there.`);
       return false;
     }
-    const dest = engine.map.getEntityAt(aim.x, aim.y) ? findSafeSpawnPosition(engine.map, aim, 3, caster) : aim;
+    const dest = engine.map.getEntityAt(aim.x, aim.y) ? SpellPipeline.landingBeside(engine, caster, aim) : aim;
     engine.map.moveEntity(caster, dest.x, dest.y);
     if (caster instanceof Player) engine.updateFov();
     engine.surfaces.landOn(engine, caster);
     return true;
   }
 
+  private static landingBeside(engine: GameEngine, caster: Entity, aim: Position): Position {
+    const reach = caster instanceof Player ? new StairsReach(engine.map) : null;
+    const allows = reach?.reaches(caster.x, caster.y) ? (x: number, y: number) => reach.reaches(x, y) : undefined;
+    return findSafeSpawnPosition(engine.map, aim, 3, caster, allows);
+  }
+
+  /**
+   * Moves `entity` to a random free tile, within `range` when it has one. The hero only lands
+   * where the stairs can be walked to; any other creature lands anywhere.
+   */
   public static teleportEntity(
     engine: GameEngine,
     entity: Entity,
@@ -1135,9 +1176,10 @@ export class SpellPipeline {
       }
     }
 
-    if (validTiles.length === 0) return false;
+    const landings = entity instanceof Player ? new StairsReach(engine.map).landingsWithWayOut(entity, validTiles) : validTiles;
+    if (landings.length === 0) return false;
 
-    const rawDest = engine.prng.choice(validTiles);
+    const rawDest = engine.prng.choice(landings);
     const dest = findSafeSpawnPosition(engine.map, rawDest, 3, entity);
     engine.map.moveEntity(entity, dest.x, dest.y);
     if (entity instanceof Player) {

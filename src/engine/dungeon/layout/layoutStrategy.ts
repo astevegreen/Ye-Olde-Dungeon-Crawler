@@ -12,6 +12,7 @@ import {
   type Rect,
   DIR4,
   inRect,
+  isInterior,
   isWalkable,
   walkDistances,
   connectOut,
@@ -376,6 +377,22 @@ const CHAR_TILES: Record<string, TileDefinition> = {
   S: TILES.SECRET_DOOR,
 };
 
+/**
+ * A vault or the threshold room, stamped after a draft hung its doors, can wall off what a door
+ * led to. Such a door goes: to rock at a dead end, to floor where it still joins two cells round
+ * a corner. One may have led only to another, so it repeats until none is left.
+ */
+function removeBlindDoors(g: CharGrid, authored: readonly Rect[]): void {
+  const open = (x: number, y: number) => isWalkable(g[y][x]) || g[y][x] === 'S';
+  const blind = ({ x, y }: Position) =>
+    (g[y][x] === '+' || g[y][x] === "'") && !(open(x - 1, y) && open(x + 1, y)) && !(open(x, y - 1) && open(x, y + 1));
+  const cells = g.flatMap((row, y) => row.map((_, x) => ({ x, y }))).filter((p) => isInterior(g, p.x, p.y) && !authored.some((r) => inRect(r, p.x, p.y)));
+  for (let door = cells.find(blind); door; door = cells.find(blind)) {
+    const { x, y } = door;
+    g[y][x] = DIR4.filter(([dx, dy]) => open(x + dx, y + dy)).length > 1 ? '.' : '#';
+  }
+}
+
 function finishDraft(draft: LayoutDraft, ctx: DraftContext): GeneratedFloorData | null {
   const { grid: g, spawn } = draft;
   const W = g[0].length;
@@ -389,7 +406,9 @@ function finishDraft(draft: LayoutDraft, ctx: DraftContext): GeneratedFloorData 
   if (g[spawn.y]?.[spawn.x] !== '.' || inVault(spawn.x, spawn.y)) return null;
 
   // The threshold room is authored too: tunnels go around it, never through its walls.
-  joinAll(g, spawn, home ? [...vaultRects, home] : vaultRects, draft.sealed);
+  const authored = home ? [...vaultRects, home] : vaultRects;
+  joinAll(g, spawn, authored, draft.sealed);
+  removeBlindDoors(g, authored);
 
   // Every walkable cell outside the vaults joins the network (secret doors open).
   const reach = walkDistances(g, spawn.x, spawn.y, { secretsOpen: true });

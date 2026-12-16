@@ -4,7 +4,7 @@ import { CoinItem } from '../economy/currency';
 
 /**
  * Checks whether an item type is eligible for stack merging.
- * Potions, scrolls, ammunition, and coins can form stacks. A wand carries its own charges,
+ * Potions, scrolls, and coins can form stacks. A wand carries its own charges,
  * which a merge would lose, so it never stacks.
  */
 export function isStackable(item: Item): boolean {

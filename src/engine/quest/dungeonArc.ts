@@ -684,9 +684,9 @@ const within = (r: Area, x: number, y: number): boolean => x >= r.x1 && x <= r.x
 /**
  * Where a fixed tile (a story altar, a runestone) goes near `centre`: plain walkable floor
  * the hero reaches without a secret door, outside every vault, bare of items, never a door,
- * staircase or water. The nearest such cell by rings around the centre that leaves the way past
- * it clear (`standsInTheWay`) and the arrival room as it was drawn, else the nearest of any;
- * null if none.
+ * staircase, water or another fixture. The nearest such cell by rings around the centre that
+ * leaves the way past it clear (`standsInTheWay`) and the arrival room as it was drawn, else the
+ * nearest of any; null if none.
  */
 function nearestFixtureSite(arrival: Area | undefined, ...near: Parameters<typeof nearestPlacementSite>): Position | null {
   const [map, centre, sites, vaults, alsoEmptyOfCreatures] = near;
@@ -706,8 +706,9 @@ function nearestPlacementSite(
   const fits = (x: number, y: number): boolean => {
     if (!sites.reaches(x, y) || !map.isPassable(x, y)) return false;
     if (alsoEmptyOfCreatures && map.getEntityAt(x, y)) return false;
-    const type = map.getTile(x, y)?.type ?? '';
-    if (/door|stairs|water/.test(type)) return false;
+    const tile = map.getTile(x, y);
+    // Another fixture (an altar) keeps its cell.
+    if (tile?.interactionHandlerId || /door|stairs|water/.test(tile?.type ?? '')) return false;
     if (vaults.some((r) => within(r, x, y))) return false;
     return map.getItemsAt(x, y).length === 0 && allows(x, y);
   };

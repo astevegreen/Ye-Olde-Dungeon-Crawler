@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fixtureManifest } from '../../../../tests/fixtures/fixture-pack';
+import { fixtureManifest, FIXTURE_SPELLS } from '../../../../tests/fixtures/fixture-pack';
 import { GameEngine } from '../../engine';
 import { GameMap } from '../../grid/map';
 import { getTileDefinition } from '../../grid/tile';
@@ -11,6 +11,7 @@ import { MovementAction } from '../../actions/movement';
 import { Item } from '../../items/item';
 import { ManaOverflowManager } from '../manaOverflow';
 import { SpellPipeline } from '../spellPipeline';
+import type { SpellDefinition } from '../types';
 import type { Position } from '../../types';
 import type { GameContentManifest } from '../../types/manifest';
 
@@ -74,6 +75,30 @@ describe('a random teleport', () => {
     const far = { x: 11, y: 1 };
     const { hero, landings } = build(far, ['#############', '#<.#####....#', '#############']);
     expect(landings(hero, far, 3).every((p) => p.x >= 8)).toBe(true);
+  });
+
+  it('leaves a hero with a way out where they stand when no tile in range has one: the cast is spent, nothing drawn', () => {
+    const hop: SpellDefinition = {
+      ...FIXTURE_SPELLS.find((s) => s.id === 'steered_blink')!,
+      id: 'hop',
+      manaCost: 1,
+      targetType: 'self',
+      targetingMode: 'self',
+      effects: [{ type: 'teleport', range: 3, random: true }],
+    };
+    // The only tiles two or three off are the sealed ones.
+    const at = { x: 1, y: 1 };
+    const { engine, hero, cast } = build(at, ['######', '#<#..#', '######'], { ...fixtureManifest, spells: [...FIXTURE_SPELLS, hop] });
+    hero.learnSpell('hop');
+    const { mana, energy } = hero;
+    const draws = engine.prng.getState();
+    const result = cast('hop', at);
+    expect(result.success).toBe(true);
+    expect(result.cost).toBeGreaterThan(0);
+    expect(hero.position).toEqual(at);
+    expect(hero.mana).toBe(mana - 1);
+    expect(hero.energy).toBeLessThan(energy);
+    expect(engine.prng.getState()).toBe(draws);
   });
 
   it('lands anywhere on a floor with no staircase, and lands a monster anywhere', () => {

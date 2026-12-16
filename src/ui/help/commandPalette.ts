@@ -97,6 +97,9 @@ export class CommandPalette implements UIModal {
   public close(): void {
     if (!this.isOpenState) return;
     this.isOpenState = false;
+    // A hidden text box can keep focus until the browser's next focus fix-up, and a key
+    // pressed in that window (Escape closing the map) is taken as typing and dropped.
+    this.inputEl?.blur();
     if (this.overlayEl) {
       this.overlayEl.style.display = 'none';
     }

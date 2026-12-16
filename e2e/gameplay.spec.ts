@@ -1169,7 +1169,9 @@ test('the palette spends no turn under Look or the map, and a relaunch starts wi
   await passTurn();
   await expect(page.locator('#cmd-palette-input')).toBeHidden();
   expect(await turn()).toBe(mapTurn);
+  // The palette gave focus back, so this Escape is a game key and closes the map.
   await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => window.__cotwRenderer!.mapOverlay.isOpen)).toBe(false);
 
   // Look open, Save and exit, Continue: the next run starts with Look closed.
   await page.keyboard.press('KeyX');

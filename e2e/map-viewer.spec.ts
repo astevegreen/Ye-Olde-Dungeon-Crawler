@@ -81,11 +81,13 @@ test('F2 and F3 pressed over the palette open their dialogs above it', async ({ 
   }
 });
 
-test('a menu screen chosen from the palette over the map replaces the viewer', async ({ page }) => {
-  await embark(page);
-  await paletteOverMap(page, 'Open Inventory');
-  await page.keyboard.press('Enter');
-  expect(await mapOpen(page), 'the map is closed').toBe(false);
-  await expect(page.locator('#map-viewer')).toBeHidden();
-  expect(await page.evaluate(() => window.__cotwInputHandler!.modalStack.getStackIds())).toContain('character-menu');
-});
+for (const [command, id] of [['Open Inventory', 'character-menu'], ['Message Log History', 'message-log']] as const) {
+  test(`${command} chosen from the palette over the map replaces the viewer`, async ({ page }) => {
+    await embark(page);
+    await paletteOverMap(page, command);
+    await page.keyboard.press('Enter');
+    expect(await mapOpen(page), 'the map is closed').toBe(false);
+    await expect(page.locator('#map-viewer')).toBeHidden();
+    expect(await page.evaluate(() => window.__cotwInputHandler!.modalStack.getStackIds())).toContain(id);
+  });
+}

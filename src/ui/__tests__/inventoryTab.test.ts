@@ -86,14 +86,17 @@ describe('InventoryTab', () => {
     expect(data['text/plain']).toBe('Torch ×5');
   });
 
-  it('reads the purse as a count of coins against its room, not as money', () => {
+  it.each([
+    ['a count of coins against the room', 62, 300, '62 / 300 coins'],
+    ['the thousands separator', 62, 1000, '62 / 1,000 coins'],
+    ['the singular', 1, 1, '1 / 1 coin'],
+  ])('reads the purse as %s, not as money', (_name, held, capacity, expected) => {
     player.inventory.paperdoll.equip(ItemFactory.createCoinPurse('purse'), 'purse');
     const purse = player.inventory.purse!;
-    player.inventory.storeItem(new CoinItem({ id: 'copper', denomination: 'copper', count: 62 }));
+    Object.defineProperty(purse, 'maxBulkCapacity', { value: capacity * COIN_BULK_CM3 });
+    player.inventory.storeItem(new CoinItem({ id: 'copper', denomination: 'copper', count: held }));
     tab.onActivate(state());
-    const capacity = Math.floor(purse.maxBulkCapacity / COIN_BULK_CM3);
-    const read = /<dt>Purse<\/dt><dd class="ui-num">([^<]*)</.exec(el.innerHTML)?.[1];
-    expect(read).toBe(`62 / ${capacity.toLocaleString()} coins`);
+    expect(/<dt>Purse<\/dt><dd class="ui-num">([^<]*)</.exec(el.innerHTML)?.[1]).toBe(expected);
   });
 
   it('shows the +N badge on a worn item only once it is identified', () => {

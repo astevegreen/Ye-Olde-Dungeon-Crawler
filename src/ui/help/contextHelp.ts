@@ -42,7 +42,7 @@ const TOWN_ROLE_HELP: Partial<Record<string, string>> = {
   merchant: 'Buy and sell goods',
   priest: 'Lift curses and restore vitality',
   sage: 'Identify items and seek run advice',
-  banker: 'Exchange coins for fewer of the same worth',
+  banker: 'Trade small coins for bigger ones, free; store items',
   trainer: 'Revive and teach a companion',
   guard: 'Local news and warnings',
 };
@@ -298,24 +298,35 @@ export class ContextHelp {
         };
 
       case 'town': {
-        // The pack's own townsfolk, so the card never names another pack's town.
-        const npcs = (manifest?.town?.npcs ?? []).slice(0, 5);
+        // The pack's own townsfolk, so the card never names another pack's town. Everyone who
+        // offers something is listed (shops by their own name); a villager with nothing to offer is not.
+        const townNpcs = manifest?.town?.npcs ?? [];
+        const attunementId = manifest?.runeOfReturn?.attunementNpcId;
+        const services = townNpcs.flatMap((npc) => {
+          const shop = npc.merchantConfig?.name;
+          let base = TOWN_ROLE_HELP[npc.role];
+          if (npc.role === 'merchant' && shop) base = `Buy and sell at ${shop}`;
+          else if (npc.id === attunementId) base = 'Awaken and refill the Rune of Return';
+          if (!base) return [];
+          const extras = [
+            manifest?.town?.services?.smiths?.some((smith) => smith.npcId === npc.id) ? 'upgrade gear' : '',
+            npc.id === manifest?.pactKeeperNpcId ? 'seal or renounce pacts' : '',
+            npc.role === 'sage' && manifest?.town?.services?.grimoireRestat ? 'rearrange grimoire stats' : '',
+          ].filter(Boolean);
+          return [{ key: npc.name, label: [base, ...extras].join('; ') }];
+        });
+        const hasBank = townNpcs.some((npc) => npc.role === 'banker');
         return {
           title: `${manifest?.town?.name ?? 'Town'} (Floor 0)`,
           contextTag: 'SAFE HAVEN',
           bullets: [
-            ...npcs.map((npc) => {
-              const label = TOWN_ROLE_HELP[npc.role] ?? 'Talk by bumping into them';
-              const extras = [
-                npc.id === manifest?.pactKeeperNpcId ? 'seal or renounce pacts' : '',
-                npc.role === 'sage' && manifest?.town?.services?.grimoireRestat ? 'rearrange grimoire stats' : '',
-              ].filter(Boolean);
-              return { key: npc.name, label: [label, ...extras].join('; ') };
-            }),
+            ...services,
             { key: 'B', label: 'Open Bestiary' },
             { key: 'Shift+? / Ctrl+K', label: 'Open the command palette' },
           ],
-          tip: 'Tip: Stock up on supplies and bank your coins before taking the stairs down!',
+          tip: hasBank
+            ? 'Tip: Stock up before the stairs down. Purse full? The banker trades small coins for bigger ones, free.'
+            : 'Tip: Stock up on supplies before taking the stairs down!',
         };
       }
 

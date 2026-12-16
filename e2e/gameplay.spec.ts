@@ -159,6 +159,14 @@ test('the F1 card ends above the recent messages at 1366x768, and shows every ke
   await page.locator('#btn-menu-new-game').click();
   await createAndEmbark(page);
   await pastTheOpening(page);
+  // The town card lists every townsperson with a service: it may scroll its keys, never its tip.
+  await page.keyboard.press('F1');
+  await expect(help).toContainText('Banker');
+  const townCard = await fit();
+  expect(townCard.bottom, 'the town card stays inside the window').toBeLessThanOrEqual(768);
+  expect(townCard, 'the town card shows its tip').toMatchObject({ bodyScrolls: false, tipInView: true });
+  await page.keyboard.press('F1');
+  await expect(help).toBeHidden();
   await page.keyboard.press('KeyZ');
   await expect(page.locator('.cm-recent .recent-messages')).toBeVisible();
   await page.keyboard.press('F1');

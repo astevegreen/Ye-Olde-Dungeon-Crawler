@@ -361,7 +361,8 @@ interface HarmOptions {
 /**
  * The one path for harm: takes the damage, logs `line` (given what was dealt), and settles the
  * wound (`settleWound`). With no creature behind it, `cause` names it on the death screen
- * ("Slain by a pit trap").
+ * ("Slain by a pit trap"). Two kinds pair the two by hand: spell hits (`spellPipeline.ts`),
+ * which need terrain and pierce, and status ticks, which settle one wound a turn.
  */
 export function harm(engine: GameEngine, victim: Entity, amount: number, cause: string | undefined, opts: HarmOptions = {}): Hurt {
   const { by, element } = opts;

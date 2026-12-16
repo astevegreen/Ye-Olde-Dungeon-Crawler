@@ -93,6 +93,28 @@ describe('IronBars, Chasm, Pillars, and Knockback Physics', () => {
     expect(map.getEntityById('target-goblin')).toBeNull();
   });
 
+  it.each<[string, (foe: Monster) => void]>([
+    ['held at an HP floor', (foe) => foe.setHpFloor(10)],
+    ['no blow can destroy', (foe) => { foe.capabilities.isDestructible = false; }],
+  ])('a chasm takes a foe %s, whatever damage the fall dealt', (_kind, harden) => {
+    map.setTile(8, 6, TILES.CHASM);
+    const foe = new Monster({
+      id: 'hardened',
+      name: 'Goblin Raider',
+      position: { x: 8, y: 5 },
+      stats: { hp: 40, maxHp: 40, attack: 5, defense: 2 },
+      speed: 100,
+      definitionId: 'goblin',
+      aiType: 'melee',
+    });
+    harden(foe);
+    map.addEntity(foe);
+
+    expect(applyImpulse(engine, player, foe, 0, 1, 1).fellInChasm).toBe(true);
+    expect(foe.isAlive()).toBe(false);
+    expect(map.getEntityById('hardened')).toBeNull();
+  });
+
   it('Pillars occlude both FOV vision and projectile raycasts', () => {
     map.setTile(5, 6, TILES.PILLAR);
 

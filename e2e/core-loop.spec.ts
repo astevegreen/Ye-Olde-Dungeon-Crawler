@@ -133,19 +133,28 @@ test('walking into a monster kills it, and G picks up what it dropped', async ({
   expect(await logText(page)).toMatch(/pick|take|store|pack/i);
 });
 
-test('a healing potion on its key raises HP, spends one bottle and one turn', async ({ page }) => {
-  // The potion row pins the kit's potions in order (the poultice first, which cures poison and
-  // does not heal), so the slot is read off the row as drawn, as a player would read it.
-  const slotLabels = () => page.locator('#potion-row .potion-slot').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
+const slotLabels = (page: Page) => page.locator('#potion-row .potion-slot').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
+
+/**
+ * The potion-row slot (0-based) holding a healing potion. The row pins the kit's potions in order
+ * (the poultice first, which cures poison and does not heal), so the slot is read off the row as
+ * drawn, as a player would read it.
+ */
+async function healingSlot(page: Page): Promise<number> {
   const healer = await page.evaluate(() => {
     const potion = window.__cotwEngine!.player.inventory
       .getAllCarriedItems()
       .find((it: any) => it.effects?.some((f: any) => f.type === 'restore_hp')) as any;
     return potion ? (potion.unitDisplayName as string) : null;
   });
-  const labels = await slotLabels();
+  const labels = await slotLabels(page);
   const index = healer ? labels.findIndex((label) => label.startsWith(healer)) : -1;
   expect(index, `a potion slot holding the healing potion ${healer}; the row reads ${JSON.stringify(labels)}`).toBeGreaterThanOrEqual(0);
+  return index;
+}
+
+test('a healing potion on its key raises HP, spends one bottle and one turn', async ({ page }) => {
+  const index = await healingSlot(page);
   await page.evaluate(() => (window.__cotwEngine!.player.hp = 3));
   const slot = page.locator('#potion-row .potion-slot').nth(index);
   const count = Number(await slot.locator('.potion-slot-count').innerText());
@@ -159,7 +168,7 @@ test('a healing potion on its key raises HP, spends one bottle and one turn', as
     const state = await page.evaluate(() => ({ modals: window.__cotwInputHandler!.modalStack.getStackIds(), hp: window.__cotwEngine!.player.hp }));
     const picker = await page.locator('.potion-picker').count();
     throw new Error(
-      `Shift+Digit${index + 1} did not heal. Slots: ${JSON.stringify(await slotLabels())}; open windows: ${JSON.stringify(state.modals)}; ` +
+      `Shift+Digit${index + 1} did not heal. Slots: ${JSON.stringify(await slotLabels(page))}; open windows: ${JSON.stringify(state.modals)}; ` +
         `picker elements: ${picker}; HP ${state.hp}; log:\n${await logText(page)}\n${error}`
     );
   }
@@ -338,6 +347,19 @@ test('D drops a carried item onto the ground and lists it in the ground panel', 
   await expect(page.locator('#log-messages-stream')).toContainText(thing!.name);
 });
 
+/** Save & exit from the pause menu, then Load that hero's slot: a second run in the same page, on a fresh engine. */
+async function saveExitAndLoad(page: Page, saved: { name: string; floor: number }): Promise<void> {
+  await page.evaluate(() => ((window as any).__endedRun = window.__cotwEngine));
+  await page.keyboard.press('Escape');
+  await page.locator('#btn-savequit-save-exit').click();
+  await page.locator('#btn-menu-load').click();
+  const card = page.locator('#save-slot-modal .slot-card[data-profile-id]', { hasText: saved.name });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(`Floor ${saved.floor}`);
+  await card.locator('.btn-load-profile').click();
+  await expect.poll(() => page.evaluate(() => window.__cotwEngine !== (window as any).__endedRun), 'a fresh engine took over').toBe(true);
+}
+
 test('Load a saved game brings back the hero as saved, on a fresh engine', async ({ page }) => {
   // Two steps and a wound, so the save differs from a new hero's.
   const dir = await page.evaluate(() => {
@@ -355,19 +377,10 @@ test('Load a saved game brings back the hero as saved, on a fresh engine', async
   const saved = await page.evaluate(() => {
     const e = window.__cotwEngine!;
     e.player.hp = e.player.maxHp - 7;
-    (e as any).__beforeLoad = true;
     return { name: e.player.name, hp: e.player.hp, x: e.player.x, y: e.player.y, turn: e.turnCount, floor: e.currentFloor };
   });
 
-  await page.keyboard.press('Escape');
-  await page.locator('#btn-savequit-save-exit').click();
-  await page.locator('#btn-menu-load').click();
-  const card = page.locator('#save-slot-modal .slot-card[data-profile-id]', { hasText: saved.name });
-  await expect(card).toHaveCount(1);
-  await expect(card).toContainText(`Floor ${saved.floor}`);
-  await card.locator('.btn-load-profile').click();
-
-  await expect.poll(() => page.evaluate(() => Boolean(window.__cotwEngine?.player) && !(window.__cotwEngine as any).__beforeLoad), 'a fresh engine took over').toBe(true);
+  await saveExitAndLoad(page, saved);
   const loaded = await page.evaluate(() => {
     const e = window.__cotwEngine!;
     return { name: e.player.name, hp: e.player.hp, x: e.player.x, y: e.player.y, turn: e.turnCount, floor: e.currentFloor };
@@ -378,4 +391,104 @@ test('Load a saved game brings back the hero as saved, on a fresh engine', async
   // Play goes on: a key press spends a turn.
   await page.keyboard.press('Period');
   await expect.poll(() => turnOf(page)).toBeGreaterThan(saved.turn);
+});
+
+// ---- A second run in the same page ---------------------------------------------------------------
+
+/**
+ * Records, from now on, what the shop does to the modal stack and the pause (each once per opening,
+ * however many runs the page has had), and every call the ended run's engine still gets.
+ */
+async function watchSecondRun(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const seen = { shopPushes: 0, shopRemoves: 0, paused: [] as boolean[], endedRunCalls: [] as string[] };
+    (window as any).__seen = seen;
+    const watch = (target: any, method: string, note: (arg: any) => void) => {
+      const original = target[method].bind(target);
+      target[method] = (...args: any[]) => {
+        note(args[0]);
+        return original(...args);
+      };
+    };
+    const stack = window.__cotwInputHandler!.modalStack;
+    watch(stack, 'push', (modal) => { if (modal.id === 'shop') seen.shopPushes += 1; });
+    watch(stack, 'remove', (id) => { if (id === 'shop') seen.shopRemoves += 1; });
+    watch(window.__cotwEngine, 'setPaused', (paused) => seen.paused.push(paused));
+    const ended = (window as any).__endedRun;
+    for (const method of ['handlePlayerAction', 'log', 'setPaused']) watch(ended, method, () => seen.endedRunCalls.push(method));
+    for (const method of ['dispatch', 'performAction']) watch(ended.commandBus, method, () => seen.endedRunCalls.push(method));
+  });
+}
+
+test('after a relaunch a shop opens and closes once, and the keys and mouse play the new run', async ({ page }) => {
+  await saveExitAndLoad(page, await page.evaluate(() => ({ name: window.__cotwEngine!.player.name, floor: window.__cotwEngine!.currentFloor })));
+  await watchSecondRun(page);
+  const seen = () => page.evaluate(() => (window as any).__seen);
+  const unlocked = () => expect.poll(() => page.evaluate(() => window.__cotwInputHandler!.isInputLocked)).toBe(false);
+
+  // Quick spell and aim: 1 opens the reticle, a click on the skeleton fires it.
+  const foe = await spawnSkeleton(page, 2, 'sleeping');
+  const beforeCast = await turnOf(page);
+  await page.keyboard.press('Digit1');
+  await expect.poll(() => stackIds(page)).toEqual(['targeting']);
+  const at = await page.evaluate(({ x, y }) => {
+    const r = window.__cotwRenderer as any;
+    const s = r.camera.worldToScreen(x, y, r.cellSize, r.offsetX, r.offsetY);
+    return r.viewport.virtualToClient(s.x + r.cellSize / 2, s.y + r.cellSize / 2) as { x: number; y: number };
+  }, foe);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => turnOf(page), 'the click fired the spell').toBeGreaterThan(beforeCast);
+  expect(await stackIds(page)).toEqual([]);
+  await unlocked();
+
+  // Companion key and wheel, on a companion given to the new run alone.
+  await page.evaluate((id) => {
+    const e = window.__cotwEngine!;
+    const skeleton = e.map.getEntityById(id);
+    if (skeleton) e.removeEntity(skeleton);
+    e.setWorldFlag('companion_bonded', true);
+    e.summonCompanion(e.manifest.companions![0].id);
+  }, foe.id);
+  const companionOut = () => page.evaluate(() => Boolean(window.__cotwEngine!.companion));
+  expect(await companionOut()).toBe(true);
+  await page.keyboard.press('Shift+KeyC');
+  await expect.poll(companionOut, 'Shift+C sent it away').toBe(false);
+  await page.keyboard.press('Shift+KeyC');
+  await expect.poll(companionOut, 'Shift+C called it back').toBe(true);
+  await page.keyboard.down('KeyV');
+  await expect.poll(() => stackIds(page)).toEqual(['radial-menu']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.up('KeyV');
+  await expect(page.locator('[data-act="view-companion"]'), "the wheel's south wedge opens its pack").toHaveAttribute('aria-selected', 'true');
+  await page.evaluate(() => window.__cotwInputHandler!.modalStack.closeAll());
+
+  // The shop, by walking into a merchant and closing it with its button: one entry, one pause.
+  const merchant = await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    const npc = (e.map.getAllEntities() as any[]).find((n) => n.shopId && e.merchants.get(n.shopId));
+    return npc ? { x: npc.x as number, y: npc.y as number } : null;
+  });
+  expect(merchant, 'a merchant in town').not.toBeNull();
+  const step = await standBeside(page, merchant!);
+  await page.evaluate(() => ((window as any).__seen.paused.length = 0));
+  await page.keyboard.press(step);
+  await expect.poll(() => stackIds(page)).toEqual(['shop']);
+  expect(await seen()).toMatchObject({ shopPushes: 1, shopRemoves: 0, paused: [true] });
+  await page.locator('#shop-close').click();
+  await expect.poll(() => stackIds(page)).toEqual([]);
+  expect(await seen()).toMatchObject({ shopPushes: 1, shopRemoves: 1, paused: [true, false] });
+
+  // The context key talks to the merchant beside the hero.
+  await page.keyboard.press('KeyF');
+  await expect.poll(() => stackIds(page), 'F talks to the merchant').toEqual(['shop']);
+  await page.locator('#shop-close').click();
+
+  // The potion row's key heals the new run's hero.
+  const slot = await healingSlot(page);
+  await page.evaluate(() => (window.__cotwEngine!.player.hp = 3));
+  await page.keyboard.press(`Shift+Digit${slot + 1}`);
+  await expect.poll(() => page.evaluate(() => window.__cotwEngine!.player.hp), 'HP after the draught').toBeGreaterThan(3);
+
+  expect((await seen()).endedRunCalls, 'nothing acted on the run that ended').toEqual([]);
 });

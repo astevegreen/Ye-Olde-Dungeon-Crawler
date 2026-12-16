@@ -1595,6 +1595,9 @@ window.addEventListener('DOMContentLoaded', () => {
     // A pack font that finishes loading after the first frame redraws the canvas in it.
     void applyThemeTokens(engine.manifest?.theme).then(() => renderer?.render());
 
+    // Wired once, by the page's first run: the renderer and the input handler outlive it, and the
+    // next run only hands them its engine. So nothing in here may keep this launch's `engine`;
+    // callbacks read `activeEngine` (or the engine they are given).
     if (!renderer) {
       renderer = new CanvasRenderer(canvas!, engine);
       inventoryTab = new InventoryTab({
@@ -1702,46 +1705,7 @@ window.addEventListener('DOMContentLoaded', () => {
       inputHandler.onToggleFeedback = () => toggleFeedback();
     } else {
       renderer.setEngine(engine);
-      renderer.shopOverlay.onOpenCompendium = () => openMenuTab('bestiary');
-      renderer.shopOverlay.onOpenRuneTree = () => {
-        openRuneTree();
-      };
-      renderer.onPactModalRequested = () => openMenuTab('pacts');
-      renderer.onOpenContainer = (container) => {
-        openMenuTab('inventory');
-        inventoryTab.showContainer(container);
-      };
       inputHandler?.setEngine(engine);
-      if (inputHandler) {
-        inputHandler.characterMenuModal = characterMenuModal;
-        characterMenuModal.setModalStack(inputHandler.modalStack);
-        inputHandler.shopOverlay = renderer.shopOverlay;
-        inputHandler.inspectOverlay = renderer.inspectOverlay;
-        inputHandler.mapOverlay = renderer.mapOverlay;
-        inputHandler.radialMenuOverlay = renderer.radialMenuOverlay;
-        inputHandler.onToggleDiagnostics = toggleDiagnostics;
-        inputHandler.onToggleFeedback = () => toggleFeedback();
-        feedbackModal.setModalStack(inputHandler.modalStack);
-        keybindModal.setModalStack(inputHandler.modalStack);
-        inputHandler.contextHelp = contextHelp;
-        inputHandler.commandPalette = commandPalette;
-        inputHandler.onOpenRuneTree = openRuneTree;
-        inputHandler.runeOfReturnDiscoveryModal = runeDiscoveryModal;
-        runeDiscoveryModal.setModalStack(inputHandler.modalStack);
-        inputHandler.onSaveAndExit = promptSaveAndQuit;
-        inputHandler.onOpenCompanionPack = () => {
-        openMenuTab('inventory');
-        inventoryTab.controller.setColumn3View('companion');
-      };
-        inputHandler.onDrinkPotionSlot = drinkPotionSlot;
-        inputHandler.onToggleCommandPalette = toggleCommandPalette;
-      inputHandler.onContextAction = () => runContextAction(consoleExtras.currentAction);
-      inputHandler.onCompanionCommand = runCompanionKey;
-      inputHandler.onOpenMessageLog = openMessageLog;
-        commandPalette.setModalStack(inputHandler.modalStack);
-      potionRow.setModalStack(inputHandler.modalStack);
-        diagnosticModal.setModalStack(inputHandler.modalStack);
-      }
     }
 
     const navCtrl = new NavigationController(engine);

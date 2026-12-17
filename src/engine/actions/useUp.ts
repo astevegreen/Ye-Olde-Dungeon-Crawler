@@ -6,7 +6,7 @@ import type { Item } from '../items/item';
 /**
  * Uses up one of `item` where it is, before it does its work: carried by its user, or, for the
  * hero, lying on their tile or in their companion's pack (the reach of a command, `resolveItem`
- * in `commandBus.ts`). Returns what puts it back, for a use refused after all, or null, with
+ * in `commandContext.ts`). Returns what puts it back, for a use refused after all, or null, with
  * nothing spent, when the item is in none of those places.
  */
 export function useUp(engine: GameEngine, user: Actor, item: Item): (() => void) | null {

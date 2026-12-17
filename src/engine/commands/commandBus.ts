@@ -100,8 +100,8 @@ export class EngineCommandBus implements GameCommandBus {
     }
   }
 
-  private run({ type, payload = {} }: GameCommand): GameCommandResult {
+  private run({ type, payload }: GameCommand): GameCommandResult {
     const handler = COMMANDS.get(type);
-    return handler ? handler(this.context, payload) : { success: false, message: `Unknown command type: '${type}'` };
+    return handler ? handler(this.context, payload ?? {}) : { success: false, message: `Unknown command type: '${type}'` };
   }
 }

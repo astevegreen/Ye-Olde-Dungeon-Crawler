@@ -33,6 +33,8 @@ interface RunSavesDeps {
   runOnScreen: () => boolean;
   /** Whether a story choice waits for its answer. */
   choiceOpen: () => boolean;
+  /** Closes every open window without answering it: a choice the dead hero cannot take. */
+  closeWindows: () => void;
 }
 
 type Loaded = { engine: GameEngine; profile: CharacterProfile };
@@ -134,6 +136,8 @@ export function createRunSaves(deps: RunSavesDeps) {
           }
           safely('game-over save', () => profileManager.saveCharacter(engine, profile), reportSaveFailure);
         }
+        // A death in the same turn as a choice would leave its window open beside the end screen.
+        safely('closing windows', deps.closeWindows, (err, label) => flightRecorder.recordError(err, { source: label }));
         showScreen(status, summary);
       };
     },

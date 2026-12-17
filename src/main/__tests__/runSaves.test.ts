@@ -29,6 +29,7 @@ function setup(run: { engine: GameEngine; profile: CharacterProfile } | null = {
   const autosaveManager = { autosave: vi.fn(), shouldAutosave: vi.fn(() => true), loadAutosaveResult: vi.fn() };
   const hallOfFame = { recordRun: vi.fn(() => true) };
   const choice = { open: false };
+  const closeWindows = vi.fn();
   const saves = createRunSaves({
     profileManager: profileManager as unknown as ProfileManager,
     autosaveManager: autosaveManager as unknown as AutosaveManager,
@@ -39,8 +40,9 @@ function setup(run: { engine: GameEngine; profile: CharacterProfile } | null = {
     profile: () => run?.profile ?? null,
     runOnScreen: () => onScreen,
     choiceOpen: () => choice.open,
+    closeWindows,
   });
-  return { saves, profileManager, autosaveManager, hallOfFame, choice, run };
+  return { saves, profileManager, autosaveManager, hallOfFame, choice, run, closeWindows };
 }
 
 beforeEach(() => vi.mocked(showToast).mockClear());
@@ -130,6 +132,15 @@ describe('createRunSaves', () => {
     expect(run!.profile).toMatchObject({ questStatus: 'fallen', epitaph: 'Slain by a wolf' });
     expect(vi.mocked(showToast)).toHaveBeenCalledWith('Could not save: quota', 'error', 8000);
     expect(showScreen).toHaveBeenCalledWith('fallen', summary);
+  });
+
+  it('closes every open window before the end screen, so a choice never stays beside it', () => {
+    const { saves, run, closeWindows } = setup();
+    const order: string[] = [];
+    closeWindows.mockImplementation(() => order.push('close'));
+    const showScreen = vi.fn(() => order.push('screen'));
+    saves.onRunEnded(run!.engine, showScreen)('fallen', { status: 'fallen', entry: null } as unknown as GameStateSummary);
+    expect(order).toEqual(['close', 'screen']);
   });
 
   it('autosaves on a floor change after the callback the engine already had, then redraws', () => {

@@ -302,7 +302,7 @@ describe('ChoiceModal input through the modal stack', () => {
   });
 
   // The stack clears isOpen before it calls close(); the overlay must still hide.
-  it('hides when the modal stack closes it, running the closed callback once', () => {
+  it('hides when the modal stack closes it, running the closed callback once and answering nothing', () => {
     openAsMainDoes(true);
 
     input.modalStack.closeAll();
@@ -310,5 +310,7 @@ describe('ChoiceModal input through the modal stack', () => {
     expect(overlay().style.display).toBe('none');
     expect(modal.isOpen).toBe(false);
     expect(closed).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled(); // the run's end closes the stack: a choice stays unanswered
+    expect(onCancel).not.toHaveBeenCalled();
   });
 });

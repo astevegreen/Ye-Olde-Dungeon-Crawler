@@ -257,6 +257,7 @@ window.addEventListener('DOMContentLoaded', () => {
     profile: () => activeProfile,
     runOnScreen: () => gameContainer?.style.display !== 'none',
     choiceOpen: () => choiceModal.isOpen,
+    closeWindows: () => inputHandler?.modalStack.closeAll(),
   });
   // Detects a session that stopped responding (see src/ui/sessionGuard.ts).
   const sessionGuard = new SessionGuard(getBrowserStorage(), {

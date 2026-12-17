@@ -93,11 +93,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`burnOnSacredGround`). A caster its own blink or swap kills on a trap still runs the spell's later effects and what
   neighbours lend it (`SpellPipeline.executeSelfSpell`, `executeTargetedSpell`), and `flingIfDue` (`actions/movement.ts`) never
   refreshes the hero's view before the landing (both read, not reproduced). [16 Dec 2026, reviews of trap landings]
-- A hero who survives stepping onto a burning choice tile (entry 4, standing tick 3, so at about 5-7 HP) gets the
-  tile's choice, then dies of the same turn's surface tick (`advanceTurn`, `surfaces.tick`, `engine.ts:1036`), and
-  neither `runSaves.onRunEnded` (`src/main/runSaves.ts:124`) nor `showGameOverModal` (`src/main.ts:1304`) closes the
-  modal stack, so the choice window stays open beside the death screen (read, not reproduced). An answer is refused,
-  so the run is safe. Likely fix: close the stack when the run ends. [16 Dec 2026, improvement push DEADHERO]
 - `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]

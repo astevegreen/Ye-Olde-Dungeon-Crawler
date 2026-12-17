@@ -56,7 +56,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`setDown`, `dungeon/landing.ts`: a blink, a teleport, a swap, Trickster's Step, and by the same rule Shadow-Step's
   slip, a mana surge's throw, a teleport rune's exit, a wall raised under a creature, and the companion or neutral the
   hero trades places with). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
-  shows "Pack · Load"). To build: the plan's optional items S3, S4, S5 and S10.
+  shows "Pack · Load"). Built: the plan's optional items S3, S4, S5 and S10.
 
 ## Engine
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity

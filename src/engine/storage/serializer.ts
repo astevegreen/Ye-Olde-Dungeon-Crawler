@@ -30,6 +30,7 @@ import { compactTilesWithDictionary, decompactTiles, compactFov, decompactFov } 
 import { readGrimoireState, serializeGrimoireState } from '../magic/grimoires';
 import { readLearningStoneState, serializeLearningStoneState } from '../magic/learningStones';
 import { convertLegacyMagic, type LegacyMagicResult } from './legacyMagic';
+import { keepFloorText } from './saveJson';
 import { createScaledItem } from '../dungeon/lootSpawner';
 import { applyPrologueState } from '../quest/prologue';
 import { GameStateManager } from '../quest/gameStateManager';
@@ -496,7 +497,10 @@ function serializeStoredFloor(engine: GameEngine, floor: number, map: GameMap): 
     map: serializeMapObject(map),
     fovRle: fov && compactFov(map.width, map.height, (x, y) => fov.isExplored(x, y)),
   };
-  if (isSettled) writtenFloors.set(record, data);
+  if (isSettled) {
+    writtenFloors.set(record, data);
+    keepFloorText(data.map);
+  }
   return data;
 }
 

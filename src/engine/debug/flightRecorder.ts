@@ -1,7 +1,8 @@
 import type { GameEngine } from '../engine';
-import type { CharacterProfile } from '../storage/types';
+import type { CharacterProfile, SaveData } from '../storage/types';
 import { getPlayerTotalCp } from '../economy/currency';
 import { safeJsonStringify } from '../storage/safeJson';
+import { saveToSafeJson } from '../storage/saveJson';
 import { CURRENT_SCHEMA_VERSION } from '../storage/migrator';
 import { sanitizePaths } from './sanitizer';
 export { sanitizePaths } from './sanitizer';
@@ -47,7 +48,7 @@ const TRAIL_CAPACITY = 250;
  * same lazy-use case, just expressed as injection instead of a static import so the
  * cycle never forms in the first place.
  */
-type SerializeGameFn = (engine: GameEngine, profile?: CharacterProfile) => unknown;
+type SerializeGameFn = (engine: GameEngine, profile?: CharacterProfile) => SaveData;
 let serializeGameFn: SerializeGameFn | null = null;
 export function registerSerializeGameFn(fn: SerializeGameFn): void {
   serializeGameFn = fn;
@@ -279,7 +280,7 @@ export class FlightRecorder {
       ...(engine.player?.isInvulnerable ? { godMode: true } : {}),
       schemaVersion: CURRENT_SCHEMA_VERSION,
     };
-    this.setCheckpoint(`${JSON.stringify(meta).slice(0, -1)},"save":${safeJsonStringify(save)}}`);
+    this.setCheckpoint(`${JSON.stringify(meta).slice(0, -1)},"save":${saveToSafeJson(save)}}`);
   }
 
   private setCheckpoint(json: string): void {
@@ -435,7 +436,7 @@ export class FlightRecorder {
   public generateStateSnapshot(
     engine?: GameEngine,
     profile?: CharacterProfile
-  ): unknown | null {
+  ): SaveData | null {
     if (!engine) return null;
     const now = new Date();
     const mockProfile: CharacterProfile = profile ?? {

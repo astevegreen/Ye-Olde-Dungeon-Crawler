@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../profile-manager';
 import { AutosaveManager } from '../autosaveManager';
 import { createSavePackage, encodeSaveCode } from '../saveTransfer';
+import { saveToSafeJson } from '../saveJson';
 import { deserializeGame, serializeGame } from '../serializer';
 import type { SaveData } from '../types';
 import type { GameEngine } from '../../engine';
@@ -167,7 +168,7 @@ interface Game {
 }
 
 describe('the floors a save reuses', () => {
-  const at = new Map<string, { cached: SaveData; fresh: SaveData }>();
+  const at = new Map<string, { cached: SaveData; text: string; fresh: SaveData }>();
   /** Saves made inside a floor change, as the autosave is. */
   const during: Array<{ cached: string; fresh: string }> = [];
 
@@ -176,9 +177,12 @@ describe('the floors a save reuses', () => {
     const game: Game = { engine: createWholeHero().engine };
     const watch = () => {
       const { engine } = game;
-      engine.onFloorChanged = () => during.push({ cached: JSON.stringify(serializeGame(engine)), fresh: JSON.stringify(uncached(engine)) });
+      engine.onFloorChanged = () => during.push({ cached: saveToSafeJson(serializeGame(engine)), fresh: JSON.stringify(uncached(engine)) });
     };
-    const save = (when: string) => at.set(when, { cached: structuredClone(serializeGame(game.engine)), fresh: structuredClone(uncached(game.engine)) });
+    const save = (when: string) => {
+      const cached = serializeGame(game.engine);
+      at.set(when, { cached: structuredClone(cached), text: saveToSafeJson(cached), fresh: structuredClone(uncached(game.engine)) });
+    };
     watch();
     liveInTown(game.engine);
     for (const [when, step] of steps) {
@@ -188,7 +192,7 @@ describe('the floors a save reuses', () => {
       // A turn on, the floors just left are settled: the first save keeps them, the second reuses them.
       game.engine.player.heal(game.engine.player.maxHp);
       wait(game.engine, 1);
-      serializeGame(game.engine);
+      saveToSafeJson(serializeGame(game.engine));
       save(`${when}, a turn on`);
     }
   }, 60_000);
@@ -197,9 +201,9 @@ describe('the floors a save reuses', () => {
   });
 
   it.each(steps.flatMap(([when]) => [when, `${when}, a turn on`]))('are as the game has them: %s', (when) => {
-    const { cached, fresh } = must(at.get(when), when);
+    const { cached, text, fresh } = must(at.get(when), when);
     expect(cached).toEqual(fresh);
-    expect(JSON.stringify(cached)).toBe(JSON.stringify(fresh));
+    expect(text).toBe(JSON.stringify(fresh));
   });
 
   it('are as the game has them in a save made while the floor changes', () => {

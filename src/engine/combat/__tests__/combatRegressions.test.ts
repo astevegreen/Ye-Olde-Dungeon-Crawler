@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { GameEngine } from '../../engine';
 import { GameMap } from '../../grid/map';
 import { TILES } from '../../grid/tile';
@@ -13,6 +13,7 @@ import { ReadScrollAction } from '../../actions/spell-actions';
 import { applyConsequences } from '../../actions/choiceAction';
 import { TrapInstance } from '../../dungeon/traps';
 import { applyImpulse } from '../impulse';
+import { DeathResolver } from '../deathResolver';
 import { cotwManifest } from '../../../content/cotw';
 
 /**
@@ -282,6 +283,41 @@ describe('R-cmbt-13 · no affix block runs on a defender a hook already killed: 
     new MeleeAttackAction(player, goblin).perform(engine);
 
     expect(killed).toEqual(['goblin']);
+  });
+});
+
+describe("a weapon's element that lands the killing blow", () => {
+  it('is the element the death resolves with, for a kill rite to read', () => {
+    const { map, player, engine } = make();
+    const w = weapon({ elementalAffix: { element: 'cold', bonusDamage: 500, name: 'of Cold' } });
+    player.inventory.primaryPack.addItem(w);
+    player.inventory.equipFromPack(w.id);
+    const goblin = mon('goblin', 4, 3, 200);
+    map.addEntity(goblin);
+    const resolved = vi.spyOn(DeathResolver, 'resolveDeath');
+
+    const res = new MeleeAttackAction(player, goblin).perform(engine);
+
+    expect(res.message).toMatch(/bursts with cold for \d+ bonus damage! goblin is slain!$/);
+    expect(resolved).toHaveBeenCalledOnce();
+    expect(resolved.mock.calls[0]).toContainEqual(expect.objectContaining({ damageElement: 'cold' }));
+    resolved.mockRestore();
+  });
+});
+
+describe('an attacker that sacred ground kills as it strikes', () => {
+  it('lands no blow', () => {
+    const { map, player, engine } = make(3);
+    const ring = new Item({ id: 'r', name: 'Hel Ring', category: 'ring', slot: 'ring1', weight: 1, bulk: 1, identified: true });
+    ring.addModifier({ id: 'hel', name: 'Hel', alignment: 'negative', category: 'hexed', sacredGroundBurn: 5 });
+    player.inventory.paperdoll.restore(ring, 'ring1');
+    map.setTile(3, 3, { ...TILES.FLOOR, sacred: true });
+    const goblin = mon('goblin', 4, 3);
+    map.addEntity(goblin);
+
+    expect(new MeleeAttackAction(player, goblin).perform(engine).message).toBe('Hero was consumed by holy ground!');
+    expect(player.isAlive()).toBe(false);
+    expect(goblin.hp).toBe(30);
   });
 });
 

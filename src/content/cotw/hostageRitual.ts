@@ -199,7 +199,7 @@ export function captiveIdentity(engine: EngineContext, captiveId: string): Capti
 /** "Eir", "Eir and Brandr", "Eir, Sigrun, and Brandr". */
 export function listNames(names: string[]): string {
   if (names.length <= 2) return names.join(' and ');
-  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
 }
 
 /** The four captives as Olaf names them ("Eir, Torstein, Sigrid, and Leif"). */

@@ -287,7 +287,7 @@ function pickByLootWeight(group: ItemDefinition[], roll: number): ItemDefinition
     target -= weightOf(def);
     if (target < 0) return def;
   }
-  return group[group.length - 1];
+  return group.at(-1)!;
 }
 
 /**

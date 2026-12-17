@@ -33,7 +33,7 @@ describe('Monster AI Behaviors & Pathfinding', () => {
     // Path must navigate up through the corridor gap at y=0
     expect(path.some((p) => p.x === 3 && p.y === 0)).toBe(true);
     // Path ends at the goal
-    expect(path[path.length - 1]).toEqual(goal);
+    expect(path.at(-1)).toEqual(goal);
   });
 
   it('recognizes closed doors and selects OpenDoorAction', () => {

@@ -38,6 +38,6 @@ export class SoakPrng {
       if (r < it.weight) return it.item;
       r -= it.weight;
     }
-    return items[items.length - 1].item;
+    return items.at(-1)!.item;
   }
 }

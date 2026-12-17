@@ -142,8 +142,10 @@ const ATTRIBUTES: AttributeMeta[] = [
       if (scaling.spellPowerPerIntelligence) {
         parts.push(`Spell power ${fromTo(signedPct(spellPowerMultiplier(at(p, 'intelligence', v - n), scaling) - 1), signedPct(spellPowerMultiplier(at(p, 'intelligence', v), scaling) - 1))}`);
       }
-      parts.push(`${mana.name} ${fromTo(p.maxMana, p.maxMana + n * MANA_PER_INTELLIGENCE)}`);
-      parts.push(`trap spotting ${fromTo(pct(trapSpotChance(at(p, 'intelligence', v - n))), pct(trapSpotChance(at(p, 'intelligence', v))))} a turn`);
+      parts.push(
+        `${mana.name} ${fromTo(p.maxMana, p.maxMana + n * MANA_PER_INTELLIGENCE)}`,
+        `trap spotting ${fromTo(pct(trapSpotChance(at(p, 'intelligence', v - n))), pct(trapSpotChance(at(p, 'intelligence', v))))} a turn`,
+      );
       return parts.join(' · ');
     },
   },

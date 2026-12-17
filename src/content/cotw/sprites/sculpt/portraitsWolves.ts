@@ -134,7 +134,7 @@ function wolf(f: number, kind: WolfKind): PrimTree {
       const nx = ty / l, ny = -tx / l, dx = nx - (tx / l) * 0.7, dy = ny - (ty / l) * 0.7, dl = Math.hypot(dx, dy);
       const len = (6.4 + 4 * hash2(i, 7)) * (0.55 + 0.6 * Math.sin(t * Math.PI)) + s * 0.15;
       const ex = x + (dx / dl) * len, ey = y + (dy / dl) * len;
-      if (i) { const bx = crest[crest.length - 2], by = crest[crest.length - 1]; crest.push((bx + ex) / 2 + nx * len * 0.24, (by + ey) / 2 + ny * len * 0.24); }
+      if (i) { const bx = crest.at(-2)!, by = crest.at(-1)!; crest.push((bx + ex) / 2 + nx * len * 0.24, (by + ey) / 2 + ny * len * 0.24); }
       crest.push(ex, ey);
       if (i > 0 && i < n) front.push([x + nx * 1.4, y + ny * 1.4, dx / dl, dy / dl, len * 0.55]);
     }

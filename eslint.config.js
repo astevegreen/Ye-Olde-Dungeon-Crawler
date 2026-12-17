@@ -16,6 +16,7 @@
 import Module, { createRequire } from 'node:module';
 import path from 'node:path';
 import babelParser from '@babel/eslint-parser';
+import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 const sonarDir = path.dirname(createRequire(import.meta.url).resolve('eslint-plugin-sonarjs/package.json'));
@@ -81,6 +82,22 @@ export default defineConfig(
       'no-unneeded-ternary': ['error', { defaultAssignment: false }],
       'consistent-this': ['error', 'self'],
     },
+  },
+  {
+    // The two rules Sonar takes from eslint-plugin-unicorn that kept coming back on pull requests (S7755, S7778).
+    // Only the two report builders that push a line at a time (`flightRecorder.ts`, `soak-report.ts`) are in
+    // eslint-suppressions.json for them; everything else was fixed when the rules came in (16 Dec 2026).
+    plugins: { unicorn },
+    rules: {
+      'unicorn/prefer-at': 'error',
+      // `push` on the modal stack opens one modal; it is no array and takes no second one.
+      'unicorn/prefer-single-call': ['error', { ignore: ['stack.push', 'modalStack.push'] }],
+    },
+  },
+  {
+    // Sprite drawing reads as one stroke or feature a line, in the order it is painted.
+    files: ['src/content/cotw/sprites/sculpt/**'],
+    rules: { 'unicorn/prefer-single-call': 'off' },
   },
   {
     // Tests spawn git and node by name to try the tooling, and SonarCloud doesn't analyse test files for this rule

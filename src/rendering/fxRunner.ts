@@ -72,7 +72,7 @@ function flightLegs(origin: Cell | undefined, path: ProjectileEffectDescriptor['
       steps = 0;
     }
   }
-  const last = path[path.length - 1];
+  const last = path.at(-1)!;
   if (steps > 0 || legs.length === 0) legs.push({ from, to: last, steps: Math.max(1, steps) });
   return legs;
 }
@@ -204,7 +204,7 @@ export class CanvasFXRunner {
     }
     if (epicentres.size === 0) return;
     for (const e of effects) {
-      const last = e.type === 'projectile' ? e.path?.[e.path.length - 1] : undefined;
+      const last = e.type === 'projectile' ? e.path?.at(-1) : undefined;
       if (e.type === 'projectile' && last && epicentres.has(`${last.x},${last.y}`)) this.landsInBurst.add(e);
     }
   }
@@ -500,7 +500,7 @@ export class CanvasFXRunner {
         }
       }
       if (ef.completed && ef.art && ef.impact) {
-        const last = ef.descriptor.path[ef.descriptor.path.length - 1];
+        const last = ef.descriptor.path.at(-1);
         if (last) this.spawnImpact(ef.art, last, tactical);
       }
     } else if (ef.type === 'chain_link') {

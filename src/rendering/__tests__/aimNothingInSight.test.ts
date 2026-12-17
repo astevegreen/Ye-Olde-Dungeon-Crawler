@@ -35,7 +35,7 @@ describe('the first confirm with no foe in sight', () => {
     const turn = engine.turnCount;
 
     expect(overlay.handleKeyDown(key(code), engine)).toBe(true);
-    expect(engine.messages[engine.messages.length - 1]).toBe(WARNING);
+    expect(engine.messages.at(-1)).toBe(WARNING);
     expect(dispatch).not.toHaveBeenCalled();
     expect(engine.player.mana).toBe(20);
     expect(engine.turnCount).toBe(turn);
@@ -73,7 +73,7 @@ describe('the first confirm with no foe in sight', () => {
     overlay.startTargeting(entryOf(bolt), engine);
     overlay.handleKeyDown(key('Enter'), engine);
     expect(dispatch).not.toHaveBeenCalled();
-    expect(engine.messages[engine.messages.length - 1]).toBe(WARNING);
+    expect(engine.messages.at(-1)).toBe(WARNING);
   });
 
   it('forgets the warning when the aim closes', () => {
@@ -140,7 +140,7 @@ describe('where nothing changes', () => {
     const { engine, overlay, dispatch } = setup(spellOf('s', effects));
     overlay.handleKeyDown(key('Enter'), engine);
     expect(dispatch).not.toHaveBeenCalled();
-    expect(engine.messages[engine.messages.length - 1]).toBe(WARNING);
+    expect(engine.messages.at(-1)).toBe(WARNING);
   });
 
   it('a swap onto a creature under the reticle casts at once', () => {

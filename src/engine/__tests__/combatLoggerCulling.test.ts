@@ -65,7 +65,7 @@ describe('CombatLogger FOV Culling & Narrative Telemetry', () => {
     wait.perform(engine);
 
     expect(engine.messages.length).toBe(initialMsgCount + 1);
-    expect(engine.messages[engine.messages.length - 1]).toContain('waits a moment');
+    expect(engine.messages.at(-1)).toContain('waits a moment');
   });
 
   it('formats verbose pickup messages with item quantity and destination', () => {
@@ -84,7 +84,7 @@ describe('CombatLogger FOV Culling & Narrative Telemetry', () => {
     const result = pickup.perform(engine);
 
     expect(result.success).toBe(true);
-    const lastMsg = engine.messages[engine.messages.length - 1];
+    const lastMsg = engine.messages.at(-1);
     expect(lastMsg).toContain('You pick up');
     expect(lastMsg).toContain('(3x)');
     expect(lastMsg).toContain('stored in');

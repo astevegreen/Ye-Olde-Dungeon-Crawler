@@ -96,7 +96,7 @@ describe('Consumables Activation (Wands, Scrolls, Potions)', () => {
     const result = new ReadScrollAction(player, tablet).perform(engine);
 
     expect(result.success).toBe(true);
-    const spent = engine.messages[engine.messages.length - 1];
+    const spent = engine.messages.at(-1);
     expect(spent).toContain('Rune Tablet of Leaping');
     expect(spent).not.toContain('parchment');
   });

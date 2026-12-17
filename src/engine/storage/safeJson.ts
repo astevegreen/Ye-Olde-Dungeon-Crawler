@@ -15,7 +15,7 @@ function createSafeJsonReplacer(): (key: string, value: unknown) => unknown {
   return function (this: unknown, _key: string, value: unknown): unknown {
     if (typeof value === 'object' && value !== null) {
       // `this` holds `value`: drop the ancestors whose subtrees are already written.
-      while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this) ancestors.pop();
+      while (ancestors.length > 0 && ancestors.at(-1) !== this) ancestors.pop();
       if (ancestors.includes(value)) {
         return '[Circular]';
       }

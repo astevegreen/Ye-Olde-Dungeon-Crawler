@@ -37,7 +37,7 @@ function along<T>(points: ReadonlyArray<readonly [number, T]>, floor: number, mi
       return mix(v0, v1, (floor - f0) / (f1 - f0));
     }
   }
-  return points[points.length - 1][1];
+  return points.at(-1)![1];
 }
 
 export const COTW_COINAGE: CoinageDefinition = {

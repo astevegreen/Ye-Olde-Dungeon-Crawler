@@ -8,7 +8,7 @@ import type { Action, ActionResult, GameEngine } from '../engine';
  */
 export function runAndExplain(engine: GameEngine, action: Action): ActionResult {
   const result = engine.handlePlayerAction(action);
-  if (!result.success && !result.pipelineError && result.message && engine.messages[engine.messages.length - 1] !== result.message) {
+  if (!result.success && !result.pipelineError && result.message && engine.messages.at(-1) !== result.message) {
     engine.log(result.message);
   }
   return result;

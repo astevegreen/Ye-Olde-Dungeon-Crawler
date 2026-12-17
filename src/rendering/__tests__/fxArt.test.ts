@@ -151,7 +151,7 @@ describe('CanvasFXRunner with pack art', () => {
     // The impact keeps drawing after input is free, to the end of its 800 ms.
     const tail = play(400).filter((c) => c.what === 'impact');
     expect(tail.length).toBeGreaterThan(0);
-    expect(tail[tail.length - 1].args[2]).toBeLessThanOrEqual(1);
+    expect(tail.at(-1)!.args[2]).toBeLessThanOrEqual(1);
     expect(play(400).filter((c) => c.what === 'impact').length).toBeLessThan(tail.length);
   });
 

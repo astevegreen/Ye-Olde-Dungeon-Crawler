@@ -347,7 +347,7 @@ export class DungeonGenerator {
       y: firstRoom.centerY,
     };
 
-    const lastRoom = spawnCandidates[spawnCandidates.length - 1];
+    const lastRoom = spawnCandidates.at(-1)!;
     const stairsDown: Position = {
       x: lastRoom.centerX,
       y: lastRoom.centerY,

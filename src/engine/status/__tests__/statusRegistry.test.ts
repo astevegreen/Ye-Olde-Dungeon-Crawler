@@ -78,14 +78,14 @@ describe('Status Effect Registry & Manifest Integration (Phase 2)', () => {
     );
     expect(appliedSuccess).toBe(true);
     expect(applied).toBe(true);
-    expect(engine.messages[engine.messages.length - 1]).toContain('begins bleeding profusely');
+    expect(engine.messages.at(-1)).toContain('begins bleeding profusely');
 
     // 2. Tick 1
     const res1 = player.statusManager.tick(player, engine);
     expect(res1.damageTaken).toBe(6);
     expect(player.hp).toBe(44);
     expect(tickCount).toBe(1);
-    expect(engine.messages[engine.messages.length - 1]).toContain('bleeds for 6 damage');
+    expect(engine.messages.at(-1)).toContain('bleeds for 6 damage');
 
     // 3. Tick 2 (expires)
     const res2 = player.statusManager.tick(player, engine);
@@ -114,12 +114,12 @@ describe('Status Effect Registry & Manifest Integration (Phase 2)', () => {
       target,
       engine
     );
-    expect(engine.messages[engine.messages.length - 1]).toContain('bursts into flames');
+    expect(engine.messages.at(-1)).toContain('bursts into flames');
 
     // Tick burning
     const tickRes = target.statusManager.tick(target, engine);
     expect(tickRes.damageTaken).toBe(4);
-    expect(engine.messages[engine.messages.length - 1]).toContain('scorched for');
+    expect(engine.messages.at(-1)).toContain('scorched for');
   });
 
   it('seamlessly integrates with SpellPipeline to apply custom manifest statuses', () => {
@@ -154,6 +154,6 @@ describe('Status Effect Registry & Manifest Integration (Phase 2)', () => {
     // Ticking the target processes the custom burning handler
     const tickOutput = target.statusManager.tick(target, engine);
     expect(tickOutput.damageTaken).toBe(3);
-    expect(engine.messages[engine.messages.length - 1]).toContain('scorched for');
+    expect(engine.messages.at(-1)).toContain('scorched for');
   });
 });

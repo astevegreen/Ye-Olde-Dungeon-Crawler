@@ -397,6 +397,9 @@
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1
+    },
+    "unicorn/prefer-single-call": {
+      "count": 22
     }
   },
   "scripts/lib/sonar-findings.ts": {
@@ -1207,6 +1210,9 @@
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1
+    },
+    "unicorn/prefer-single-call": {
+      "count": 53
     }
   },
   "src/engine/debug/replay.ts": {

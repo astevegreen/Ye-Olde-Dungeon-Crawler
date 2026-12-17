@@ -198,7 +198,7 @@ export function paintText(dst: Buf, T: TextMask, t: number, pal: TextPalette): v
     let L = lines[0];
     for (const ln of lines) if (y >= ln.y) L = ln;
     const rel = (y - L.y) / L.cap;
-    const band = pal.bands.find((bd) => rel < bd[0]) || pal.bands[pal.bands.length - 1];
+    const band = pal.bands.find((bd) => rel < bd[0]) || pal.bands.at(-1)!;
     for (let x = T.x0; x < T.x1; x++) {
       if (!at(x, y)) continue;
       let c = band[1];

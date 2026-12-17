@@ -6,7 +6,7 @@ import { focusedButtonTakesKey } from './pressFocused';
 /** "A", "A and B", "A, B and C". */
 function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names.join('');
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
 export interface ControlsPrimerOptions {

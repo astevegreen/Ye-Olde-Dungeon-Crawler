@@ -22,7 +22,7 @@ import { PotionItem, ScrollItem, WandItem } from '../../items/consumables';
 
 function lastEntry(engine: GameEngine) {
   const trail = flightRecorder.getReplayData(engine)?.trail ?? [];
-  return trail[trail.length - 1];
+  return trail.at(-1)!;
 }
 
 describe('R-dbg-1 · ChannelRuneOfReturnAction has a replay builder', () => {

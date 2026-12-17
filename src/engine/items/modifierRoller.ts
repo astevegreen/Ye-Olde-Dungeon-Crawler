@@ -62,7 +62,7 @@ function shareAt(curve: { floor: number; share: number }[], floor: number): numb
     const [a, b] = [curve[i - 1], curve[i]];
     if (floor <= b.floor) return a.share + ((b.share - a.share) * (floor - a.floor)) / (b.floor - a.floor);
   }
-  return curve[curve.length - 1].share;
+  return curve.at(-1)!.share;
 }
 
 /** What the roller needs to know about an item definition. */

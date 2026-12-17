@@ -449,9 +449,7 @@ export class ItemInspector {
           eng.commandBus.dispatch({ type: 'unequip_item', payload: { slot: slotId } });
           this.clearSelection();
         },
-      });
-
-      actions.push({
+      }, {
         id: 'drop',
         label: 'Drop (D)',
         shortcut: 'D',
@@ -550,8 +548,7 @@ export class ItemInspector {
             eng.handlePlayerAction(new ChannelRuneOfReturnAction(eng.player));
             this.clearSelection();
           },
-        });
-        actions.push({
+        }, {
           id: 'use',
           label: 'Mastery Tree [M]',
           shortcut: 'M',

@@ -335,7 +335,7 @@ describe('Dungeon Exploration & Tactical Crawler Subsystems', () => {
       const path = findAStarPath(map, engine.fov, start, goal);
       expect(path.length).toBeGreaterThan(0);
       // Path must reach goal
-      expect(path[path.length - 1]).toEqual(goal);
+      expect(path.at(-1)).toEqual(goal);
       // Path must never step on the wall obstacle at (12, 10)
       const hitWall = path.some((p) => p.x === 12 && p.y === 10);
       expect(hitWall).toBe(false);
@@ -381,7 +381,7 @@ describe('Dungeon Exploration & Tactical Crawler Subsystems', () => {
 
       const path = findAStarPath(map, engine.fov, start, goal);
       expect(path.length).toBeGreaterThan(0);
-      expect(path[path.length - 1]).toEqual(goal);
+      expect(path.at(-1)).toEqual(goal);
       // Path routes around the trap
       const steppedOnTrap = path.some((p) => p.x === 12 && p.y === 10);
       expect(steppedOnTrap).toBe(false);
@@ -406,7 +406,7 @@ describe('Dungeon Exploration & Tactical Crawler Subsystems', () => {
 
       const path = findAStarPath(map, engine.fov, start, goal);
       // The path goes around the walls instead of jumping from (10, 10) to (11, 11) in one diagonal step
-      expect(path[path.length - 1]).toEqual(goal);
+      expect(path.at(-1)).toEqual(goal);
       expect(path.length).toBeGreaterThan(1);
     });
   });

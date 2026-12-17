@@ -84,7 +84,7 @@ export async function tapEngineLog(page: Page): Promise<void> {
       const result = original(message);
       // What the engine stored, which is what the player reads.
       w.__soakLogTotal++;
-      w.__soakLogTail.push(e.messages[e.messages.length - 1] ?? message);
+      w.__soakLogTail.push(e.messages.at(-1) ?? message);
       if (w.__soakLogTail.length > 200) w.__soakLogTail.shift();
       return result;
     };
@@ -225,7 +225,7 @@ export async function runOracles(
       ].filter(shown);
       const surfaceIds = surfaces.map((el) => el.id || `.${(el as HTMLElement).className.split(' ')[0]}`);
 
-      const top = stack[stack.length - 1];
+      const top = stack.at(-1);
       const topOnCanvas = top !== undefined && canvasOverlays.includes(top);
       const activeEl = document.activeElement;
       const focusInert = !activeEl || activeEl === document.body || activeEl === document.documentElement;
@@ -357,10 +357,10 @@ export async function runOracles(
   if (live.focusEscaped) {
     // Keys go to the window's handler whatever has focus, so this is S3: it matters when
     // Enter or Space reaches a button behind the dialog, and for keyboard-only players.
-    addFinding('bug', 'S3', `focus left modal <${live.stack[live.stack.length - 1]}> for ${live.activeElTag}`, 'modalStack.ts');
+    addFinding('bug', 'S3', `focus left modal <${live.stack.at(-1)}> for ${live.activeElTag}`, 'modalStack.ts');
   }
   if (key === 'Escape' && ctx.stackBefore.length > 0) {
-    const topBefore = ctx.stackBefore[ctx.stackBefore.length - 1];
+    const topBefore = ctx.stackBefore.at(-1)!;
     // Choices and the game-over screen swallow Escape on purpose. The character menu's tab
     // may use it first to back out of a selection (characterMenuModal.ts handleKeyDown), so
     // there it may close nothing, but never more than itself.
@@ -371,7 +371,7 @@ export async function runOracles(
     }
   }
   if (key && !inDialogBefore && live.stack.length > 0 && state.boundKeys.map.has(key)) {
-    const opened = live.stack[live.stack.length - 1];
+    const opened = live.stack.at(-1)!;
     if (!EXPECTED_OPENERS.includes(opened)) state.interruptions[opened] = (state.interruptions[opened] ?? 0) + 1;
   }
 
@@ -428,7 +428,7 @@ export async function runOracles(
 
   // --- Softlocks ------------------------------------------------------------------------
   if (live.stack.length === 0 && modesAfter.length === 0) {
-    const now = { pos: `${live.x},${live.y}`, turn: live.turn, log: live.messages[live.messages.length - 1] ?? '' };
+    const now = { pos: `${live.x},${live.y}`, turn: live.turn, log: live.messages.at(-1) ?? '' };
     const prev = state.lastNoOpState;
     if (prev && prev.pos === now.pos && prev.turn === now.turn && prev.log === now.log && live.messageCount === ctx.messagesSeenCount) {
       state.consecutiveNoOps++;
@@ -460,7 +460,7 @@ export async function runOracles(
   // Spam while the hero only waits: something logs every turn on its own (a monster's
   // "waits a moment", a status ticking). A hero walking into walls is the bot, not spam.
   if (key && state.boundKeys.wait.has(key) && newMessages.length > 0) {
-    const line = newMessages[newMessages.length - 1];
+    const line = newMessages.at(-1)!;
     state.passiveSpam = state.passiveSpam?.line === line ? { line, count: state.passiveSpam.count + 1 } : { line, count: 1 };
     if (state.passiveSpam.count === 4) addFinding('text', 'S3', `the same line on 4 waits in a row: "${line}"`);
   } else if (key && !state.boundKeys.wait.has(key)) {

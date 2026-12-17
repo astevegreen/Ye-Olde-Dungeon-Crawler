@@ -1359,7 +1359,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 3
+      "count": 1
     }
   },
   "src/engine/entities/__tests__/actorSymmetryMorph.test.ts": {

@@ -35,9 +35,7 @@ import { FovManager } from './fov/fov-manager';
 import type { Action } from './actions/action';
 import { WaitAction } from './actions/wait';
 import { DeathResolver } from './combat/deathResolver';
-import { TownMapGenerator } from './town/townMap';
 import type { Merchant } from './economy/merchant';
-import { DungeonArc } from './quest/dungeonArc';
 import { GameStateManager } from './quest/gameStateManager';
 import { flightRecorder } from './debug/flightRecorder';
 import { createDiagnosticsApi, type TriageAPI } from './debug/triage';
@@ -50,6 +48,7 @@ import type { Item } from './items/item';
 import { CompendiumManager } from './compendium/compendiumManager';
 import { AffinityMatrix, DEFAULT_AFFINITY_MATRIX } from './magic/elements';
 import { FloorManager } from './world/floorManager';
+import { arrivalLines, arrivalNews, generateFloor, returnToFloor } from './world/floorTransition';
 import type { SurfaceGrid } from './surfaces/surfaceGrid';
 import { SpellPipeline } from './magic/spellPipeline';
 import { findSafeSpawnPosition } from './spatial/collisionSolver';
@@ -720,82 +719,13 @@ export class GameEngine {
 
     // 1. Retrieve or generate target floor first: a generation that throws must leave the
     // hero on the floor they stood on, so nothing below is undone until it has succeeded.
-    const isRevisit = Boolean(this.storedFloors.has(targetFloor));
-    let nextMap = this.storedFloors.get(targetFloor);
-    let targetSpawn: Position = { x: 10, y: 10 };
-
-    if (!nextMap) {
-      if (targetFloor === 0) {
-        const townGen = new TownMapGenerator(undefined, undefined, this.manifest.town);
-        const town = townGen.generate();
-        nextMap = town.map;
-        targetSpawn = { x: town.stairsDown.x, y: town.stairsDown.y + 1 };
-        for (const [k, m] of town.merchants) {
-          this.merchants.set(k, m);
-        }
-      } else {
-        const effectiveMaxFloor =
-          (this.manifest.quest?.allowsDifficultyScaling
-            ? (this.player.maxFloor ?? this.manifest.quest.maxFloor)
-            : (this.manifest.quest?.maxFloor ?? this.player.maxFloor)) ?? DungeonArc.MAX_FLOOR;
-        const dynamicQuest = this.manifest.quest
-          ? {
-              ...this.manifest.quest,
-              floorGenerators: this.manifest.quest.floorGenerators ?? this.manifest.floorGenerators,
-              maxFloor: effectiveMaxFloor,
-            }
-          : undefined;
-        const density = this.pacts?.getAggregatedMutators().monsterDensityMultiplier ?? 1.0;
-        // Seed the layout from the run's stream (§7.2); passing none let PRNG fall back
-        // to the wall clock, so a run seed didn't reproduce its dungeon.
-        const floorSeed = Math.floor(this.prng.next() * 0x100000000);
-        const floorResult = DungeonArc.generateFloor(
-          targetFloor,
-          floorSeed,
-          dynamicQuest,
-          this.manifest,
-          density,
-          this.player.difficulty,
-          this.registries
-        );
-        nextMap = floorResult.map;
-        targetSpawn = floorResult.playerSpawn;
-      }
-      this.storedFloors.set(targetFloor, nextMap);
-    } else {
-      // Target map already exists in cache
-      if (targetFloor < prevFloor) {
-        // Ascending to previous floor: locate stairs_down or fallback
-        let found = false;
-        for (let y = 0; y < nextMap.height; y++) {
-          for (let x = 0; x < nextMap.width; x++) {
-            if (nextMap.getTile(x, y)?.type === 'stairs_down') {
-              targetSpawn = targetFloor === 0 ? { x, y: y + 1 } : { x, y };
-              found = true;
-              break;
-            }
-          }
-          if (found) break;
-        }
-      } else {
-        // Descending deeper: locate stairs_up or fallback
-        let found = false;
-        for (let y = 0; y < nextMap.height; y++) {
-          for (let x = 0; x < nextMap.width; x++) {
-            if (nextMap.getTile(x, y)?.type === 'stairs_up') {
-              targetSpawn = { x, y };
-              found = true;
-              break;
-            }
-          }
-          if (found) break;
-        }
-      }
+    const climbed = targetFloor < prevFloor;
+    const visited = this.storedFloors.get(targetFloor);
+    const arrival = visited ? returnToFloor(visited, targetFloor, climbed) : generateFloor(this, targetFloor);
+    for (const [k, m] of arrival.merchants ?? []) {
+      this.merchants.set(k, m);
     }
-
-    if (customSpawn) {
-      targetSpawn = { ...customSpawn };
-    }
+    this.storedFloors.set(targetFloor, arrival.map);
 
     // 2. Store current floor map and FOV and record departure
     this.storedFloors.set(this.currentFloor, this.map);
@@ -810,14 +740,13 @@ export class GameEngine {
     this.scheduler.reset();
 
     // 4. Update active map and floor
-    this.map = nextMap;
-    const previousFloor = this.currentFloor;
+    this.map = arrival.map;
     this.currentFloor = targetFloor;
     this.emitGameEvent({
       type: 'level_transition',
       turn: this.turnCount,
       actorId: this.player?.id,
-      fromFloor: previousFloor,
+      fromFloor: prevFloor,
       toFloor: targetFloor,
     });
     this.gameState.updateFloor(targetFloor);
@@ -831,7 +760,7 @@ export class GameEngine {
     this.fov = nextFov;
 
     // 5. Position and register player at a guaranteed safe, unoccupied tile
-    const safeSpawn = findSafeSpawnPosition(this.map, targetSpawn, 5, this.player);
+    const safeSpawn = findSafeSpawnPosition(this.map, customSpawn ?? arrival.spawn, 5, this.player);
     this.player.x = safeSpawn.x;
     this.player.y = safeSpawn.y;
     this.map.addEntity(this.player);
@@ -852,7 +781,7 @@ export class GameEngine {
 
     // Catch-up on a revisited floor, once the hero stands on it: its spawns keep their
     // distance from where the hero arrived, not from where they left the last floor.
-    if (isRevisit && this.floorManager.hasFloor(targetFloor)) {
+    if (visited && this.floorManager.hasFloor(targetFloor)) {
       this.floorManager.simulateCatchUp(targetFloor, this.turnCount, this);
     }
 
@@ -864,21 +793,8 @@ export class GameEngine {
     }
 
     // The arrival line is logged before the first FOV pass, so it precedes what the hero sees.
-    const effectiveMaxFloor =
-      (this.manifest.quest?.allowsDifficultyScaling
-        ? (this.player.maxFloor ?? this.manifest.quest.maxFloor)
-        : (this.manifest.quest?.maxFloor ?? this.player.maxFloor)) ?? DungeonArc.MAX_FLOOR;
-    if (targetFloor === 0) {
-      this.log(`You climb up into the light of ${this.manifest.town?.name ?? 'the town'}, haven of adventurers.`);
-    } else if (targetFloor >= effectiveMaxFloor) {
-      this.log(this.manifest.quest?.bossLairTitle ?? `*** FLOOR ${targetFloor}: THE BOSS'S LAIR ***`);
-      if (this.manifest.quest?.bossEntryMessage) {
-        this.log(this.manifest.quest.bossEntryMessage);
-      }
-    } else if (targetFloor < prevFloor) {
-      this.log(`You climb back up to Floor ${targetFloor}.`);
-    } else {
-      this.log(`You descend into the cold darkness of Floor ${targetFloor}...`);
+    for (const line of arrivalLines(this, targetFloor, climbed)) {
+      this.log(line);
     }
 
     this.updateFov();
@@ -888,16 +804,9 @@ export class GameEngine {
       this.notifyPresentation('onFloorChanged', () => notify(targetFloor));
     }
 
-    const floorDesc = targetFloor === 0
-      ? `Returned to ${this.manifest.town?.name ?? 'the town'}.`
-      : targetFloor >= effectiveMaxFloor
-      ? `Breached the final lair on Dungeon Level ${targetFloor}!`
-      : targetFloor > prevFloor
-      ? `Descended into Dungeon Level ${targetFloor}.`
-      : `Ascended to Dungeon Level ${targetFloor}.`;
     this.emitDiscovery({
       type: 'floor_transition',
-      text: floorDesc,
+      text: arrivalNews(this, targetFloor, climbed),
       icon: '🪜',
     });
 

@@ -1558,16 +1558,10 @@
   },
   "src/engine/magic/spellPipeline.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 4
-    },
-    "sonarjs/no-dead-store": {
-      "count": 1
+      "count": 3
     },
     "sonarjs/no-nested-assignment": {
       "count": 1
-    },
-    "sonarjs/no-nested-conditional": {
-      "count": 5
     }
   },
   "src/engine/magic/targeting.ts": {

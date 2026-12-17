@@ -28,7 +28,6 @@ import type {
   RaiseWallEffect,
   TargetingMode,
 } from './types';
-import { getAreaOfEffectTiles } from './targeting';
 import { settleWound } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
@@ -36,7 +35,7 @@ import { StairsReach } from '../dungeon/spawnSites';
 import { setDown } from '../dungeon/landing';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
 import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
-import { castGeometry } from './castTrace';
+import { geometryOf, othersOn, reachOf, spellColorOf, spellFxOf, type DelayedOrigin, type TargetedCast } from './castReach';
 import type { LendDelivery } from './neighbourLending';
 import { dispatchDamageHooks } from '../hooks/damageHooks';
 import { breakCurses } from '../items/breakCurses';
@@ -48,28 +47,6 @@ import { hasLineOfSight } from '../ai/perception';
 import { leastResistedElement } from './elements';
 import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { statusDisplayName } from '../status/statusName';
-
-function getElementDefaultColor(element?: string): string {
-  switch (element) {
-    case 'fire':
-      return '#f97316';
-    case 'cold':
-    case 'ice':
-      return '#38bdf8';
-    case 'lightning':
-      return '#facc15';
-    case 'healing':
-      return '#4ade80';
-    case 'arcane':
-    default:
-      return '#818cf8';
-  }
-}
-
-/** The drawn art a spell's effects play: its own (`visual.fx`), else its element's. */
-function spellFxOf(spell: SpellDefinition): string | undefined {
-  return spell.visual?.fx ?? spell.element;
-}
 
 /**
  * Spell damage after the hero's ward (Warding Glyph, `firstSpellPerFloorMultiplier`): the
@@ -100,17 +77,12 @@ function carriedElements(effect: Pick<DamageEffect, 'element' | 'elements'>): st
   return effect.elements?.length ? [effect.element, ...effect.elements] : undefined;
 }
 
+/** The damage effects a spell carries, in order. */
+function damageEffectsOf(spell: SpellDefinition): DamageEffect[] {
+  return spell.effects.filter((e): e is DamageEffect => e.type === 'damage');
+}
+
 /** The afflictions (`StatusHandler.affliction`) an entity bears, longest-lasting first. */
-/** "catching 3 targets!", or "catching no one." for an empty blast. */
-function catching(hit: number): string {
-  return hit === 0 ? 'catching no one.' : `catching ${hit} ${hit === 1 ? 'target' : 'targets'}!`;
-}
-
-/** " after 2 bounces", or nothing for a ray that flew straight. */
-function afterBounces(count: number): string {
-  return count > 0 ? ` after ${count} ${count === 1 ? 'bounce' : 'bounces'}` : '';
-}
-
 function afflictionsOf(entity: Entity): StatusType[] {
   return entity.statusManager
     .getAll()
@@ -155,25 +127,10 @@ export interface CastLends {
   effects: EffectPrimitive[];
 }
 
-/** The centre and reach of a burst drawn over `tiles` (a shape's), so its playback covers them. */
-function boundsOf(tiles: Position[]): { epicenter: Position; radius: number } {
-  const xs = tiles.map((t) => t.x);
-  const ys = tiles.map((t) => t.y);
-  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const epicenter = { x: Math.round((minX + maxX) / 2), y: Math.round((minY + maxY) / 2) };
-  return { epicenter, radius: Math.max(maxX - epicenter.x, epicenter.x - minX, maxY - epicenter.y, epicenter.y - minY) };
-}
-
 /** How a hero's grimoire shapes one cast beyond its definition (P-30): own power, and what it borrowed. */
 export interface CastShaping {
   powerMultiplier?: number;
   lends?: CastLends;
-}
-
-/** Where a delayed blast was cast from (`delayedBlast.ts`): its shape and burst cover what they marked then. */
-export interface DelayedOrigin {
-  x: number;
-  y: number;
 }
 
 export class SpellPipeline {
@@ -338,8 +295,11 @@ export class SpellPipeline {
       return this.executeSelfSpell(engine, spell, caster, actionCost, shaping);
     }
 
+    // A delayed blast covers what it marked from where it was cast, wherever its caster went since.
+    const { x, y } = delayed ?? caster;
+    const targeted: TargetedCast = { engine, spell, caster, from: { x, y }, aim: targetPos, delayed: !!delayed };
     // Targeted / Ray / Area / Burst spells, their ground reactions as one cast's (`withReactionScope`)
-    const cast = () => this.executeTargetedSpell(engine, spell, caster, targetPos, mode, actionCost, shaping, delayed);
+    const cast = () => this.executeTargetedSpell(targeted, actionCost, shaping);
     return engine.surfaces ? engine.surfaces.withReactionScope(cast) : cast();
   }
 
@@ -423,7 +383,7 @@ export class SpellPipeline {
     shaping: CastShaping
   ): ActionResult {
     const effects: VisualEffectDescriptor[] = [];
-    const color = spell.visual?.color ?? getElementDefaultColor(spell.element);
+    const color = spellColorOf(spell);
     const fx = spellFxOf(spell);
     const startPos = { x: caster.x, y: caster.y };
 
@@ -504,244 +464,67 @@ export class SpellPipeline {
     return { success: true, cost: actionCost, message: `${caster.name} casts ${spell.name}.`, effects };
   }
 
-  private static executeTargetedSpell(
-    engine: GameEngine,
-    spell: SpellDefinition,
-    caster: Entity,
-    targetPos: Position,
-    mode: TargetingMode,
-    actionCost: number,
-    shaping: CastShaping,
-    delayed?: DelayedOrigin
-  ): ActionResult {
-    // A delayed blast covers what it marked from where it was cast, wherever its caster went since.
-    const startPos = delayed ? { x: delayed.x, y: delayed.y } : { x: caster.x, y: caster.y };
-    // Its flight and burst, as the aim preview draws them (`castGeometry`).
-    let geo = castGeometry(engine, spell, { id: caster.id, ...startPos }, targetPos);
-    // A delayed burst was thrown when it was cast: it lands on the tile it marked, with no flight.
-    if (delayed && geo.burst) geo = { reflects: false, burst: { epicenter: { x: targetPos.x, y: targetPos.y }, radius: geo.burst.radius } };
-    const reflects = geo.reflects;
-    const targetsHit: Entity[] = [];
-    let impactTile = { x: targetPos.x, y: targetPos.y };
-    let castTiles: Position[] = [impactTile];
-    let hitDescription = '';
-    const effects: VisualEffectDescriptor[] = [];
-    const color = spell.visual?.color ?? getElementDefaultColor(spell.element);
-    const fx = spellFxOf(spell);
+  private static executeTargetedSpell(cast: TargetedCast, actionCost: number, shaping: CastShaping): ActionResult {
+    const { engine, spell, caster, from, aim } = cast;
+    const geo = geometryOf(cast);
+    const reach = reachOf(cast, geo);
 
-    const livingOn = (tiles: Position[]) =>
-      tiles.map((t) => engine.map.getEntityAt(t.x, t.y)).filter((e): e is Entity => !!e && e !== caster && e.isAlive());
-
-    if (geo.back && geo.ray) {
-      // Out and back: everything on its flight now, everything on its return after (below).
-      for (const leg of [geo.ray.path, geo.back]) {
-        effects.push({
-          type: 'projectile',
-          path: leg.map((p) => ({ x: p.x, y: p.y })),
-          origin: leg === geo.back ? geo.ray.impactTile : startPos,
-          color,
-          fx,
-          spriteId: spell.visual?.spriteId,
-          stepDelayMs: spell.visual?.stepDelayMs ?? 25,
-          travelMode: spell.visual?.travelMode ?? 'smooth',
-        });
-      }
-      impactTile = geo.ray.impactTile;
-      castTiles = geo.ray.path.map(({ x, y }) => ({ x, y }));
-      targetsHit.push(...livingOn(castTiles));
-      hitDescription = `${caster.name} hurls ${spell.name}, striking ${targetsHit.length} target(s) on its way out!`;
-      engine.log(hitDescription);
-    } else if (geo.area) {
-      castTiles = geo.area;
-      targetsHit.push(...livingOn(castTiles));
-      const { epicenter, radius } = boundsOf(castTiles.length > 0 ? castTiles : [startPos]);
-      effects.push({
-        type: 'burst',
-        epicenter,
-        radius,
-        color,
-        fx,
-        durationMs: spell.visual?.durationMs ?? 250,
-        style: spell.element === 'fire' ? 'flame' : spell.element === 'lightning' ? 'spark' : 'shockwave',
-      });
-      hitDescription = delayed
-        ? `${caster.name}'s ${spell.name} strikes, ${catching(targetsHit.length)}`
-        : `${caster.name} casts ${spell.name}, ${catching(targetsHit.length)}`;
-      engine.log(hitDescription);
-    } else if ((mode === 'ray' || mode === 'bounce_ray') && geo.ray) {
-      const rayResult = geo.ray;
-      impactTile = rayResult.impactTile;
-      castTiles = [impactTile];
-
-      if (rayResult.path.length > 0) {
-        effects.push({
-          type: 'projectile',
-          path: rayResult.path.map((p) => ({ x: p.x, y: p.y, isReflection: p.isReflection })),
-          origin: { x: caster.x, y: caster.y },
-          color,
-          fx,
-          spriteId: spell.visual?.spriteId,
-          stepDelayMs: spell.visual?.stepDelayMs ?? (reflects ? 20 : 25),
-          travelMode: spell.visual?.travelMode ?? (reflects ? 'stepped' : 'smooth'),
-        });
-      }
-
-      if (geo.burst) {
-        const blastRadius = geo.burst.radius;
-        effects.push({
-          type: 'burst',
-          epicenter: { x: impactTile.x, y: impactTile.y },
-          radius: blastRadius,
-          color,
-          fx,
-          durationMs: spell.visual?.durationMs ?? 250,
-          style: spell.element === 'fire' ? 'flame' : spell.element === 'lightning' ? 'spark' : 'shockwave',
-        });
-        const blastTiles = getAreaOfEffectTiles(
-          engine.map,
-          impactTile.x,
-          impactTile.y,
-          blastRadius
-        );
-        castTiles = blastTiles;
-        for (const tile of blastTiles) {
-          const ent = engine.map.getEntityAt(tile.x, tile.y);
-          if (ent && ent.isAlive()) {
-            targetsHit.push(ent);
-          }
-        }
-        hitDescription = `${caster.name} casts ${spell.name}! An explosive blast erupts, ${catching(targetsHit.length)}`;
-        engine.log(hitDescription);
-      } else if (rayResult.hitEntityId) {
-        const hitEnt = engine.map.getEntityById(rayResult.hitEntityId);
-        if (hitEnt && hitEnt.isAlive()) {
-          targetsHit.push(hitEnt);
-          if (rayResult.reflectionsCount > 0) {
-            engine.log(`${caster.name}'s ${spell.name} ricochets${afterBounces(rayResult.reflectionsCount)}!`);
-          }
-          hitDescription = `${caster.name} casts ${spell.name} at ${hitEnt.name}.`;
-        }
-      } else {
-        const bounceNote = afterBounces(rayResult.reflectionsCount);
-        hitDescription = rayResult.hitWall
-          ? `${caster.name} casts ${spell.name}, impacting a wall${bounceNote}.`
-          : `${caster.name} casts ${spell.name}, but it strikes nothing and fades${bounceNote}.`;
-        engine.log(hitDescription);
-      }
-
-      // Check water shock
-      if (spell.element === 'lightning') {
-        this.checkAndPropagateWaterShock(engine, spell, rayResult.path, rayResult.hitEntityId);
-      }
-    } else if (geo.burst) {
-      // A thrown burst flies to the tile aimed at and bursts where it stops.
-      const burstOrigin = geo.burst.epicenter;
-      if (geo.ray) {
-        effects.push({
-          type: 'projectile',
-          path: geo.ray.path.map((p) => ({ x: p.x, y: p.y, isReflection: p.isReflection })),
-          origin: { x: caster.x, y: caster.y },
-          color,
-          fx,
-          spriteId: spell.visual?.spriteId,
-          stepDelayMs: spell.visual?.stepDelayMs ?? 25,
-          travelMode: spell.visual?.travelMode ?? 'smooth',
-        });
-      }
-
-      const radius = geo.burst.radius;
-      effects.push({
-        type: 'burst',
-        epicenter: { x: burstOrigin.x, y: burstOrigin.y },
-        radius,
-        color,
-        fx,
-        durationMs: spell.visual?.durationMs ?? 250,
-        style: spell.element === 'fire' ? 'flame' : spell.element === 'lightning' ? 'spark' : 'shockwave',
-      });
-      const blastTiles = getAreaOfEffectTiles(engine.map, burstOrigin.x, burstOrigin.y, radius);
-      castTiles = blastTiles;
-      for (const tile of blastTiles) {
-        const ent = engine.map.getEntityAt(tile.x, tile.y);
-        if (ent && ent.isAlive()) {
-          targetsHit.push(ent);
-        }
-      }
-      hitDescription = delayed
-        ? `${caster.name}'s ${spell.name} strikes, ${catching(targetsHit.length)}`
-        : `${caster.name} casts ${spell.name}! An explosive blast erupts, ${catching(targetsHit.length)}`;
-      engine.log(hitDescription);
-    } else {
-      // Direct entity or single tile target
-      const ent = engine.map.getEntityAt(targetPos.x, targetPos.y);
-      if (ent && ent.isAlive()) {
-        targetsHit.push(ent);
-        hitDescription = `${caster.name} casts ${spell.name} at ${ent.name}.`;
-      } else {
-        hitDescription = `${caster.name} casts ${spell.name}.`;
-        engine.log(hitDescription);
-      }
-    }
-
-    // The spell's effect primitives, in order, on everything it reached.
-    const stoodOn = new Set(targetsHit.map((t) => `${t.x},${t.y}`));
+    const stoodOn = new Set(reach.targets.map((t) => `${t.x},${t.y}`));
     SpellPipeline.ensureBuiltinEffects();
     // Walls standing before the effects run: a spell strikes those, never the walls it raises.
-    const wallsBefore = castTiles.filter((t) => engine.map.tempWalls.has(t.x, t.y));
+    const wallsBefore = reach.tiles.filter((t) => engine.map.tempWalls.has(t.x, t.y));
     const ctx: EffectContext = {
       engine,
       spell,
       caster,
-      targets: targetsHit,
-      aim: { x: targetPos.x, y: targetPos.y },
-      tiles: castTiles,
-      effects,
-      color,
+      targets: reach.targets,
+      aim: { x: aim.x, y: aim.y },
+      tiles: reach.tiles,
+      effects: reach.effects,
+      color: spellColorOf(spell),
       powerMultiplier: shaping.powerMultiplier,
     };
-    for (const effect of spell.effects) {
-      if (effect.type === 'damage') {
-        ctx.lastDamageEffect = effect;
-      }
+    SpellPipeline.runEffects(ctx);
+    // The return strikes whoever stands on its way back now, the far end's creature again included.
+    if (geo.back) SpellPipeline.runEffects({ ...ctx, targets: othersOn(cast, geo.back), tiles: geo.back });
+    if (shaping.lends) SpellPipeline.deliverLends(ctx, shaping.lends, reach.targets, from);
+
+    SpellPipeline.strikeTempWalls(ctx, geo.ray?.wallTile ? [...wallsBefore, geo.ray.wallTile] : wallsBefore);
+    if (geo.burst || geo.area) {
+      SpellPipeline.strikeGround(engine, spell, reach.tiles.filter((t) => !stoodOn.has(`${t.x},${t.y}`)));
+    }
+
+    return { success: true, cost: actionCost, message: reach.description || `${caster.name} casts ${spell.name}.`, effects: reach.effects };
+  }
+
+  /** The spell's effect primitives, in order, on everything `ctx` reached. */
+  private static runEffects(ctx: EffectContext): void {
+    for (const effect of ctx.spell.effects) {
+      if (effect.type === 'damage') ctx.lastDamageEffect = effect;
       EffectPrimitiveRegistry.dispatch(effect, ctx);
     }
-    if (geo.back) {
-      // The return strikes whoever stands on its way back now, the far end's creature again included.
-      const returning: EffectContext = { ...ctx, targets: livingOn(geo.back), tiles: geo.back };
-      for (const effect of spell.effects) {
-        if (effect.type === 'damage') returning.lastDamageEffect = effect;
-        EffectPrimitiveRegistry.dispatch(effect, returning);
+  }
+
+  /** A temporary wall in the spell's reach, or the one its ray struck, takes each damage roll (P-35). */
+  private static strikeTempWalls({ engine, spell, caster, powerMultiplier }: EffectContext, walls: Position[]): void {
+    const reached = new Map(walls.map((t) => [`${t.x},${t.y}`, t]));
+    for (const effect of damageEffectsOf(spell)) {
+      for (const cell of reached.values()) {
+        if (!engine.map.tempWalls.has(cell.x, cell.y)) continue;
+        const rolled = scaleByPower(parseAndRollDice(effect.amount, engine.rng), powerMultiplier ?? 1);
+        engine.map.tempWalls.damage(engine, cell.x, cell.y, scaleSpellDamage(engine, caster, effect.element, rolled));
       }
     }
-    if (shaping.lends) SpellPipeline.deliverLends(ctx, shaping.lends, targetsHit, startPos);
+  }
 
-    // A temporary wall in the spell's reach, or the one its ray struck, takes each damage roll (P-35).
-    if (engine.map.tempWalls.size > 0) {
-      const reached = new Map(wallsBefore.map((t) => [`${t.x},${t.y}`, t]));
-      const struck = geo.ray?.wallTile;
-      if (struck) reached.set(`${struck.x},${struck.y}`, struck);
-      for (const effect of spell.effects) {
-        if (effect.type !== 'damage') continue;
-        for (const cell of reached.values()) {
-          if (!engine.map.tempWalls.has(cell.x, cell.y)) continue;
-          const rolled = scaleByPower(parseAndRollDice((effect as DamageEffect).amount, engine.rng), shaping.powerMultiplier ?? 1);
-          engine.map.tempWalls.damage(engine, cell.x, cell.y, scaleSpellDamage(engine, caster, (effect as DamageEffect).element, rolled));
-        }
+  /** A burst's or shape's hits strike the ground where nobody stood to take them: oil ignites, water boils or freezes. */
+  private static strikeGround(engine: GameEngine, spell: SpellDefinition, tiles: Position[]): void {
+    if (!engine.surfaces) return;
+    for (const effect of damageEffectsOf(spell)) {
+      for (const tile of tiles) {
+        engine.surfaces.triggerElementalReaction(tile.x, tile.y, effect.element, spell.basePower || 10, engine);
       }
     }
-
-    // A burst's or shape's hits strike the ground where nobody stood to take them: oil ignites, water boils or freezes.
-    if ((geo.burst || geo.area) && engine.surfaces) {
-      for (const effect of spell.effects) {
-        if (effect.type !== 'damage') continue;
-        for (const tile of castTiles) {
-          if (stoodOn.has(`${tile.x},${tile.y}`)) continue;
-          engine.surfaces.triggerElementalReaction(tile.x, tile.y, (effect as DamageEffect).element, spell.basePower || 10, engine);
-        }
-      }
-    }
-
-    return { success: true, cost: actionCost, message: hitDescription || `${caster.name} casts ${spell.name}.`, effects };
   }
 
   public static applyEffectToTarget(
@@ -758,7 +541,7 @@ export class SpellPipeline {
       caster,
       targets: [target],
       effects: [],
-      color: spell.visual?.color ?? getElementDefaultColor(spell.element),
+      color: spellColorOf(spell),
     };
     if (effect.type === 'damage') {
       ctx.lastDamageEffect = effect;
@@ -1009,7 +792,7 @@ export class SpellPipeline {
           type: 'chain_link',
           from: { x: current.x, y: current.y },
           to: { x: nextTarget.x, y: nextTarget.y },
-          color: spell.visual?.color ?? getElementDefaultColor(element),
+          color: spellColorOf(spell, element),
           fx: spell.visual?.fx ?? element,
           durationMs: spell.visual?.durationMs ?? 150,
         });
@@ -1226,42 +1009,6 @@ export class SpellPipeline {
     }
     setDown(engine, entity);
     return true;
-  }
-
-  private static checkAndPropagateWaterShock(
-    engine: GameEngine,
-    spell: SpellDefinition,
-    path: Array<{ x: number; y: number }>,
-    hitEntityId?: string
-  ): void {
-    if (!engine.surfaces) return;
-
-    // If the ray's own impact hit an entity standing in water, applyDamageEffect's
-    // call to triggerElementalReaction will already flood-fill and shock the whole
-    // pool at the correct 200% rate — firing again here would double-damage everyone
-    // in that pool. Only self-trigger when that won't happen (miss, or hit entity
-    // standing on dry land while the ray still crossed water).
-    if (hitEntityId) {
-      const hitEnt = engine.map.getEntityById(hitEntityId);
-      if (hitEnt) {
-        const tile = engine.map.getTile(hitEnt.x, hitEnt.y);
-        const cell = engine.surfaces.getCell(hitEnt.x, hitEnt.y);
-        const hitEntInWater = cell?.surface?.type === 'water' || tile?.type === 'shallow_water';
-        if (hitEntInWater) return;
-      }
-    }
-
-    // Laid water or shallow water, as the guard above and the pool's own flood-fill count it.
-    const waterSeed = path.find((p) => engine.surfaces.terrainAt(engine, p.x, p.y) === 'shallow_water');
-    if (!waterSeed) return;
-
-    engine.surfaces.triggerElementalReaction(
-      waterSeed.x,
-      waterSeed.y,
-      spell.element || 'lightning',
-      spell.basePower || 16,
-      engine
-    );
   }
 }
 

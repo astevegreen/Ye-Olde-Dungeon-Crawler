@@ -52,9 +52,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   a shove, pull or blink from its neighbours; the Swarm pact's words; no ranged hit on the Character tab; full packs
   of pack monsters; a blink at a wall or out of range is refused free, and the aim stays open. [16 Dec 2026, improvement
   push W22]
-- 16 Dec, on the push's last three questions: "a:2, b:1, c:2". Done: a trap springs under whoever magic puts down on it
-  (`landByMagic`, `dungeon/landing.ts`: a blink, a teleport, a swap, Trickster's Step, and by the same rule Shadow-Step's
-  slip and a mana surge's throw). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
+- 16 Dec, on the push's last three questions: "a:2, b:1, c:2". Done: a trap springs under whatever is put down on it
+  (`setDown`, `dungeon/landing.ts`: a blink, a teleport, a swap, Trickster's Step, and by the same rule Shadow-Step's
+  slip, a mana surge's throw, a teleport rune's exit, a wall raised under a creature, and the companion or neutral the
+  hero trades places with). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
   shows "Pack · Load"). To build: the plan's optional items S3, S4, S5 and S10.
 
 ## Engine
@@ -86,13 +87,12 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - One step can open two choice windows, a tile's and a story trigger's, since `offerProgressChoices`
   (`src/engine/actions/progressOffer.ts:76-81`) runs the story triggers even when the tile opened one (read, not
   reproduced). A slide or fling checks for secret doors round the tile stepped onto, not where the hero ends
-  (`actions/movement.ts:297-298`). Blink, teleport and swap landings (`landByMagic`, `src/engine/dungeon/landing.ts`)
+  (`actions/movement.ts:297-298`). Blink, teleport and swap landings (`setDown`, `src/engine/dungeon/landing.ts`)
   never announce stairs or open a tile's choice. [16 Dec 2026, improvement push S1]
-- Three arrivals miss the one landing rule (`landByMagic`), so no trap springs and no surface acts: a teleport rune's
-  own victim (`src/engine/dungeon/traps.ts:138`), a creature a raised wall moves aside
-  (`src/engine/surfaces/tempWalls.ts:99`), and a companion or neutral the hero trades places with
-  (`putBack`, `src/engine/actions/movement.ts:207`). Holy ground burns a Hel-touched bearer on a step or an attack only,
-  never on a shove, blink, teleport, swap or fling (`burnOnSacredGround`). [16 Dec 2026, reviewer on trap landings]
+- Holy ground burns a Hel-touched bearer on a step or an attack only, never on a shove, blink, teleport, swap or fling
+  (`burnOnSacredGround`). A caster its own blink or swap kills on a trap still runs the spell's later effects and what
+  neighbours lend it (`src/engine/magic/spellPipeline.ts:434, 694`), and `flingIfDue` (`actions/movement.ts`) never
+  refreshes the hero's view before the landing (both read, not reproduced). [16 Dec 2026, reviews of trap landings]
 - A hero who survives stepping onto a burning choice tile (entry 4, standing tick 3, so at about 5-7 HP) gets the
   tile's choice, then dies of the same turn's surface tick (`advanceTurn`, `surfaces.tick`, `engine.ts:1036`), and
   neither `runSaves.onRunEnded` (`src/main/runSaves.ts:124`) nor `showGameOverModal` (`src/main.ts:1304`) closes the

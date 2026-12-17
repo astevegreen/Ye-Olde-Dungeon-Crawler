@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { FIXTURE_SPELLS, fixtureManifest } from '../../../../tests/fixtures/fixture-pack';
 import { GameEngine } from '../../engine';
 import { GameMap } from '../../grid/map';
@@ -9,6 +9,7 @@ import { Item } from '../../items/item';
 import type { ItemModifier } from '../../items/modifiers';
 import type { GameContentManifest, TrapType } from '../../types/manifest';
 import { MeleeAttackAction } from '../../actions/combat';
+import { applyImpulse } from '../../combat/impulse';
 import { MovementAction } from '../../actions/movement';
 import { CastSpellAction } from '../../actions/spell-actions';
 import { ManaOverflowManager } from '../../magic/manaOverflow';
@@ -16,8 +17,8 @@ import { SpellPipeline } from '../../magic/spellPipeline';
 import { TrapInstance } from '../traps';
 
 /**
- * A creature that magic puts down on a trap springs it, as a step or a shove does (the owner on
- * 16 Dec 2026). The hero may leap clear of any trap but an alarm, so the hero's cases use alarms.
+ * A creature put down on a trap springs it, as a step or a shove does (the owner on 16 Dec 2026:
+ * "One rule for every arrival"). The hero may leap clear of any trap but an alarm, so the hero's cases use alarms.
  */
 
 const AT = { x: 10, y: 10 };
@@ -116,6 +117,67 @@ describe('landing on a trap by magic springs it', () => {
     for (let i = 0; i < 20 && player.x === AT.x && player.y === AT.y; i++) new MeleeAttackAction(f, player).perform(engine);
     expect(player.position).not.toEqual(AT);
     expect(sprung(traps).map((t) => ({ x: t.x, y: t.y }))).toEqual([player.position]);
+  });
+});
+
+describe("the arrivals that are no spell of the creature's own", () => {
+  /** A pit on every tile the creature could come down on, but the rune's own and the hero's. */
+  const pitsRound = ({ trap }: ReturnType<typeof build>, rune: { x: number; y: number }) => {
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if ((x !== rune.x || y !== rune.y) && (x !== AT.x || y !== AT.y)) trap('pit', x, y);
+  };
+
+  it('a teleport rune sets its victim down on the trap where it comes out', () => {
+    const s = build();
+    const f = s.foe(4, 5);
+    s.trap('teleport', 5, 5);
+    pitsRound(s, { x: 5, y: 5 });
+    new MovementAction(f, 1, 0).perform(s.engine);
+    expect(f.position).not.toEqual({ x: 5, y: 5 });
+    expect(f.hp).toBe(40);
+  });
+
+  it('a rune never sends anyone onto another armed rune', () => {
+    const { engine, trap, foe } = build();
+    const f = foe(4, 5);
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if ((x !== 15 || y !== 15) && (x !== AT.x || y !== AT.y)) trap('teleport', x, y);
+    new MovementAction(f, 1, 0).perform(engine);
+    expect(f.position).toEqual({ x: 15, y: 15 });
+  });
+
+  it('a shove onto a rune meets the trap and the ground where it comes out once', () => {
+    const s = build();
+    const f = s.foe(4, 5);
+    s.trap('teleport', 5, 5);
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== 5 || y !== 5) s.engine.surfaces.setSurface(x, y, 'fire', 5);
+    const landOn = vi.spyOn(s.engine.surfaces, 'landOn');
+    applyImpulse(s.engine, s.player, f, 1, 0, 1);
+    expect(f.position).not.toEqual({ x: 5, y: 5 });
+    expect(f.hp).toBeLessThan(50);
+    expect(landOn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a wall raised under a creature moves it onto the trap beside it', () => {
+    const s = build();
+    const f = s.foe(14, 10);
+    pitsRound(s, { x: 14, y: 10 });
+    const cairn = { ...FIXTURE_SPELLS.find((sp) => sp.id === 'steered_blink')!, id: 'cairn', name: 'Cairn', effects: [{ type: 'raise_wall' as const, hp: 30, turns: 15 }] };
+    SpellPipeline.executeSpell(s.engine, cairn, s.player, { x: 14, y: 10 });
+    expect(s.map.tempWalls.has(14, 10)).toBe(true);
+    expect(f.position).not.toEqual({ x: 14, y: 10 });
+    expect(f.hp).toBe(40);
+  });
+
+  it('a companion the hero trades places with meets the tile the hero left', () => {
+    const { engine, player, trap, foe } = build();
+    const friend = foe(11, 10);
+    friend.setFaction('player');
+    const pit = trap('pit', AT.x, AT.y);
+    new MovementAction(player, 1, 0).perform(engine);
+    expect(player.position).toEqual({ x: 11, y: 10 });
+    expect(friend.position).toEqual(AT);
+    expect(pit.triggered).toBe(true);
+    expect(friend.hp).toBe(40);
+    expect(player.hp).toBe(100);
   });
 });
 

@@ -4,7 +4,7 @@ import { Player } from '../entities/player';
 import type { VisualEffectDescriptor } from '../types';
 import { harm } from '../combat/deathResolver';
 import { StairsReach } from '../dungeon/spawnSites';
-import { landByMagic } from '../dungeon/landing';
+import { setDown } from '../dungeon/landing';
 import { formatMagicMessage, type ManaOverflowConfig, type OverflowOutcome, type OverflowTier } from './magicConfig';
 
 export interface ManaOverflowResolution {
@@ -114,7 +114,7 @@ export class ManaOverflowManager {
 
     engine.log(message);
     // A caster the surge threw meets the tile it came down on, told after the throw.
-    if (caster.x !== from.x || caster.y !== from.y) landByMagic(engine, caster);
+    if (caster.x !== from.x || caster.y !== from.y) setDown(engine, caster);
     return { occurred: true, tier: index, deficit, totalDebt, message, effects, damageToCaster };
   }
 }

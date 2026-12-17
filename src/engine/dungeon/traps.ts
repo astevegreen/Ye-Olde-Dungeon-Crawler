@@ -8,6 +8,7 @@ import { TILES } from '../grid/tile';
 import { wearsFlag } from '../items/wornModifiers';
 import { SpawnSiteFilter } from './spawnSites';
 import { CombatLogger } from '../logging/combatLogger';
+import { setDown } from './landing';
 import { trapDodgeChance } from './trapSense';
 
 export interface TrapOptions {
@@ -130,12 +131,21 @@ export class TrapInstance {
       case 'teleport': {
         // A random free tile the mover could walk to from the trap without a secret door:
         // never a sealed vault cage, a chasm island or a secret cache, where it could not
-        // walk out again (a hero there is stuck), and never a staircase.
-        const validCoords = new SpawnSiteFilter(engine.map, { anchor: { x: this.x, y: this.y }, minDistance: 1 }).sites();
+        // walk out again (a hero there is stuck), never a staircase, and never another armed
+        // rune, which would carry it on without end.
+        const { map } = engine;
+        const armedRune = (x: number, y: number) => {
+          const trap = map.getTrapAt(x, y);
+          return trap?.type === 'teleport' && !trap.disarmed;
+        };
+        const validCoords = new SpawnSiteFilter(map, { anchor: { x: this.x, y: this.y }, minDistance: 1 })
+          .sites()
+          .filter((p) => !armedRune(p.x, p.y));
+        const carried = validCoords.length > 0;
 
-        if (validCoords.length > 0) {
+        if (carried) {
           const dest = engine.prng.choice(validCoords);
-          engine.map.moveEntity(entity, dest.x, dest.y);
+          map.moveEntity(entity, dest.x, dest.y);
           if (entity instanceof Player) {
             engine.updateFov();
           }
@@ -146,6 +156,8 @@ export class TrapInstance {
           message = `A teleport glyph sparkles feebly, but the air remains stable.`;
         }
         tell(message);
+        // Told first: what waits where it comes down happens after the vanishing.
+        if (carried) setDown(engine, entity);
         break;
       }
 

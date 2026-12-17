@@ -33,7 +33,7 @@ import { settleWound } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
 import { StairsReach } from '../dungeon/spawnSites';
-import { landByMagic } from '../dungeon/landing';
+import { setDown } from '../dungeon/landing';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
 import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
 import { castGeometry } from './castTrace';
@@ -278,8 +278,17 @@ export class SpellPipeline {
     });
 
     EffectPrimitiveRegistry.register<RaiseWallEffect>('raise_wall', (effect, ctx) => {
+      const { engine } = ctx;
+      const { map } = engine;
       const { hp, turns, name, rubble } = effect;
-      for (const p of ctx.tiles ?? []) ctx.engine.map.tempWalls.raise(ctx.engine.map, p.x, p.y, { hp, turns, name, rubble });
+      const movedAside = new Set<Entity>();
+      for (const p of ctx.tiles ?? []) {
+        const occupant = map.getEntityAt(p.x, p.y);
+        if (map.tempWalls.raise(map, p.x, p.y, { hp, turns, name, rubble }) && occupant) movedAside.add(occupant);
+      }
+      // Once the whole wall stands: the next cell of it may move the same creature again.
+      if (movedAside.has(engine.player)) engine.updateFov();
+      for (const entity of movedAside) setDown(engine, entity);
     });
 
     EffectPrimitiveRegistry.register<SummonEffect>('summon', (effect, ctx) => {
@@ -1138,8 +1147,8 @@ export class SpellPipeline {
     engine.map.addEntity(target);
     engine.log(`${caster.name} and ${target.name} trade places!`);
     if (caster === engine.player || target === engine.player) engine.updateFov();
-    landByMagic(engine, caster);
-    landByMagic(engine, target);
+    setDown(engine, caster);
+    setDown(engine, target);
     return true;
   }
 
@@ -1157,7 +1166,7 @@ export class SpellPipeline {
     const dest = SpellPipeline.landingFor(engine, caster, aim);
     engine.map.moveEntity(caster, dest.x, dest.y);
     if (caster instanceof Player) engine.updateFov();
-    landByMagic(engine, caster);
+    setDown(engine, caster);
     return true;
   }
 
@@ -1216,7 +1225,7 @@ export class SpellPipeline {
     if (entity instanceof Player) {
       engine.updateFov();
     }
-    landByMagic(engine, entity);
+    setDown(engine, entity);
     return true;
   }
 

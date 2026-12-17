@@ -443,7 +443,7 @@ export class FeedbackModal implements UIModal {
 
   private currentBugCategory(): BugCategory {
     const label = this.categorySelect?.value;
-    return BUG_CATEGORIES.find((c) => c.label === label) ?? BUG_CATEGORIES[BUG_CATEGORIES.length - 1];
+    return BUG_CATEGORIES.find((c) => c.label === label) ?? BUG_CATEGORIES.at(-1)!;
   }
 
   /** Whether a report sent now carries the game view: the relay sends it with a bug report
@@ -596,9 +596,9 @@ export class FeedbackModal implements UIModal {
     body.push(`- **Build**: \`${m.engineVersion}\` (commit \`${m.buildId ?? 'unknown'}\`)`);
     if (!forRelay) {
       // The relay sends the full report and screenshot itself; only the GitHub page needs these.
-      body.push('');
-      body.push('> 📋 **Tester: paste the copied report below this line** (Ctrl+V, or long-press → Paste on a phone), then press Submit.');
       body.push(
+        '',
+        '> 📋 **Tester: paste the copied report below this line** (Ctrl+V, or long-press → Paste on a phone), then press Submit.',
         pkg.metadata.scope === 'visual'
           ? '> 📸 **A screenshot matters most for this kind of bug.** Use *Save Screenshot* in the report window, or your device\'s own screenshot, then drag it into this box (or tap the attach button on a phone).'
           : '> 📸 A screenshot helps too (*Save Screenshot* in the report window, or your device\'s own); drag it into this box to attach.'

@@ -66,7 +66,7 @@ export class PickUpAction implements Action {
 
     const itemToPick = this.itemId
       ? groundItems.find((i) => i.id === this.itemId)
-      : groundItems[groundItems.length - 1]; // Pick top item
+      : groundItems.at(-1); // Pick top item
 
     if (!itemToPick) {
       return { success: false, cost: 0, message: 'Specified item was not found on the ground.' };

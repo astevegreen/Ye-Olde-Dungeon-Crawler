@@ -337,7 +337,7 @@ describe('Action Pipeline Hooks & Manifest Integration (Phase 3)', () => {
         .getEvents()
         .filter((e) => e.type === 'error' && (e.details as any)?.source === 'ActionPipeline.executeWithHooks');
       expect(recentErrors.length).toBeGreaterThan(0);
-      const lastErr = recentErrors[recentErrors.length - 1];
+      const lastErr = recentErrors.at(-1)!;
       expect(lastErr.summary).toContain('CONTENT_HANDLER_CRASH_SIMULATION');
       expect((lastErr.details as any)?.actionType).toBe('WaitAction');
       expect((lastErr.details as any)?.hookId).toBe('exploding-content-hook');
@@ -368,7 +368,7 @@ describe('Action Pipeline Hooks & Manifest Integration (Phase 3)', () => {
       const recentErrors = flightRecorder
         .getEvents()
         .filter((e) => e.type === 'error' && (e.details as any)?.source === 'ActionPipeline.executeWithHooks');
-      const lastErr = recentErrors[recentErrors.length - 1];
+      const lastErr = recentErrors.at(-1)!;
       expect(lastErr.summary).toContain('ENGINE_ACTION_INTERNAL_FAULT');
     });
 

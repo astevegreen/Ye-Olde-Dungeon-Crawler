@@ -63,7 +63,7 @@ describe('a cast refused for free, for where it was aimed', () => {
       expect(overlay.isOpen).toBe(true);
       expect([overlay.reticleX, overlay.reticleY]).toEqual([WALL.x, WALL.y]);
       expect(said(SpellPipeline.NO_FOOTING), 'the reason is shown each time').toBe(tries);
-      expect(engine.messages[engine.messages.length - 1]).toBe(SpellPipeline.NO_FOOTING);
+      expect(engine.messages.at(-1)).toBe(SpellPipeline.NO_FOOTING);
     }
     expect(overlay.onClose).not.toHaveBeenCalled();
     expect(overlay.lastFired, 'nothing flew').toBeUndefined();

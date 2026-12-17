@@ -58,7 +58,7 @@ function polygons(calls: readonly Call[]): number[][][] {
   const out: number[][][] = [];
   for (const c of calls) {
     if (c.op === 'beginPath') out.push([]);
-    else if ((c.op === 'moveTo' || c.op === 'lineTo') && out.length > 0) out[out.length - 1].push(c.args as number[]);
+    else if ((c.op === 'moveTo' || c.op === 'lineTo') && out.length > 0) out.at(-1)!.push(c.args as number[]);
   }
   return out.filter((p) => p.length > 0);
 }
@@ -114,7 +114,7 @@ describe('map markers', () => {
       const { ctx, calls } = recorder();
       drawSensedCreature(ctx, 0, 0, 32, frame * IDLE_FRAME_MS, theme);
       const polys = polygons(calls);
-      const core = polys[polys.length - 1];
+      const core = polys.at(-1)!;
       expect(width(core)).toBeGreaterThanOrEqual(18);
       const d = width(core) / 2;
       const ticks = polys.slice(0, -1);

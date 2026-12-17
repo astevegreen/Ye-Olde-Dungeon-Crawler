@@ -155,7 +155,7 @@ describe('Enter and Space on a focused dialog button', () => {
       }
       expect(ran).toEqual([]);
 
-      button(steps[steps.length - 1]).focus();
+      button(steps.at(-1)!).focus();
       keydown(key);
       expect(ran).toEqual([action]);
     });

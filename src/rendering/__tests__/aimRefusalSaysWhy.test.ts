@@ -37,6 +37,6 @@ describe('a cast the aim fires and the engine refuses', () => {
 
     expect(result?.success).toBe(false);
     expect(player.mana).toBe(20);
-    expect(engine.messages[engine.messages.length - 1]).toContain('needs a direction');
+    expect(engine.messages.at(-1)).toContain('needs a direction');
   });
 });

@@ -107,7 +107,7 @@ export class InventoryController {
   // ---- Containers ----------------------------------------------------------------------
 
   public get activeContainer(): Container | null {
-    if (this.containerNavStack.length > 0) return this.containerNavStack[this.containerNavStack.length - 1].container;
+    if (this.containerNavStack.length > 0) return this.containerNavStack.at(-1)!.container;
     return this.selectedPackContainer || this.selectedGroundContainer;
   }
 
@@ -132,7 +132,7 @@ export class InventoryController {
   }
 
   private settleOnTop(): void {
-    const top = this.containerNavStack[this.containerNavStack.length - 1];
+    const top = this.containerNavStack.at(-1);
     this.selectedGroundContainer = top?.source === 'ground' ? top.container : null;
     this.selectedPackContainer = top?.source === 'backpack' ? top.container : null;
     this.inspector.clearSelection();

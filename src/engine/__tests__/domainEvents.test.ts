@@ -109,7 +109,7 @@ describe('Domain events', () => {
       toFloor: 2,
     });
 
-    const event = engine.recentGameEvents[engine.recentGameEvents.length - 1];
+    const event = engine.recentGameEvents.at(-1)!;
     expect(isGameEvent(event, 'level_transition')).toBe(true);
     if (isGameEvent(event, 'level_transition')) {
       expect(event.toFloor).toBe(2);

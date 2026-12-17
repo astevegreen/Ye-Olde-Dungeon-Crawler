@@ -19,7 +19,7 @@ describe('runAndExplain', () => {
     engine = new GameEngine({ map, player });
   });
 
-  const last = () => engine.messages[engine.messages.length - 1];
+  const last = () => engine.messages.at(-1);
 
   it('says why climbing failed with no stairs underfoot', () => {
     const res = runAndExplain(engine, new ClimbStairsAction(player));

@@ -81,7 +81,7 @@ describe('Visual Effect Queue & Declarative FX Engine', () => {
     // Verify Bresenham discrete path along hallway y=3 from x=3 to x=8
     expect(proj.path.length).toBe(6);
     expect(proj.path[0]).toEqual({ x: 3, y: 3 });
-    expect(proj.path[proj.path.length - 1]).toEqual({ x: 8, y: 3 });
+    expect(proj.path.at(-1)).toEqual({ x: 8, y: 3 });
     for (let i = 0; i < proj.path.length; i++) {
       expect(proj.path[i].x).toBe(3 + i);
       expect(proj.path[i].y).toBe(3);
@@ -155,8 +155,8 @@ describe('Visual Effect Queue & Declarative FX Engine', () => {
     const proj = result.effects?.[0] as ProjectileEffectDescriptor;
     expect(proj.type).toBe('projectile');
     expect(proj.color).toBe('#ef4444');
-    expect(proj.path[proj.path.length - 1].x).toBe(7);
-    expect(proj.path[proj.path.length - 1].y).toBe(7);
+    expect(proj.path.at(-1)!.x).toBe(7);
+    expect(proj.path.at(-1)!.y).toBe(7);
 
     // 2nd: Area burst descriptor centered at (7, 7)
     const burst = result.effects?.[1] as BurstEffectDescriptor;

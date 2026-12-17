@@ -190,7 +190,7 @@ export function buildTitle(base: Scene, tint: Tint | null = nightTint): TitleSce
         out.push(ax + (bx - ax) * q + (-(by - ay) / L) * j, ay + (by - ay) * q + ((bx - ax) / L) * j);
       }
     }
-    out.push(pts[pts.length - 2], pts[pts.length - 1]);
+    out.push(pts.at(-2)!, pts.at(-1)!);
     return out;
   };
   const face = rough([X(264), Y(204), X(272), Y(178), X(279), Y(172), X(283), Y(158), X(290), Y(151), X(292), Y(140), X(298), Y(134), X(301), Y(121), X(308), Y(114), X(311), Y(104), X(318), Y(99), X(326), Y(96)], 1.3 * u, 3 * u, 5);

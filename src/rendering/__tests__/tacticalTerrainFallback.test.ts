@@ -1,46 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CanvasRenderer } from '../canvas-renderer';
+import { createFakeCanvas, installFakeCanvasDocument } from './fakeSpriteSheet';
 import { resolveThemeTokens } from '../theme';
 import { GameEngine, GameMap, TILES, Player, type GameContentManifest } from '../../engine';
 
 // R-rend-18: where the pack's terrain art doesn't draw water, chasms, bars or pillars, the
 // renderer marks them in the pack's theme roles, not in hues of its own.
 describe('water, chasms, bars and pillars without pack terrain art', () => {
-  let originalDocument: unknown;
   let calls: Array<{ op: string; style: unknown; x: number; y: number }> = [];
 
-  const mockCanvas = (): HTMLCanvasElement => {
-    const state: Record<string, unknown> = { fillStyle: '', strokeStyle: '' };
-    const ctx = new Proxy(state, {
-      get: (target, prop: string) => {
-        if (prop === 'fillRect' || prop === 'strokeRect') {
-          return (x: number, y: number) => calls.push({ op: prop, style: prop === 'fillRect' ? target.fillStyle : target.strokeStyle, x, y });
-        }
-        if (prop === 'measureText') return () => ({ width: 10 });
-        if (prop === 'getImageData' || prop === 'createImageData') return () => ({ data: new Uint8ClampedArray(4) });
-        if (prop.startsWith('create')) return () => ({ addColorStop: () => {} });
-        return prop in target ? target[prop] : () => {};
-      },
-      set: (target, prop: string, value) => ((target[prop] = value), true),
-    });
-    return {
-      getContext: () => ctx,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }),
-      width: 960,
-      height: 600,
-      style: {},
-    } as unknown as HTMLCanvasElement;
-  };
+  const mockCanvas = (): HTMLCanvasElement => createFakeCanvas({ width: 960, onRect: (op, style, x, y) => calls.push({ op, style, x, y }) });
 
   beforeEach(() => {
     calls = [];
-    originalDocument = (globalThis as { document?: unknown }).document;
-    (globalThis as { document?: unknown }).document = { createElement: () => mockCanvas() };
+    installFakeCanvasDocument(mockCanvas);
   });
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    vi.unstubAllGlobals();
   });
 
   it('draws each in the theme roles', () => {

@@ -467,8 +467,7 @@ export class SpellPipeline {
           fx,
           durationMs: 150,
           style: 'shockwave',
-        });
-        effects.push({
+        }, {
           type: 'burst',
           epicenter: { x: caster.x, y: caster.y },
           radius: 1,

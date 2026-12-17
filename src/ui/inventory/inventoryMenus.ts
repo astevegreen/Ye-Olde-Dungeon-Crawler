@@ -55,19 +55,19 @@ export function packOptions(host: MenuHost, item: Item): MenuOption[] {
   if (container) {
     options.push({ label: 'Put in container', run: () => { host.dispatch({ type: 'store_container', payload: { container, item } }); done(); } });
   }
-  options.push({ label: item.junk ? 'Not junk' : 'Mark as junk', run: () => { host.dispatch({ type: 'mark_junk', payload: { itemId: item.id } }); done(); } });
-  options.push({
-    label: 'Drop',
-    run: () => {
-      if (item.quantity > 1) {
-        host.openDropDialog(item);
-        return;
-      }
-      host.dispatch({ type: 'drop_item', payload: { item, source: 'pack' } });
-      done();
-    },
-  });
-  options.push({ label: 'Inspect', run: () => { host.inspector.setFocus('backpack'); host.inspector.select(item, 'backpack', undefined, container); } });
+  const drop = () => {
+    if (item.quantity > 1) {
+      host.openDropDialog(item);
+      return;
+    }
+    host.dispatch({ type: 'drop_item', payload: { item, source: 'pack' } });
+    done();
+  };
+  options.push(
+    { label: item.junk ? 'Not junk' : 'Mark as junk', run: () => { host.dispatch({ type: 'mark_junk', payload: { itemId: item.id } }); done(); } },
+    { label: 'Drop', run: drop },
+    { label: 'Inspect', run: () => { host.inspector.setFocus('backpack'); host.inspector.select(item, 'backpack', undefined, container); } },
+  );
   return options;
 }
 

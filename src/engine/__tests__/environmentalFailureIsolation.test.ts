@@ -60,7 +60,7 @@ describe('Environmental update failure isolation', () => {
     expect(floorRespawnTicked).toBe(true);
     const recorded = envFailures();
     expect(recorded.length).toBeGreaterThan(before);
-    expect(recorded[recorded.length - 1].summary).toContain('SURFACE_TICK_FAULT');
+    expect(recorded.at(-1)!.summary).toContain('SURFACE_TICK_FAULT');
   });
 
   it('isolates a throwing player status tick', () => {

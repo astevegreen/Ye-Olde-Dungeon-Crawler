@@ -122,7 +122,7 @@ export class FlightRecorder {
     actionType?: string,
     details?: Record<string, unknown>
   ): FlightEvent {
-    const last = this.buffer.length > 0 ? this.buffer[this.buffer.length - 1] : null;
+    const last = this.buffer.length > 0 ? this.buffer.at(-1) : null;
     const isSameInput =
       last &&
       last.type === 'input' &&
@@ -311,10 +311,10 @@ export class FlightRecorder {
       const replay = JSON.parse(replayJson) as ReplayData;
       this.setCheckpoint(JSON.stringify(replay.checkpoint));
       this.trail = replay.trail;
-      this.nextTrailSeq = (replay.trail[replay.trail.length - 1]?.seq ?? 0) + 1;
+      this.nextTrailSeq = (replay.trail.at(-1)?.seq ?? 0) + 1;
     }
     this.buffer = events.slice(-this.capacity).map((e) => ({ ...e }));
-    this.nextId = (this.buffer[this.buffer.length - 1]?.id ?? 0) + 1;
+    this.nextId = (this.buffer.at(-1)?.id ?? 0) + 1;
   }
 
   /**

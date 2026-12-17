@@ -117,7 +117,7 @@ export class AttributeAllocationDraft {
   }
 
   public redo(player: Player): boolean {
-    const op = this.redoStack[this.redoStack.length - 1];
+    const op = this.redoStack.at(-1);
     if (!op) return false;
     if (op.op === 'add' && !this.canAdd(op.key, player)) return false;
     this.redoStack.pop();

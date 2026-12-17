@@ -235,7 +235,7 @@ export function selectDungeonMonsterDefinition(
     roll -= weights[i];
     if (roll < 0) return eligible[i];
   }
-  return eligible[eligible.length - 1];
+  return eligible.at(-1)!;
 }
 
 /**

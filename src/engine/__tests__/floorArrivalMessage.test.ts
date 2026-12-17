@@ -17,7 +17,7 @@ function engineInTown(seed: number): GameEngine {
 
 /** The lines logged while changing to `floor`. */
 function arrivalLines(engine: GameEngine, floor: number): string[] {
-  const last = engine.messages[engine.messages.length - 1];
+  const last = engine.messages.at(-1)!;
   engine.changeFloor(floor);
   const from = engine.messages.lastIndexOf(last) + 1;
   return engine.messages.slice(from);

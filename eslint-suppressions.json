@@ -1111,14 +1111,6 @@
       "count": 1
     }
   },
-  "src/engine/actions/movement.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/no-dead-store": {
-      "count": 1
-    }
-  },
   "src/engine/actions/search.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

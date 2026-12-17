@@ -156,6 +156,19 @@ describe("the arrivals that are no spell of the creature's own", () => {
     expect(landOn).toHaveBeenCalledTimes(1);
   });
 
+  it('a pull ends where a rune carries its victim off', () => {
+    const s = build();
+    const f = s.foe(16, 10);
+    const runes = [s.trap('teleport', 15, 10)];
+    // Every tile but the far corner is taken from the rune's exits by a rune of its own.
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if ((x !== 1 || y !== 1) && (x !== 15 || y !== 10)) runes.push(s.trap('teleport', x, y));
+    const hook = { ...FIXTURE_SPELLS.find((sp) => sp.id === 'switch')!, id: 'hook', name: 'Hook', effects: [{ type: 'pull' as const, distance: 5 }] };
+    SpellPipeline.executeSpell(s.engine, hook, s.player, { x: 16, y: 10 });
+    expect(f.position).toEqual({ x: 1, y: 1 });
+    // Dragged on from the corner, it would spring the next one.
+    expect(sprung(runes)).toEqual([runes[0]]);
+  });
+
   it('a wall raised under a creature moves it onto the trap beside it', () => {
     const s = build();
     const f = s.foe(14, 10);

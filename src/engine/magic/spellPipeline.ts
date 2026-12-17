@@ -1056,15 +1056,15 @@ export class SpellPipeline {
 
   /**
    * Drags `target` toward `caster` one tile at a time, re-aimed each step, until it stands
-   * beside the caster or has gone `distance` tiles. What blocks it on the way splats it (as
-   * a push does); the caster itself never does.
+   * beside the caster or has gone `distance` tiles. What blocks it on the way splats it, and a
+   * teleport rune ends the pull (as a push); the caster itself never splats it.
    */
   private static pullToward(engine: GameEngine, caster: Entity, target: Entity, distance: number): void {
     for (let step = 0; step < distance; step++) {
       const { dx, dy } = SpellPipeline.offset(target, caster);
       if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) return;
       const moved = applyImpulse(engine, caster, target, Math.sign(dx), Math.sign(dy), 1, 1);
-      if (!moved.pushed || moved.wallSplat || moved.fellInChasm || moved.killed) return;
+      if (!moved.pushed || moved.wallSplat || moved.fellInChasm || moved.carriedOff || moved.killed) return;
     }
   }
 

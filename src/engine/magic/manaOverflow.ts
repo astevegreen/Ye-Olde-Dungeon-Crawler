@@ -2,7 +2,7 @@ import type { GameEngine } from '../engine';
 import type { Entity } from '../entities/entity';
 import { Player } from '../entities/player';
 import type { VisualEffectDescriptor } from '../types';
-import { settleWound } from '../combat/deathResolver';
+import { harm } from '../combat/deathResolver';
 import { StairsReach } from '../dungeon/spawnSites';
 import { formatMagicMessage, type ManaOverflowConfig, type OverflowOutcome, type OverflowTier } from './magicConfig';
 
@@ -136,10 +136,8 @@ function applyOutcome(
 ): { message: string; damageToCaster: number } {
   const format = (template: string) => formatMagicMessage(template, values);
   const hurt = (amount: number, flashColor?: string): number => {
-    const res = caster.takeDamage(amount);
     if (flashColor) effects.push({ type: 'screen_flash', color: flashColor, durationMs: 250 });
-    settleWound(engine, caster, res, undefined, { cause: 'magical backlash' });
-    return res.damageDealt;
+    return harm(engine, caster, amount, 'magical backlash').damageDealt;
   };
 
   switch (outcome.kind) {

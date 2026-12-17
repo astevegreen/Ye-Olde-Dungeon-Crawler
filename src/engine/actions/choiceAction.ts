@@ -10,7 +10,7 @@ import { setFlag, incrementCounter, modifyFaction } from '../state/worldState';
 import { createScaledItem } from '../dungeon/lootSpawner';
 import { Item } from '../items/item';
 import { recordMilestone } from '../renown/renownLedger';
-import { DeathResolver, settleWound } from '../combat/deathResolver';
+import { DeathResolver, harm, settleWound } from '../combat/deathResolver';
 import { growCompanion } from '../combat/lastStand';
 
 /** What the log says of a `learnSpell` consequence, by what came of it. */
@@ -105,7 +105,7 @@ export function applyConsequences(
         break;
       }
       case 'damagePlayer': {
-        const hit = player.takeDamage(c.amount);
+        const hit = harm(engine, player, c.amount, undefined, { unsettled: true });
         if (hit.killed) fatalCause = c.cause ?? 'a dark bargain';
         else settleWound(engine, player, hit);
         break;

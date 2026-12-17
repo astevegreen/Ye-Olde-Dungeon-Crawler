@@ -1084,7 +1084,7 @@
       "count": 3
     },
     "sonarjs/no-nested-conditional": {
-      "count": 6
+      "count": 5
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1
@@ -1187,14 +1187,6 @@
   },
   "src/engine/character/characterRoller.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "src/engine/combat/deathResolver.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-nested-template-literals": {
       "count": 1
     }
   },
@@ -1415,7 +1407,7 @@
       "count": 1
     },
     "sonarjs/no-nested-conditional": {
-      "count": 2
+      "count": 1
     }
   },
   "src/engine/inspect/inspector.ts": {

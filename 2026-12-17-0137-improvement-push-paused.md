@@ -25,6 +25,9 @@ Opus 5.5 at medium thinking: a trap change or the spell split is specified engin
 ## Decisions
 - No soaks, mass playtests or many-seed balance runs until the rules are locked (owner, 15 Dec; `CLAUDE.md`, Verification).
 - Caster tuning, potions and shop stock stay parked, as do P-24, P-27 and P-37 (owner, 16 Dec).
+- Trap landings: set them off (blink, teleport, swap, Trickster's Step) — owner, 16 Dec: "a:2, b:1, c:2"
+- A purchase that pins the hero: leave it — owner, same message (b:1)
+- Build the four optional items, S3, S4, S5, S10 — owner, same message (c:2)
 - The dead-hero check stops every mover, not only the hero, because traps, holy ground and flings already did.
 
 ## Dead ends

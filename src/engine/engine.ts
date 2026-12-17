@@ -752,12 +752,8 @@ export class GameEngine {
     this.gameState.updateFloor(targetFloor);
 
     // Retrieve or initialize FOV for target floor
-    let nextFov = this.storedFov.get(targetFloor);
-    if (!nextFov) {
-      nextFov = new FovManager(this.map.width, this.map.height);
-      this.storedFov.set(targetFloor, nextFov);
-    }
-    this.fov = nextFov;
+    this.fov = this.storedFov.get(targetFloor) ?? new FovManager(this.map.width, this.map.height);
+    this.storedFov.set(targetFloor, this.fov);
 
     // 5. Position and register player at a guaranteed safe, unoccupied tile
     const safeSpawn = findSafeSpawnPosition(this.map, customSpawn ?? arrival.spawn, 5, this.player);

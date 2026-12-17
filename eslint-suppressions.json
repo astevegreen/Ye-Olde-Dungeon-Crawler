@@ -1353,7 +1353,7 @@
   },
   "src/engine/engine.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     },
     "sonarjs/no-duplicated-branches": {
       "count": 1

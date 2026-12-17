@@ -13,6 +13,7 @@ import { getMonsterCategory, hasMasteryPerk } from '../compendium/compendiumMana
 import { productAgainst, shrugsAffliction, sumAgainst } from '../compendium/familyPerks';
 import { ANATOMIST_CRIT_CHANCE } from '../compendium/types';
 import { applyImpulse } from '../combat/impulse';
+import { landByMagic } from '../dungeon/landing';
 import { resolveCombatMitigation } from '../combat/mitigationPipeline';
 import { burnOnSacredGround } from '../combat/sacredGround';
 import { dispatchDamageHooks } from '../hooks/damageHooks';
@@ -80,6 +81,7 @@ export class MeleeAttackAction implements Action {
         engine.map.moveEntity(defender, dest.x, dest.y);
         if (defender === engine.player) engine.updateFov();
         engine.log(`${defender.name} slips aside into the shadows.`);
+        landByMagic(engine, defender);
       }
     }
   }

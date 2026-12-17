@@ -52,15 +52,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   a shove, pull or blink from its neighbours; the Swarm pact's words; no ranged hit on the Character tab; full packs
   of pack monsters; a blink at a wall or out of range is refused free, and the aim stays open. [16 Dec 2026, improvement
   push W22]
-- Open, 16 Dec: should landing on a trap by Trickster's Step, a blink, a teleport or a swap set it off? A step, a shove
-  and an ice slide already do (`combat/impulse.ts:220`); these four only meet the tile's surface (`surfaces.landOn`,
-  from `actions/movement.ts` `flingIfDue` and `magic/spellPipeline.ts`). Holy ground burns only a step or an attack, not
-  a shove or any of the four. 1. Leave it (recommended: blinking past a trap is a
-  fair use of the spell). 2. Set them off. [16 Dec 2026, improvement push S1]
-- Open, 16 Dec: a purchase can leave the hero too burdened to move, since `merchant.buyItem`
-  (`src/engine/economy/merchant.ts:217`) checks the pack's room and never carry strength. 1. Leave it (recommended; the
-  shop now shows "Load" beside "Pack"). 2. Add "this would pin you" to the detail panel. 3. Refuse the purchase.
-  [16 Dec 2026, improvement push C8]
+- 16 Dec, on the push's last three questions: "a:2, b:1, c:2". Done: a trap springs under whoever magic puts down on it
+  (`landByMagic`, `dungeon/landing.ts`: a blink, a teleport, a swap, Trickster's Step, and by the same rule Shadow-Step's
+  slip and a mana surge's throw). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
+  shows "Pack · Load"). To build: the plan's optional items S3, S4, S5 and S10.
 
 ## Engine
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity

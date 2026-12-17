@@ -1,0 +1,158 @@
+import { describe, it, expect } from 'vitest';
+import { FIXTURE_SPELLS, fixtureManifest } from '../../../../tests/fixtures/fixture-pack';
+import { GameEngine } from '../../engine';
+import { GameMap } from '../../grid/map';
+import { TILES } from '../../grid/tile';
+import { Player } from '../../entities/player';
+import { Monster } from '../../entities/monster';
+import { Item } from '../../items/item';
+import type { ItemModifier } from '../../items/modifiers';
+import type { GameContentManifest, TrapType } from '../../types/manifest';
+import { MeleeAttackAction } from '../../actions/combat';
+import { MovementAction } from '../../actions/movement';
+import { ManaOverflowManager } from '../../magic/manaOverflow';
+import { SpellPipeline } from '../../magic/spellPipeline';
+import { TrapInstance } from '../traps';
+
+/**
+ * A creature that magic puts down on a trap springs it, as a step or a shove does (the owner on
+ * 16 Dec 2026). The hero may leap clear of any trap but an alarm, so the hero's cases use alarms.
+ */
+
+const AT = { x: 10, y: 10 };
+
+function build(manifest: GameContentManifest = fixtureManifest) {
+  const map = new GameMap(20, 20, TILES.FLOOR);
+  const player = new Player({ id: 'hero', name: 'Hero', position: { ...AT }, stats: { hp: 100, maxHp: 100, attack: 10, defense: 0 } });
+  map.addEntity(player);
+  const engine = new GameEngine({ map, player, manifest });
+  const trap = (type: TrapType, x: number, y: number, disarmed = false) => {
+    const t = new TrapInstance({ id: `${type}_${x}_${y}`, type, x, y, disarmed });
+    map.addTrap(t);
+    return t;
+  };
+  /** The same trap on every tile but the hero's. */
+  const trapEverywhere = (type: TrapType) => {
+    const traps: TrapInstance[] = [];
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== AT.x || y !== AT.y) traps.push(trap(type, x, y));
+    return traps;
+  };
+  const foe = (x: number, y: number) => {
+    const m = new Monster({ id: 'foe', name: 'Foe', position: { x, y }, stats: { hp: 50, maxHp: 50, attack: 1, defense: 0 }, speed: 100, definitionId: 'raider', aiType: 'melee', xpValue: 1 });
+    map.addEntity(m);
+    return m;
+  };
+  const cast = (id: string, x: number, y: number) => SpellPipeline.executeSpell(engine, FIXTURE_SPELLS.find((s) => s.id === id)!, player, { x, y });
+  return { engine, map, player, trap, trapEverywhere, foe, cast };
+}
+
+function wear(player: Player, modifier: Partial<ItemModifier>): void {
+  const ring = new Item({ id: 'ring', name: 'Ring', category: 'ring', slot: 'fingerLeft', weight: 100, bulk: 100, identified: true });
+  ring.addModifier({ id: 'test-mod', name: 'Test Charm', alignment: 'chaotic', category: 'chaotic', ...modifier } as ItemModifier);
+  player.inventory.paperdoll.equip(ring, 'fingerLeft');
+}
+
+const sprung = (traps: TrapInstance[]) => traps.filter((t) => t.triggered);
+
+describe('landing on a trap by magic springs it', () => {
+  it('an aimed blink', () => {
+    const { player, trap, cast } = build();
+    const alarm = trap('alarm', 13, 12);
+    cast('steered_blink', 13, 12);
+    expect(player.position).toEqual({ x: 13, y: 12 });
+    expect(alarm.triggered).toBe(true);
+    expect(alarm.revealed).toBe(true);
+  });
+
+  it('a random teleport', () => {
+    const { engine, player, trapEverywhere } = build();
+    const traps = trapEverywhere('alarm');
+    SpellPipeline.teleportEntity(engine, player, 5);
+    expect(sprung(traps).map((t) => ({ x: t.x, y: t.y }))).toEqual([player.position]);
+  });
+
+  it('a swap, for each creature on the tile it ends on', () => {
+    const { player, trap, foe, cast } = build();
+    const f = foe(15, 12);
+    const alarm = trap('alarm', 15, 12);
+    const pit = trap('pit', AT.x, AT.y);
+    cast('switch', 15, 12);
+    expect(player.position).toEqual({ x: 15, y: 12 });
+    expect(alarm.triggered).toBe(true);
+    expect(pit.triggered).toBe(true);
+    expect(f.hp).toBe(40);
+    expect(player.hp).toBe(100);
+  });
+
+  it("a Trickster's fling", () => {
+    const { engine, player, trapEverywhere } = build();
+    wear(player, { blinkEverySteps: 10, blinkRange: [2, 4] });
+    engine.modifyWorldCounter('steps:test-mod', 9);
+    const traps = trapEverywhere('alarm');
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+    expect(player.position).not.toEqual({ x: 11, y: 10 });
+    expect(traps.find((t) => t.x === player.x && t.y === player.y)?.triggered).toBe(true);
+  });
+
+  it("a mana surge's throw, told after the throw itself", () => {
+    const displace = { kind: 'displace' as const, weight: 1, radius: 4, message: 'Displaced.', blockedMessage: 'Blocked.' };
+    const tier = { minDebt: 1, label: 'Surge', color: '#fff', burstRadius: 1, burstDurationMs: 1, outcomes: [displace] };
+    const manifest = { ...fixtureManifest, magic: { ...fixtureManifest.magic, overflow: { debtName: 'Debt', tiers: [tier] } } };
+    const { engine, player, trapEverywhere } = build(manifest);
+    const traps = trapEverywhere('alarm');
+    ManaOverflowManager.evaluateOverflow(engine, player, 5);
+    expect(sprung(traps).map((t) => ({ x: t.x, y: t.y }))).toEqual([player.position]);
+    const said = engine.messages.findIndex((m) => m.includes('Displaced.'));
+    expect(said).toBeGreaterThanOrEqual(0);
+    expect(engine.messages.findIndex((m) => m.includes('alarm tripwire'))).toBeGreaterThan(said);
+  });
+
+  it('a slip aside from an evaded blow (Shadow-Step)', () => {
+    const { engine, player, trapEverywhere, foe } = build();
+    wear(player, { evadeBlinkRange: 1, evasionBonus: 1 });
+    const f = foe(11, 10);
+    const traps = trapEverywhere('alarm');
+    for (let i = 0; i < 20 && player.x === AT.x && player.y === AT.y; i++) new MeleeAttackAction(f, player).perform(engine);
+    expect(player.position).not.toEqual(AT);
+    expect(sprung(traps).map((t) => ({ x: t.x, y: t.y }))).toEqual([player.position]);
+  });
+});
+
+describe('what a landing on a trap leaves out', () => {
+  it('a disarmed trap stays quiet', () => {
+    const { trap, cast } = build();
+    const alarm = trap('alarm', 13, 12, true);
+    cast('steered_blink', 13, 12);
+    expect(alarm.triggered).toBe(false);
+  });
+
+  it('a Trap-Dancer springs nothing', () => {
+    const { player, trap, cast } = build();
+    wear(player, { trapImmune: true });
+    const alarm = trap('alarm', 13, 12);
+    cast('steered_blink', 13, 12);
+    expect(player.position).toEqual({ x: 13, y: 12 });
+    expect(alarm.triggered).toBe(false);
+  });
+
+  it('a creature a teleport rune carries off does not meet the ground of the tile it left', () => {
+    const { engine, trap, foe } = build();
+    const f = foe(5, 5);
+    trap('teleport', 5, 5);
+    engine.surfaces.setSurface(AT.x, AT.y, 'fire', 5);
+    trap('teleport', AT.x, AT.y);
+    SpellPipeline.swapPlaces(engine, engine.player, f);
+    expect(f.position).not.toEqual(AT);
+    expect(f.hp).toBe(50);
+  });
+
+  it('a creature still on its trap meets the ground there too', () => {
+    const { engine, trap, foe } = build();
+    const f = foe(15, 12);
+    trap('pit', AT.x, AT.y);
+    engine.surfaces.setSurface(AT.x, AT.y, 'fire', 5);
+    SpellPipeline.swapPlaces(engine, engine.player, f);
+    expect(f.position).toEqual(AT);
+    expect(f.hp).toBeLessThan(40);
+  });
+});

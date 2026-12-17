@@ -33,6 +33,7 @@ import { settleWound } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
 import { StairsReach } from '../dungeon/spawnSites';
+import { landByMagic } from '../dungeon/landing';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
 import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
 import { castGeometry } from './castTrace';
@@ -1137,8 +1138,8 @@ export class SpellPipeline {
     engine.map.addEntity(target);
     engine.log(`${caster.name} and ${target.name} trade places!`);
     if (caster === engine.player || target === engine.player) engine.updateFov();
-    engine.surfaces.landOn(engine, caster);
-    engine.surfaces.landOn(engine, target);
+    landByMagic(engine, caster);
+    landByMagic(engine, target);
     return true;
   }
 
@@ -1156,7 +1157,7 @@ export class SpellPipeline {
     const dest = SpellPipeline.landingFor(engine, caster, aim);
     engine.map.moveEntity(caster, dest.x, dest.y);
     if (caster instanceof Player) engine.updateFov();
-    engine.surfaces.landOn(engine, caster);
+    landByMagic(engine, caster);
     return true;
   }
 
@@ -1215,7 +1216,7 @@ export class SpellPipeline {
     if (entity instanceof Player) {
       engine.updateFov();
     }
-    engine.surfaces.landOn(engine, entity);
+    landByMagic(engine, entity);
     return true;
   }
 

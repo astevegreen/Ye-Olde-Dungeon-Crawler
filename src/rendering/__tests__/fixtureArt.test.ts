@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CanvasRenderer } from '../canvas-renderer';
+import { createFakeCanvas, installFakeCanvasDocument } from './fakeSpriteSheet';
 import { GameEngine, GameMap, TILES, Player, Container, Item, Visibility, type FixtureArt, type PixelSprite } from '../../engine';
 import { cotwManifest } from '../../content/cotw';
 import { fixtureFigures, lootPileKey } from '../atlas/fixture-art';
@@ -7,40 +8,18 @@ import { fixtureFigures, lootPileKey } from '../atlas/fixture-art';
 // Wave 8: a pack draws its altars, portals, chests and loot heaps (`FixtureArt`); whatever it
 // leaves out keeps the renderer's generic mark or badge.
 describe('fixture art', () => {
-  let originalDocument: unknown;
   let texts: string[];
 
-  const mockCanvas = (): HTMLCanvasElement => {
-    const ctx = new Proxy({
-      measureText: () => ({ width: 10 }),
-      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
-      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-      fillText: (text: string) => texts.push(text),
-    } as Record<string, unknown>, {
-      get: (target, prop: string) =>
-        prop in target ? target[prop] : prop.startsWith('create') ? () => ({ addColorStop: () => {} }) : vi.fn(),
-      set: (target, prop: string, value) => ((target[prop] = value), true),
-    });
-    return {
-      getContext: () => ctx,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
-      width: 800,
-      height: 600,
-      style: {},
-    } as unknown as HTMLCanvasElement;
-  };
+  const mockCanvas = (): HTMLCanvasElement => createFakeCanvas({ sizedImageData: true, onFillText: (text) => texts.push(text) });
 
   const sprite = (frames = 1): PixelSprite => ({ frames, render: (_f, size) => new Uint8ClampedArray(size * size * 4) });
 
   beforeEach(() => {
     texts = [];
-    originalDocument = (globalThis as { document?: unknown }).document;
-    (globalThis as { document?: unknown }).document = { createElement: () => mockCanvas() };
+    installFakeCanvasDocument(mockCanvas);
   });
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

@@ -1,44 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CanvasRenderer } from '../canvas-renderer';
+import { createFakeCanvas, installFakeCanvasDocument } from './fakeSpriteSheet';
 import { GameEngine, GameMap, TILES, Player, Item, Container, Monster, type GameContentManifest, type TileDefinition } from '../../engine';
 
 // R-rend-18: text the map draws (a fixture's glyph, a pile's count) is set in the pack's
 // theme faces, never in a family the renderer names itself. The container badge and the
 // wind-up warning are drawn shapes, so they set no text at all.
 describe('map glyphs and badges use the theme fonts', () => {
-  let originalDocument: unknown;
   let texts: Array<{ text: string; font: string }> = [];
 
-  const mockCanvas = (): HTMLCanvasElement => {
-    const state: Record<string, unknown> = { font: '' };
-    const ctx = new Proxy(state, {
-      get: (target, prop: string) => {
-        if (prop === 'fillText') return (text: string) => texts.push({ text, font: String(target.font) });
-        if (prop === 'measureText') return () => ({ width: 10 });
-        if (prop === 'getImageData' || prop === 'createImageData') return () => ({ data: new Uint8ClampedArray(4) });
-        if (prop.startsWith('create')) return () => ({ addColorStop: () => {} });
-        return prop in target ? target[prop] : () => {};
-      },
-      set: (target, prop: string, value) => ((target[prop] = value), true),
-    });
-    return {
-      getContext: () => ctx,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }),
-      width: 960,
-      height: 600,
-      style: {},
-    } as unknown as HTMLCanvasElement;
-  };
+  const mockCanvas = (): HTMLCanvasElement => createFakeCanvas({ width: 960, onFillText: (text, font) => texts.push({ text, font }) });
 
   beforeEach(() => {
     texts = [];
-    originalDocument = (globalThis as { document?: unknown }).document;
-    (globalThis as { document?: unknown }).document = { createElement: () => mockCanvas() };
+    installFakeCanvasDocument(mockCanvas);
   });
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    vi.unstubAllGlobals();
   });
 
   it('sets fixture glyphs in the display face and badges in the number face', () => {

@@ -1718,28 +1718,8 @@
       "count": 1
     }
   },
-  "src/rendering/__tests__/entityIconSprite.test.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    }
-  },
-  "src/rendering/__tests__/fixtureArt.test.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    }
-  },
   "src/rendering/__tests__/fxLoopGuard.test.ts": {
     "sonarjs/no-inverted-boolean-check": {
-      "count": 1
-    }
-  },
-  "src/rendering/__tests__/itemAuraIcons.test.ts": {
-    "sonarjs/no-nested-conditional": {
-      "count": 1
-    }
-  },
-  "src/rendering/__tests__/terrainCacheRender.test.ts": {
-    "sonarjs/no-nested-conditional": {
       "count": 1
     }
   },

@@ -2,28 +2,32 @@ import type { ActionResult, Position } from '../types';
 import { BASE_ACTION_COST } from '../types';
 import type { Entity } from '../entities/entity';
 import { Monster } from '../entities/monster';
-import { Player } from '../entities/player';
-import { calculateElementalDamage } from '../magic/elements';
 import type { GameEngine } from '../engine';
 import type { Action } from './action';
 import { harm, settleWound } from '../combat/deathResolver';
 import { flightRecorder } from '../debug/flightRecorder';
-import { HookDispatcher } from '../hooks/hookDispatcher';
-import { getMonsterCategory, hasMasteryPerk } from '../compendium/compendiumManager';
-import { productAgainst, shrugsAffliction, sumAgainst } from '../compendium/familyPerks';
-import { ANATOMIST_CRIT_CHANCE } from '../compendium/types';
+import { productAgainst, sumAgainst } from '../compendium/familyPerks';
 import { applyImpulse } from '../combat/impulse';
 import { setDown } from '../dungeon/landing';
-import { resolveCombatMitigation } from '../combat/mitigationPipeline';
 import { burnOnSacredGround } from '../combat/sacredGround';
+import {
+  addTagBonuses,
+  dispatchBlowHooks,
+  isAnatomistBlow,
+  leaveBehind,
+  mitigate,
+  reflectKills,
+  rollDamage,
+  rollEvasion,
+  rollsMiss,
+  scaleByModifiers,
+  strikeWithAffix,
+  type LandedBlow,
+  type Strike,
+} from '../combat/meleeBlow';
 import { dispatchDamageHooks } from '../hooks/damageHooks';
-import { deliverSummonLends } from '../magic/summonLends';
 import type { ItemModifier } from '../items/modifiers';
-import { afflictionDuration, highestWorn, productWorn, sumWorn, wearsFlag, wornModifiers } from '../items/wornModifiers';
-import { attributeScalingOf, dexterityEvasion, intelligenceEvasion, meleeHitPercent, strengthMeleeBonus } from '../combat/attributeScaling';
-
-const DEFAULT_MIN_DAMAGE = 1;
-const DEFAULT_CRIT_MULTIPLIER = 1.5;
+import { sumWorn, wearsFlag, wornModifiers } from '../items/wornModifiers';
 
 export class MeleeAttackAction implements Action {
   public readonly attacker: Entity;
@@ -40,10 +44,16 @@ export class MeleeAttackAction implements Action {
     this.damageShare = options?.damageShare ?? 1;
   }
 
-  /** A blow that did not land: the turn is spent, logged, and a Twinstrike bearer bleeds for it. */
-  private missed(engine: GameEngine, message: string): ActionResult {
+  /** Spends what the blow costs the attacker: nothing for a follow-up. */
+  private spendBlow(): number {
     const cost = this.followUp ? 0 : this.attacker.getActionCost(BASE_ACTION_COST);
     this.attacker.consumeEnergy(cost);
+    return cost;
+  }
+
+  /** A blow that did not land: the turn is spent, logged, and a Twinstrike bearer bleeds for it. */
+  private missed(engine: GameEngine, message: string): ActionResult {
+    const cost = this.spendBlow();
     engine.log(message);
     engine.emitGameEvent({ type: 'attack_missed', turn: engine.turnCount, actorId: this.attacker.id, targetId: this.defender.id });
     const missCost = sumWorn(this.attacker, 'missSelfDamage');
@@ -86,363 +96,125 @@ export class MeleeAttackAction implements Action {
     }
   }
 
-  public perform(engine: GameEngine): ActionResult {
-    if (!this.attacker.isAlive()) {
-      return {
-        success: false,
-        cost: 0,
-        message: `${this.attacker.name} is incapacitated and cannot attack.`,
-      };
-    }
-
-    if (!this.defender.isAlive()) {
-      return {
-        success: false,
-        cost: 0,
-        message: `${this.defender.name} is already defeated.`,
-      };
-    }
-
+  /** Why the blow is never struck, or nothing. */
+  private refusal(): string | undefined {
+    if (!this.attacker.isAlive()) return `${this.attacker.name} is incapacitated and cannot attack.`;
+    if (!this.defender.isAlive()) return `${this.defender.name} is already defeated.`;
     // The hero's side never strikes its own: a friendly summon or the companion against the
     // hero, or the reverse.
-    if (this.attacker.faction === 'player' && this.defender.faction === 'player') {
-      return {
-        success: false,
-        cost: 0,
-        message: `${this.attacker.name} will not strike ${this.defender.name}.`,
-      };
-    }
+    if (this.attacker.faction === 'player' && this.defender.faction === 'player') return `${this.attacker.name} will not strike ${this.defender.name}.`;
+    return undefined;
+  }
 
-    // The attacker's hit roll (the pack's base chance, moved by Dexterity and by what it wears
-    // and holds, Sure Shot; 100 means no roll), then the defender's evasion: its Dexterity, the
-    // Survivor perk (+10% for the player against a mastered species) and what it wears
-    // (Trickster's Step). Either way the blow is spent and costs the attacker what it wears
-    // (Twinstrike).
-    const scaling = attributeScalingOf(engine.manifest);
-    const hitPercent = Math.min(100, meleeHitPercent(this.attacker, scaling) + sumWorn(this.attacker, 'meleeHitBonus'));
-    if (hitPercent < 100 && engine.rng() * 100 >= hitPercent) {
-      return this.missed(engine, `${this.attacker.name} misses ${this.defender.name}.`);
-    }
-    const wornEvasion = sumWorn(this.defender, 'evasionBonus');
-    const perkEvasion =
-      this.attacker instanceof Monster && this.defender instanceof Player && engine.compendium
-        ? engine.compendium.getMasteryEvasionBonus(this.attacker.definitionId, getMonsterCategory(engine, this.attacker.definitionId)?.id)
-        : 0;
-    const evasion =
-      wornEvasion + perkEvasion + dexterityEvasion(this.defender, scaling) + intelligenceEvasion(this.defender, scaling, sumWorn(this.defender, 'evasionPerIntelligence'));
-    if (evasion > 0 && engine.rng() < evasion) {
-      const result = this.missed(
-        engine,
-        perkEvasion > 0
-          ? `${this.defender.name} anticipates ${this.attacker.name}'s attack and evades cleanly! (Survivor Perk)`
-          : `${this.defender.name} evades ${this.attacker.name}'s attack!`
-      );
+  public perform(engine: GameEngine): ActionResult {
+    const refusal = this.refusal();
+    if (refusal) return { success: false, cost: 0, message: refusal };
+
+    // The attacker's hit roll, then the defender's evasion. Either way the blow is spent and
+    // costs the attacker what it wears (Twinstrike).
+    const { attacker, defender } = this;
+    const strike: Strike = { engine, attacker, defender };
+    if (rollsMiss(strike)) return this.missed(engine, `${attacker.name} misses ${defender.name}.`);
+    const evaded = rollEvasion(strike);
+    if (evaded) {
+      const result = this.missed(engine, evaded);
       this.afterEvade(engine);
       return result;
     }
 
-    // Slayer's Compendium Offensive Mastery (Anatomist: ignore 50% defense, +25% crit dmg)
-    const isAnatomist = this.attacker instanceof Player &&
-      this.defender instanceof Monster &&
-      hasMasteryPerk(engine, this.defender.definitionId, 'anatomist');
-
-    // Damage calculation: manifest combatConfig or default formula
-    const combatConfig = engine.manifest?.combatConfig;
-    let rawDamage: number;
-    let isCrit = false;
-
-    if (combatConfig?.calculateDamage) {
-      const custom = combatConfig.calculateDamage(this.attacker, this.defender, engine);
-      rawDamage = Math.max(combatConfig.minDamage ?? DEFAULT_MIN_DAMAGE, custom.damage);
-      isCrit = custom.isCrit ?? false;
-    } else {
-      const minDmg = combatConfig?.minDamage ?? DEFAULT_MIN_DAMAGE;
-      // Anatomist ignores half the foe's defense; what the attacker wears and holds, more (Sunder).
-      const penetration = Math.min(
-        1,
-        (isAnatomist ? 0.5 : 0) + sumWorn(this.attacker, 'defensePenetration') + sumAgainst(engine, this.attacker, this.defender, 'defensePenetration')
-      );
-      const effectiveDefense = penetration > 0 ? Math.floor(this.defender.defense * (1 - penetration)) : this.defender.defense;
-      // Strength adds to the blow before the foe's defense is taken off (tracker 3.2).
-      let base = Math.max(minDmg, this.attacker.attack + strengthMeleeBonus(this.attacker, scaling) - effectiveDefense);
-
-      // Critical strike: the pack's chance, or Anatomist's own against a mastered family (a
-      // pack with no base crit, cotw, would otherwise give the perk nothing to raise), plus
-      // what the attacker wears and holds (Thor's Wrath); the highest multiplier counts.
-      const critChance = (combatConfig?.critChance || (isAnatomist ? ANATOMIST_CRIT_CHANCE : 0)) + sumWorn(this.attacker, 'critChanceBonus');
-      if (critChance > 0 && engine.rng() < critChance) {
-        isCrit = true;
-        const mult = Math.max(combatConfig?.critMultiplier ?? DEFAULT_CRIT_MULTIPLIER, highestWorn(this.attacker, 'critMultiplier') ?? 0) + (isAnatomist ? 0.25 : 0);
-        base = Math.max(minDmg, Math.round(base * mult));
-      }
-
-      // Damage variance calculation
-      if (combatConfig?.damageVariance && combatConfig.damageVariance > 0) {
-        const v = combatConfig.damageVariance;
-        const factor = 1 + (engine.rng() * 2 * v - v);
-        base = Math.max(minDmg, Math.round(base * factor));
-      }
-
-      rawDamage = base;
-    }
-
+    const isAnatomist = isAnatomistBlow(strike);
+    const { damage: rolled, isCrit } = rollDamage(strike, isAnatomist);
     // What the attacker wears, and a hero's perks (`wornModifiers`).
-    const attackerModifiers: ItemModifier[] = wornModifiers(this.attacker);
+    const modifiers = wornModifiers(attacker);
+    const { damage: rawDamage, lifestealPercent } = addTagBonuses(strike, modifiers, this.shareOf(scaleByModifiers(strike, modifiers, rolled)));
 
-    // 1. Melee scaling, by data: any modifier that carries it (Blessed and Chaotic do). A
-    //    modifier with a below-half-health multiplier (Berserkergang) uses that one instead
-    //    while the attacker is at or below half.
-    const belowHalf = this.attacker.hp * 2 <= this.attacker.maxHp;
-    for (const mod of attackerModifiers) {
-      const multiplier = belowHalf && mod.belowHalfHpMeleeMultiplier ? mod.belowHalfHpMeleeMultiplier : mod.meleeDamageMultiplier;
-      if (multiplier) {
-        rawDamage = Math.round(rawDamage * multiplier);
-      }
-      if (mod.meleeDamageFlatBonus) {
-        rawDamage += mod.meleeDamageFlatBonus;
-      }
-      if (mod.meleeDamageRoll) {
-        const [lo, hi] = mod.meleeDamageRoll;
-        rawDamage = Math.round(rawDamage * (lo + engine.rng() * (hi - lo)));
-      }
-    }
-
-    // A follow-up that strikes for a share of a blow (Twin Fangs).
-    if (this.damageShare !== 1) rawDamage = Math.max(1, Math.round(rawDamage * this.damageShare));
-
-    // 2. Tag-based bonuses, by data: Holy against the undead, Hel-touched against the living.
-    //    A bonus may also heal the attacker a share of the blow (applied once it has landed).
-    let lifestealPercent = 0;
-    for (const mod of attackerModifiers) {
-      for (const bonus of mod.tagBonuses ?? []) {
-        if (!this.defender.hasTag(bonus.tag)) continue;
-        rawDamage = Math.round(rawDamage * bonus.multiplier) + bonus.flatBonus;
-        lifestealPercent += bonus.healPercentOfDamage ?? 0;
-        if (bonus.message) {
-          engine.log(bonus.message);
-        } else if (mod.category === 'holy') {
-          engine.log(`Holy radiance blazes against ${this.defender.name}! (+${Math.round((bonus.multiplier - 1) * 100)}% / +${bonus.flatBonus} Holy damage)`);
-        } else {
-          engine.log(`${mod.name} bites deep into ${this.defender.name}! (+${Math.round((bonus.multiplier - 1) * 100)}%${bonus.flatBonus ? ` / +${bonus.flatBonus}` : ''})`);
-        }
-        break;
-      }
-    }
-
-    // 3. Sacred ground burns a bearer who strikes from it (Hel-touched). A death the hero
+    // Sacred ground burns a bearer who strikes from it (Hel-touched). A death the hero
     // refuses (Einherjar) leaves the hero standing: the swing still lands and spends the turn.
-    if (burnOnSacredGround(engine, this.attacker).killed && !this.attacker.isAlive()) {
-      const cost = this.followUp ? 0 : this.attacker.getActionCost(BASE_ACTION_COST);
-      this.attacker.consumeEnergy(cost);
-      return { success: true, cost, message: `${this.attacker.name} was consumed by holy ground!` };
+    if (burnOnSacredGround(engine, attacker).killed && !attacker.isAlive()) {
+      return { success: true, cost: this.spendBlow(), message: `${attacker.name} was consumed by holy ground!` };
     }
 
-    // Damage the defender takes is scaled by what it wears (Hexed, Glass Fury) in Actor.takeDamage.
-
-    // Resolve combat mitigation pipeline (aspect alignment)
-    const mitigation = resolveCombatMitigation(this.attacker, this.defender, rawDamage, engine);
-    // What the defender wears against melee in particular (Shield-Wall); the general
-    // damageTakenMultiplier applies inside takeDamage.
-    // ... and the defender's family perk against the attacker's family (Grave-Warden).
-    const meleeTaken = productWorn(this.defender, 'meleeDamageTakenMultiplier') * productAgainst(engine, this.defender, this.attacker, 'damageTakenMultiplier');
-    const finalDamage = meleeTaken === 1 ? mitigation.finalDamage : Math.max(mitigation.finalDamage > 0 ? 1 : 0, Math.round(mitigation.finalDamage * meleeTaken));
     // Settled below, once everything the blow sets off is done: hooks, knockback, the weapon's element.
-    const { damageDealt, killed } = harm(engine, this.defender, finalDamage, undefined, { unsettled: true });
+    const { damageDealt, killed } = harm(engine, defender, mitigate(strike, rawDamage), undefined, { unsettled: true });
+    const blow: LandedBlow = { ...strike, damageDealt, killed };
+    const cost = this.spendBlow();
+    const message = this.announce(blow, isCrit, isAnatomist);
 
-    const cost = this.followUp ? 0 : this.attacker.getActionCost(BASE_ACTION_COST);
-    this.attacker.consumeEnergy(cost);
+    // A reflected kill ends the blow: no hooks, affliction, knockback or follow-up strike from a
+    // corpse. A blow that also killed the defender still resolves that death.
+    if (reflectKills(blow)) return { success: true, cost, message: this.settle(blow, message) };
 
-    flightRecorder.recordCombat(this.attacker.name, this.defender.name, damageDealt, killed);
+    if (lifestealPercent > 0 && damageDealt > 0) {
+      const drawn = attacker.heal(Math.round(damageDealt * lifestealPercent));
+      if (drawn > 0) engine.log(`${attacker.name} draws ${drawn} HP from the wound.`);
+    }
 
-    const perkNote = isAnatomist
-      ? (isCrit ? ' (Anatomist Critical!)' : ' (Anatomist Exploit)')
-      : '';
-    const critPrefix = isCrit ? 'Critical hit! ' : '';
-    let message = `${critPrefix}${this.attacker.name} attacks ${this.defender.name} for ${damageDealt} damage.${perkNote}`;
+    // A defender's hook that killed the attacker (a retaliating hauberk) ends the blow as a
+    // reflected kill does.
+    dispatchBlowHooks(blow);
+    if (!attacker.isAlive()) return { success: true, cost, message: this.settle(blow, message) };
+
+    leaveBehind(blow, modifiers);
+    return { success: true, cost, message: this.finish(blow, modifiers, message) };
+  }
+
+  /** A follow-up that strikes for a share of a blow (Twin Fangs). */
+  private shareOf(damage: number): number {
+    return this.damageShare === 1 ? damage : Math.max(1, Math.round(damage * this.damageShare));
+  }
+
+  /** Records, logs and emits a blow that landed; returns its line. */
+  private announce({ engine, attacker, defender, damageDealt, killed }: LandedBlow, isCrit: boolean, isAnatomist: boolean): string {
+    flightRecorder.recordCombat(attacker.name, defender.name, damageDealt, killed);
+    const anatomistNote = isCrit ? ' (Anatomist Critical!)' : ' (Anatomist Exploit)';
+    const message = `${isCrit ? 'Critical hit! ' : ''}${attacker.name} attacks ${defender.name} for ${damageDealt} damage.${isAnatomist ? anatomistNote : ''}`;
     engine.log(message);
     // Emitted straight after its log line, so presentation can style that line and
     // show the blow's numbers from data rather than by parsing the text.
     engine.emitGameEvent({
       type: 'damage_dealt',
       turn: engine.turnCount,
-      actorId: this.attacker.id,
-      targetId: this.defender.id,
+      actorId: attacker.id,
+      targetId: defender.id,
       amount: damageDealt,
       killed,
       critical: isCrit,
     });
+    return message;
+  }
 
-    // Mirror Hide: a share of the blow comes back at the attacker.
-    const reflectPercent = sumWorn(this.defender, 'reflectMeleePercent');
-    if (reflectPercent > 0 && damageDealt > 0) {
-      harm(engine, this.attacker, Math.round(damageDealt * reflectPercent), undefined, {
-        by: this.defender,
-        landed: ({ damageDealt: back }) => {
-          if (back > 0) engine.log(`${this.defender.name}'s hide turns ${back} of the blow back on ${this.attacker.name}!`);
-        },
-      });
-      // A reflected kill ends the blow: no hooks, affliction, knockback or follow-up strike
-      // from a corpse. A blow that also killed the defender still resolves that death.
-      if (!this.attacker.isAlive()) {
-        if (killed) message += ` ${this.defender.name} is slain!`;
-        settleWound(engine, this.defender, { damageDealt, killed }, this.attacker, { damageElement: 'physical' });
-        return { success: true, cost, message };
-      }
-    }
+  /** Settles the blow's wound, the defender's death included; returns the blow's line, a death added. */
+  private settle({ engine, attacker, defender, damageDealt, killed }: LandedBlow, message: string, damageElement = 'physical'): string {
+    // An ending may take the defender off the map (a decoy that bursts), so this comes last.
+    settleWound(engine, defender, { damageDealt, killed }, attacker, { damageElement });
+    return killed ? `${message} ${defender.name} is slain!` : message;
+  }
 
-    if (lifestealPercent > 0 && damageDealt > 0) {
-      const drawn = this.attacker.heal(Math.round(damageDealt * lifestealPercent));
-      if (drawn > 0) engine.log(`${this.attacker.name} draws ${drawn} HP from the wound.`);
-    }
-
-    // Dispatch Hook Engine Events: onHit, onBlock (a defender whose defense stops some of the
-    // blow), onDamageTaken
-    if (this.defender.defense > 0) {
-      HookDispatcher.dispatch('onBlock', {
-        engine,
-        attacker: this.attacker,
-        defender: this.defender,
-        damage: damageDealt,
-      });
-    }
-
-    HookDispatcher.dispatch('onHit', {
-      engine,
-      attacker: this.attacker,
-      defender: this.defender,
-      damage: damageDealt,
-    });
-
-    if (damageDealt > 0) {
-      HookDispatcher.dispatch('onDamageTaken', {
-        engine,
-        attacker: this.attacker,
-        defender: this.defender,
-        damage: damageDealt,
-      });
-    }
-
-    // A defender's hook that killed the attacker (a retaliating hauberk) ends the blow as a
-    // reflected kill does.
-    if (!this.attacker.isAlive()) {
-      if (killed) message += ` ${this.defender.name} is slain!`;
-      settleWound(engine, this.defender, { damageDealt, killed }, this.attacker, { damageElement: 'physical' });
-      return { success: true, cost, message };
-    }
-
-    // On-hit status affliction (e.g. Giant Rat venomous bite)
-    if (this.attacker instanceof Monster && this.attacker.onHitAffliction && !killed) {
-      const aff = this.attacker.onHitAffliction;
-      const isSurvivor = this.defender instanceof Player &&
-        hasMasteryPerk(engine, this.attacker.definitionId, 'survivor');
-
-      // Survivor: 25% chance to shrug off affliction entirely; a family perk may add its own (Spirit-Ward).
-      if (isSurvivor && engine.rng() < 0.25) {
-        engine.log(`${this.defender.name}'s Survivor instincts shrug off ${this.attacker.name}'s ${aff.type}!`);
-      } else if (shrugsAffliction(engine, this.defender, this.attacker, aff.type)) {
-        // logged by shrugsAffliction
-      } else if (engine.rng() < aff.chance) {
-        // Survivor: halve the duration of debuffs; what the defender wears may shorten it too (Iron Stomach).
-        const effectiveDuration = afflictionDuration(this.defender, aff.type, isSurvivor ? Math.max(1, Math.floor(aff.duration * 0.5)) : aff.duration);
-        const applied = this.defender.statusManager.applyStatus(
-          {
-            type: aff.type,
-            duration: effectiveDuration,
-            potency: aff.potency,
-            sourceEntityId: this.attacker.id,
-          },
-          this.defender.statusImmunities,
-          this.defender,
-          engine
-        );
-        if (applied) {
-          const survivorNote = isSurvivor ? ' (Duration halved by Survivor)' : '';
-          const affMsg = `${this.attacker.name}'s bite infects ${this.defender.name} with ${aff.type}!${survivorNote}`;
-          engine.log(affMsg);
-        }
-      }
-    }
-
-    // A status the attacker's blows leave behind (Bone-Breaker's slow), by what it wears.
-    if (!killed && damageDealt > 0) {
-      for (const mod of attackerModifiers) {
-        const on = mod.onHitStatus;
-        if (!on || engine.rng() >= on.chance) continue;
-        const applied = this.defender.statusManager.applyStatus(
-          { type: on.status, duration: afflictionDuration(this.defender, on.status, on.duration), potency: on.potency, sourceEntityId: this.attacker.id },
-          this.defender.statusImmunities,
-          this.defender,
-          engine
-        );
-        if (applied) engine.log(`${this.attacker.name}'s blow leaves ${this.defender.name} ${on.status}!`);
-      }
-    }
-
-    // A blow that knocks the foe back, by what the attacker wears and holds, and its family
-    // perk against the foe's family (Giant-Bane).
-    // A perk that throws a share of blows (Landslide) rolls only for a blow that landed and left the foe standing.
-    let knockback = sumWorn(this.attacker, 'meleeKnockback') + sumAgainst(engine, this.attacker, this.defender, 'meleeKnockback');
-    const throwChance = sumWorn(this.attacker, 'meleeKnockbackChance');
-    if (throwChance > 0 && !killed && damageDealt > 0 && this.defender.isAlive() && engine.rng() < throwChance) knockback += 1;
-    if (knockback > 0 && !killed && damageDealt > 0 && this.defender.isAlive()) {
-      applyImpulse(engine, this.attacker, this.defender, Math.sign(this.defender.x - this.attacker.x), Math.sign(this.defender.y - this.attacker.y), knockback);
-    }
-
-    // A summon's blow carries what its summoning cast borrowed (P-31); a lent hit that kills resolves its own death.
-    if (this.attacker instanceof Monster && this.attacker.lentHits && !killed && damageDealt > 0 && this.defender.isAlive()) {
-      deliverSummonLends(engine, this.attacker, this.defender);
-    }
-
-    let isFatal = killed;
-    let wound = damageDealt;
-    let killingElement: string = 'physical';
-
-    // Elemental Weapon Affix Bonus Damage (e.g. "of Fire", "of Cold", "of Lightning")
-    // ... on a defender still standing: a hook or a knockback may have finished it already.
-    if (this.attacker instanceof Player && !isFatal && this.defender.isAlive()) {
-      const weapon = this.attacker.inventory.paperdoll.getItem('mainHand');
-      if (weapon?.elementalAffix) {
-        const affix = weapon.elementalAffix;
-        const affinity = this.defender.affinityTo(affix.element);
-        const terrain = engine.surfaces?.terrainAt(engine, this.defender.x, this.defender.y);
-        const elemResult = calculateElementalDamage(affix.bonusDamage, affix.element, affinity, undefined, terrain);
-        if (elemResult.finalDamage > 0) {
-          const elemDmgRes = harm(engine, this.defender, elemResult.finalDamage, undefined, { unsettled: true });
-          const elemMsg = `${this.attacker.name}'s ${weapon.name} bursts with ${affix.element} for ${elemDmgRes.damageDealt} bonus damage!`;
-          engine.log(elemMsg);
-          message += ` ${elemMsg}`;
-          wound += elemDmgRes.damageDealt;
-          if (elemDmgRes.killed) {
-            isFatal = true;
-            killingElement = affix.element;
-          }
-          if (engine.surfaces) {
-            engine.surfaces.triggerElementalReaction(this.defender.x, this.defender.y, affix.element, affix.bonusDamage, engine, this.defender);
-          }
-        }
-      }
-    }
-
-    if (isFatal) message += ` ${this.defender.name} is slain!`;
-    // Last, as an ending may take the defender off the map (a decoy that bursts).
-    settleWound(engine, this.defender, { damageDealt: wound, killed: isFatal }, this.attacker, { damageElement: killingElement });
+  /** The weapon's element, on a defender still standing; then the wound settled, then the strikes that follow. */
+  private finish(blow: LandedBlow, modifiers: ItemModifier[], said: string): string {
+    const { engine, attacker, defender } = blow;
+    // A hook or a knockback may have finished the defender already.
+    const burst = !blow.killed && defender.isAlive() ? strikeWithAffix(blow) : undefined;
+    const slainBy = burst?.killed ? burst.element : undefined;
+    let message = burst
+      ? this.settle({ ...blow, damageDealt: blow.damageDealt + burst.damageDealt, killed: burst.killed }, `${said} ${burst.line}`, slainBy)
+      : this.settle(blow, said);
 
     // Twinstrike: the blow lands again, as part of this action; Twin Fangs strikes once more
     // for its share of a blow.
-    const extraStrikes = this.followUp ? 0 : sumWorn(this.attacker, 'extraMeleeStrikes');
-    const shares = this.followUp ? [] : attackerModifiers.flatMap((mod) => (mod.followUpStrikeShare ? [mod.followUpStrikeShare] : []));
-    const strikes = [...Array<number>(extraStrikes).fill(1), ...shares];
-    for (const damageShare of strikes) {
-      if (!this.attacker.isAlive() || !this.defender.isAlive() || engine.map.getEntityById(this.defender.id) !== this.defender) break;
-      const again = new MeleeAttackAction(this.attacker, this.defender, { followUp: true, damageShare }).perform(engine);
+    for (const damageShare of this.strikesAfter(modifiers)) {
+      if (!attacker.isAlive() || !defender.isAlive() || engine.map.getEntityById(defender.id) !== defender) break;
+      const again = new MeleeAttackAction(attacker, defender, { followUp: true, damageShare }).perform(engine);
       if (again.message) message += ` ${again.message}`;
     }
+    return message;
+  }
 
-    return {
-      success: true,
-      cost,
-      message,
-    };
+  /** The share of a blow each strike after this one deals; a follow-up strikes no further. */
+  private strikesAfter(modifiers: ItemModifier[]): number[] {
+    if (this.followUp) return [];
+    const shares = modifiers.flatMap((mod) => (mod.followUpStrikeShare ? [mod.followUpStrikeShare] : []));
+    return [...new Array<number>(sumWorn(this.attacker, 'extraMeleeStrikes')).fill(1), ...shares];
   }
 }
 
@@ -639,5 +411,3 @@ export class WindUpExecuteAction implements Action {
     }
   }
 }
-
-

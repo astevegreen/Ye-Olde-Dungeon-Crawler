@@ -1084,13 +1084,10 @@
   },
   "src/engine/actions/combat.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/no-nested-conditional": {
-      "count": 5
-    },
-    "sonarjs/no-nested-template-literals": {
-      "count": 1
+      "count": 3
     }
   },
   "src/engine/actions/disarm.ts": {

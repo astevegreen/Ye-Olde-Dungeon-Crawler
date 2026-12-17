@@ -38,7 +38,7 @@ function build() {
 
 describe('delayed blast', () => {
   it('marks its tiles at the cast and strikes them after the caster’s next action', () => {
-    const { foe, cast, wait, marked } = build();
+    const { engine, foe, cast, wait, marked } = build();
     const inside = foe(15, 10);
     expect(cast('rockslide', 15, 10).success).toBe(true);
     expect(inside.hp).toBe(50);
@@ -49,6 +49,7 @@ describe('delayed blast', () => {
     wait();
     expect(inside.hp).toBeLessThan(50);
     expect(marked()).toHaveLength(0);
+    expect(engine.messages).toContainEqual(expect.stringMatching(/^Hero's .+ strikes, catching 1 target!$/));
   });
 
   it('strikes whoever stands there when it goes off: a foe that stepped out is spared', () => {

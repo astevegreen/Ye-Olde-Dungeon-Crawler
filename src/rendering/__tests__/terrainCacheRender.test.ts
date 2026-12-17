@@ -1,39 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CanvasRenderer } from '../canvas-renderer';
+import { createFakeCanvas, installFakeCanvasDocument } from './fakeSpriteSheet';
 import { GameEngine, GameMap, TILES, Player, type GameContentManifest, type TerrainArtConfig } from '../../engine';
 
 // R-rend-16: the renderer keeps each cell's terrain layers between frames. A tile that
 // changes between two frames must still be drawn as it now is.
 describe('cached terrain on the map', () => {
-  let originalDocument: unknown;
-
-  const mockCanvas = (): HTMLCanvasElement => {
-    const ctx = new Proxy({
-      measureText: () => ({ width: 10 }),
-      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
-      createImageData: () => ({ data: new Uint8ClampedArray(4) }),
-    } as Record<string, unknown>, {
-      get: (target, prop: string) =>
-        prop in target ? target[prop] : prop.startsWith('create') ? () => ({ addColorStop: () => {} }) : vi.fn(),
-      set: (target, prop: string, value) => ((target[prop] = value), true),
-    });
-    return {
-      getContext: () => ctx,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
-      width: 800,
-      height: 600,
-      style: {},
-    } as unknown as HTMLCanvasElement;
-  };
+  const mockCanvas = (): HTMLCanvasElement => createFakeCanvas();
 
   beforeEach(() => {
-    originalDocument = (globalThis as { document?: unknown }).document;
-    (globalThis as { document?: unknown }).document = { createElement: () => mockCanvas() };
+    installFakeCanvasDocument(mockCanvas);
   });
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    vi.unstubAllGlobals();
   });
 
   const ART: TerrainArtConfig = { styles: { floor: { kind: 'field' }, wall: { kind: 'wall' } } };

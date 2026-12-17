@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CanvasRenderer } from '../canvas-renderer';
+import { createFakeCanvas, installFakeCanvasDocument } from './fakeSpriteSheet';
 import { GameEngine, GameMap, TILES, Player, Item, type ItemAuraArt } from '../../engine';
 import { cotwManifest } from '../../content/cotw';
 import { IDLE_FRAME_MS, idlePhase } from '../atlas/idle-frames';
@@ -7,36 +8,13 @@ import { IDLE_FRAME_MS, idlePhase } from '../atlas/idle-frames';
 // Wave 6: an identified item of a family wears the pack's aura on its menu icons, turning over
 // while the icon is on the page; an unidentified one, or any under Reduce motion, holds still.
 describe('drawItemIcon with item auras', () => {
-  let originalDocument: unknown;
-
-  const mockCanvas = (): HTMLCanvasElement => {
-    const ctx = new Proxy({
-      measureText: () => ({ width: 10 }),
-      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
-      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-    } as Record<string, unknown>, {
-      get: (target, prop: string) =>
-        prop in target ? target[prop] : prop.startsWith('create') ? () => ({ addColorStop: () => {} }) : vi.fn(),
-      set: (target, prop: string, value) => ((target[prop] = value), true),
-    });
-    return {
-      getContext: () => ctx,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
-      width: 40,
-      height: 40,
-      style: {},
-      isConnected: true,
-    } as unknown as HTMLCanvasElement;
-  };
+  const mockCanvas = (): HTMLCanvasElement => createFakeCanvas({ width: 40, height: 40, rectWidth: 800, sizedImageData: true, connected: true });
 
   beforeEach(() => {
-    originalDocument = (globalThis as { document?: unknown }).document;
-    (globalThis as { document?: unknown }).document = { createElement: () => mockCanvas() };
+    installFakeCanvasDocument(mockCanvas);
   });
   afterEach(() => {
-    (globalThis as { document?: unknown }).document = originalDocument;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 

@@ -11,6 +11,7 @@ import { Monster } from '../../entities/monster';
 import { ChannelRuneOfReturnAction } from '../../magic/runeOfReturn';
 import { LootFromContainerAction } from '../../actions/inventory-actions';
 import { MovementAction } from '../../actions/movement';
+import { WaitAction } from '../../actions/wait';
 import { ClimbStairsAction } from '../../actions/stairs';
 import { getTileDefinition } from '../../grid/tile';
 import { createDungeonChest } from '../../dungeon/lootSpawner';
@@ -239,6 +240,32 @@ describe('a floor the hero has left', () => {
     const other: GameMap = engine.map;
     engine.storedFloors.set(0, other);
     expect(floorsOf(engine)[0]).not.toBe(town);
+  });
+
+  /** The saves the game writes as it plays, each of which turns a floor the hero has left into text once. */
+  const writers: Array<[string, (hero: ReturnType<typeof createWholeHero>, storage: MemoryStorage) => void]> = [
+    ['the character save', ({ manager, engine, profile }) => manager.saveCharacter(engine, profile)],
+    ['the autosave', ({ engine, profile }, storage) => must(new AutosaveManager(storage, cotwManifest).autosave(engine, profile), 'the autosave is written')],
+    ['the replay checkpoint', ({ engine }) => {
+      flightRecorder.requestCheckpoint('test');
+      engine.handlePlayerAction(new WaitAction(engine.player));
+      must(flightRecorder.getReplayParts(engine), 'the checkpoint is written');
+    }],
+  ];
+
+  it.each(writers)('is turned into text once by %s, however often it saves', (_, write) => {
+    const storage = new MemoryStorage();
+    const hero = createWholeHero(storage);
+    hero.engine.changeFloor(1);
+    wait(hero.engine, 1);
+    const town = floorsOf(hero.engine)[0];
+    const stringify = vi.spyOn(JSON, 'stringify');
+    try {
+      for (let i = 0; i < 3; i++) write(hero, storage);
+      expect(stringify.mock.calls.filter(([value]) => value === town)).toHaveLength(1);
+    } finally {
+      stringify.mockRestore();
+    }
   });
 
   it('is only read by whoever is handed the save', () => {

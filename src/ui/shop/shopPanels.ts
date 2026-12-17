@@ -491,7 +491,7 @@ function pactOffers(engine: GameEngine): ServiceOffer[] {
       arg: pact.id,
       key: String(i + 1),
       label: `${sealed ? 'Renounce' : 'Seal'} the ${pact.name}`,
-      detail: sealed ? `Sealed. You pay ${pact.curseDescription}; you gain ${pact.rewardDescription}.` : `Cost: ${pact.curseDescription}. Reward: ${pact.rewardDescription}.`,
+      detail: `${sealed ? 'Sealed. ' : ''}Cost: ${pact.curseDescription}. Reward: ${pact.rewardDescription}.`,
     };
   });
 }

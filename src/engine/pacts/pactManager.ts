@@ -27,11 +27,6 @@ export interface RunPactDefinition {
   rewards: Partial<RunPactRewardModifiers>;
 }
 
-/** Whether the pact changes how many monsters a floor is made with. */
-function changesDensity(pact: RunPactDefinition): boolean {
-  return (pact.mutators.monsterDensityMultiplier ?? 1) !== 1;
-}
-
 /** The saved world flag that says whether `floor` was made at the pact's density. */
 function madeAtDensityFlag(pactId: string, floor: number): string {
   return `pact_density_${pactId}_floor_${floor}`;
@@ -111,6 +106,14 @@ export class PactManager {
     }
   }
 
+  /**
+   * Whether the pact changes how many monsters a floor is made with. Such a pact pays only on the
+   * floors made at its density: those first entered while it is sealed, never the boss lair.
+   */
+  public isDensityPact(pact: RunPactDefinition): boolean {
+    return (pact.mutators.monsterDensityMultiplier ?? 1) !== 1;
+  }
+
   public getActivePacts(): RunPactDefinition[] {
     return this.getAllPacts().filter((p) => this.isPactActive(p.id));
   }
@@ -121,7 +124,7 @@ export class PactManager {
    * as the pact stands, which also covers a save from before floors were marked.
    */
   private rememberFloors(pact: RunPactDefinition): void {
-    if (!this.engine || !changesDensity(pact)) return;
+    if (!this.engine || !this.isDensityPact(pact)) return;
     const sealed = this.isPactActive(pact.id);
     for (const floor of this.engine.getVisitedFloors()) {
       const flag = madeAtDensityFlag(pact.id, floor);
@@ -131,7 +134,7 @@ export class PactManager {
 
   /** Whether `floor` was made at this pact's density. The town and the boss lair never are. */
   private madeAtDensity(pact: RunPactDefinition, floor: number): boolean {
-    if (!this.engine || !changesDensity(pact) || floor < 1 || floor >= resolveLastFloor(this.engine)) return false;
+    if (!this.engine || !this.isDensityPact(pact) || floor < 1 || floor >= resolveLastFloor(this.engine)) return false;
     return this.engine.worldState.flags[madeAtDensityFlag(pact.id, floor)] ?? this.isPactActive(pact.id);
   }
 
@@ -182,11 +185,12 @@ export class PactManager {
 
   /**
    * The sealed pacts' rewards together; given a `floor`, what a kill there pays: a pact that
-   * changes density pays only on a floor made at its density.
+   * changes density pays only on a floor made at its density, so floor 0 (the town, never so
+   * made) gives what is paid everywhere.
    */
   public getAggregatedRewards(floor?: number): RunPactRewardModifiers {
     const active = this.getActivePacts().filter(
-      (pact) => floor === undefined || !changesDensity(pact) || this.madeAtDensity(pact, floor)
+      (pact) => floor === undefined || !this.isDensityPact(pact) || this.madeAtDensity(pact, floor)
     );
     let goldMult = 1.0;
     let xpMult = 1.0;

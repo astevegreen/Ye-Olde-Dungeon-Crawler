@@ -68,6 +68,8 @@ export interface ActionResult {
   /** Domain events emitted while this action ran, in order (§4). */
   events?: GameEvent[];
   pipelineError?: boolean;
+  /** A cast refused for free only because of where it was aimed: another target could work. */
+  aimAgain?: boolean;
 }
 
 export const BASE_ACTION_COST = 100;

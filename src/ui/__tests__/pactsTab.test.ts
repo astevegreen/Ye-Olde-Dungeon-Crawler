@@ -55,6 +55,19 @@ describe('PactsTab', () => {
     expect(engine.pacts.isPactActive('pact_blood')).toBe(false);
   });
 
+  it('sums up what a pact that fills the floors pays apart from what is paid everywhere', () => {
+    const summary = () => el.innerHTML.slice(el.innerHTML.indexOf('While sealed')).replace(/<[^<>]+>/g, ' ').replace(/\s+/g, ' ');
+    engine.pacts.activatePact('pact_blood');
+    tab.render();
+    expect(summary()).toContain('Gold 2.0× XP 1.00× Magic find +20% You pay');
+
+    engine.pacts.activatePact('pact_swarm');
+    tab.render();
+    expect(summary()).toContain(
+      'Gold 2.0× XP 1.00× Magic find +20% On floors first entered while sealed Not on the final floor. Gold 5.0× XP 1.50× Monsters 1.5× You pay'
+    );
+  });
+
   it('leaves Escape, Tab and the menu keys to the shell', () => {
     for (const code of ['Escape', 'Tab', 'KeyP', 'KeyI']) expect(tab.handleKeyDown(key(code))).toBe(false);
   });

@@ -244,6 +244,8 @@ export class DungeonArc {
     const populationRng = () => populationPrng.next();
     // Not in a cache or a sealed cage, not on the stairs, not within a few steps of the arrival.
     const sites = new SpawnSiteFilter(map, { anchor: playerSpawn, minDistance: 4 });
+    // Rooms and corridors, the layouts' fallback, report no vaults: there a packmate may stand in one.
+    const keepOut = [...(dungeon.vaultRects ?? []), ...(dungeon.thresholdRect ? [dungeon.thresholdRect] : [])];
     populateDungeonFloor(
       map,
       dungeon.rooms,
@@ -254,7 +256,8 @@ export class DungeonArc {
       manifest?.monsterScaling,
       difficulty,
       registries,
-      (x, y) => sites.allows(x, y)
+      (x, y) => sites.allows(x, y),
+      keepOut
     );
 
     // 4. Spawn Floor-scaled loot and chests
@@ -384,7 +387,7 @@ export class DungeonArc {
           arrival: playerSpawn,
           stairsDown,
           rooms: dungeon.rooms,
-          keepOut: [...(dungeon.vaultRects ?? []), ...(dungeon.thresholdRect ? [dungeon.thresholdRect] : [])],
+          keepOut,
         },
         () => trapPrng.next()
       );

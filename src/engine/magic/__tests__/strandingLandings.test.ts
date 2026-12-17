@@ -118,7 +118,7 @@ describe('a blink or a swap the player aims', () => {
     const { hero, foe, cast } = build(SHORE);
     if (withFoe) foe(ROCK);
     const { mana, energy } = hero;
-    expect(cast(spellId, ROCK)).toEqual({ success: false, cost: 0, message: SpellPipeline.WOULD_STRAND });
+    expect(cast(spellId, ROCK)).toEqual({ success: false, cost: 0, message: SpellPipeline.WOULD_STRAND, aimAgain: true });
     expect(hero.position).toEqual(SHORE);
     expect([hero.mana, hero.energy]).toEqual([mana, energy]);
   });

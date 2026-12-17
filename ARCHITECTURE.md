@@ -65,6 +65,7 @@
     effects?: VisualEffectDescriptor[];
     events?: GameEvent[]; // emitted while it ran, in order
     pipelineError?: boolean; // an exception was caught and isolated
+    aimAgain?: boolean; // refused free for its aim alone: another target could work
   }
   ```
   A player action advances the world exactly when it spends energy (`cost > 0`), success or not.

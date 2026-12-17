@@ -195,8 +195,9 @@ export class MeleeAttackAction implements Action {
     const { engine, attacker, defender } = blow;
     // A hook or a knockback may have finished the defender already.
     const burst = !blow.killed && defender.isAlive() ? strikeWithAffix(blow) : undefined;
+    const slainBy = burst?.killed ? burst.element : undefined;
     let message = burst
-      ? this.settle({ ...blow, damageDealt: blow.damageDealt + burst.damageDealt, killed: burst.killed }, `${said} ${burst.line}`, burst.killed ? burst.element : undefined)
+      ? this.settle({ ...blow, damageDealt: blow.damageDealt + burst.damageDealt, killed: burst.killed }, `${said} ${burst.line}`, slainBy)
       : this.settle(blow, said);
 
     // Twinstrike: the blow lands again, as part of this action; Twin Fangs strikes once more
@@ -213,7 +214,7 @@ export class MeleeAttackAction implements Action {
   private strikesAfter(modifiers: ItemModifier[]): number[] {
     if (this.followUp) return [];
     const shares = modifiers.flatMap((mod) => (mod.followUpStrikeShare ? [mod.followUpStrikeShare] : []));
-    return [...Array<number>(sumWorn(this.attacker, 'extraMeleeStrikes')).fill(1), ...shares];
+    return [...new Array<number>(sumWorn(this.attacker, 'extraMeleeStrikes')).fill(1), ...shares];
   }
 }
 

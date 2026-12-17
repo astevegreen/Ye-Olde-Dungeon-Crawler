@@ -1087,7 +1087,7 @@
       "count": 2
     },
     "sonarjs/no-nested-conditional": {
-      "count": 4
+      "count": 3
     }
   },
   "src/engine/actions/disarm.ts": {

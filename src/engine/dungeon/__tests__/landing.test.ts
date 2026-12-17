@@ -10,6 +10,7 @@ import type { ItemModifier } from '../../items/modifiers';
 import type { GameContentManifest, TrapType } from '../../types/manifest';
 import { MeleeAttackAction } from '../../actions/combat';
 import { MovementAction } from '../../actions/movement';
+import { CastSpellAction } from '../../actions/spell-actions';
 import { ManaOverflowManager } from '../../magic/manaOverflow';
 import { SpellPipeline } from '../../magic/spellPipeline';
 import { TrapInstance } from '../traps';
@@ -154,5 +155,61 @@ describe('what a landing on a trap leaves out', () => {
     SpellPipeline.swapPlaces(engine, engine.player, f);
     expect(f.position).toEqual(AT);
     expect(f.hp).toBeLessThan(40);
+  });
+});
+
+describe('a landing that kills the hero', () => {
+  /** A hero at 1 HP who can't leap clear of a trap. */
+  function doomed(manifest?: GameContentManifest) {
+    const s = build(manifest);
+    s.player.dexterity = 5;
+    s.player.hp = 1;
+    const runStates: string[] = [];
+    s.engine.gameState.onStateChanged = (status) => void runStates.push(status);
+    return { ...s, runStates };
+  }
+
+  function expectPitDeath({ engine, player, runStates }: ReturnType<typeof doomed>): void {
+    expect(player.isAlive()).toBe(false);
+    expect(runStates).toEqual(['fallen']);
+    expect(engine.gameState.causeOfDeath).toContain('a pit trap');
+  }
+
+  it("a Trickster's fling ends the step there, the death recorded once", () => {
+    const s = doomed();
+    wear(s.player, { blinkEverySteps: 1, blinkRange: [2, 4] });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (Math.max(Math.abs(x - 11), Math.abs(y - 10)) >= 2) s.trap('pit', x, y);
+    s.engine.handlePlayerAction(new MovementAction(s.player, 1, 0));
+    expect(s.player.position).not.toEqual({ x: 11, y: 10 });
+    expectPitDeath(s);
+  });
+
+  it('a swap still puts the other creature down on its own tile', () => {
+    const s = doomed();
+    const f = s.foe(15, 12);
+    s.trap('pit', 15, 12);
+    const under = s.trap('pit', AT.x, AT.y);
+    s.cast('switch', 15, 12);
+    expectPitDeath(s);
+    expect(f.position).toEqual(AT);
+    expect(under.triggered).toBe(true);
+    expect(f.hp).toBe(40);
+  });
+
+  it.each([
+    ['dies: no surge follows', 1, false],
+    ['lives: the surge follows', 100, true],
+  ])('a blink on mana debt, and the hero %s', (_case, hp, surged) => {
+    const tier = { minDebt: 1, label: 'Surge', color: '#fff', burstRadius: 1, burstDurationMs: 1, outcomes: [{ kind: 'message' as const, weight: 1, message: 'It surges.' }] };
+    const s = doomed({ ...fixtureManifest, magic: { ...fixtureManifest.magic, overflow: { debtName: 'Debt', tiers: [tier] } } });
+    s.player.hp = hp;
+    s.player.mana = 0;
+    s.trap('pit', 13, 12);
+    const result = new CastSpellAction(s.player, 'steered_blink', 13, 12).perform(s.engine);
+    expect(result.success).toBe(true);
+    expect(s.player.position).toEqual({ x: 13, y: 12 });
+    expect(s.player.isAlive()).toBe(surged);
+    expect(s.engine.messages.some((m) => m.includes('It surges.'))).toBe(surged);
+    expect(s.player.voidDebt > 0).toBe(surged);
   });
 });

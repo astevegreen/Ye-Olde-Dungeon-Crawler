@@ -86,8 +86,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - One step can open two choice windows, a tile's and a story trigger's, since `offerProgressChoices`
   (`src/engine/actions/progressOffer.ts:76-81`) runs the story triggers even when the tile opened one (read, not
   reproduced). A slide or fling checks for secret doors round the tile stepped onto, not where the hero ends
-  (`actions/movement.ts:297-298`). Blink, teleport and swap landings (`src/engine/magic/spellPipeline.ts:1140, 1159,
-  1218`) call only `surfaces.landOn`: they never announce stairs or open a tile's choice. [16 Dec 2026, improvement push S1]
+  (`actions/movement.ts:297-298`). Blink, teleport and swap landings (`landByMagic`, `src/engine/dungeon/landing.ts`)
+  never announce stairs or open a tile's choice. [16 Dec 2026, improvement push S1]
+- Two arrivals miss the one landing rule (`landByMagic`): a teleport rune sets its victim down without springing a trap
+  or meeting the surface there (`src/engine/dungeon/traps.ts:131`), and a wall raised under a creature moves it to a
+  neighbouring tile with neither (`src/engine/surfaces/tempWalls.ts:96`). [16 Dec 2026, reviewer on trap landings]
 - A hero who survives stepping onto a burning choice tile (entry 4, standing tick 3, so at about 5-7 HP) gets the
   tile's choice, then dies of the same turn's surface tick (`advanceTurn`, `surfaces.tick`, `engine.ts:1036`), and
   neither `runSaves.onRunEnded` (`src/main/runSaves.ts:124`) nor `showGameOverModal` (`src/main.ts:1304`) closes the

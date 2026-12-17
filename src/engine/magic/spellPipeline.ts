@@ -33,6 +33,7 @@ import { settleWound } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
 import { StairsReach } from '../dungeon/spawnSites';
+import { setDown } from '../dungeon/landing';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
 import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
 import { castGeometry } from './castTrace';
@@ -277,8 +278,17 @@ export class SpellPipeline {
     });
 
     EffectPrimitiveRegistry.register<RaiseWallEffect>('raise_wall', (effect, ctx) => {
+      const { engine } = ctx;
+      const { map } = engine;
       const { hp, turns, name, rubble } = effect;
-      for (const p of ctx.tiles ?? []) ctx.engine.map.tempWalls.raise(ctx.engine.map, p.x, p.y, { hp, turns, name, rubble });
+      const movedAside = new Set<Entity>();
+      for (const p of ctx.tiles ?? []) {
+        const occupant = map.getEntityAt(p.x, p.y);
+        if (map.tempWalls.raise(map, p.x, p.y, { hp, turns, name, rubble }) && occupant) movedAside.add(occupant);
+      }
+      // Once the whole wall stands: the next cell of it may move the same creature again.
+      if (movedAside.has(engine.player)) engine.updateFov();
+      for (const entity of movedAside) setDown(engine, entity);
     });
 
     EffectPrimitiveRegistry.register<SummonEffect>('summon', (effect, ctx) => {
@@ -1046,15 +1056,15 @@ export class SpellPipeline {
 
   /**
    * Drags `target` toward `caster` one tile at a time, re-aimed each step, until it stands
-   * beside the caster or has gone `distance` tiles. What blocks it on the way splats it (as
-   * a push does); the caster itself never does.
+   * beside the caster or has gone `distance` tiles. What blocks it on the way splats it, and a
+   * teleport rune ends the pull (as a push); the caster itself never splats it.
    */
   private static pullToward(engine: GameEngine, caster: Entity, target: Entity, distance: number): void {
     for (let step = 0; step < distance; step++) {
       const { dx, dy } = SpellPipeline.offset(target, caster);
       if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) return;
       const moved = applyImpulse(engine, caster, target, Math.sign(dx), Math.sign(dy), 1, 1);
-      if (!moved.pushed || moved.wallSplat || moved.fellInChasm || moved.killed) return;
+      if (!moved.pushed || moved.wallSplat || moved.fellInChasm || moved.carriedOff || moved.killed) return;
     }
   }
 
@@ -1137,8 +1147,8 @@ export class SpellPipeline {
     engine.map.addEntity(target);
     engine.log(`${caster.name} and ${target.name} trade places!`);
     if (caster === engine.player || target === engine.player) engine.updateFov();
-    engine.surfaces.landOn(engine, caster);
-    engine.surfaces.landOn(engine, target);
+    setDown(engine, caster);
+    setDown(engine, target);
     return true;
   }
 
@@ -1156,7 +1166,7 @@ export class SpellPipeline {
     const dest = SpellPipeline.landingFor(engine, caster, aim);
     engine.map.moveEntity(caster, dest.x, dest.y);
     if (caster instanceof Player) engine.updateFov();
-    engine.surfaces.landOn(engine, caster);
+    setDown(engine, caster);
     return true;
   }
 
@@ -1215,7 +1225,7 @@ export class SpellPipeline {
     if (entity instanceof Player) {
       engine.updateFov();
     }
-    engine.surfaces.landOn(engine, entity);
+    setDown(engine, entity);
     return true;
   }
 

@@ -30,6 +30,8 @@ export interface ImpulseResult {
   stunned: boolean;
   killed: boolean;
   newPosition?: Position;
+  /** A teleport rune took it off the trap tile, and has already set it down elsewhere. */
+  carriedOff?: boolean;
 }
 
 /**
@@ -57,7 +59,7 @@ export function applyImpulse(
   maxDistance = Infinity
 ): ImpulseResult {
   const result = travel(engine, source, target, dx, dy, distance, maxDistance);
-  if (result.distanceTraveled > 0 && !result.fellInChasm && target.isAlive()) {
+  if (result.distanceTraveled > 0 && !result.fellInChasm && !result.carriedOff && target.isAlive()) {
     engine.surfaces.landOn(engine, target);
     result.killed = !target.isAlive();
   }
@@ -235,6 +237,7 @@ function travel(
           stunned: false,
           killed: !target.isAlive(),
           newPosition: { x: target.x, y: target.y },
+          carriedOff: target.x !== currX || target.y !== currY,
         };
       }
     } else if (nextTile.type === 'trap' && !wearsFlag(target, 'trapImmune')) {

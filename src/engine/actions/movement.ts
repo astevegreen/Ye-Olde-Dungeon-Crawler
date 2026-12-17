@@ -17,6 +17,7 @@ import { burnOnSacredGround } from '../combat/sacredGround';
 import { productWorn, wornModifiers } from '../items/wornModifiers';
 import { strikeTempWall } from '../surfaces/tempWalls';
 import { StairsReach } from '../dungeon/spawnSites';
+import { setDown } from '../dungeon/landing';
 
 /** Tile type identifier for shallow water terrain that imposes a movement energy penalty. */
 const SHALLOW_WATER_TILE = 'shallow_water';
@@ -99,8 +100,7 @@ function flingIfDue(engine: GameEngine, bearer: Entity): boolean {
   engine.log(`${mod.name} flings ${bearer.name} across the floor!`);
   engine.emitGameEvent({ type: 'chaotic_proc', turn: engine.turnCount, actorId: bearer.id, procType: 'trickster_step', description: mod.name, teleportDestination: dest });
   engine.recordVisualEffects([{ type: 'screen_flash', color: '#c084fc', durationMs: 150 }]);
-  // The fling sets the bearer down on its landing tile, which it meets as if it stepped there.
-  engine.surfaces.landOn(engine, bearer);
+  setDown(engine, bearer);
   return true;
 }
 
@@ -205,6 +205,7 @@ export class MovementAction implements Action {
     if (partner) {
       engine.log(partner.faction === 'player' ? `You trade places with ${partner.name}.` : `${partner.name} stands aside and lets you pass.`);
       putBack(from);
+      setDown(engine, partner);
     }
     return this.finishStep(engine, to, this.payForStep(engine));
   }

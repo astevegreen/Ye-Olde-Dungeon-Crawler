@@ -221,8 +221,9 @@ export class CastSpellAction implements Action {
           resolved ? castShaping(engine, resolved) : undefined
         );
 
-    // A cast paid partly from debt rolls a surge from the pack's overflow table
-    if (player && paysCosts && manaDeficit > 0) {
+    // A cast paid partly from debt rolls a surge from the pack's overflow table, unless it
+    // killed its caster (a blink onto a trap).
+    if (player && paysCosts && manaDeficit > 0 && player.isAlive()) {
       const overflowRes = ManaOverflowManager.evaluateOverflow(engine, this.caster, manaDeficit, {
         accrueDebt: !wearsFlag(player, 'overflowNoDebt'),
         tierShift: sumWorn(player, 'overflowTierShift'),

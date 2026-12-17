@@ -2,6 +2,7 @@ import type { GameEngine } from '../engine';
 import { classifyLoadError, migrateForLoad, MISSING_SAVE, type LoadOutcome } from './loadResult';
 import type { CharacterProfile, SaveData, StorageAdapter } from './types';
 import type { GameContentManifest } from '../types/manifest';
+import { envelopeToJson } from './saveJson';
 import { serializeGame, deserializeGame } from './serializer';
 import { CURRENT_SCHEMA_VERSION } from './migrator';
 import { getDefaultStorage } from './profile-manager';
@@ -89,7 +90,7 @@ export class AutosaveManager {
       };
 
       this.preserveIfSuperseded(envelope.profile);
-      this.storage.setItem(this.autosaveKey, JSON.stringify(envelope));
+      this.storage.setItem(this.autosaveKey, envelopeToJson(envelope));
       this.lastAutosaveTurn = engine.turnCount;
       return true;
     } catch (err) {

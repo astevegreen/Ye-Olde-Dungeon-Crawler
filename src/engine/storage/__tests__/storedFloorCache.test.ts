@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../profile-manager';
 import { AutosaveManager } from '../autosaveManager';
 import { createSavePackage, encodeSaveCode } from '../saveTransfer';
+import { saveToSafeJson } from '../saveJson';
 import { deserializeGame, serializeGame } from '../serializer';
 import type { SaveData } from '../types';
 import type { GameEngine } from '../../engine';
@@ -10,6 +11,7 @@ import { Monster } from '../../entities/monster';
 import { ChannelRuneOfReturnAction } from '../../magic/runeOfReturn';
 import { LootFromContainerAction } from '../../actions/inventory-actions';
 import { MovementAction } from '../../actions/movement';
+import { WaitAction } from '../../actions/wait';
 import { ClimbStairsAction } from '../../actions/stairs';
 import { getTileDefinition } from '../../grid/tile';
 import { createDungeonChest } from '../../dungeon/lootSpawner';
@@ -167,7 +169,7 @@ interface Game {
 }
 
 describe('the floors a save reuses', () => {
-  const at = new Map<string, { cached: SaveData; fresh: SaveData }>();
+  const at = new Map<string, { cached: SaveData; text: string; fresh: SaveData }>();
   /** Saves made inside a floor change, as the autosave is. */
   const during: Array<{ cached: string; fresh: string }> = [];
 
@@ -176,9 +178,12 @@ describe('the floors a save reuses', () => {
     const game: Game = { engine: createWholeHero().engine };
     const watch = () => {
       const { engine } = game;
-      engine.onFloorChanged = () => during.push({ cached: JSON.stringify(serializeGame(engine)), fresh: JSON.stringify(uncached(engine)) });
+      engine.onFloorChanged = () => during.push({ cached: saveToSafeJson(serializeGame(engine)), fresh: JSON.stringify(uncached(engine)) });
     };
-    const save = (when: string) => at.set(when, { cached: structuredClone(serializeGame(game.engine)), fresh: structuredClone(uncached(game.engine)) });
+    const save = (when: string) => {
+      const cached = serializeGame(game.engine);
+      at.set(when, { cached: structuredClone(cached), text: saveToSafeJson(cached), fresh: structuredClone(uncached(game.engine)) });
+    };
     watch();
     liveInTown(game.engine);
     for (const [when, step] of steps) {
@@ -188,7 +193,7 @@ describe('the floors a save reuses', () => {
       // A turn on, the floors just left are settled: the first save keeps them, the second reuses them.
       game.engine.player.heal(game.engine.player.maxHp);
       wait(game.engine, 1);
-      serializeGame(game.engine);
+      saveToSafeJson(serializeGame(game.engine));
       save(`${when}, a turn on`);
     }
   }, 60_000);
@@ -197,9 +202,9 @@ describe('the floors a save reuses', () => {
   });
 
   it.each(steps.flatMap(([when]) => [when, `${when}, a turn on`]))('are as the game has them: %s', (when) => {
-    const { cached, fresh } = must(at.get(when), when);
+    const { cached, text, fresh } = must(at.get(when), when);
     expect(cached).toEqual(fresh);
-    expect(JSON.stringify(cached)).toBe(JSON.stringify(fresh));
+    expect(text).toBe(JSON.stringify(fresh));
   });
 
   it('are as the game has them in a save made while the floor changes', () => {
@@ -235,6 +240,32 @@ describe('a floor the hero has left', () => {
     const other: GameMap = engine.map;
     engine.storedFloors.set(0, other);
     expect(floorsOf(engine)[0]).not.toBe(town);
+  });
+
+  /** The saves the game writes as it plays, each of which turns a floor the hero has left into text once. */
+  const writers: Array<[string, (hero: ReturnType<typeof createWholeHero>, storage: MemoryStorage) => void]> = [
+    ['the character save', ({ manager, engine, profile }) => manager.saveCharacter(engine, profile)],
+    ['the autosave', ({ engine, profile }, storage) => must(new AutosaveManager(storage, cotwManifest).autosave(engine, profile), 'the autosave is written')],
+    ['the replay checkpoint', ({ engine }) => {
+      flightRecorder.requestCheckpoint('test');
+      engine.handlePlayerAction(new WaitAction(engine.player));
+      must(flightRecorder.getReplayParts(engine), 'the checkpoint is written');
+    }],
+  ];
+
+  it.each(writers)('is turned into text once by %s, however often it saves', (_, write) => {
+    const storage = new MemoryStorage();
+    const hero = createWholeHero(storage);
+    hero.engine.changeFloor(1);
+    wait(hero.engine, 1);
+    const town = floorsOf(hero.engine)[0];
+    const stringify = vi.spyOn(JSON, 'stringify');
+    try {
+      for (let i = 0; i < 3; i++) write(hero, storage);
+      expect(stringify.mock.calls.filter(([value]) => value === town)).toHaveLength(1);
+    } finally {
+      stringify.mockRestore();
+    }
   });
 
   it('is only read by whoever is handed the save', () => {

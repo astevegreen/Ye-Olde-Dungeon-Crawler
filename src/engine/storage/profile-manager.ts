@@ -8,6 +8,7 @@ import { GameEngine } from '../engine';
 import { ItemFactory } from '../items/factory';
 import type { Merchant } from '../economy/merchant';
 import type { GameMap } from '../grid/map';
+import { envelopeToJson } from './saveJson';
 import { serializeGame, deserializeGame } from './serializer';
 import { activateRegistries, activeRegistries } from '../registries';
 import { beginPrologue } from '../quest/prologue';
@@ -373,7 +374,7 @@ export class ProfileManager {
 
     // Store isolated save payload with quota safety
     try {
-      this.storage.setItem(saveKey, JSON.stringify(envelope));
+      this.storage.setItem(saveKey, envelopeToJson(envelope));
     } catch (e: any) {
       if (
         e?.name === 'QuotaExceededError' ||

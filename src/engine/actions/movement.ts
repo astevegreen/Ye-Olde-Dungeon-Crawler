@@ -281,6 +281,8 @@ export class MovementAction implements Action {
     // The surface and gas underfoot (an ice slide, an acid burn).
     const { energyPenalty } = engine.surfaces.handleEntityStep(entity, to.x, to.y, this.dx, this.dy, engine);
     if (energyPenalty > 0) entity.consumeEnergy(energyPenalty);
+    // Dead of it, or of where an ice slide ended: like a fatal trap, that ends the step.
+    if (!entity.isAlive()) return { success: true, cost };
 
     // Holy ground burns a bearer of a `sacredGroundBurn` item (Hel-touched) on arrival.
     if (burnOnSacredGround(engine, entity).killed && !entity.isAlive()) {

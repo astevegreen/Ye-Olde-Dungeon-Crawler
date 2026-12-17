@@ -21,7 +21,6 @@ import {
   ProfileManager,
   QuickLootAction,
   AutoRestManager,
-  SageService,
   SearchAction,
   WaitAction,
   BulkArchive,
@@ -131,11 +130,12 @@ import type { ContextAction } from './ui/console/consoleModel';
 import { SettingsManager } from './ui/settings/settingsManager';
 import { KeybindModal } from './ui/settings/keybindModal';
 import { MainMenu } from './ui/menus/mainMenu';
-import { catalogForPack, type CommandId } from './main/commandCatalog';
+import { catalogForPack } from './main/commandCatalog';
 import { CombatTextTracker } from './main/combatText';
 import { installGlobalErrorHandlers } from './main/globalErrorHandlers';
 import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
 import { createRunModals } from './main/runModals';
+import { createCommandExecutors } from './main/commandExecutors';
 import { createRunSaves } from './main/runSaves';
 
 declare global {
@@ -1430,139 +1430,26 @@ window.addEventListener('DOMContentLoaded', () => {
     // The modal puts itself on the stack and takes itself off (§6).
     const toggleDiagnostics = () => diagnosticModal.toggle();
 
-    const commandExecutors: Record<CommandId, (eng: GameEngine) => void> = {
-      inspect: (eng) => {
-        if (renderer) {
-          openLookMode(renderer, eng);
-          renderer.render();
-        }
-      },
-      spellbook: () => openMenuTab('spellbook'),
-      // The same path as the quick-spell-1 key: an aimed spell starts aiming.
-      'cast-quick-spell-1': () => triggerQuickSpell(0),
-      inventory: () => {
-        openMenuTab('inventory');
-        renderer?.render();
-      },
-      compendium: () => openMenuTab('bestiary'),
-      'allocate-stats': () => openMenuTab('character'),
-      character_menu: () => openMenuTab('character'),
-      pacts: () => openMenuTab('pacts'),
-      story: () => openMenuTab('story'),
-      'run-advisory': (eng) => {
-        const rep = SageService.getRunAdvisory(eng);
-        eng.log(`*** SAGE ADVISORY (Floor ${rep.targetFloor}): ${rep.summary} ***`);
-        for (const w of rep.warnings) {
-          eng.log(`[${w.severity.toUpperCase()}] ${w.title}: ${w.recommendation}`);
-        }
-        inputHandler?.openContextHelp();
-        renderer?.render();
-      },
-      help: () => {
-        inputHandler?.openContextHelp();
-      },
-      'quick-loot': (eng) => {
-        const act = new QuickLootAction(eng.player);
-        eng.handlePlayerAction(act);
-        void processVisualEffectsAndRender();
-      },
-      'sort-pack': (eng) => {
-        eng.commandBus.dispatch({ type: 'sort_pack', payload: { mode: 'category' } });
-        renderer?.render();
-      },
-      'consolidate-coins': (eng) => {
-        const res = (eng.commandBus.dispatch({ type: 'consolidate_coins' }).data as { count: number } | undefined) ?? { count: 0 };
-        if (res.count > 0) {
-          eng.log(`Consolidated ${res.count} coin stack(s) into purse.`);
-        } else {
-          eng.log('No loose coins in backpack to consolidate.');
-        }
-        renderer?.render();
-      },
-      wait: (eng) => {
-        const act = new WaitAction(eng.player);
-        eng.handlePlayerAction(act);
-        void processVisualEffectsAndRender();
-      },
-      rest: () => startRest(),
-      search: (eng) => {
-        const act = new SearchAction(eng.player, eng.rng);
-        eng.handlePlayerAction(act);
-        void processVisualEffectsAndRender();
-      },
-      stairs: (eng) => {
-        // Says why when it can't (not on stairs), as the keys and HUD button do.
-        runAndExplain(eng, new ClimbStairsAction(eng.player));
-        void processVisualEffectsAndRender();
-      },
-      map: (eng) => {
-        if (renderer) {
-          renderer.inspectOverlay.close();
-          renderer.targetingOverlay.close();
-          renderer.mapOverlay.open(eng);
-          renderer.render();
-        }
-      },
-      diagnostics: () => {
-        toggleDiagnostics();
-      },
-      'message-log': () => {
-        openMessageLog();
-      },
-      feedback: () => {
-        toggleFeedback();
-      },
-      'save-quit': () => {
-        promptSaveAndQuit();
-      },
-      'export-save': (eng) => {
-        if (activeProfile) {
-          try {
-            const fileName = profileManager.triggerCotwDownload(activeProfile.id, defaultPlatformAdapter);
-            eng.log(`Exported character save to ${fileName}.`);
-            renderer?.render();
-          } catch (err) {
-            eng.log(`Export failed: ${(err as Error).message}`);
-          }
-        }
-      },
-      'save-code': () => {
-        if (activeEngine && activeProfile) openSaveCode(runSaves.envelope(activeEngine, activeProfile));
-      },
-      settings: () => {
-        keybindModal.open();
-      },
-      summon_companion: (eng) => {
-        // The hero's own companion: the one dismissed or fallen (the engine refuses a
-        // fallen one). A pack's story grants the first (`grantCompanion`); a key never does.
-        const defId =
-          eng.dismissedCompanion?.companionDefinitionId ??
-          eng.deadCompanionRecord?.companionDefinitionId;
-        if (eng.companion) {
-          eng.log(`${eng.companion.name} is already at your side.`);
-        } else if (defId) {
-          eng.commandBus.dispatch({ type: 'summon_companion', payload: { companionId: defId } });
-        } else {
-          eng.log(eng.manifest?.companions?.length ? 'You have no companion yet.' : 'No companion is available in this campaign.');
-        }
-        renderer?.render();
-      },
-      dismiss_companion: (eng) => {
-        eng.commandBus.dispatch({ type: 'dismiss_companion' });
-        renderer?.render();
-      },
-      use_companion_skill: () => {
-        runCompanionKey('skill');
-        void processVisualEffectsAndRender();
-      },
-      rune_of_return_tree: () => {
-        openRuneTree();
-      },
-      channel_rune_of_return: (eng) => {
-        runAndExplain(eng, new ChannelRuneOfReturnAction(eng.player));
-        void processVisualEffectsAndRender();
-      },
-    };
+    const commandExecutors = createCommandExecutors({
+      renderer: () => renderer,
+      inputHandler: () => inputHandler,
+      activeEngine: () => activeEngine,
+      activeProfile: () => activeProfile,
+      openMenuTab,
+      triggerQuickSpell,
+      processVisualEffectsAndRender,
+      startRest,
+      toggleDiagnostics,
+      openMessageLog,
+      toggleFeedback: () => toggleFeedback(),
+      promptSaveAndQuit,
+      downloadSave: (profileId) => profileManager.triggerCotwDownload(profileId, defaultPlatformAdapter),
+      saveEnvelope: runSaves.envelope,
+      openSaveCode,
+      openSettings: () => keybindModal.open(),
+      runCompanionKey: (command) => runCompanionKey(command),
+      openRuneTree,
+    });
 
     // Each chip reads its action's keys as bound now, so it follows a rebind (R-main-4).
     commandPalette.registerCommands(

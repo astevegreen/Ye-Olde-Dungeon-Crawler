@@ -1190,17 +1190,6 @@
       "count": 1
     }
   },
-  "src/engine/commands/commandBus.ts": {
-    "consistent-this": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/max-switch-cases": {
-      "count": 1
-    }
-  },
   "src/engine/debug/flightRecorder.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 3

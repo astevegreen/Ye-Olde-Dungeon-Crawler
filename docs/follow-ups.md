@@ -211,10 +211,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   edit and buys little while cotw is the only shipping pack. [1 Dec 2026, overnight lane 2; 16 Dec, improvement push W22]
 
 ## Tests, gates and tooling
-- `eslint.config.js` (`npm run lint:sonar`) leaves out two rules SonarCloud flagged on YODC pull requests, which come
-  from eslint-plugin-unicorn, not sonarjs: `prefer-at` ("Prefer `.at(…)`", twice) and `prefer-single-call` ("Merge these
-  Array#push() calls"). Adding the plugin for those two rules would catch them before the pull request.
-  [4 Dec 2026, merge-latency item D]
 - Soak-shaped unit tests (`src/engine/__tests__/chaosSimulation.test.ts` and its kind) move to the `tooling` Vitest
   project (`vite.config.ts:10-15`), so `npm test` stays fast. Parked by the owner (16 Dec): the tooling project runs at
   commit only when tooling changed, which likely loosens a gate. [27 Nov 2026, sprint planning-day pass]

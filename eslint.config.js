@@ -1,10 +1,11 @@
 // SonarCloud's rules, run locally (`npm run lint:sonar`, part of `npm run lint`), so a finding shows before the pull
-// request instead of after it. Only the sonarjs rules and the few core rules Sonar has flagged on YODC pull requests
-// run: tsc, knip and the check:* scripts cover the rest.
+// request instead of after it. Only the sonarjs rules and the few core and unicorn rules Sonar has flagged on YODC
+// pull requests run: tsc, knip and the check:* scripts cover the rest.
 //
-// Findings that already existed on 4 Dec 2026 are recorded in eslint-suppressions.json (ESLint bulk suppressions).
-// Lint fails on any new finding and on a suppression that no longer matches, so the file only shrinks. Prune it
-// with `npx eslint . --prune-suppressions`; never run --suppress-all again to silence new findings.
+// Findings that existed when their rule came in (4 Dec 2026; 16 Dec for unicorn's two) are recorded in
+// eslint-suppressions.json (ESLint bulk suppressions). Lint fails on any new finding and on a suppression that no
+// longer matches, so the file only shrinks. Prune it with `npx eslint . --prune-suppressions`; never run
+// --suppress-all again to silence new findings.
 //
 // The parser is Babel's: typescript-eslint needs TypeScript's JS API (at most 6.0), and this repo builds with
 // TypeScript 7, which has none. Babel reads the syntax only, so the sonarjs rules that need type information

@@ -10,7 +10,8 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 - One item per bullet: what is wrong or missing, and where (`path:line`, an issue number), then the date found and
   how, in brackets.
 - Finish an item: delete its bullet in the same commit.
-- A decision only the owner can make goes to the owner as a question, not here.
+- A decision only the owner can make goes to the owner as a question; one still unanswered waits under Owner decisions,
+  marked "Open".
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -39,71 +40,183 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   at range 2-5, about 2 hags a floor on 7-10; with its slow spell it kites a hero at 10.5 damage a turn, against about
   1 from any melee monster there. The owner chose "Hag-only ray at 8": `hag_cold_ray` (`src/content/cotw/spells.ts`),
   the hero's Cold Ray unchanged. A floor-7 to 11 soak would show its effect on `out_of_potions` deaths (soak deferred, 15 Dec).
+- 16 Dec, on the improvement push's plan: "approved every recommendation in it". Done: the altar's words (C1), casters
+  that follow their data (C2), too-deep vault guards swapped (C3), any wound wakes a pacified monster (C4), the Pact of
+  the Swarm pays only on floors it made busier (C5), ranged attacks deleted (C6), Hrefna newest first (C7), the shop's
+  "Pack · Load" line (C8), the "+1 pt" badge (C9). Kept as built, no change: R and Enter do nothing while the map is
+  open. Parked by the owner: caster tuning, potion supply and shop stock (until a soak, deferred 15 Dec); P-24, P-27,
+  P-37; moving soak-shaped tests to the `tooling` Vitest project. [16 Dec 2026, improvement push W22]
+- 16 Dec, on the questions the push raised as it ran: "Approve all recommendations" (twice) and "1". Done: ask before
+  embarking with points unspent; nothing selected after a shop row sells out; a first Enter at nothing in sight warns,
+  free; the first-spell objective's words; poison and burning wake a pacified monster, and Grið takes neither them nor
+  a shove, pull or blink from its neighbours; the Swarm pact's words; no ranged hit on the Character tab; full packs
+  of pack monsters; a blink at a wall or out of range is refused free, and the aim stays open. [16 Dec 2026, improvement
+  push W22]
+- Open, 16 Dec: should landing on a trap by Trickster's Step, a blink, a teleport or a swap set it off? A step, a shove
+  and an ice slide already do (`combat/impulse.ts:220`); these four only meet the tile's surface (`surfaces.landOn`,
+  from `actions/movement.ts` `flingIfDue` and `magic/spellPipeline.ts`). Holy ground burns only a step or an attack, not
+  a shove or any of the four. 1. Leave it (recommended: blinking past a trap is a
+  fair use of the spell). 2. Set them off. [16 Dec 2026, improvement push S1]
+- Open, 16 Dec: a purchase can leave the hero too burdened to move, since `merchant.buyItem`
+  (`src/engine/economy/merchant.ts:217`) checks the pack's room and never carry strength. 1. Leave it (recommended; the
+  shop now shows "Load" beside "Pack"). 2. Add "this would pin you" to the detail panel. 3. Refuse the purchase.
+  [16 Dec 2026, improvement push C8]
 
 ## Engine
-- About 220 SonarCloud cognitive-complexity criticals (S3776) remain in `src/engine` and `src/content` after #141's
-  17; `npm run sonar:issues -- --files <path>` lists them per file. [1 Dec 2026, overnight Sonar sweep]
-- Replay version gate (#177), left over: the state-snapshot and bare-save fallback paths in `loadReplayState`
-  (`src/engine/debug/replay.ts:363`) still have no version gate; F2 shows a refused report as the generic "This save
-  could not be upgraded…" and drops the failure's `detail`; no test covers `restoreRecovered` keeping the stamp, or
-  a refusal through a copied Markdown report or a `replay-gz` block. [10 Dec 2026, reviewer on #177]
-- A vault blueprint without an `@` connector throws only when a floor stamps it (#168); checking every blueprint when
-  the pack registers would fail at startup instead. [10 Dec 2026, workday push E1]
-- A monster too burdened to move logs the plain "cannot move" line every turn; #173 quieted only the hero's.
-  [10 Dec 2026, workday push E3]
-- The audit rotation (bugs, dead code, missing tests, one pull request per area) has done `src/engine/ai` (#180);
-  status handlers, surfaces and pacts remain. [10 Dec 2026, workday push E8]
+- About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
+  (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
+  [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
+- Replay version gate (#177), left over: a state snapshot or a bare save loaded by `loadReplayState`
+  (`src/engine/debug/replay.ts:375-379`) is migrated only when it carries `schemaVersion` and `data`, so a bare save
+  without them skips the gate; no test sends a refused report through a copied Markdown report or a `replay-gz` block.
+  [10 Dec 2026, reviewer on #177; rechecked 16 Dec, improvement push W22]
 - Monster spell damage neither scales with the floor (`scaleMonsterStats`, `src/engine/dungeon/spawner.ts:109`, raises
   hp, attack and defence only) nor meets the hero's defence, while melee falls to the 1-damage floor against a
-  mid-game hero: casters dominate floors 7-11 and will fall behind deep down. A balance question for the owner.
-  [10 Dec 2026, Winter Hag analysis]
-- `guardHeroAction`'s `findPath` (`src/engine/ai/aiRegistry.ts:472`) has no `maxVisited` cap: with the foe out of
-  reach it searches the whole floor, per ally, every turn (§6). [10 Dec 2026, reviewer on #180]
-- `FleeingCowardStrategy`'s `isWounded` half (`src/engine/ai/aiRegistry.ts:323`) never runs, since `MonsterAI`'s morale
-  check makes the monster flee first. Removing it prunes `eslint-suppressions.json`'s `aiRegistry.ts`
-  cognitive-complexity count from 3 to 2, a rail edit. [10 Dec 2026, workday push E8]
+  mid-game hero: casters dominate floors 7-11 and will fall behind deep down. A balance question; caster tuning is
+  parked by the owner (16 Dec). [10 Dec 2026, Winter Hag analysis]
+- An ally's `guardHeroAction` (`src/engine/ai/aiRegistry.ts:469-486`) seeks only the nearest hostile within
+  `seekRadius`: if that one is walled off, the ally returns to the hero even when a farther foe in range is reachable.
+  Also from #206: where a creature blocks a corridor and the only way round is long, an ally more than about 10 tiles
+  away can shuttle until the hero moves (hostiles do the same), and it gives up on a foe within 6 tiles whose way round
+  in the open is over about 10. `src/engine/ai/__tests__/guardHero.test.ts` pins only the sealed foe: no test for the
+  door step, a blocked corridor, a revealed trap or an unreachable hero. [10 Dec 2026, reviewer on #180; 16 Dec,
+  improvement push W16]
 - The legacy `behaviorTree` fallbacks (Caster, Melee, Brute, Coward), reached when an `aiRoutineId` is mistyped, differ
-  from the current strategies; `CasterBehavior` keeps its own copy of the spell-preference loop. [10 Dec 2026, workday push E8]
-- No tests for CompanionFollow, CompanionBodyguard, the door step in `guardHeroAction`, or a sealed foe with the hero
-  already close. [10 Dec 2026, workday push E8]
-- `AggressiveMeleeStrategy` ignores a definition's `telegraphedAbility`; no melee or brute monster declares one yet.
-  [10 Dec 2026, workday push E8]
+  from the current strategies. [10 Dec 2026, workday push E8]
+- `src/engine/ai/casterRules.ts:36-37`: a chance-based Slow is picked without checking that it reaches, so at a corner
+  the Malice Weaver, Dark Sorcerer or Ancient Wyrm can lose a turn although lightning would land. No worse than before;
+  a fix changes the Weaver too. `Monster.createFromDefinition` (`src/engine/entities/monster.ts:317`, used for vault
+  guards, summons and raised foes) ignores `spellCooldown`, so those can cast on their first turn while floor-spawned
+  ones wait first. [16 Dec 2026, improvement push C2]
+- One step can open two choice windows, a tile's and a story trigger's, since `offerProgressChoices`
+  (`src/engine/actions/progressOffer.ts:76-81`) runs the story triggers even when the tile opened one (read, not
+  reproduced). A slide or fling checks for secret doors round the tile stepped onto, not where the hero ends
+  (`actions/movement.ts:297-298`). Blink, teleport and swap landings (`src/engine/magic/spellPipeline.ts:1140, 1159,
+  1218`) call only `surfaces.landOn`: they never announce stairs or open a tile's choice. [16 Dec 2026, improvement push S1]
+- A hero who survives stepping onto a burning choice tile (entry 4, standing tick 3, so at about 5-7 HP) gets the
+  tile's choice, then dies of the same turn's surface tick (`advanceTurn`, `surfaces.tick`, `engine.ts:1036`), and
+  neither `runSaves.onRunEnded` (`src/main/runSaves.ts:124`) nor `showGameOverModal` (`src/main.ts:1304`) closes the
+  modal stack, so the choice window stays open beside the death screen (read, not reproduced). An answer is refused,
+  so the run is safe. Likely fix: close the stack when the run ends. [16 Dec 2026, improvement push DEADHERO]
+- `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` at :776 and :1018) that could move
+  onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the kept guard at :1023 goes with
+  the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
+- A refused Blood Reap with a Wildfire item logs "Wildfire turns..." and draws a random element each time, since the
+  Wildfire step (`src/engine/actions/spell-actions.ts:140-145`) runs before the refusals at :159 and :164. Ground
+  spells aimed at solid rock are not refused (`SpellPipeline.aimRefusal`, `spellPipeline.ts:1097`, covers only blink
+  and swap), so the cast may be spent for nothing (read, not reproduced). [16 Dec 2026, improvement push ANSWERS]
+- The rooms-and-corridors fallback layout reports no vaults, so a packmate may stand in one there
+  (`src/engine/quest/dungeonArc.ts:245-247`; reporting them would also move fixture sites, stones and traps).
+  [16 Dec 2026, improvement push ANSWERS]
+- Unchecked `addItem` answers: `src/engine/quest/dungeonArc.ts:798` (a shard into a new carrier's pack),
+  `src/engine/entities/monster.ts:152` (starting loot), `src/engine/storage/serializer.ts:966` (an overfull monster
+  pack could lose an item on load). Read, not reproduced. [16 Dec 2026, improvement push D2c]
+- F2 `diagnostics.teleportToStairs` returns null, as if it had failed, when the hero already stands on those stairs
+  (`GameMap.moveEntity` refuses a move onto the hero's own tile; `src/engine/debug/triage.ts:155-164`).
+  [16 Dec 2026, improvement push W15]
+- During the opening raid, a Phase Door scroll can drop the hero inside a barred house until the raid ends (doors
+  count as a way through). [16 Dec 2026, improvement push D2a]
+- The "which statuses are afflictions" filter is written in three places (`actions/spell-actions.ts:422`,
+  `economy/services.ts:188`, `magic/spellPipeline.ts:113`); one helper would serve. [16 Dec 2026, improvement push D2b]
+- `EngineContext`'s three companion members (`src/engine/types/engineContext.ts:49-51`) could be
+  `Pick<Companion, 'name' | 'inventory'>`; do it together with the double engine import at
+  `src/content/cotw/relic.ts:1-2`. [16 Dec 2026, improvement push D2b, PR 216 Sonar]
+- Pacts: no pact sets `monsterStatMultiplier` and the engine applies it nowhere (`src/engine/pacts/pactManager.ts:11,178`,
+  shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
+  applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]
+- `_lastCloseCallTurn` (`src/engine/engine.ts:205, 1004`) is not saved, so a load can log one extra "close call" line;
+  derive it from the last `close_call` in `discoveryEvents` when `engine.ts` is next open. In an unconverted old save,
+  quick keys [spell, its retired alias, the same spell] lose the third key (`convertLegacyMagic`,
+  `src/engine/storage/legacyMagic.ts:91`, compares with the raw earlier keys); very rare. [16 Dec 2026, improvement push W7]
+- A bug-report replay of a run where a monster stuns the hero during turns a dialog postponed: live play runs the
+  hero's next action, replay forces a pass. Found by reading, not reproduced. [16 Dec 2026, improvement push W3]
 
 ## Content (cotw pack)
 - No test saves and reloads Thrain's greeting (`src/content/cotw/narrative.ts`, town hook); low risk, since the hook
-  works it out again after every action in town. [10 Dec 2026, reviewer on #181]
+  works it out again after every action in town (an old town save keeps the old greeting until the hero acts on
+  floor 0). [10 Dec 2026, reviewer on #181]
+- No test covers `COVEN_CHANNELER_STRATEGY`'s `holdsGround` keeping a low-HP channeler from fleeing
+  (`src/content/cotw/prologue.ts:528`). [16 Dec 2026, second look on #181, improvement push W21]
+- Words that promise less than the rule does: desecrating Tyr's altar says "alerts the crypts" and "Plunder the barrow"
+  says "the dead stir" (`src/content/cotw/choices.ts:128`, `ironClans.ts:196`), but both run `alertMonsters` radius 14,
+  which wakes every hostile there. Ratatoskr "snatches your offering" (`choices.ts:528`) but takes nothing. Rime Floor's
+  text (`waveOneSpells.ts:146`) names the stun and leaves out that the impact also hurts (`combat/impulse.ts:41`).
+  [16 Dec 2026, improvement push C1, C11]
+- Hrefna: a first Void Debt taken in town reaches her one action late, since `COTW_HREFNA_HOOK` runs before
+  `COTW_FIRST_VOID_DEBT_HOOK` (`src/content/cotw/index.ts:227, 236`), and her debt reply (`hrefna.ts:66`) can be her
+  last line for good, even once the debt is paid. Both older than C7. [16 Dec 2026, improvement push C7]
+- `draugr_barrow` (`src/content/cotw/vaults.ts:36`) does not set `scriptedOnly`, so if floors 6-9 ever fell back to the
+  plain layout a random vault draw could take it and lose its draugr (0 of 160 generated floors did); no test checks a
+  random vault's guard on a generated floor, nor a forced vault on the rooms-and-corridors route (the tests call the
+  stamper directly). [16 Dec 2026, improvement push C3]
+- Grið: forging arcane onto it, or any spell that deals no damage, is allowed and gives it nothing, and the forge
+  preview still says it "strikes as X or Y" (`src/ui/altarModal.ts:336`). [16 Dec 2026, improvement push C4]
 
 ## Presentation
-- Stack counts: inventory, sidebar and console read "Name ×N" through `stackLabel` (#172), but the shop
-  (`src/ui/shop/shopDialog.ts:699`, a row can read "Torch (5x) ×2"), `src/rendering/`, the drag `text/plain` payload
-  (`src/ui/inventory/inventoryTab.ts:605`), the F2 triage tabs (`src/ui/diagnostic/triageTab.ts:187,189`,
-  `actorTab.ts:53`, `pipelineTab.ts:14`) and engine message-log sentences still show the engine's "(Nx)"
-  (`Item.displayName`). No test pins "×N" at each `stackLabel` call site. [10 Dec 2026, reviewer on #172]
-- Other dialogs that rebuild with `innerHTML` and restore focus through `keepFocus` may lose the moved selection the
-  way the shop did before #171. [10 Dec 2026, workday push P2]
-- `src/main.ts` `launchGame` is about 430 lines after #179; the next splits are `commandExecutors` (about 140 lines)
-  and the input-handler wiring in its `if (!renderer) {…} else {…}` block (about 145, mostly the same in both).
-  No test covers the slot wiring in `main.ts`, or a restore seeing the new engine through the closures.
-  [10 Dec 2026, workday push P5]
-- `CombatTextTracker` (`src/main/combatText.ts`) learns a monster only once it is seen, so a blow in its first turn
-  shows no floating text; learning monsters on spawn would cover it. [10 Dec 2026, workday push T3]
-- Colour literals: the palette ratchet stands at 20 (`ui-palette-baseline.json`); lowering it (lane 2 queue item 4)
-  was not reached. [1 Dec 2026, overnight lane 2]
+- Stack counts: inventory, sidebar, console, shop rows and the drag payload read "Name ×N" through `stackLabel`, but
+  the sage, temple and bank lists (`src/ui/shop/shopPanels.ts:185, 251, 343`), the map's target card
+  (`src/rendering/tacticalTargetOverlay.ts:134, 137`) and engine message-log sentences ("Sold Torch (5x) for ...",
+  `src/engine/economy/merchant.ts:324`) still show the engine's "(Nx)" (`Item.displayName`).
+  [10 Dec 2026, reviewer on #172; narrowed 16 Dec, improvement push W9]
+- Focus lost on a redraw: the character menu's tab strip and footer buttons (`characterMenuModal.ts` `refreshChrome`),
+  the inventory's split or drop window when a +/- button reaches its limit (`src/ui/inventory/inventoryTab.ts:431-441`,
+  focus slips to the backpack), `saveSlotModal.ts:199, 244` and `settings/keybindModal.ts:202, 368` (they focus the
+  dialog, not the button that had it; Escape still works). The bestiary list jumps to the top on every redraw
+  (`characterMenu/bestiaryTab.ts:160-178`, old); arrow keys move a sub-tab or filter while focus stays on the clicked
+  one (`storyTab.ts`, `bestiaryTab.ts`, `spellbookTab.ts`); no test of focus when a selection goes empty, when Look
+  follows the map, or when the message log closes the map. [10 Dec 2026, workday push P2; 16 Dec, improvement push W17, W13]
+- `src/main.ts` `launchGame` is about 280 lines (:1362-1643); the next split is the input-handler wiring in its
+  `if (!renderer) {…} else {…}` block (:1488, about 125 lines, mostly the same in both). The slot wiring in `main.ts` is
+  covered only by the browser tests (`e2e/core-loop.spec.ts:423`); `registerCommands` (`main.ts:1455`) likewise, and
+  moving its catalog-to-palette mapping into `src/main/` would let a unit test cover it. A permanent test that launches
+  `main.ts` under happy-dom needs a fake 2D canvas context and `VITE_THEME=cotw`. [10 Dec 2026, workday push P5; 16 Dec, W19, W20]
+- After a relaunch, no browser test uses F1-F3, the palette, Shift+M, the shop's Compendium and Rune tree links or a
+  container double-click (`e2e/core-loop.spec.ts:423`), nor the routes "new hero after death", "Load the autosave" on
+  the game-over screen, F2 > Load State From Report and a file drop; all read correct. [16 Dec 2026, improvement push W19]
+- `CombatTextTracker` (`src/main/combatText.ts`) learns a monster only once it is seen, so a monster that appears and
+  is hit or killed by a companion or another monster before the next `update()` shows no number. Fix: pass target,
+  amount and position from the `damage_dealt` handler in `src/main.ts:1396`. [16 Dec 2026, improvement push W10]
+- Shop: pressing J (`shopDialog.ts:484`) sets the Sell tab without `setTab`, and Buy and Sell share one `gap`
+  (:122), so after a sell-out on both tabs Down can jump to the last row (nothing is traded by mistake); the shop keeps
+  its own `pressFocused` (:263) beside `src/ui/pressFocused.ts`. The inventory's Weight limit uses plain strength
+  (`inventoryController.ts:822-826`), the shop and Character tab `carryStrength`, so they disagree with an Ox-Shoulders
+  item worn. [16 Dec 2026, improvement push C8, W9]
+- Inventory: `inventoryTab.ts:562, 578` act on `e.detail >= 2`, so a third quick click uses whatever moved into that
+  cell; number pad Enter does nothing in the inventory (`inventoryController.ts:615, 668`) or to confirm an aim
+  (`src/rendering/targeting-overlay.ts:244`). [16 Dec 2026, improvement push W9, D1-13]
+- A key held with focus on a dialog itself confirms a choice or closes the primer (`choiceModal.ts:123`,
+  `masteryChoiceModal.ts:159`, `controlsPrimer.ts:68`), and the repeat can climb stairs after it closes; read, not
+  reproduced. At 1366 px the wider header badge cuts the hero's name, location and level short at 12 unspent points
+  (PR 195). [16 Dec 2026, improvement push W1b, C9]
+- At 800x600 the shop's list and detail panel run under the footer (the dialog body scrolls), and in the inventory
+  "Pick up all" overlaps "Coins" and the Item panel is cut off at the right; seen in captures, older than this push,
+  not compared with `main`. The Pacts tab at 1024 px has "Not on the final floor." (`pactsTab.ts:187`) tight against the
+  Gold row below it. [16 Dec 2026, improvement push D1, ANSWERS]
+- The one-pact chip's tooltip has no full stop between the cost and "Reward:" (`src/ui/console/consoleModel.ts:190`),
+  since no pact's `curseDescription` ends with one. [16 Dec 2026, improvement push ANSWERS]
+- Key labels: `formatPotionKey` and `contextKey` (`src/main.ts:476, 726`) format key codes by hand instead of with
+  `keyLabel`, so a slot or context action rebound to an arrow key shows "ArrowUp" on the HUD. On a Dvorak layout `>`
+  shares a key with the Character Menu and Settings judges a key's place before its character; the stair hints still
+  say "or [Enter]" to a player who gave Enter another job; the key screen shows an old saved binding that never fires
+  (Wait on Shift+.) as if it worked. [16 Dec 2026, improvement push D1-4, W14]
+- The map viewer is not on the modal stack, so a toast already showing when M opens it can cover the bottom of its X
+  for a few seconds; one `replaceToasts()` in `MapOverlay.sync()` (`src/rendering/map-overlay.ts:140`).
+  Opening Look with the HUD button does not stop a rest or click-travel under way (`main.ts:1160`), so turns keep
+  passing (read, not reproduced). [16 Dec 2026, improvement push D1-b, W2]
+- Save-code window and import, small leftovers (read, not reproduced): a held Enter on Close can reopen the window
+  (`src/ui/saveCodeModal.ts:221-235`); a second file dropped while the "Import anyway" warning is up may leave the first
+  warning's key listeners (`src/ui/saveImporter.ts:151-226`); drag-and-drop import has no test of its own
+  (`saveImporter.test.ts`). [16 Dec 2026, improvement push W8]
+- Colour literals: the palette ratchet stands at 20 (`scripts/ui-palette-baseline.json`); lowering it needs a rail
+  edit and buys little while cotw is the only shipping pack. [1 Dec 2026, overnight lane 2; 16 Dec, improvement push W22]
 
 ## Tests, gates and tooling
 - `eslint.config.js` (`npm run lint:sonar`) leaves out two rules SonarCloud flagged on YODC pull requests, which come
   from eslint-plugin-unicorn, not sonarjs: `prefer-at` ("Prefer `.at(…)`", twice) and `prefer-single-call` ("Merge these
   Array#push() calls"). Adding the plugin for those two rules would catch them before the pull request.
   [4 Dec 2026, merge-latency item D]
-- `.claude/settings.local.json` is tracked and still holds broad one-off grants (`npm run *`, `npx tsx *`, `npx tsc *`,
-  awk and scratchpad lines); the auto-mode classifier refused the pruning as self-modification, so the owner or a
-  rail-audited change should narrow it to the gate scripts, `npx vitest *`, `gh run *`, `git worktree *`,
-  `git ls-remote *`. [7 Nov 2026, agent context batch B]
-- Playwright: the gameplay specs that test logic only run in Chromium alone (`playwright.config.ts:63-70`, per-project
-  `testMatch`), four named by the 6 Nov audit. Off the sprint (was K9): it drops Firefox and WebKit coverage, so the rail
-  audit will likely say it loosens a gate. [27 Nov 2026, sprint planning-day pass]
 - Soak-shaped unit tests (`src/engine/__tests__/chaosSimulation.test.ts` and its kind) move to the `tooling` Vitest
-  project (`vite.config.ts:13-15`), so `npm test` stays fast. Off the sprint (was K10): the tooling project runs at
+  project (`vite.config.ts:10-15`), so `npm test` stays fast. Parked by the owner (16 Dec): the tooling project runs at
   commit only when tooling changed, which likely loosens a gate. [27 Nov 2026, sprint planning-day pass]
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
   specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
@@ -117,28 +230,29 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   closed pocket from unreachable stairs); seed 4 (floor 6) looped `G`, `I`, `Tab`, `ArrowRight` x5, `D`, `Escape` x2
   in the character menu for ~1340 actions (check what `D` does there, a bot or a menu bug). Both in
   `.prompts/soak/player/`. [1 Dec 2026, overnight soak]
+- *Deferred (soak):* `e2e/soak/playerBot.ts:859-863`: a refused aim now stays open, so the bot can press Enter on the
+  same stranding tile again and again; have it press Escape after a refused aim. It also counts coins in the purse and
+  pack, not in a worn belt (:714); when soaks resume, check that it still casts at an empty tile against the new
+  "Nothing in sight" warning (about :856); and `castPaidNothing` (`e2e/soak/castMana.ts:23`) prices a cast as `manaCost`
+  minus discount, skipping the engine's multipliers and 1-mana floor (`src/engine/magic/castNumbers.ts:163-168`), so it
+  can miss a cast that wrongly paid nothing (it never flags a legal one). [16 Dec 2026, improvement push ANSWERS, D2c, W6]
 - SonarCloud criticals in rail files: `scripts/lib/gate-stamp.ts:66,82` and `scripts/check-ui-palette.ts:56` (S2871,
   sort without a comparator) and the `scripts/check-engine-*` complexity findings; each change gets the rail audit.
-  [1 Dec 2026, overnight Sonar sweep]
+  Still open on 16 Dec. [1 Dec 2026, overnight Sonar sweep]
 - SonarCloud false positives for the owner to mark on sonarcloud.io: S8689 at `scripts/balance-report.ts:330` and
-  S6859 at `scripts/capture/map-scene.mjs:13`. [1 Dec 2026, overnight Sonar sweep]
-- The engine-encapsulation allowlist's entries all sit in `src/main.ts` and `src/rendering` (the overnight lane
-  could not touch them): shrink them there. The purity-clock entries are real wall-clock metadata and the engine-creep
-  ones engine words or atlas keys, so neither shrinks. [1 Dec 2026, overnight allowlist audit]
-- `e2e/soak/shedPlan.ts` (#169) has no unit test: Playwright ran a test placed beside it as an e2e spec, so it was
-  taken out of the pull request. It belongs at `scripts/__tests__/soakShedPlan.test.ts`, importing
-  `../../e2e/soak/shedPlan`; a shard-pickup case would confirm the drop loop is gone; the floor-6 caster soak rerun is deferred (15 Dec).
-  [10 Dec 2026, workday push T4a]
-- Soak `runs.jsonl` `deepestFloor` keeps the last descent after a town trip, not the run's deepest: in the 10 Dec
-  floor-10 soak, seeds 2, 5 and 6 reached 14, 15 and 18 but report 7, 8 and 14, and the by-floor tables mix in the
-  town-return walk. [10 Dec 2026, workday push D1 triage]
-- `test:unit` prints unhandled `Error: read ECONNRESET` socket traces on green runs; the source is not traced.
-  [10 Dec 2026, workday push, seen by five workers]
+  S6859 at `scripts/capture/map-scene.mjs:13`. Still open on 16 Dec. [1 Dec 2026, overnight Sonar sweep]
+- `e2e/soak/shedPlan.ts` (#169) now has `scripts/__tests__/soakShedPlan.test.ts`; a shard-pickup case would still
+  confirm the drop loop is gone, and the floor-6 caster soak rerun is deferred (15 Dec). [10 Dec 2026, workday push T4a]
+- `commandPalette.ts`'s focus test (`src/ui/__tests__/commandPaletteFocus.test.ts`) uses a stand-in text box and its
+  comment says unit tests have no DOM; a happy-dom test with real focus would catch the fault every time.
+  [16 Dec 2026, improvement push W2]
 - A shared fake sprite sheet for the `src/rendering/__tests__/` tests is ready as a patch, but lint then fails on four
   stale `sonarjs/no-nested-conditional` entries in `eslint-suppressions.json`. Pruning them is a rail change, so it
   needs the rail audit. [10 Dec 2026, workday push T2]
 
 ## Docs
+- The comment on `StoryChoiceTrigger` (`src/engine/types/manifest.ts:614`) says story triggers are checked in
+  `movement.ts`; the check is in `actions/progressOffer.ts`. [16 Dec 2026, improvement push S1]
 - Y39 (happy-dom for the UI tests' fake pages) is done: approved by the owner on 1 Dec ("I approve all the recommendations
   from the decisions for owner."), 29 UI test files on `tests/setup/happyDom.ts`, `ws` overridden to `^8.23.1` for
   GHSA-37g9-w4hg-h9qr. Left on purpose: `platform.test.ts` stubs `document.execCommand` and `createElement` to

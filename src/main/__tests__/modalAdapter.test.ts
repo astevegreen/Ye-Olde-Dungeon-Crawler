@@ -20,7 +20,7 @@ describe('Modal stack registration', () => {
     expect(paused).toContain(true);
 
     stack.remove('winch');
-    expect(paused[paused.length - 1]).toBe(false);
+    expect(paused.at(-1)).toBe(false);
   });
 
   it('routes keys to the top modal and traps them from the simulation', () => {

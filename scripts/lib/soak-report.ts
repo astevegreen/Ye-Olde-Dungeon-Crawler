@@ -120,7 +120,7 @@ function stopsSection(logs: RunsLog[]): string[] {
       }
     }
     // Old lines carry no stop record, so their missing runner line says nothing.
-    if (session.some((l) => l.stoppedBy !== undefined)) stops.push([folder, session[session.length - 1].timestamp ?? '-', TRACELESS, session.length, '-', '']);
+    if (session.some((l) => l.stoppedBy !== undefined)) stops.push([folder, session.at(-1)!.timestamp ?? '-', TRACELESS, session.length, '-', '']);
     for (const [stoppedBy, n] of Object.entries(by).sort((a, b) => b[1] - a[1])) rows.push([folder, stoppedBy, n]);
   }
   out.push(rows.length ? table(['folder', 'stopped by', 'runs'], rows) : 'No runs.jsonl lines.');

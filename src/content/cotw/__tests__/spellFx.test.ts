@@ -176,9 +176,11 @@ for (const [art, keys] of arts) {
 }
 const melee = COTW_SPELL_FX.melee;
 if (melee) {
-  subjects.push(meleeSubject('melee hit', melee.hit));
-  subjects.push(meleeSubject('melee crit', melee.crit));
-  subjects.push(meleeSubject('melee miss', melee.miss));
+  subjects.push(
+    meleeSubject('melee hit', melee.hit),
+    meleeSubject('melee crit', melee.crit),
+    meleeSubject('melee miss', melee.miss),
+  );
 }
 
 // ------------------------------------------------------------ running a subject

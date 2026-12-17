@@ -248,7 +248,7 @@ function runDifficulty(difficulty: GameDifficulty): DifficultyReport {
   });
 
   const sum = (pick: (f: FloorMetrics) => number) => floors.reduce((a, f) => a + pick(f), 0);
-  const last = floors[floors.length - 1];
+  const last = floors.at(-1)!;
   const game: FloorMetrics = {
     floor: -1,
     monsters: sum((f) => f.monsters),

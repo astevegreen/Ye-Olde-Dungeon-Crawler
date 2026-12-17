@@ -39,7 +39,7 @@ function lastPipelineError() {
   const errors = flightRecorder
     .getEvents()
     .filter((e) => e.type === 'error' && (e.details as any)?.source === 'ActionPipeline.executeWithHooks');
-  return errors[errors.length - 1];
+  return errors.at(-1)!;
 }
 
 describe('ActionPipeline failure contract: executeWithHooks always returns a valid ActionResult', () => {

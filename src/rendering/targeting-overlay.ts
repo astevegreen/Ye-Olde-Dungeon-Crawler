@@ -183,7 +183,7 @@ export class TargetingOverlay implements UIModal {
     }
     // A refusal comes back unlogged ("needs a direction"), so say why. One for the aim is said
     // each time, or a second try refused alike would look like a dead key.
-    if (!result.success && result.message && (result.aimAgain || engine.messages[engine.messages.length - 1] !== result.message)) {
+    if (!result.success && result.message && (result.aimAgain || engine.messages.at(-1) !== result.message)) {
       engine.log(result.message);
     }
     if (result.aimAgain && this.mode === 'reticle' && engine.player.isAlive() && engine.map === this.openedOn) {

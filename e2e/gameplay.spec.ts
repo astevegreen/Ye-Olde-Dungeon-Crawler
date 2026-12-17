@@ -225,7 +225,7 @@ test('the console keeps its pieces together on a wide window', async ({ page }) 
     return {
       count: pieces.length,
       gaps: pieces.slice(1).map((b, i) => Math.round(b.left - pieces[i].right)),
-      insets: [pieces[0].left - edges.left, edges.right - pieces[pieces.length - 1].right],
+      insets: [pieces[0].left - edges.left, edges.right - pieces.at(-1)!.right],
     };
   });
   expect(layout.count, 'orbs, potions, context button, belt').toBeGreaterThanOrEqual(5);

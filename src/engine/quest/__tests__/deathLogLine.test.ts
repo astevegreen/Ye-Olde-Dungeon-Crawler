@@ -23,7 +23,7 @@ describe('the death log line', () => {
     const entry = gameState.triggerDeath(engine);
 
     expect(entry.score).toBeGreaterThanOrEqual(1000);
-    const line = engine.messages[engine.messages.length - 1];
+    const line = engine.messages.at(-1);
     expect(line).toBe(`Your name is etched in the ${cotwManifest.branding!.hallOfFameName} with ${entry.score.toLocaleString()} points.`);
   });
 });

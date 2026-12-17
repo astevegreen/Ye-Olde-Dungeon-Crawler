@@ -183,7 +183,7 @@ function paintBolt(ctx: CanvasRenderingContext2D, ef: ActiveProjectile, bolt: Bo
   const total = ef.legs.reduce((sum, leg) => sum + leg.steps, 0);
   if (total === 0) return;
   let at = ef.progress * total;
-  let leg = ef.legs[ef.legs.length - 1];
+  let leg = ef.legs.at(-1)!;
   for (const l of ef.legs) {
     if (at <= l.steps) {
       leg = l;
@@ -205,7 +205,7 @@ const isPoint = (pt: { x?: unknown; y?: unknown } | undefined): pt is Cell =>
 /** The flight's position in tile units, or null when its path has no usable point. */
 function projectilePosition(ef: ActiveProjectile, stepped: boolean): [number, number] | null {
   const path = ef.descriptor.path;
-  const p1 = path[ef.currentStepIndex] || path[path.length - 1];
+  const p1 = path[ef.currentStepIndex] || path.at(-1);
   if (!isPoint(p1)) return null;
   if (stepped) return [p1.x + 0.5, p1.y + 0.5];
   const p2 = path[Math.min(path.length - 1, ef.currentStepIndex + 1)] || p1;

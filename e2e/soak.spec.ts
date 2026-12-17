@@ -433,7 +433,7 @@ test.describe('soak @soak', () => {
         causeOfDeath,
         wallTimeMs: Date.now() - runStartedAt,
         actionsPlayed,
-        latency: { samples: sorted.length, p50: pct(0.5), p95: pct(0.95), max: sorted[sorted.length - 1] ?? 0 },
+        latency: { samples: sorted.length, p50: pct(0.5), p95: pct(0.95), max: sorted.at(-1) ?? 0 },
         findingCounts,
         findings: Object.fromEntries([...runSigs].map(([sig, s]) => [sig, s.count])),
         findingTags: findingTagsOf(runSigs),
@@ -547,7 +547,7 @@ test.describe('soak @soak', () => {
           break;
         }
         // A dialog the bot can't leave in 100 tries (Escape and Enter are a third of its keys).
-        const top = pre.stack[pre.stack.length - 1] ?? null;
+        const top = pre.stack.at(-1) ?? null;
         topStreak = top !== null && top === lastTop ? topStreak + 1 : 0;
         lastTop = top;
         if (topStreak >= 100) {
@@ -562,7 +562,7 @@ test.describe('soak @soak', () => {
         stillStreak = pre.stack.length === 0 && here === lastHere ? stillStreak + 1 : 0;
         lastHere = here;
         if (stillStreak >= 100) {
-          await record(harnessFinding(i, pre.turn, pre.floor, 'softlock', 'S2', `no progress in 100 inputs on the open map; the log says: "${pre.lastLines[pre.lastLines.length - 1] ?? ''}"`));
+          await record(harnessFinding(i, pre.turn, pre.floor, 'softlock', 'S2', `no progress in 100 inputs on the open map; the log says: "${pre.lastLines.at(-1) ?? ''}"`));
           endedBy = 'no progress';
           break;
         }

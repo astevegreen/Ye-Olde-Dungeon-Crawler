@@ -70,7 +70,7 @@ export class CriticalLineTracker {
   constructor(private readonly capacity = 64) {}
 
   public markNewest(messages: readonly string[]): void {
-    const newest = messages[messages.length - 1];
+    const newest = messages.at(-1);
     if (newest === undefined || this.lines.has(newest)) return;
     this.lines.add(newest);
     this.order.push(newest);
@@ -172,7 +172,7 @@ export function collapseByAction(messages: readonly string[], groups?: LogGroups
       seen = byGroup.get(group);
       if (!seen) byGroup.set(group, (seen = new Map()));
     }
-    const last = runs[runs.length - 1];
+    const last = runs.at(-1);
     const run = last?.message === message ? last : seen?.get(message);
     if (run) {
       run.count++;

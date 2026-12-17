@@ -203,7 +203,7 @@ export function traceProjectile(
   }
 
   const finalTile = path.length > 0
-    ? { x: path[path.length - 1].x, y: path[path.length - 1].y }
+    ? { x: path.at(-1)!.x, y: path.at(-1)!.y }
     : { x: startX, y: startY };
 
   return {

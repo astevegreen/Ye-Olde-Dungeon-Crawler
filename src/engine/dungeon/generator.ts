@@ -236,7 +236,7 @@ export class CellularAutomataGenerator implements DungeonGeneratorStrategy {
       // 4. Select playerSpawn and stairsDown at maximal separation
       const playerSpawn = largestRegion[0];
       let maxDist = 0;
-      let stairsDown = largestRegion[largestRegion.length - 1];
+      let stairsDown = largestRegion.at(-1)!;
 
       for (let i = 1; i < largestRegion.length; i++) {
         const pt = largestRegion[i];

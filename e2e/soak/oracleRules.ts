@@ -49,7 +49,7 @@ export function adjacentRepeats(rows: readonly string[]): AdjacentRepeat[] {
   const runs: AdjacentRepeat[] = [];
   for (const row of rows) {
     const line = row.replace(/ \(×\d+\)$/, '');
-    const last = runs[runs.length - 1];
+    const last = runs.at(-1);
     if (last?.line === line) last.rows++;
     else runs.push({ line, rows: 1 });
   }

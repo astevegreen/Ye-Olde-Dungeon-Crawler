@@ -291,7 +291,7 @@ export class CharacterMenuModal implements UIModal {
       return;
     }
     const warnings = this.watch.check(engine);
-    if (warnings.length > 0) this.alert = warnings[warnings.length - 1];
+    if (warnings.length > 0) this.alert = warnings.at(-1)!;
     const p = engine.player;
     const mana = resolveManaTerms(engine.manifest).name;
     el.innerHTML = recentMessagesHtml({

@@ -222,7 +222,7 @@ export class MapPointer {
     if (isCurrent && (!host.canAct || host.canAct())) {
       const groundItems = engine.map.getItemsAt(p.x, p.y);
       if (groundItems.length > 0) {
-        const itemToPick = groundItems[groundItems.length - 1];
+        const itemToPick = groundItems.at(-1)!;
         const res = engine.commandBus.dispatch({ type: 'pickup_item', payload: { itemId: itemToPick.id } });
         if (res.success) host.afterAction();
       }

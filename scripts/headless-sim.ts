@@ -418,7 +418,7 @@ function measure(label: string, population: number, run: () => RunResult): Measu
 console.log('Anchoring populations to generated CotW floors...');
 const anchor = measureFloorPopulations();
 const realistic = Math.round(anchor[0].median);
-const realisticHigh = anchor[anchor.length - 1].max;
+const realisticHigh = anchor.at(-1)!.max;
 const stress = realisticHigh * STRESS_MULTIPLIER;
 
 // Global warmup so no measured data point absorbs one-time JIT compilation cost.
@@ -457,7 +457,7 @@ console.log('  density  samples  min  median  p90  max');
 for (const r of anchor) {
   console.log(`  ${pad(r.density.toFixed(1), 7)}  ${pad(r.samples, 7)}  ${pad(r.min, 3)}  ${pad(r.median, 6)}  ${pad(r.p90, 3)}  ${pad(r.max, 3)}`);
 }
-console.log(`Data points: realistic=${realistic} (median @1.0x), realistic-high=${realisticHigh} (max @${DENSITIES[DENSITIES.length - 1]}x), stress=${stress} (${STRESS_MULTIPLIER}x, not realistic)`);
+console.log(`Data points: realistic=${realistic} (median @1.0x), realistic-high=${realisticHigh} (max @${DENSITIES.at(-1)}x), stress=${stress} (${STRESS_MULTIPLIER}x, not realistic)`);
 console.log('------------------------------------------------------');
 console.log(`Scenario  population  median ms/turn  max ms/turn  monsters at end   (warmup + ${SAMPLES} samples)`);
 for (const m of [...dormant, ...awake]) {

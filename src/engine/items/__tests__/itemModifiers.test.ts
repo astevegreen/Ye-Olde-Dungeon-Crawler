@@ -577,8 +577,8 @@ describe('Declarative Item Enchantment, Affliction, and Chaotic Alignment System
       const res = new CastSpellAction(fire.player, 'firebolt', 7, 5).perform(fire);
       expect(res.success).toBe(true);
       const logged = fire.messages.join('\n');
-      expect(logged).toContain(`Wildfire turns Firebolt to ${elements[elements.length - 1]}`);
-      expect(logged).toContain(`${elements[elements.length - 1]} damage`);
+      expect(logged).toContain(`Wildfire turns Firebolt to ${elements.at(-1)}`);
+      expect(logged).toContain(`${elements.at(-1)} damage`);
     });
 
     it('Void-Kissed casts past empty leave no debt and surge a tier worse', () => {

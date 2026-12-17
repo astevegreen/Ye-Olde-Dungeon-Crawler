@@ -109,7 +109,7 @@ describe('R-pipe-5 · a free auto-pickup replays as a free pickup', () => {
     engine.commandBus.dispatch({ type: 'pickup_item', payload: { itemId: 'junk1', freeAction: true } });
 
     const trail = flightRecorder.getReplayData(engine)?.trail ?? [];
-    const entry = trail[trail.length - 1];
+    const entry = trail.at(-1)!;
     expect(entry?.params?.freeAction).toBe(true); // recorded
     const rebuilt = rebuildAction(engine, entry) as { freeAction?: boolean } | null;
     expect(rebuilt?.freeAction).toBe(true); // and rebuilt

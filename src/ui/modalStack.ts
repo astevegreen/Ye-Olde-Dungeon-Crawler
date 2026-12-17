@@ -76,7 +76,7 @@ export class ModalStackManager {
   }
 
   public top(): UIModal | undefined {
-    return this.stack.length > 0 ? this.stack[this.stack.length - 1] : undefined;
+    return this.stack.length > 0 ? this.stack.at(-1) : undefined;
   }
 
   public has(modalId: string): boolean {
@@ -250,7 +250,7 @@ export class ModalStackManager {
    */
   public handleKeyDown(e: KeyboardEvent): boolean {
     // Purge any modals that are already closed from the top of the stack
-    while (this.stack.length > 0 && !this.stack[this.stack.length - 1].isOpen) {
+    while (this.stack.length > 0 && !this.stack.at(-1)!.isOpen) {
       this.pop();
     }
 

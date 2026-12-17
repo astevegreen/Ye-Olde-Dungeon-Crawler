@@ -21,7 +21,7 @@ export class OverflowWarning {
     const floor = engine.currentFloor;
     const mana = resolveManaTerms(engine.manifest);
 
-    const worst = overflow.tiers[overflow.tiers.length - 1];
+    const worst = overflow.tiers.at(-1);
     const debt = engine.player.voidDebt ?? 0;
     const next = debt + short;
     const accrues = !wearsFlag(engine.player, 'overflowNoDebt');

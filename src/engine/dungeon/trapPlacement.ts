@@ -111,5 +111,5 @@ function pickWeighted(defs: ReadonlyArray<TrapDefinition>, total: number, rng: (
     roll -= d.weight ?? 1;
     if (roll < 0) return d;
   }
-  return defs[defs.length - 1];
+  return defs.at(-1)!;
 }

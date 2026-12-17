@@ -53,7 +53,7 @@ function lastMonsterTurnError() {
   const errors = flightRecorder
     .getEvents()
     .filter((e) => e.type === 'error' && (e.details as any)?.phase === 'monster-turn');
-  return errors[errors.length - 1];
+  return errors.at(-1)!;
 }
 
 const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }) =>

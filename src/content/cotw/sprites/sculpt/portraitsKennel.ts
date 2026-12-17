@@ -251,7 +251,7 @@ function along(pts: Pt[], t: number): Pt {
     if (d <= seg[i] || i === seg.length - 1) { const u = seg[i] ? Math.min(1, d / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; }
     d -= seg[i];
   }
-  return pts[pts.length - 1];
+  return pts.at(-1)!;
 }
 
 /**
@@ -363,7 +363,7 @@ function hound(f: number, kind: 'frost' | 'ember'): PrimTree {
       const nx = -ty / l, ny = tx / l, dx = nx - (tx / l) * 0.6, dy = ny - (ty / l) * 0.6, dl = Math.hypot(dx, dy);
       const len = (4.4 + 3 * hash2(i, 7)) * (0.7 + 0.6 * Math.sin(t * Math.PI));
       const ex = x + (dx / dl) * len, ey = y + (dy / dl) * len;
-      if (i) { const bx = crest[crest.length - 2], by = crest[crest.length - 1]; crest.push((bx + ex) / 2 + nx * len * 0.22, (by + ey) / 2 + ny * len * 0.22); }
+      if (i) { const bx = crest.at(-2)!, by = crest.at(-1)!; crest.push((bx + ex) / 2 + nx * len * 0.22, (by + ey) / 2 + ny * len * 0.22); }
       crest.push(ex, ey);
       tips.push([x, y, dx / dl, dy / dl, len, i]);
     }

@@ -126,7 +126,7 @@ function rollOutcome(engine: GameEngine, outcomes: OverflowOutcome[]): OverflowO
     roll -= Math.max(0, o.weight);
     if (roll <= 0) return o;
   }
-  return outcomes[outcomes.length - 1];
+  return outcomes.at(-1)!;
 }
 
 function applyOutcome(

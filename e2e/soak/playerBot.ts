@@ -929,7 +929,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       // A spell offered with every grimoire slot full, or with room (P-36): learn it where it
       // fits; else forget a slotted spell of the type the hero has most of, when the offer's type
       // is rarer there, or a weaker spell of the same type; else not now (it waits in the book).
-      if (stack[stack.length - 1] === 'spell-offer-card') {
+      if (stack.at(-1) === 'spell-offer-card') {
         const learnBtn = document.getElementById('spell-offer-learn');
         const forgetBtn = document.getElementById('spell-offer-forget');
         const later = { action: { type: 'key' as const, key: 'Escape' }, curPos, curTurn, curFloor, spellOffer: 'declined' };
@@ -964,7 +964,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
 
       // A free forge a choice gave (P-36): the hardest-hitting spell the hero casts, then each
       // element in turn until the forge takes one; one click a decision.
-      if (stack[stack.length - 1] === 'forge-offer-card') {
+      if (stack.at(-1) === 'forge-offer-card') {
         const card = document.getElementById('forge-offer-card');
         const forgeBtn = document.getElementById('forge-offer-forge') as HTMLButtonElement | null;
         const later = { action: { type: 'key' as const, key: 'Escape' }, curPos, curTurn, curFloor, forgeOffer: 'declined' };
@@ -1005,7 +1005,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
       // (an Essence-Rune, a spell it can't cast, its weakest of a type it casts two of, one it
       // has not cast), then the slot or spell, then confirm.
       // The card's choices live in the DOM: a picked row reads `.is-selected`.
-      if (stack[stack.length - 1] === 'altar') {
+      if (stack.at(-1) === 'altar') {
         const tileHere = e.map.getTile(p.x, p.y);
         const base = (e.manifest?.magic?.altars ?? []).find((a: any) => a.id === tileHere?.interactionHandlerId);
         const deeper = base?.deeperRites?.filter((d: any) => curFloor >= d.fromFloor).at(-1);
@@ -1345,7 +1345,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
 
       // A learning stone's card (P-36): read the face of the spell type the hero has fewest of,
       // so the run comes to cast every type; the first face on a tie. No face: take the rune.
-      if (stack[stack.length - 1] === 'learning-stone-card') {
+      if (stack.at(-1) === 'learning-stone-card') {
         const record = (p.learningStones?.stones ?? []).find((st: any) => st.floor === curFloor);
         const faces: string[] = (record?.faces ?? []).filter(
           (id: string) =>
@@ -2208,7 +2208,7 @@ export async function decidePlayerAction(ctx: PlayerDecisionContext): Promise<Di
         if (itemsHere.length > 0) {
           const tileKey = `${curFloor}:${curPos}`;
           const droppedHere = Boolean(args.droppedTiles && args.droppedTiles[tileKey]);
-          const topItem = itemsHere[itemsHere.length - 1];
+          const topItem = itemsHere.at(-1);
           const isContainer = Boolean(
             topItem && (
               topItem.category === 'container' ||

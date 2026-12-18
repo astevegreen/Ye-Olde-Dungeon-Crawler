@@ -81,8 +81,6 @@ Files: `e2e/`.
   the game-over screen, F2 > Load State From Report and a file drop; all read correct. [16 Dec 2026, improvement push W19]
 
 ## Unsorted
-- `scripts/lib/gate-stamp.ts:151` has a SonarCloud S3776 critical (cognitive complexity 34), a rail left out of
-  chunk K, which took only that file's S2871 sorts; a split needs the rail audit. [18 Dec 2026, chunk K]
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]

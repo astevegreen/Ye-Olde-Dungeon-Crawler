@@ -356,9 +356,6 @@
     }
   },
   "scripts/lib/gate-stamp.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
     "sonarjs/no-os-command-from-path": {
       "count": 1
     }

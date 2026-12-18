@@ -4,7 +4,7 @@ import { COTW_ESSENCE_RUNES } from '../../content/cotw/items/essences';
 import { COTW_MAGIC } from '../../content/cotw/magic';
 import { COTW_GRIMOIRES } from '../../content/cotw/grimoires';
 import { COTW_SPELLS } from '../../content/cotw/spells';
-import { AltarModal } from '../altarModal';
+import { AltarModal, forgePreviewHtml } from '../altarModal';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
 describe('AltarModal', () => {
@@ -63,6 +63,15 @@ describe('AltarModal', () => {
     modal.targetSpellId = 'firebolt';
     modal.render();
     expect(scrim.innerHTML).toContain('Firebolt already carries fire.');
+  });
+
+  it('says of a spell that deals no damage what its cast gains, not how it strikes', () => {
+    engine.player.learnSpellResult('grith');
+    expect(forgePreviewHtml(engine, 'grith', 'cold').html).toContain('its cast adds Chill.');
+    expect(forgePreviewHtml(engine, 'grith', 'cold').html).not.toContain('strikes as');
+    expect(forgePreviewHtml(engine, 'grith', 'arcane')).toEqual({ ok: false, html: 'Grið would take nothing from arcane.' });
+    expect(forgePreviewHtml(engine, 'magic_arrow', 'fire').html).toContain('and lends Burning to its neighbours');
+    expect(forgePreviewHtml(engine, 'firebolt', 'arcane').html).not.toContain('lends');
   });
 
   it('says up front what burning costs, and names a rune by its own name', () => {

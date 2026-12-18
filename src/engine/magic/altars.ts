@@ -4,6 +4,7 @@ import type { ActionResult } from '../types';
 import type { Entity } from '../entities/entity';
 import type { Player } from '../entities/player';
 import { getSpell } from './spellRegistry';
+import type { SpellDefinition } from './types';
 import { formatMagicMessage, type AltarDefinition, type GrimoireAxis } from './magicConfig';
 import { refusesFlavour } from './neighbourLending';
 import { anySpellsTouch, copyGrimoireState, forgeSpellElement, forgedElements, forgedTitle, isSlotDoubled, restatGrimoire, slotAdditions, type ForgeOffer, type GrimoireSlotRef, type StatPickOutcome } from './grimoires';
@@ -150,8 +151,33 @@ export function forgeRefusal(engine: GameEngine, player: Player, spellId: string
   if (spell.element === element || kept.includes(element)) return `${spell.name} already carries ${element}.`;
   if (forgedElements(state, spell.id).includes(element)) return `${spell.name} is already forged with ${element}.`;
   // A forge can't be undone, so one that would give the spell nothing is refused.
-  if (refusesFlavour(spell, element)) return `${spell.name} would take nothing from ${element}.`;
+  const gain = forgeGain(player, spell, element);
+  if (refusesFlavour(spell, element) || !(gain.strikes || gain.cast || gain.lends)) return `${spell.name} would take nothing from ${element}.`;
   return undefined;
+}
+
+/** What forging an element onto a spell would give it: a second way to strike, a borrowed effect on its cast, a new lend. */
+interface ForgeGain {
+  strikes: boolean;
+  /** The name of the flavour its own cast would take on. */
+  cast?: string;
+  /** The name of the flavour it would newly lend its neighbours. */
+  lends?: string;
+}
+
+/**
+ * Only a spell that deals damage strikes as the element. A flavour rides the cast of a typed
+ * spell (or one whose overrides name it), and is lent by a spell with no fixed lends of its own.
+ * A pack without lending tables is not judged.
+ */
+export function forgeGain(player: Player, spell: SpellDefinition, element: string): ForgeGain {
+  const strikes = spell.effects.some((e) => e.type === 'damage');
+  const lending = player.grimoireSystem?.lending;
+  if (!lending) return { strikes: true };
+  const flavour = lending.flavours.find((f) => f.id === element);
+  if (!flavour || refusesFlavour(spell, element)) return { strikes };
+  const borrows = spell.spellType !== undefined || spell.lendOverrides?.[element] !== undefined;
+  return { strikes, cast: borrows ? flavour.name : undefined, lends: spell.lends ? undefined : flavour.name };
 }
 
 /** The elements a free forge offer can add: its own, or any element with an essence. */

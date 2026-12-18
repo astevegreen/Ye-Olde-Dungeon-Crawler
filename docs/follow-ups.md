@@ -80,26 +80,10 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
   Left by chunk B's PR (18 Dec): `harm` would also need the extra elements a kill reports and a
   `remainingHpBeforeBlow` that is the hit's size, not the victim's HP, and the chain's move drops a
   guard the lint suppressions count, so it waits for that prune.
-
-## C. Monster AI
-Files: `src/engine/ai/aiRegistry.ts`, `src/engine/ai/behaviorTree.ts`, `src/engine/ai/casterRules.ts`,
-`src/engine/entities/monster.ts`.
-- An ally's `guardHeroAction` (`src/engine/ai/aiRegistry.ts:469-486`) seeks only the nearest hostile within
-  `seekRadius`: if that one is walled off, the ally returns to the hero even when a farther foe in range is reachable.
-  Also from #206: where a creature blocks a corridor and the only way round is long, an ally more than about 10 tiles
-  away can shuttle until the hero moves (hostiles do the same), and it gives up on a foe within 6 tiles whose way round
-  in the open is over about 10. `src/engine/ai/__tests__/guardHero.test.ts` pins only the sealed foe: no test for the
-  door step, a blocked corridor, a revealed trap or an unreachable hero. [10 Dec 2026, reviewer on #180; 16 Dec,
-  improvement push W16]
-- The legacy `behaviorTree` fallbacks (Caster, Melee, Brute, Coward), reached when an `aiRoutineId` is mistyped, differ
-  from the current strategies. [10 Dec 2026, workday push E8]
-- `src/engine/ai/casterRules.ts:36-37`: a chance-based Slow is picked without checking that it reaches, so at a corner
-  the Malice Weaver, Dark Sorcerer or Ancient Wyrm can lose a turn although lightning would land. No worse than before;
-  a fix changes the Weaver too. `Monster.createFromDefinition` (`src/engine/entities/monster.ts:317`, used for vault
-  guards, summons and raised foes) ignores `spellCooldown`, so those can cast on their first turn while floor-spawned
-  ones wait first. [16 Dec 2026, improvement push C2]
-- Unchecked `addItem` answer: `src/engine/entities/monster.ts:152` (starting loot). Read, not reproduced. [16 Dec
-  2026, improvement push D2c]
+- A Grið forged with lightning (or beside a lightning spell) chains 16 base damage, halved, to another foe: a chain on a
+  cast that dealt no damage falls back to `spell.basePower || 16` (`SpellPipeline.executeChainEffect`; 9 damage in a
+  probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,
+  follow-ups chunk F]
 
 ## D. Saves, replay and triage
 Files: `src/engine/storage/serializer.ts`, `src/engine/storage/legacyMagic.ts`, `src/engine/debug/replay.ts`,
@@ -130,34 +114,6 @@ Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/charac
 - Pacts: no pact sets `monsterStatMultiplier` and the engine applies it nowhere (`src/engine/pacts/pactManager.ts:11,178`,
   shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
   applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]
-
-## F. Content wording and content tests
-Files: `src/content/cotw/*`, `src/ui/altarModal.ts`, `src/ui/console/consoleModel.ts`,
-`src/engine/types/engineContext.ts`.
-- Words that promise less than the rule does: desecrating Tyr's altar says "alerts the crypts" and "Plunder the barrow"
-  says "the dead stir" (`src/content/cotw/choices.ts:128`, `ironClans.ts:196`), but both run `alertMonsters` radius 14,
-  which wakes every hostile there. Ratatoskr "snatches your offering" (`choices.ts:528`) but takes nothing. Rime Floor's
-  text (`waveOneSpells.ts:146`) names the stun and leaves out that the impact also hurts (`combat/impulse.ts:41`).
-  [16 Dec 2026, improvement push C1, C11]
-- Hrefna: a first Void Debt taken in town reaches her one action late, since `COTW_HREFNA_HOOK` runs before
-  `COTW_FIRST_VOID_DEBT_HOOK` (`src/content/cotw/index.ts:227, 236`), and her debt reply (`hrefna.ts:66`) can be her
-  last line for good, even once the debt is paid. Both older than C7. [16 Dec 2026, improvement push C7]
-- Grið: forging arcane onto it, or any spell that deals no damage, is allowed and gives it nothing, and the forge
-  preview still says it "strikes as X or Y" (`src/ui/altarModal.ts:336`). [16 Dec 2026, improvement push C4]
-- The one-pact chip's tooltip has no full stop between the cost and "Reward:" (`src/ui/console/consoleModel.ts:190`),
-  since no pact's `curseDescription` ends with one. [16 Dec 2026, improvement push ANSWERS]
-- `draugr_barrow` (`src/content/cotw/vaults.ts:36`) does not set `scriptedOnly`, so if floors 6-9 ever fell back to the
-  plain layout a random vault draw could take it and lose its draugr (0 of 160 generated floors did); no test checks a
-  random vault's guard on a generated floor, nor a forced vault on the rooms-and-corridors route (the tests call the
-  stamper directly). [16 Dec 2026, improvement push C3]
-- No test saves and reloads Thrain's greeting (`src/content/cotw/narrative.ts`, town hook); low risk, since the hook
-  works it out again after every action in town (an old town save keeps the old greeting until the hero acts on
-  floor 0). [10 Dec 2026, reviewer on #181]
-- No test covers `COVEN_CHANNELER_STRATEGY`'s `holdsGround` keeping a low-HP channeler from fleeing
-  (`src/content/cotw/prologue.ts:528`). [16 Dec 2026, second look on #181, improvement push W21]
-- `EngineContext`'s three companion members (`src/engine/types/engineContext.ts:49-51`) could be
-  `Pick<Companion, 'name' | 'inventory'>`; do it together with the double engine import at
-  `src/content/cotw/relic.ts:1-2`. [16 Dec 2026, improvement push D2b, PR 216 Sonar]
 
 ## G. Shop and inventory
 Files: `src/ui/shop/*`, `src/ui/inventory/*`, `src/engine/economy/merchant.ts`,

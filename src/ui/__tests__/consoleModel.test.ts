@@ -163,6 +163,10 @@ describe("the pacts chip's tooltip", () => {
     return getTrayChips(engine, 'the smith').find((c) => c.id === 'pacts')!.title;
   };
 
+  it('closes the cost with a full stop before the reward', () => {
+    expect(tooltip('pact_blood')).toBe('Pact of the Blood Moon: -25% Maximum Health. Reward: 2.0x Gold drops, +20% Magic Find');
+  });
+
   it('says where a pact pays, once, whether its cost is shown beside it or not', () => {
     const pays = 'On floors first entered while sealed (not the final floor): 2.5x Gold drops, 1.5x Megin Gained';
     for (const title of [tooltip('pact_swarm'), tooltip('pact_blood', 'pact_swarm')]) {

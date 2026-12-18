@@ -187,7 +187,7 @@ export function getTrayChips(engine: GameEngine, smithName: string, keyFor: KeyF
   if (pacts.length === 1) {
     chips.push({
       id: 'pacts', icon: 'pact', label: 'Pact', value: pacts[0].name, color: 'var(--ui-bad)',
-      title: `${pacts[0].name}: ${pacts[0].curseDescription} Reward: ${pacts[0].rewardDescription}`, action: 'open_pacts',
+      title: `${pacts[0].name}: ${pacts[0].curseDescription.replace(/(?<![.!?])$/, '.')} Reward: ${pacts[0].rewardDescription}`, action: 'open_pacts',
     });
   } else if (pacts.length > 1) {
     chips.push({

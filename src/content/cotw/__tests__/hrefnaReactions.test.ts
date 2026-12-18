@@ -150,6 +150,14 @@ describe('what Hrefna says, by what the hero has learned', () => {
     expect(loadedHrefnas()[0]).toMatchObject({ ...HREFNA_POSITION, choiceId: HREFNA_ALTAR_CHOICE_ID });
   }, 30_000);
 
+  it('answers a first Void Debt taken in town on that same action', () => {
+    const engine = new ProfileManager(new MemoryStorage(), cotwManifest).createCharacter('Seer', { seed: 3, prologue: true }).engine;
+    engine.diagnostics.endPrologue?.();
+    engine.handlePlayerAction(new WaitAction(engine.player));
+    engine.handlePlayerAction(debtAction(engine.player, engine.player));
+    expect((engine.map.getEntityById(HREFNA_ID) as NPC).choiceId).toBe(HREFNA_VOID_DEBT_CHOICE_ID);
+  }, 30_000);
+
   it('opens her reaction when the hero walks into her, and the nod only says a line', () => {
     const engine = new ProfileManager(new MemoryStorage(), cotwManifest).createCharacter('Seer', { seed: 3, prologue: true }).engine;
     engine.diagnostics.endPrologue?.();

@@ -9,7 +9,7 @@ import { MeleeAttackAction, WindUpDeclareAction } from '../actions/combat';
 import { WaitAction } from '../actions/wait';
 import { OpenDoorAction } from '../actions/door';
 import { CastSpellAction } from '../actions/spell-actions';
-import { findPath, findFleeStep, isOpenableDoor } from './pathfinding';
+import { findPath, findPathToNearest, findFleeStep, isOpenableDoor } from './pathfinding';
 import { PURSUIT_SEARCH_BUDGET, stepTowardAction } from './pursuit';
 import { castWouldReach, hasLineOfSight, perceives } from './perception';
 import { fleeAction } from './flight';
@@ -18,6 +18,7 @@ import { computeDangerTiles } from './intent';
 import { findNearestHostileActor, selectAttackTarget } from './targetSelection';
 import { preferredSpell, startSpellCooldown } from './casterRules';
 import type { SpellDefinition } from '../magic/types';
+import type { Position } from '../types';
 
 export interface QueuedAction {
   action: Action;
@@ -447,24 +448,68 @@ function approachAction(engine: GameEngine, monster: Monster, target: Entity): A
   return step;
 }
 
+/** A living foe of `actor` it may strike: a pacified one is left be, as a blow would wake it. */
+function isEngageableFoe(actor: Actor, other: Entity): boolean {
+  return other !== actor && other.isAlive() && actor.isHostileTo(other) && !other.statusManager.hasStatus('pacified');
+}
+
 /** Shared by the routines of the hero's side below. */
 function findAdjacentHostile(engine: GameEngine, actor: Actor, around: Entity = actor): Entity | undefined {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       if (dx === 0 && dy === 0) continue;
       const other = engine.map.getEntityAt(around.x + dx, around.y + dy);
-      if (other && other.isAlive() && actor.isHostileTo(other) && !other.statusManager.hasStatus('pacified')) {
-        return other;
-      }
+      if (other && isEngageableFoe(actor, other)) return other;
     }
   }
   return undefined;
 }
 
+/** How far round an ally walks to a foe within its seek radius, in multiples of that radius. */
+const SEEK_WALK_FACTOR = 3;
+
+/**
+ * The tiles an ally's search for a foe within `seekRadius` may visit: the square around it out to
+ * SEEK_WALK_FACTOR times that radius, so a foe 6 tiles off is still found some 18 tiles round.
+ */
+export function seekSearchBudget(seekRadius: number): number {
+  return (2 * SEEK_WALK_FACTOR * seekRadius + 1) ** 2;
+}
+
+/** A foe an ally goes for, and its first step on the way. */
+interface FoeInReach {
+  foe: Entity;
+  step: Position;
+}
+
+/**
+ * The foe within `seekRadius` (straight-line) nearest `actor` by walking, and the first step
+ * there: a foe it cannot reach doesn't hide a farther one it can. The search is bounded
+ * (`seekSearchBudget`), and skipped when no foe is in that radius at all.
+ */
+function nearestFoeInReach(engine: GameEngine, actor: Actor, seekRadius: number): FoeInReach | null {
+  if (!findNearestHostileActor(engine, actor, seekRadius)) return null;
+  const radiusSq = seekRadius * seekRadius;
+  const foeOn = (x: number, y: number) =>
+    (x - actor.x) ** 2 + (y - actor.y) ** 2 <= radiusSq ? engine.map.getEntitiesAt(x, y).find((e) => isEngageableFoe(actor, e)) : undefined;
+  const path = findPathToNearest(engine.map, actor.position, (x, y) => foeOn(x, y) !== undefined, true, seekSearchBudget(seekRadius));
+  const last = path.at(-1);
+  const foe = last && foeOn(last.x, last.y);
+  return foe ? { foe, step: path[0] } : null;
+}
+
+/** A foe at the hero's side, and the first step toward it, for a stance that waits for foes. */
+function foeAtHeroInReach(engine: GameEngine, actor: Actor): FoeInReach | null {
+  const foe = findAdjacentHostile(engine, actor, engine.player);
+  // A bounded search (PURSUIT_SEARCH_BUDGET): a foe behind a wall costs a capped search, not the floor.
+  const step = foe ? findPath(engine.map, actor.position, foe.position, true, PURSUIT_SEARCH_BUDGET)[0] : undefined;
+  return foe && step ? { foe, step } : null;
+}
+
 /**
  * What an actor on the hero's side does: strike an adjacent foe; otherwise walk to the nearest
- * foe within `seekRadius` (0: only a foe next to the hero); otherwise close on the hero once farther
- * than `followDistance`; otherwise wait.
+ * foe it can reach within `seekRadius` (0: only a foe next to the hero); otherwise close on the
+ * hero once farther than `followDistance`; otherwise wait.
  */
 function guardHeroAction(actor: Actor, engine: GameEngine, followDistance: number, seekRadius: number): Action {
   const monster = actor as Monster;
@@ -477,20 +522,18 @@ function guardHeroAction(actor: Actor, engine: GameEngine, followDistance: numbe
     return new MeleeAttackAction(actor, adjacentHostile);
   }
 
-  // A stance that waits for foes still steps in to strike one that is at the hero.
-  const seekTarget =
-    seekRadius > 0 ? findNearestHostileActor(engine, actor, seekRadius) : (findAdjacentHostile(engine, actor, player) ?? null);
+  // A stance that waits for foes still steps in to strike one that is at the hero. A foe it has
+  // no way to reach doesn't hold it: it goes for another, or keeps with the hero.
+  const seek = seekRadius > 0 ? nearestFoeInReach(engine, actor, seekRadius) : foeAtHeroInReach(engine, actor);
   const chebyshevToPlayer = Math.max(Math.abs(actor.x - player.x), Math.abs(actor.y - player.y));
-  // A foe it has no way to reach doesn't hold it: it keeps with the hero instead. The search
-  // is bounded (PURSUIT_SEARCH_BUDGET), so a foe behind a wall costs a capped search, not the floor.
-  const towardFoe = seekTarget ? findPath(engine.map, actor.position, seekTarget.position, true, PURSUIT_SEARCH_BUDGET)[0] : undefined;
-  if (towardFoe && seekTarget) {
-    const tile = engine.map.getTile(towardFoe.x, towardFoe.y);
+  if (seek) {
+    const { foe, step } = seek;
+    const tile = engine.map.getTile(step.x, step.y);
     if (tile && isOpenableDoor(tile)) {
-      return new OpenDoorAction(actor, towardFoe.x, towardFoe.y);
+      return new OpenDoorAction(actor, step.x, step.y);
     }
-    monster.intent = { type: 'attack', targetTile: { x: seekTarget.x, y: seekTarget.y }, turnsRemaining: 0 };
-    return new MovementAction(actor, towardFoe.x - actor.x, towardFoe.y - actor.y);
+    monster.intent = { type: 'attack', targetTile: { x: foe.x, y: foe.y }, turnsRemaining: 0 };
+    return new MovementAction(actor, step.x - actor.x, step.y - actor.y);
   }
 
   // Close on the hero the way a hostile monster closes on its goal: a bounded path of its own

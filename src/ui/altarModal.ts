@@ -1,5 +1,5 @@
 import type { GameEngine, AltarDefinition, AltarOffering, AltarRiteRequest, ForgePreview, GrimoireSlotRef } from '../engine';
-import { listAltarOfferings, forgeRefusal, forgedTitle, previewForge, getSpell, isSlotDoubled, slotAdditions, grimoireAxes, spellAt } from '../engine';
+import { listAltarOfferings, forgeRefusal, forgeGain, forgedTitle, previewForge, getSpell, isSlotDoubled, slotAdditions, grimoireAxes, spellAt } from '../engine';
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
@@ -330,10 +330,23 @@ export function forgePreviewHtml(engine: GameEngine, spellId: string, element: s
 function forgeText(engine: GameEngine, spellId: string, element: string, forged: ForgePreview): string {
   const name = escapeHtml(spellName(engine, spellId));
   const swap = forged.swapped ? ` Its ${escapeHtml(forged.swapped)} is swapped for ${escapeHtml(element)}.` : '';
-  const own = spellOf(engine, spellId)?.element ?? '';
+  const def = spellOf(engine, spellId);
+  const own = def?.element ?? '';
   const bonus = engine.player.grimoireSystem?.lending?.oppositeBonus ?? 0;
-  const opposed = bonus > 0 && engine.affinityMatrix.getOpposite(own) === element ? ` Forged with its opposite, it gains ${Math.round(bonus * 100)}% power.` : '';
-  return `${name} becomes <b>${escapeHtml(forged.title)}</b>: it strikes as ${escapeHtml(forged.elements.join(' or '))}, whichever hurts the foe more, and lends each.${swap}${opposed}`;
+  const opposed = bonus > 0 && def?.effects.some((e) => e.type === 'damage') && engine.affinityMatrix.getOpposite(own) === element ? ` Forged with its opposite, it gains ${Math.round(bonus * 100)}% power.` : '';
+  const gives = forgeGivesHtml(engine, def, element, forged.elements);
+  return `${name} becomes <b>${escapeHtml(forged.title)}</b>: ${gives}.${swap}${opposed}`;
+}
+
+/** How the forged spell strikes, or what its cast gains, and what it newly lends. */
+function forgeGivesHtml(engine: GameEngine, def: ReturnType<typeof spellOf>, element: string, elements: string[]): string {
+  if (!def) return '';
+  const gain = forgeGain(engine.player, def, element);
+  let lends = '';
+  if (gain.lends) lends = `, and lends ${escapeHtml(gain.lends)} to its neighbours`;
+  if (gain.strikes) return `it strikes as ${escapeHtml(elements.join(' or '))}, whichever hurts the foe more${lends}`;
+  if (gain.cast) return `its cast adds ${escapeHtml(gain.cast)}${lends}`;
+  return `its own cast is unchanged${lends}`;
 }
 
 function spellOf(engine: GameEngine, id: string) {

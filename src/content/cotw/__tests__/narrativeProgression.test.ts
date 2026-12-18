@@ -12,6 +12,10 @@ import {
 } from '../narrative';
 import { GameMap, Monster, NPC, Player, RuneOfReturnItem, setFlag, createWorldState } from '../../../engine';
 import { COTW_DEEPEST_FLOOR_COUNTER } from '../spellTablets';
+import { ProfileManager, MemoryStorage } from '../../../engine/storage/profile-manager';
+import { serializeGame, deserializeGame } from '../../../engine/storage/serializer';
+import { WaitAction } from '../../../engine/actions/wait';
+import type { GameEngine } from '../../../engine/engine';
 import { COTW_TOWN, THRAIN_NO_RUNE_GREETING, THRAIN_RUNE_GREETING } from '../town';
 
 describe('CotW Narrative Progression & Skaldic Runestones', () => {
@@ -335,4 +339,15 @@ describe('CotW Narrative Progression & Skaldic Runestones', () => {
     expect(thrain.greeting).toBe(THRAIN_RUNE_GREETING);
     expect(thrain.dialogText).toBe(def.dialogText);
   });
+
+  it('keeps Thrain\u2019s greeting of the rune through a save and reload', () => {
+    const engine = new ProfileManager(new MemoryStorage(), cotwManifest).createCharacter('Sven', { seed: 3 }).engine;
+    const thrainIn = (e: GameEngine) => e.map.getEntityById('npc-rune-smith') as NPC;
+    engine.player.inventory.primaryPack.addItem(new RuneOfReturnItem({ id: 'rune-found', name: 'Rune of Return', charges: 0 }));
+    engine.handlePlayerAction(new WaitAction(engine.player));
+    expect(thrainIn(engine).greeting).toBe(THRAIN_RUNE_GREETING);
+
+    const { engine: loaded } = deserializeGame(JSON.parse(JSON.stringify(serializeGame(engine))), cotwManifest);
+    expect(thrainIn(loaded).greeting).toBe(THRAIN_RUNE_GREETING);
+  }, 30_000);
 });

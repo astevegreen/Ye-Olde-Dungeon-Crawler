@@ -201,6 +201,15 @@ describe('Spell altars', () => {
       expect(isAltarSpent(engine, ALTAR_X, ALTAR_Y)).toBe(false);
     });
 
+    it('is not forged with arcane either, which would give it nothing, nor is another spell that deals no damage', () => {
+      giveEssence('essence_ansuz');
+      expect(forge({ offeringKind: 'essence', offeringId: 'essence_ansuz' })).toEqual({ success: false, message: 'Grið would take nothing from arcane.' });
+      player.learnSpellResult('draugr_call');
+      expect(forge({ offeringKind: 'essence', offeringId: 'essence_ansuz' }, 'draugr_call')).toEqual({ success: false, message: 'Draugr-call would take nothing from arcane.' });
+      expect(listAltarOfferings(engine, player).some((o) => o.id === 'essence_ansuz')).toBe(true);
+      expect(isAltarSpent(engine, ALTAR_X, ALTAR_Y)).toBe(false);
+    });
+
     it('leaves a free forge waiting, for another spell or another element', () => {
       player.offerForge({ source: 'Ivalda’s forge' });
       const claim = (spellId: string, element: string) => new ClaimForgeOfferAction(player, 0, spellId, element).perform(engine);
@@ -208,6 +217,7 @@ describe('Spell altars', () => {
       expect(claim('grith', 'fire')).toEqual({ success: false, cost: 0, message: REFUSED });
       expect(claim('grith', 'poison').success).toBe(false);
       expect(claim('grith', 'physical').success).toBe(false);
+      expect(claim('grith', 'arcane')).toEqual({ success: false, cost: 0, message: 'Grið would take nothing from arcane.' });
       expect(player.pendingForgeOffers).toHaveLength(1);
       expect(claim('slow', 'fire').success).toBe(true);
 

@@ -77,6 +77,35 @@ function fieldFor(map: GameMap, goal: Position, turn: number): Int32Array {
 }
 
 /**
+ * The floor's way from `from` toward `goal`, up to `maxSteps` tiles, by terrain alone: each step
+ * the neighbour nearest the goal by walking distance, creatures and all. Ends at the goal, or
+ * where no neighbour is nearer.
+ */
+export function fieldRoute(map: GameMap, from: Position, goal: Position, turn: number, maxSteps: number): Position[] {
+  const distances = fieldFor(map, goal, turn);
+  const route: Position[] = [];
+  let at = from;
+  while (route.length < maxSteps) {
+    let best: Position | null = null;
+    let bestDistance = distances[at.y * map.width + at.x];
+    if (bestDistance === UNREACHED || bestDistance === 0) break;
+    for (const [dx, dy] of DIRECTIONS) {
+      const nx = at.x + dx;
+      const ny = at.y + dy;
+      if (!map.inBounds(nx, ny)) continue;
+      const d = distances[ny * map.width + nx];
+      if (d === UNREACHED || d >= bestDistance || !diagonalOpen(map, at.x, at.y, dx, dy)) continue;
+      best = { x: nx, y: ny };
+      bestDistance = d;
+    }
+    if (!best) break;
+    route.push(best);
+    at = best;
+  }
+  return route;
+}
+
+/**
  * The free neighbouring tile that brings `from` closest to `goal` by walking distance, or null
  * when no free neighbour is closer (blocked in, or no way there).
  */

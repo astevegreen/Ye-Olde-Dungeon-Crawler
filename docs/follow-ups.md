@@ -70,14 +70,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   slip, a mana surge's throw, a teleport rune's exit, a wall raised under a creature, and the companion or neutral the
   hero trades places with). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
   shows "Pack · Load"). Built: the plan's optional items S3, S4, S5 and S10.
-
-## B. Spell casting
-Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
-`src/engine/combat/deathResolver.ts`. Runs after A.
-- A Grið forged with lightning (or beside a lightning spell) chains 16 base damage, halved, to another foe: a chain on a
-  cast that dealt no damage falls back to `spell.basePower || 16` (`SpellPipeline.executeChainEffect`; 9 damage in a
-  probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,
-  follow-ups chunk F]
+- 18 Dec, on the follow-ups wrap-up ("proceed on recommendations"): kept as built per Y34 (owner, 1 Dec): a chain on a
+  cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
+  Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
 
 ## J. Browser test coverage
 Files: `e2e/`.

@@ -6,7 +6,7 @@ import { PotionItem, WandItem } from '../items/consumables';
 import type { GameEngine } from '../engine';
 import type { Monster } from '../entities/monster';
 import { AiBehaviorRegistry, type AiBehaviorStrategy } from './aiBehaviorRegistry';
-import { AIRegistry } from './aiRegistry';
+import { AIRegistry, type AIStrategy } from './aiRegistry';
 import { BUILTIN_AI_TYPES } from '../bestiary/monsterDefinitions';
 import { selectAttackTarget } from './targetSelection';
 import { bondCompanion, growCompanion } from '../combat/lastStand';
@@ -27,7 +27,10 @@ class LegacyAliasBehavior implements AiBehaviorStrategy {
   ) {}
 
   public decideAction(monster: Monster, engine: GameEngine): Action {
-    const res = (AIRegistry.get(this.id) ?? AIRegistry.getDefault()).decideAction(monster, engine);
+    // With its strategy unregistered the registry hands back this behavior itself: the default runs.
+    const named: unknown = AIRegistry.get(this.id);
+    const strategy = named && !(named instanceof LegacyAliasBehavior) ? (named as AIStrategy) : AIRegistry.getDefault();
+    const res = strategy.decideAction(monster, engine);
     return 'action' in res ? res.action : res;
   }
 }

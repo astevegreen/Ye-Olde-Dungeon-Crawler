@@ -10,7 +10,7 @@ import { WaitAction } from '../../actions/wait';
 import { TrapInstance } from '../../dungeon/traps';
 import type { Action } from '../../actions/action';
 import { AllyStrategy, CompanionSkirmisherStrategy } from '../aiRegistry';
-import { stepTowardAction } from '../pursuit';
+import { huntUnseenAction, stepTowardAction } from '../pursuit';
 
 const stats = { hp: 10, maxHp: 10, attack: 1, defense: 0 };
 
@@ -174,5 +174,23 @@ describe('an ally on its way', () => {
     }
 
     expect(chebyshev(hunter, hero)).toBe(1);
+  });
+
+  it('a hunter that lost its target goes round the jam to where it last saw it', () => {
+    const { engine } = jammedCorridor();
+    engine.addEntity(foeAt('blocker', 16, 2));
+    const hunter = foeAt('hunter', 4, 2);
+    engine.addEntity(hunter);
+    const lastSeen = { x: 24, y: 2 };
+    hunter.pursuit = { ...lastSeen, searchTurns: 10 };
+
+    let nearest = chebyshev(hunter, lastSeen);
+    for (let turn = 0; turn < 50 && !hunter.pursuit.searching; turn++) {
+      huntUnseenAction(engine, hunter).perform(engine);
+      engine.turnCount++;
+      nearest = Math.min(nearest, chebyshev(hunter, lastSeen));
+    }
+
+    expect(nearest).toBeLessThanOrEqual(1);
   });
 });

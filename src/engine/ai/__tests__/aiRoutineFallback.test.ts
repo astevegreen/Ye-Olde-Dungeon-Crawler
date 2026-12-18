@@ -160,4 +160,23 @@ describe('MonsterAI fallback-strategy visibility (ARCHITECTURE.md registry-contr
       ran.mockRestore();
     }
   });
+
+  it('a legacy type whose current strategy was unregistered runs the default, without recursing', () => {
+    const monster = new Monster({
+      id: 'orphan-caster',
+      name: 'Orphan',
+      position: { x: 8, y: 5 },
+      stats: { hp: 10, maxHp: 10, attack: 3, defense: 1 },
+      aiType: 'caster',
+      aiState: 'hunting',
+      xpValue: 1,
+    });
+    engine.addEntity(monster);
+    AIRegistry.unregister('kiting_ranged');
+    try {
+      expect(() => MonsterAI.decideAction(monster, engine)).not.toThrow();
+    } finally {
+      AIRegistry.resetToDefaults();
+    }
+  });
 });

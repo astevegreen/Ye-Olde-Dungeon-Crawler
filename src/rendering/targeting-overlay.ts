@@ -241,7 +241,7 @@ export class TargetingOverlay implements UIModal {
 
     if (this.mode === 'reticle') {
       // Confirmation: Enter, Space, KeyF fires spell
-      if (code === 'Enter' || code === 'Space' || code === 'KeyF') {
+      if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyF') {
         e.preventDefault();
         e.stopPropagation();
         if (eng) this.confirmKey(eng, e);

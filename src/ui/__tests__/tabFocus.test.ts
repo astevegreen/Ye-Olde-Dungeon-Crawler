@@ -252,19 +252,15 @@ describe('Keys on a focused tab button, through the modal stack', () => {
     expect(engine.player.unspentStatPoints).toBe(2); // exactly the one point
   });
 
-  it('NumpadEnter on a focused inventory action button does nothing; Enter acts once, on the selected item', () => {
+  it('NumpadEnter on a focused inventory action button does what Enter does: one action, on the selected item', () => {
     engine.player.inventory.primaryPack.addItem(new Item({ id: 'rope', name: 'Coil of Rope', category: 'misc', weight: 2500, bulk: 900 }));
     show('inventory');
     const act = vi.spyOn(inventory.controller.inspector, 'executePrimaryAction');
-    const dispatch = vi.spyOn(engine.commandBus, 'dispatch');
     const cell = el('[data-cell="backpack:0"]');
     cell.focus();
     cell.click();
     el('button[data-action]:not([disabled])').focus();
     stack.handleKeyDown(key('NumpadEnter', 'Enter'));
-    expect(act).not.toHaveBeenCalled();
-    expect(dispatch).not.toHaveBeenCalled();
-    stack.handleKeyDown(key('Enter', 'Enter'));
     expect(act).toHaveBeenCalledTimes(1);
   });
 

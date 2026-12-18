@@ -22,6 +22,7 @@ import { resolveBranding } from '../branding';
 import { escapeHtml, keyChip } from '../html';
 import { itemToneClass } from '../inventory/itemTone';
 import { purseFill } from '../purseFill';
+import { stackLabel } from '../stackLabel';
 import { restatChoiceFor, restatPickerHtml, restatVerdict, type RestatChoice } from '../restatPicker';
 
 /**
@@ -168,10 +169,11 @@ function templePanel(engine: GameEngine, selected: number): ServicePanel {
   }
   if (next) {
     const hallow = next.effect.type === 'hallowItem';
+    const target = hallow && chosen && !offerable.includes(chosen) ? ` on ${stackLabel(chosen)}` : '';
     offers.push({
       act: 'bless',
       key: 'R',
-      label: `Receive ${next.name}${hallow && chosen && !offerable.includes(chosen) ? ` on ${chosen.displayName}` : ''}`,
+      label: `Receive ${next.name}${target}`,
       detail: next.description,
       priceCp: 0,
       disabled: hallow && (!chosen || offerable.includes(chosen)),
@@ -182,7 +184,7 @@ function templePanel(engine: GameEngine, selected: number): ServicePanel {
     facts: `<div class="ui-note">These are your prices: your standing with the temple raises or lowers them.</div>${pietyNote}${offeringNote}`,
     choices: choices.map(
       (i) =>
-        `<span class="bs-name${itemToneClass(i)}">${escapeHtml(i.displayName)}</span><span class="ui-faint">${offerable.includes(i) ? 'offering' : 'to hallow'}</span>`
+        `<span class="bs-name${itemToneClass(i)}">${escapeHtml(stackLabel(i))}</span><span class="ui-faint">${offerable.includes(i) ? 'offering' : 'to hallow'}</span>`
     ),
     selected: index,
     offers,
@@ -248,7 +250,7 @@ function sagePanel(engine: GameEngine, selected: number, view: string, restat?: 
         ? '<div class="ui-note">You carry nothing unidentified.</div>'
         : `<div class="ui-note">Unidentified items you carry: <b class="ui-num">${unknown.length}</b>. Choose one to identify.</div>`;
     choices = unknown.map(
-      (i) => `<span class="bs-name">${escapeHtml(i.displayName)}</span><span class="ui-faint">${worn.has(i) ? 'worn' : escapeHtml(i.category)}</span>`
+      (i) => `<span class="bs-name">${escapeHtml(stackLabel(i))}</span><span class="ui-faint">${worn.has(i) ? 'worn' : escapeHtml(i.category)}</span>`
     );
   }
   const index = Math.max(0, Math.min(selected, choices.length - 1));
@@ -340,7 +342,7 @@ function bankerPanel(engine: GameEngine, selected: number, view: string): Servic
   if (shown !== 'coins') {
     const list = shown === 'stash' ? stashable : stashed;
     const choices = list.map(
-      (i) => `<span class="bs-name">${escapeHtml(i.displayName)}</span><span class="ui-faint">${escapeHtml(i.category)}</span>`
+      (i) => `<span class="bs-name">${escapeHtml(stackLabel(i))}</span><span class="ui-faint">${escapeHtml(i.category)}</span>`
     );
     const full = stashed.length >= BankService.STASH_CAPACITY;
     const kept = `The bank keeps your things while you delve: <b class="ui-num">${stashed.length}</b> of <span class="ui-num">${BankService.STASH_CAPACITY}</span>.`;

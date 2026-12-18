@@ -93,29 +93,6 @@ Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/charac
   shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
   applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]
 
-## G. Shop and inventory
-Files: `src/ui/shop/*`, `src/ui/inventory/*`, `src/engine/economy/merchant.ts`,
-`src/rendering/tacticalTargetOverlay.ts`, `src/rendering/targeting-overlay.ts`, their CSS.
-- Stack counts: inventory, sidebar, console, shop rows and the drag payload read "Name ×N" through `stackLabel`, but
-  the sage, temple and bank lists (`src/ui/shop/shopPanels.ts:185, 251, 343`), the map's target card
-  (`src/rendering/tacticalTargetOverlay.ts:134, 137`) and engine message-log sentences ("Sold Torch (5x) for ...",
-  `src/engine/economy/merchant.ts:324`) still show the engine's "(Nx)" (`Item.displayName`).
-  [10 Dec 2026, reviewer on #172; narrowed 16 Dec, improvement push W9]
-- Shop: pressing J (`shopDialog.ts:484`) sets the Sell tab without `setTab`, and Buy and Sell share one `gap`
-  (:122), so after a sell-out on both tabs Down can jump to the last row (nothing is traded by mistake); the shop keeps
-  its own `pressFocused` (:263) beside `src/ui/pressFocused.ts`. The inventory's Weight limit uses plain strength
-  (`inventoryController.ts:822-826`), the shop and Character tab `carryStrength`, so they disagree with an Ox-Shoulders
-  item worn. [16 Dec 2026, improvement push C8, W9]
-- Inventory: `inventoryTab.ts:562, 578` act on `e.detail >= 2`, so a third quick click uses whatever moved into that
-  cell; number pad Enter does nothing in the inventory (`inventoryController.ts:615, 668`) or to confirm an aim
-  (`src/rendering/targeting-overlay.ts:244`). [16 Dec 2026, improvement push W9, D1-13]
-- Focus lost on a redraw: the inventory's split or drop window when a +/- button reaches its limit
-  (`src/ui/inventory/inventoryTab.ts:431-441`, focus slips to the backpack). [10 Dec 2026, workday push P2; 16 Dec,
-  improvement push W17]
-- At 800x600 the shop's list and detail panel run under the footer (the dialog body scrolls), and in the inventory
-  "Pick up all" overlaps "Coins" and the Item panel is cut off at the right; seen in captures, older than this push,
-  not compared with `main`. [16 Dec 2026, improvement push D1]
-
 ## J. Browser test coverage
 Files: `e2e/`.
 - After a relaunch, no browser test uses F1-F3, the palette, Shift+M, the shop's Compendium and Rune tree links or a
@@ -143,6 +120,10 @@ Files: `scripts/`.
   [18 Dec 2026, reviewer on chunk A]
 - At 1366 px with the hero plate at its 340 px cap, the header's `S Search` and `> Stairs` buttons are squeezed, their
   key badges on the button edges (`src/ui/styles/layout.css`, `#game-bottom-bar`). [18 Dec 2026, chunk H screenshots]
+- Other message-log sentences about a stack (drop, pick up, loot and container lines in
+  `src/engine/actions/inventory-actions.ts`, the bank's in `economy/services.ts`, a sale's refusals in
+  `economy/merchant.ts`) still show the engine's "(Nx)" (`Item.displayName`); only the sale sentence reads "Name ×N".
+  [18 Dec 2026, chunk G]
 - Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell or ranged attack
   before the next `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). The HUD Look
   button's rest/travel cancel is covered only through `openLookMode`. [18 Dec 2026, reviewer on chunk I]

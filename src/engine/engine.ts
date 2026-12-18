@@ -201,7 +201,14 @@ export class GameEngine {
     timestamp: number;
     icon?: string;
   }> = [];
-  private _lastCloseCallTurn?: number;
+
+  /** Read from the log rather than kept apart, so a load keeps the close-call cooldown. */
+  private lastCloseCallTurn(): number | undefined {
+    for (let i = this.discoveryEvents.length - 1; i >= 0; i--) {
+      if (this.discoveryEvents[i].type === 'close_call') return this.discoveryEvents[i].turn;
+    }
+    return undefined;
+  }
 
   public emitDiscovery(event: {
     type: 'floor_transition' | 'secret_door' | 'trap_disarmed' | 'boss_slain' | 'close_call' | 'pact_sealed' | 'quest_milestone' | 'general';
@@ -906,9 +913,8 @@ export class GameEngine {
         this.player.isAlive() &&
         this.player.hp > 0 &&
         this.player.hp <= Math.ceil(this.player.maxHp * 0.2) &&
-        (!this._lastCloseCallTurn || this.turnCount - this._lastCloseCallTurn > 10)
+        this.turnCount - (this.lastCloseCallTurn() ?? -Infinity) > 10
       ) {
-        this._lastCloseCallTurn = this.turnCount;
         this.emitDiscovery({
           type: 'close_call',
           text: `Surviving on a razor's edge with only ${this.player.hp}/${this.player.maxHp} HP!`,

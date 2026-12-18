@@ -5,7 +5,7 @@ import { fillManaTerms } from './characterMenu/characterTab';
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
-import { focusedButtonTakesKey } from './pressFocused';
+import { focusedButtonTakesKey, isRepeatedDialogKey } from './pressFocused';
 
 export class ChoiceModal implements UIModal {
   public readonly id = 'choice';
@@ -111,6 +111,10 @@ export class ChoiceModal implements UIModal {
 
     // A focused button takes Enter and Space: the modal stack presses it.
     if (focusedButtonTakesKey(e, this.overlayEl)) return false;
+    if (isRepeatedDialogKey(e)) {
+      e.preventDefault();
+      return true;
+    }
 
     // Arrow navigation (highlight only)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

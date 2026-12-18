@@ -205,6 +205,8 @@
   cursor: pointer;
 }
 .keybind-badge:hover { border-color: var(--ui-bad); }
+.keybind-badge.is-dead > span:first-child { text-decoration: line-through; }
+.set-key-dead { color: var(--ui-bad); }
 .set-key-x { color: var(--ui-bad); }
 
 /* The end of a run: the pack's closing line, the epitaph, the score. The epitaph box

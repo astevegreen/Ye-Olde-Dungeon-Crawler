@@ -57,6 +57,8 @@ export class BestiaryTab implements MenuTab {
   private engine?: GameEngine;
   private filter: BestiaryFilter = 'all';
   private selectedId = '';
+  /** What the last draw showed, so the next one keeps its scroll where it still applies. */
+  private drawn: { filter: BestiaryFilter; selectedId: string } | null = null;
 
   constructor(private readonly options: BestiaryTabOptions = {}) {}
 
@@ -70,6 +72,7 @@ export class BestiaryTab implements MenuTab {
   }
 
   public unmount(): void {
+    this.drawn = null;
     if (this.container) {
       this.container.innerHTML = '';
       this.container = null;
@@ -157,6 +160,11 @@ export class BestiaryTab implements MenuTab {
 
     const focused = focusMark(this.container);
     const onRow = focusIsOn(this.container, '.bs-row');
+    // An arrow key changes the filter: focus on a filter goes with it.
+    const refiltered = this.drawn !== null && this.drawn.filter !== this.filter && focusIsOn(this.container, '[data-filter]');
+    const scrollOf = (selector: string): number => this.container?.querySelector?.(selector)?.scrollTop ?? 0;
+    const listTop = this.drawn?.filter === this.filter ? scrollOf('.bs-list') : 0;
+    const detailTop = this.drawn?.selectedId === this.selectedId ? scrollOf('.bs-detail') : 0;
     this.container.innerHTML = `
       <div class="ui-tabgrid bs-grid">
         <div class="ui-col">
@@ -172,10 +180,25 @@ export class BestiaryTab implements MenuTab {
         </div>
         <div class="ui-col ui-scroll bs-detail">${selected ? this.renderDetail(selected) : ''}</div>
       </div>`;
-    restoreFocus(this.container, focused, '.bs-row.is-selected', onRow);
+    restoreFocus(this.container, focused, refiltered ? '[data-filter][aria-selected="true"]' : '.bs-row.is-selected', onRow || refiltered);
+    this.keepScroll(listTop, detailTop);
 
     this.bind();
     if (selected) this.paintPicture(selected);
+  }
+
+  /** Puts the list and the detail back where they were, and a newly chosen row in sight. */
+  private keepScroll(listTop: number, detailTop: number): void {
+    const root = this.container;
+    if (!root || typeof root.querySelector !== 'function') return;
+    const list = root.querySelector<HTMLElement>('.bs-list');
+    const detail = root.querySelector<HTMLElement>('.bs-detail');
+    if (list && listTop) list.scrollTop = listTop;
+    if (detail && detailTop) detail.scrollTop = detailTop;
+    const moved = this.drawn?.selectedId !== this.selectedId;
+    this.drawn = { filter: this.filter, selectedId: this.selectedId };
+    const row = moved ? root.querySelector<HTMLElement>('.bs-row.is-selected') : null;
+    if (typeof row?.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
   }
 
   /** The picture's canvas: the 64 px sprite doubled by CSS, or a 192 px portrait drawn 1:1. */

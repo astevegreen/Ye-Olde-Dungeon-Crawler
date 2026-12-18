@@ -217,12 +217,15 @@ export class SpellbookTab implements MenuTab {
     const scrollers = (): HTMLElement[] => (typeof root.querySelectorAll === 'function' ? [...root.querySelectorAll<HTMLElement>('.ui-scroll')] : []);
     // A new view starts at the top.
     const scrolled = this.drawnView === this.view ? scrollers().map((c) => c.scrollTop) : [];
+    const flipped = this.drawnView !== undefined && this.drawnView !== this.view;
     this.drawnView = this.view;
     const focused = focusMark(root);
     const onRow = focusIsOn(root, '.bs-row');
+    // V switches the page: focus on a page button goes with it.
+    const switched = flipped && focusIsOn(root, '[data-sb-view]');
     this.draw(this.engine, this.engine.player);
     // The redraw replaced the focused button: a row follows the selection, any other control goes back to itself (else the chosen row).
-    restoreFocus(root, focused, '.bs-row.is-selected', onRow);
+    restoreFocus(root, focused, switched ? '[data-sb-view][aria-selected="true"]' : '.bs-row.is-selected', onRow || switched);
     scrollers().forEach((c, i) => {
       if (scrolled[i]) c.scrollTop = scrolled[i];
     });

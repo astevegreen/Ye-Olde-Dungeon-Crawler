@@ -8,6 +8,7 @@ import { resolveManaTerms } from '../../engine';
 import { recentMessagesHtml } from '../recentMessages';
 import type { LogGroups } from '../logClassifier';
 import { MenuWatch } from './menuWatch';
+import { focusIsOn, focusMark, restoreFocus } from '../keepFocus';
 
 /** Log lines the menu's strip shows: enough to read what just happened, short enough to leave the tab its room. */
 const MENU_RECENT_LINES = 4;
@@ -252,7 +253,7 @@ export class CharacterMenuModal implements UIModal {
     const actionsHtml = actions
       .map(
         (a, i) =>
-          `<button type="button" class="ui-btn ${a.primary ? 'ui-btn--primary' : 'ui-btn--ghost'}" data-action-index="${i}"${a.disabled ? ' disabled' : ''}>` +
+          `<button type="button" class="ui-btn ${a.primary ? 'ui-btn--primary' : 'ui-btn--ghost'}" data-action-index="${i}" data-action-id="${escapeHtml(a.id)}"${a.disabled ? ' disabled' : ''}>` +
           `${escapeHtml(a.label)}${a.key ? ` ${chip(a.key)}` : ''}</button>`
       )
       .join('');
@@ -272,9 +273,14 @@ export class CharacterMenuModal implements UIModal {
 
   /** Redraws the badges, the recent-messages strip and the footer; tabs call it (through MenuHost) when their state changes. */
   public refreshChrome(): void {
+    const win = this.windowEl;
+    const focused = win ? focusMark(win) : null;
+    const onTab = win ? focusIsOn(win, '.character-menu-tab-btn') : false;
     this.renderTabsNav();
     this.renderRecent();
     this.renderFooter();
+    // The strip and the footer were rebuilt: focus on a tab follows the open one.
+    if (win) restoreFocus(win, focused, '.character-menu-tab-btn[aria-selected="true"]', onTab);
   }
 
   /**

@@ -144,33 +144,6 @@ Files: `src/ui/shop/*`, `src/ui/inventory/*`, `src/engine/economy/merchant.ts`,
   "Pick up all" overlaps "Coins" and the Item panel is cut off at the right; seen in captures, older than this push,
   not compared with `main`. [16 Dec 2026, improvement push D1]
 
-## H. Menus, dialogs and key settings
-Files: `src/ui/characterMenu*`, `src/ui/choiceModal.ts`, `src/ui/masteryChoiceModal.ts`, `src/ui/controlsPrimer.ts`,
-`src/ui/saveSlotModal.ts`, `src/ui/settings/*`, `src/ui/saveCodeModal.ts`, `src/ui/saveImporter.ts`,
-`src/ui/commandPalette.ts`, the HUD header's CSS.
-- Focus lost on a redraw: the character menu's tab strip and footer buttons (`characterMenuModal.ts` `refreshChrome`),
-  `saveSlotModal.ts:199, 244` and `settings/keybindModal.ts:202, 368` (they focus the dialog, not the button that had
-  it; Escape still works). The bestiary list jumps to the top on every redraw (`characterMenu/bestiaryTab.ts:160-178`,
-  old); arrow keys move a sub-tab or filter while focus stays on the clicked one (`storyTab.ts`, `bestiaryTab.ts`,
-  `spellbookTab.ts`); no test of focus when a selection goes empty, when Look follows the map, or when the message log
-  closes the map. [10 Dec 2026, workday push P2; 16 Dec, improvement push W17, W13]
-- A key held with focus on a dialog itself confirms a choice or closes the primer (`choiceModal.ts:123`,
-  `masteryChoiceModal.ts:159`, `controlsPrimer.ts:68`), and the repeat can climb stairs after it closes; read, not
-  reproduced. [16 Dec 2026, improvement push W1b]
-- At 1366 px the wider header badge cuts the hero's name, location and level short at 12 unspent points (PR 195). The
-  Pacts tab at 1024 px has "Not on the final floor." (`pactsTab.ts:187`) tight against the Gold row below it.
-  [16 Dec 2026, improvement push C9, ANSWERS]
-- Key settings: on a Dvorak layout `>` shares a key with the Character Menu and Settings judges a key's place before
-  its character; the stair hints still say "or [Enter]" to a player who gave Enter another job; the key screen shows an
-  old saved binding that never fires (Wait on Shift+.) as if it worked. [16 Dec 2026, improvement push D1-4, W14]
-- Save-code window and import, small leftovers (read, not reproduced): a held Enter on Close can reopen the window
-  (`src/ui/saveCodeModal.ts:221-235`); a second file dropped while the "Import anyway" warning is up may leave the first
-  warning's key listeners (`src/ui/saveImporter.ts:151-226`); drag-and-drop import has no test of its own
-  (`saveImporter.test.ts`). [16 Dec 2026, improvement push W8]
-- `commandPalette.ts`'s focus test (`src/ui/__tests__/commandPaletteFocus.test.ts`) uses a stand-in text box and its
-  comment says unit tests have no DOM; a happy-dom test with real focus would catch the fault every time.
-  [16 Dec 2026, improvement push W2]
-
 ## I. `main.ts` and its helpers
 Files: `src/main.ts`, `src/main/*`, `src/rendering/map-overlay.ts`.
 - Key labels: `formatPotionKey` and `contextKey` (`src/main.ts:476, 726`) format key codes by hand instead of with
@@ -214,6 +187,8 @@ Files: `scripts/`.
   and the raid's barred doors (`StairsReach.forHero`) only for a random teleport, not an aimed blink's refusal, a swap,
   a fling or a surge (`src/engine/dungeon/__tests__/landing.test.ts`, `src/content/cotw/__tests__/prologue.test.ts`).
   [18 Dec 2026, reviewer on chunk A]
+- At 1366 px with the hero plate at its 340 px cap, the header's `S Search` and `> Stairs` buttons are squeezed, their
+  key badges on the button edges (`src/ui/styles/layout.css`, `#game-bottom-bar`). [18 Dec 2026, chunk H screenshots]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

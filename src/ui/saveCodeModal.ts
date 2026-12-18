@@ -4,6 +4,7 @@ import type { VersionedSaveEnvelope } from '../engine';
 import type { SaveData, CharacterProfile } from '../engine';
 import type { ProfileManager } from '../engine';
 import { showManifestMismatchDialog } from './saveImporter';
+import { swallowHeldKey } from './confirmDialog';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { cycleFocusWithin, type ModalStackManager } from './modalStack';
 
@@ -36,6 +37,11 @@ export class SaveCodeModal {
 
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   private returnFocusTo: HTMLElement | null = null;
+  /** The Enter or Space key that is down and was seen by the window, until its keyup. */
+  private heldCode: string | null = null;
+  private readonly onWindowKeyUp = (e: KeyboardEvent): void => {
+    if (e.code === this.heldCode) this.heldCode = null;
+  };
   private options: SaveCodeModalOptions;
   private currentEnvelope: VersionedSaveEnvelope<SaveData> | null = null;
 
@@ -212,6 +218,7 @@ export class SaveCodeModal {
     // A close still pending from an earlier restore must not shut this opening.
     this.cancelDelayedClose();
     if (!this.isOpen()) this.returnFocusTo = activeElementOrNull();
+    if (typeof window !== 'undefined') window.addEventListener('keyup', this.onWindowKeyUp, true);
     // Shown first: a browser won't focus an element that is not displayed yet.
     if (this.modalEl) {
       this.modalEl.style.display = 'flex';
@@ -238,6 +245,8 @@ export class SaveCodeModal {
       e.preventDefault();
       e.stopPropagation();
       this.close();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      this.heldCode = e.code;
     } else if (e.key === 'Tab') {
       e.preventDefault();
       cycleFocusWithin(this.modalEl, e.shiftKey);
@@ -258,6 +267,10 @@ export class SaveCodeModal {
     // Off the stack, nothing else hands focus back to where it was.
     const back = this.returnFocusTo;
     this.returnFocusTo = null;
+    if (typeof window !== 'undefined') window.removeEventListener('keyup', this.onWindowKeyUp, true);
+    // A key still held (Enter on Close) must not press the button that gets focus back.
+    if (this.heldCode) swallowHeldKey(this.heldCode);
+    this.heldCode = null;
     if (wasOpen && !this.options.getModalStack?.() && back?.isConnected) back.focus({ preventScroll: true });
     if (this.options.onClose) {
       this.options.onClose();

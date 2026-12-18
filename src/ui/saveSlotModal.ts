@@ -3,6 +3,7 @@ import { showConfirmDialog } from './confirmDialog';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
 import { iconHtml } from './icons';
+import { focusMark, restoreFocus } from './keepFocus';
 import type { UIModal } from './modalStack';
 import { showToast } from './toast';
 
@@ -169,7 +170,7 @@ export class SaveSlotModal implements UIModal {
           <div class="ui-note ui-faint">Saved ${escapeHtml(dateStr)}</div>
         </div>
         <div class="slot-actions">
-          <button type="button" class="ui-btn ui-btn--sm btn-load-profile" data-profile-id="${id}">${iconHtml('load')} Load</button>
+          <button type="button" class="ui-btn ui-btn--sm btn-load-profile" data-slot-action="load" data-profile-id="${id}">${iconHtml('load')} Load</button>
           <button type="button" class="ui-btn ui-btn--sm ui-btn--danger btn-delete-profile" data-profile-id="${id}" data-profile-name="${name}" title="Delete this save" aria-label="Delete ${name}'s save">${iconHtml('delete')}</button>
         </div>
       </div>`;
@@ -196,6 +197,7 @@ export class SaveSlotModal implements UIModal {
         .join('');
     }
 
+    const focused = focusMark(this.overlayEl);
     this.overlayEl.innerHTML = dialogHtml({
       title: 'Load a saved game',
       icon: 'save',
@@ -240,7 +242,11 @@ export class SaveSlotModal implements UIModal {
       });
     });
 
-    // A redraw drops whichever button had focus; the overlay takes it back so Escape still lands.
-    if (this.isOpen) this.overlayEl.focus();
+    // A redraw drops whichever button had focus: it goes back to that button, else to the
+    // overlay, so Escape still lands.
+    if (this.isOpen) {
+      restoreFocus(this.overlayEl, focused);
+      if (typeof document !== 'undefined' && !this.overlayEl.contains?.(document.activeElement)) this.overlayEl.focus();
+    }
   }
 }

@@ -91,10 +91,10 @@ describe('Spellbook focus across redraws', () => {
     expect(doc.activeElement?.getAttribute('data-sb-view')).toBe('all');
   });
 
-  it('keeps focus on the sub-tab when V switches the page', () => {
+  it('moves focus on a sub-tab with the page V switched to', () => {
     el('[data-sb-view="known"]').focus();
     press('KeyV');
-    expect(doc.activeElement?.getAttribute('data-sb-view')).toBe('known');
+    expect(doc.activeElement?.getAttribute('data-sb-view')).toBe('all');
   });
 
   it('leaves focus alone when it was outside the tab', () => {

@@ -3,7 +3,7 @@ import type { MenuFooter, MenuTab } from './menuTab';
 import { buildDescent, buildSaga, buildStanding, buildVerses, type Descent } from './storyModel';
 import { resolveBranding } from '../branding';
 import { escapeHtml } from '../html';
-import { focusMark, restoreFocus } from '../keepFocus';
+import { focusIsOn, focusMark, restoreFocus } from '../keepFocus';
 
 type StoryPanel = 'lore' | 'standing';
 
@@ -79,6 +79,8 @@ export class StoryTab implements MenuTab {
     const descent = buildDescent(engine);
 
     const focused = focusMark(this.container);
+    // An arrow key switches the panel: focus on a sub-tab goes with it.
+    const onPanel = focusIsOn(this.container, 'button[data-panel]');
     this.container.innerHTML = `
       <div class="ui-tabgrid st-grid">
         <div class="ui-col">${this.renderDescent(descent)}</div>
@@ -86,7 +88,7 @@ export class StoryTab implements MenuTab {
         <div class="ui-col ui-scroll">${this.renderSide()}</div>
       </div>
     `;
-    restoreFocus(this.container, focused, 'button[data-panel][aria-selected="true"]');
+    restoreFocus(this.container, focused, 'button[data-panel][aria-selected="true"]', onPanel);
 
     if (typeof this.container.querySelectorAll === 'function') {
       this.container.querySelectorAll<HTMLButtonElement>('button[data-panel]').forEach((btn) => {

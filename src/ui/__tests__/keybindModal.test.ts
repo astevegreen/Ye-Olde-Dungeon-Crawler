@@ -195,10 +195,13 @@ describe('KeybindModal input', () => {
     // The browser focuses the clicked button; the re-render then removes it.
     addButton.focus();
     addButton.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(doc.activeElement).toBe(overlay());
+    // Focus is on the redrawn button, inside the overlay, so the next key still reaches it.
+    expect(addButton.isConnected).toBe(false);
+    const redrawn = doc.activeElement as HTMLElement;
+    expect(redrawn.getAttribute('data-add-action')).toBe(action.id);
 
     // V opens the radial menu in play; here it binds, moving off that action.
-    press(overlay(), 'KeyV');
+    press(redrawn, 'KeyV');
 
     expect(settingsManager.getCodesForAction(action.id)).toContain('KeyV');
     expect(input.radialMenuOverlay?.isOpen ?? false).toBe(false);

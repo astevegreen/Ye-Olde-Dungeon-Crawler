@@ -193,7 +193,7 @@ export const IRON_CLANS_BARROW_CHOICES: Record<string, ChoiceDefinition> = Objec
         {
           id: 'plunder',
           label: 'Plunder the barrow',
-          description: 'Break the bands and take the grave-goods. -5 Iron Clans standing, and the dead stir.',
+          description: 'Break the bands and take the grave-goods. -5 Iron Clans standing, and every hostile nearby wakes.',
           consequences: [
             { type: 'setFlag', flag: `${id}_plundered`, value: true },
             { type: 'modifyFaction', faction: IRON_CLANS_FACTION, delta: -5 },

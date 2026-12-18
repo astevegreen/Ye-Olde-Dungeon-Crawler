@@ -117,34 +117,6 @@ Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/charac
   shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
   applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]
 
-## F. Content wording and content tests
-Files: `src/content/cotw/*`, `src/ui/altarModal.ts`, `src/ui/console/consoleModel.ts`,
-`src/engine/types/engineContext.ts`.
-- Words that promise less than the rule does: desecrating Tyr's altar says "alerts the crypts" and "Plunder the barrow"
-  says "the dead stir" (`src/content/cotw/choices.ts:128`, `ironClans.ts:196`), but both run `alertMonsters` radius 14,
-  which wakes every hostile there. Ratatoskr "snatches your offering" (`choices.ts:528`) but takes nothing. Rime Floor's
-  text (`waveOneSpells.ts:146`) names the stun and leaves out that the impact also hurts (`combat/impulse.ts:41`).
-  [16 Dec 2026, improvement push C1, C11]
-- Hrefna: a first Void Debt taken in town reaches her one action late, since `COTW_HREFNA_HOOK` runs before
-  `COTW_FIRST_VOID_DEBT_HOOK` (`src/content/cotw/index.ts:227, 236`), and her debt reply (`hrefna.ts:66`) can be her
-  last line for good, even once the debt is paid. Both older than C7. [16 Dec 2026, improvement push C7]
-- Grið: forging arcane onto it, or any spell that deals no damage, is allowed and gives it nothing, and the forge
-  preview still says it "strikes as X or Y" (`src/ui/altarModal.ts:336`). [16 Dec 2026, improvement push C4]
-- The one-pact chip's tooltip has no full stop between the cost and "Reward:" (`src/ui/console/consoleModel.ts:190`),
-  since no pact's `curseDescription` ends with one. [16 Dec 2026, improvement push ANSWERS]
-- `draugr_barrow` (`src/content/cotw/vaults.ts:36`) does not set `scriptedOnly`, so if floors 6-9 ever fell back to the
-  plain layout a random vault draw could take it and lose its draugr (0 of 160 generated floors did); no test checks a
-  random vault's guard on a generated floor, nor a forced vault on the rooms-and-corridors route (the tests call the
-  stamper directly). [16 Dec 2026, improvement push C3]
-- No test saves and reloads Thrain's greeting (`src/content/cotw/narrative.ts`, town hook); low risk, since the hook
-  works it out again after every action in town (an old town save keeps the old greeting until the hero acts on
-  floor 0). [10 Dec 2026, reviewer on #181]
-- No test covers `COVEN_CHANNELER_STRATEGY`'s `holdsGround` keeping a low-HP channeler from fleeing
-  (`src/content/cotw/prologue.ts:528`). [16 Dec 2026, second look on #181, improvement push W21]
-- `EngineContext`'s three companion members (`src/engine/types/engineContext.ts:49-51`) could be
-  `Pick<Companion, 'name' | 'inventory'>`; do it together with the double engine import at
-  `src/content/cotw/relic.ts:1-2`. [16 Dec 2026, improvement push D2b, PR 216 Sonar]
-
 ## G. Shop and inventory
 Files: `src/ui/shop/*`, `src/ui/inventory/*`, `src/engine/economy/merchant.ts`,
 `src/rendering/tacticalTargetOverlay.ts`, `src/rendering/targeting-overlay.ts`, their CSS.

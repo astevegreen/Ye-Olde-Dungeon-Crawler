@@ -69,6 +69,41 @@ describe("a vault's guards belong to its floor", () => {
     }
   });
 
+  it('holds a random vault to its floor on the floors it is drawn for', () => {
+    const minFloorOf = new Map(cotwManifest.monsters.map((m) => [m.id, m.minFloor ?? 1]));
+    const randomIds = new Set(randomVaults.map((v) => v.id));
+    const stamp = vi.spyOn(VaultStamper, 'stamp');
+    let checked = 0;
+    for (const floor of [2, 7, 24, 30, 36, 45]) {
+      for (const seed of SEEDS) {
+        stamp.mockClear();
+        const { map } = DungeonArc.generateFloor(floor, seed, COTW_QUEST, cotwManifest, 1, undefined, engine.registries);
+        stamp.mock.calls.forEach(([, blueprint], call) => {
+          if (!randomIds.has(blueprint.id) || landmarksOf(floor).includes(blueprint.id) || forcedOn(floor) === blueprint.id) return;
+          const stamped = stamp.mock.results[call].value as ReturnType<typeof VaultStamper.stamp>;
+          for (const id of guardIds(map, stamped.monsterSpawns)) {
+            if (id === 'nobody') continue; // a later step moved or replaced it
+            checked++;
+            expect(minFloorOf.get(id), `floor ${floor}, seed ${seed}: ${blueprint.id} ${id}`).toBeLessThanOrEqual(floor);
+          }
+        });
+      }
+    }
+    stamp.mockRestore();
+    expect(checked).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('stamps a forced vault, with its listed guards, on the rooms-and-corridors route too', () => {
+    const placement = cotwManifest.scriptedVaultPlacements!.find((p) => COTW_VAULTS.find((v) => v.id === p.vaultId)!.layout.some((row) => row.includes('M')))!;
+    const stamp = vi.spyOn(VaultStamper, 'stamp');
+    const { map } = DungeonArc.generateFloor(placement.floor, SEEDS[0], COTW_QUEST, { ...cotwManifest, floorLayouts: [] }, 1, undefined, engine.registries);
+    const call = stamp.mock.calls.findIndex(([, blueprint]) => blueprint.id === placement.vaultId);
+    expect(call, placement.vaultId).toBeGreaterThanOrEqual(0);
+    const stamped = stamp.mock.results[call].value as ReturnType<typeof VaultStamper.stamp>;
+    expect(guardIds(map, stamped.monsterSpawns)).not.toContain('nobody');
+    stamp.mockRestore();
+  }, 30_000);
+
   // Floor 6's barrow and floor 18's pylon are landmarks, floor 36's hollow is scripted.
   it.each([
     { floor: 6, id: 'draugr_barrow', deeper: 'draugr' },

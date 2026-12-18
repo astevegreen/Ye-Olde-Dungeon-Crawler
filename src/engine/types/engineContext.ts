@@ -46,7 +46,7 @@ export interface EngineContext {
   readonly compendium: Pick<CompendiumManager, 'getEntry'>;
   /** The hero's companion, each null when none is so: at their side, sent away until called,
    *  or fallen until revived. All three keep their pack, for content that tracks an item. */
-  readonly companion: Companion | null;
-  readonly dismissedCompanion: Companion | null;
-  readonly deadCompanionRecord: Companion | null;
+  readonly companion: Pick<Companion, 'name' | 'inventory'> | null;
+  readonly dismissedCompanion: Pick<Companion, 'name' | 'inventory'> | null;
+  readonly deadCompanionRecord: Pick<Companion, 'name' | 'inventory'> | null;
 }

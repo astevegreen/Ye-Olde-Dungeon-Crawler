@@ -496,9 +496,9 @@ describe('Floor 3 Altar of Tyr Encounter & Temple Healer Reaction', () => {
     expect(cleanseResult.message).not.toContain('turned their faces from you');
   });
 
-  it('Desecrate says it alerts the monsters nearby, and wakes any sleeping hostile in range, undead or not, and none beyond', () => {
+  it('Desecrate says it wakes every hostile nearby, and wakes any sleeping hostile in range, undead or not, and none beyond', () => {
     const desecrate = COTW_CHOICES.altar_tyr.options.find((o) => o.id === 'desecrate')!;
-    expect(desecrate.description).toContain('alerts the monsters nearby');
+    expect(desecrate.description).toContain('wakes every hostile nearby');
 
     const map = new GameMap(60, 10, TILES.FLOOR);
     map.setTile(5, 5, COTW_TILES.find((t) => t.type === 'altar_tyr')!);

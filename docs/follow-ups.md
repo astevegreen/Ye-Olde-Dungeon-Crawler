@@ -74,10 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
 `src/engine/combat/deathResolver.ts`. Runs after A.
-- A refused Blood Reap with a Wildfire item logs "Wildfire turns..." and draws a random element each time, since the
-  Wildfire step (`src/engine/actions/spell-actions.ts:140-145`) runs before the refusals at :159 and :164. Ground
-  spells aimed at solid rock are not refused (`SpellPipeline.aimRefusal` covers only blink
-  and swap), so the cast may be spent for nothing (read, not reproduced). [16 Dec 2026, improvement push ANSWERS]
 - A caster its own blink or swap kills on a trap still runs the spell's later effects and what neighbours lend it
   (`SpellPipeline.executeSelfSpell`, `executeTargetedSpell`; read, not reproduced). [16 Dec 2026, reviews of trap
   landings]

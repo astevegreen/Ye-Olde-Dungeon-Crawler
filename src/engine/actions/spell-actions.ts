@@ -132,19 +132,6 @@ export class CastSpellAction implements Action {
       engine.emitGameEvent({ type: 'spell_aimed', turn: engine.turnCount, actorId: this.caster.id, targetId: hero.id, spellId: spell.id });
     }
 
-    // Wildfire: a damaging spell takes a random element of the pack's.
-    if (wearsFlag(this.caster, 'randomSpellElement') && spell.element && spell.effects?.some((e) => e.type === 'damage')) {
-      const elements = engine.affinityMatrix
-        .getAllElements()
-        .filter((e) => !e.excludeFromRandom)
-        .map((e) => e.id)
-        .filter((e) => e !== 'healing' && e !== 'physical');
-      if (elements.length > 0) {
-        spell = withElement(spell, elements[Math.floor(engine.rng() * elements.length)]);
-        engine.log(`Wildfire turns ${spell.name} to ${spell.element}!`);
-      }
-    }
-
     // The creature the cast lands on: for a ray, whoever its trace strikes first, as the
     // pipeline resolves it (a Blood Reap aimed past a healthy foe judged the one behind).
     let targetEntity = engine.map.getEntityAt(this.targetX, this.targetY);
@@ -177,6 +164,19 @@ export class CastSpellAction implements Action {
     // As is a hero's blink or swap aimed where it can't work, or where it would maroon them.
     const refusal = player && SpellPipeline.aimRefusal(engine, player, spell, { x: this.targetX, y: this.targetY });
     if (refusal) return refuseAim(refusal);
+
+    // Wildfire: a damaging spell takes a random element of the pack's, once nothing refuses the cast.
+    if (wearsFlag(this.caster, 'randomSpellElement') && spell.element && spell.effects?.some((e) => e.type === 'damage')) {
+      const elements = engine.affinityMatrix
+        .getAllElements()
+        .filter((e) => !e.excludeFromRandom)
+        .map((e) => e.id)
+        .filter((e) => e !== 'healing' && e !== 'physical');
+      if (elements.length > 0) {
+        spell = withElement(spell, elements[Math.floor(engine.rng() * elements.length)]);
+        engine.log(`Wildfire turns ${spell.name} to ${spell.element}!`);
+      }
+    }
 
     if (player && paysCosts) {
       if (effectiveManaCost > 0) {

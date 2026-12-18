@@ -876,13 +876,16 @@ export class SpellPipeline {
   public static readonly NO_CLEAR_WAY = 'There is no clear way there.';
   public static readonly STAYS_PUT = 'That would leave you where you stand.';
   public static readonly NO_ONE_TO_SWAP = 'You see no one there to trade places with.';
+  public static readonly NO_GROUND = 'There is only solid rock there.';
 
   /**
    * Why the hero's aimed blink or swap would come to nothing or maroon them, or null when it
    * would work. Asked before any cost is paid, so the answer is free: ground out of the hero's
-   * sight (`fov`) gets the same one whatever is there, or aiming would feel out the dark.
+   * sight (`fov`) gets the same one whatever is there, or aiming would feel out the dark. A
+   * shaped spell is refused, too, where all it covers is rock the hero knows (`coversOnlyRock`).
    */
   public static aimRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): string | null {
+    if (SpellPipeline.coversOnlyRock(engine, hero, spell, aim)) return SpellPipeline.NO_GROUND;
     for (const effect of spell.effects) {
       let refusal: string | null = null;
       if (effect.type === 'teleport' && effect.aimed) refusal = SpellPipeline.blinkRefusal(engine, hero, spell, aim, effect.range);
@@ -892,6 +895,23 @@ export class SpellPipeline {
       if (StairsReach.forHero(engine).strands(hero, aim)) return SpellPipeline.WOULD_STRAND;
     }
     return null;
+  }
+
+  /**
+   * Whether every tile the hero's shaped spell would cover is rock the hero has seen, with no
+   * temporary wall to strike nor a creature seen there. A tile never seen might be anything, so
+   * it counts as ground: the answer depends only on what the hero knows.
+   */
+  private static coversOnlyRock(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): boolean {
+    const { area } = geometryOf({ engine, spell, caster: hero, from: { x: hero.x, y: hero.y }, aim, delayed: false });
+    if (!area) return false;
+    const { map, fov } = engine;
+    const holdsNothing = (t: Position) =>
+      fov.isExplored(t.x, t.y) &&
+      !map.isPassable(t.x, t.y) &&
+      !map.tempWalls.has(t.x, t.y) &&
+      !(fov.isVisible(t.x, t.y) && map.getEntityAt(t.x, t.y)?.isAlive());
+    return area.every(holdsNothing);
   }
 
   private static blinkRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position, range: number): string | null {

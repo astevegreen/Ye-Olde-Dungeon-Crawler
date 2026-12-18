@@ -81,6 +81,16 @@ describe('openLookMode: Look from the HUD or the palette is the one thing open',
     );
     expect(calls).toEqual(['targeting', 'map', 'look:engine']);
   });
+
+  it('ends a rest and a click-travel under way', () => {
+    const calls: string[] = [];
+    openLookMode(
+      { targetingOverlay: { close: () => {} }, mapOverlay: { close: () => {} }, inspectOverlay: { open: () => {} } },
+      'engine',
+      { autoRestRunner: { cancel: () => calls.push('rest') }, navigationController: { cancel: () => calls.push('travel') } }
+    );
+    expect(calls).toEqual(['rest', 'travel']);
+  });
 });
 
 describe('createPipelineErrorReporter: an isolated failure is shown, once', () => {

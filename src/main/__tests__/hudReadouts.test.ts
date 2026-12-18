@@ -3,7 +3,7 @@ import type { GameEngine } from '../../engine';
 import type { ResolvedBranding } from '../../ui/branding';
 import type { LogRun } from '../../ui/logClassifier';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
-import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from '../hudReadouts';
+import { firstKeyLabel, renderHeaderInfo, renderMessageLog, renderVitalOrbs } from '../hudReadouts';
 
 const brand = { xpName: 'XP', townName: 'Hollow' } as ResolvedBranding;
 
@@ -190,5 +190,13 @@ describe('renderMessageLog', () => {
   it('does nothing without the stream element', () => {
     doc.body.innerHTML = '';
     expect(() => render([run('x')])).not.toThrow();
+  });
+});
+
+describe('firstKeyLabel: the key chip of a potion slot or the context action', () => {
+  it('writes an arrow key as its glyph and a shifted digit as a chord', () => {
+    expect(firstKeyLabel(['ArrowUp', 'KeyW'])).toBe('▲');
+    expect(firstKeyLabel(['Shift+Digit1'])).toBe('⇧1');
+    expect(firstKeyLabel([])).toBe('');
   });
 });

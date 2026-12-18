@@ -3,6 +3,7 @@ import { resolveThemeTokens } from './theme';
 import { drawFloorMap } from './floorMap';
 import { createDialogScrim, dialogButton, dialogHtml } from '../ui/dialog';
 import { escapeHtml } from '../ui/html';
+import { replaceToasts } from '../ui/toast';
 import { cycleFocusWithin } from '../ui/modalStack';
 import { focusedButton, pressFocusedButton } from '../ui/pressFocused';
 
@@ -143,9 +144,12 @@ export class MapOverlay {
       this.resizeWatch?.disconnect();
       this.resizeWatch = undefined;
       if (this.scrim) this.scrim.style.display = 'none';
+      replaceToasts(); // a toast the viewer pushed down goes back up
       return;
     }
     this.scrim ??= createDialogScrim('map-viewer');
+    // The viewer is not on the modal stack, so a toast already showing is moved clear of it here.
+    replaceToasts();
     const scrim = this.scrim;
     if (!scrim) return;
     const engine = this.engine;

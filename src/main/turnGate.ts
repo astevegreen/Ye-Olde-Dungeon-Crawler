@@ -48,8 +48,12 @@ export function closeRunOverlays(overlays: ReadonlyArray<{ close(): void } | nul
  */
 export function openLookMode<E>(
   overlays: { targetingOverlay: { close(): void }; mapOverlay: { close(): void }; inspectOverlay: { open(engine: E): void } },
-  engine: E
+  engine: E,
+  motion: { autoRestRunner?: { cancel(): void }; navigationController?: { cancel(): void } } = {}
 ): void {
+  // A rest or click-travel under way would keep spending turns behind the open Look.
+  motion.autoRestRunner?.cancel();
+  motion.navigationController?.cancel();
   overlays.targetingOverlay.close();
   overlays.mapOverlay.close();
   overlays.inspectOverlay.open(engine);

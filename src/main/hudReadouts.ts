@@ -1,6 +1,7 @@
 import { getActiveTitle, getRenownTotal, type GameEngine } from '../engine';
 import type { ResolvedBranding } from '../ui/branding';
 import { statPointsBadge } from '../ui/statPointsBadge';
+import { keyLabel } from '../ui/keyLabel';
 import { classifyLogLine, runText, type LogRun } from '../ui/logClassifier';
 
 /**
@@ -112,4 +113,9 @@ export function renderMessageLog(
     streamEl.appendChild(lineEl);
   }
   streamEl.scrollTop = streamEl.scrollHeight;
+}
+
+/** The first key bound to an action as a HUD chip reads it ("▲", "⇧1"); empty when none is bound. */
+export function firstKeyLabel(codes: readonly string[]): string {
+  return codes[0] ? keyLabel(codes[0]) : '';
 }

@@ -30,6 +30,7 @@ import {
   replayActionTrail,
   isGameEvent,
   PotionItem,
+  Monster,
   DrinkPotionAction,
   MovementAction,
   PickUpAction,
@@ -54,7 +55,8 @@ import type { MeleeFxKind } from './rendering/fxRunner';
 import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from './main/turnGate';
+import { paletteCommands } from './main/paletteCommands';
+import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, openLookMode, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
@@ -83,7 +85,7 @@ import { SaveQuitModal } from './ui/saveQuitModal';
 import { SaveSlotModal } from './ui/saveSlotModal';
 import { showToast } from './ui/toast';
 import { safely } from './ui/safeStep';
-import { codesLabel, keyLabel } from './ui/keyLabel';
+import { keyLabel } from './ui/keyLabel';
 import { expandCompressedReplay } from './ui/replayCodec';
 import { replayProfile } from './ui/replayProfile';
 import { SessionGuard } from './ui/sessionGuard';
@@ -130,10 +132,9 @@ import type { ContextAction } from './ui/console/consoleModel';
 import { SettingsManager } from './ui/settings/settingsManager';
 import { KeybindModal } from './ui/settings/keybindModal';
 import { MainMenu } from './ui/menus/mainMenu';
-import { catalogForPack } from './main/commandCatalog';
 import { CombatTextTracker } from './main/combatText';
 import { installGlobalErrorHandlers } from './main/globalErrorHandlers';
-import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
+import { firstKeyLabel, renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
 import { createRunModals } from './main/runModals';
 import { createCommandExecutors } from './main/commandExecutors';
 import { createRunSaves } from './main/runSaves';
@@ -475,9 +476,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   /** "Shift+Digit1" -> "⇧1": the first key bound to a potion slot, as the row shows it. */
   function formatPotionKey(slotIndex: number): string {
-    const code = settingsManager.getCodesForAction(`drink_potion_${slotIndex + 1}`)[0];
-    if (!code) return '';
-    return code.replace(/^Shift\+/, '⇧').replace(/Digit|Key/, '');
+    return firstKeyLabel(settingsManager.getCodesForAction(`drink_potion_${slotIndex + 1}`));
   }
 
   /** Drinks whatever potion the row shows in a slot. The caller renders afterwards. */
@@ -724,7 +723,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onPointAt: (x, y) => renderer?.pointAtTile(x, y),
     drawEntityIcon: (canvas, entity) => renderer?.drawEntityIcon(canvas, entity),
-    contextKey: () => (settingsManager.getCodesForAction('context_action')[0] ?? '').replace(/^Shift\+/, '⇧').replace(/Digit|Key/, ''),
+    contextKey: () => firstKeyLabel(settingsManager.getCodesForAction('context_action')),
     keyFor,
     smithName: () => resolveBranding(activeEngine?.manifest ?? activeManifest).runeSmithName,
   });
@@ -1161,7 +1160,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
   hudLookBtn?.addEventListener('click', () => {
     if (activeEngine && renderer) {
-      openLookMode(renderer, activeEngine);
+      // Look pauses the world, so a rest or click-travel under way ends first.
+      openLookMode(renderer, activeEngine, { autoRestRunner: inputHandler?.autoRestRunner, navigationController: renderer.navigationController });
       renderer.render();
     }
   });
@@ -1361,6 +1361,121 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /**
+   * Wired once, by the page's first run: the renderer and the input handler outlive it, and the
+   * next run only hands them its engine. So nothing in here may keep this launch's `engine`;
+   * callbacks read `activeEngine` (or the engine they are given).
+   */
+  function wireRendererAndInput(
+    engine: GameEngine,
+    { toggleDiagnostics, runCompanionKey }: { toggleDiagnostics: () => void; runCompanionKey: (command: 'call' | 'skill') => void }
+  ): void {
+    renderer = new CanvasRenderer(canvas!, engine);
+    inventoryTab = new InventoryTab({
+      drawItemIcon: (iconCanvas, item) => renderer?.drawItemIcon(iconCanvas, item),
+      hasPortrait: (entity) => renderer?.hasEntityPortrait(entity) ?? false,
+      drawPortrait: (canvas, entity) => renderer?.drawEntityPortrait(canvas, entity),
+      richHoverCards: () => settingsManager.getSettings().inventoryRichHoverCards,
+    });
+    inventoryTab.controller.onAimWand = (wand) => aimWand(wand);
+    characterMenuModal = new CharacterMenuModal(
+      [inventoryTab, characterTab, spellbookTab, bestiaryTab, pactsTab, storyTab],
+      () => ({
+        engine: activeEngine!,
+        worldState: activeEngine!.worldState,
+        player: activeEngine!.player,
+        map: activeEngine!.map,
+        currentFloor: activeEngine!.currentFloor,
+        turnCount: activeEngine!.turnCount,
+        manifest: activeEngine!.manifest ?? activeManifest,
+        pacts: activeEngine!.pacts,
+      }),
+      () => {
+        renderer?.render();
+      }
+    );
+    characterMenuModal.setKeyResolver((actionId) => settingsManager.getCodesForAction(actionId));
+    characterMenuModal.setCriticalLines(() => criticalLines.set);
+    characterMenuModal.setLogGroups((messages) => logGroups.observe(messages));
+    renderer.mouseVectoringEnabled = settingsManager.getSettings().mouseVectoringEnabled;
+    renderer.mouseAimEnabled = settingsManager.getSettings().mouseAimEnabled;
+    renderer.torchlightEnabled = settingsManager.getSettings().torchlightEnabled;
+    syncIdleMotion();
+    renderer.onFocusEntityChanged = (id) => combatSidebar.setFocusedEntity(id);
+    // A click while aiming fires as Enter does (tracker 4.4): the spell, the targeting
+    // entry off the stack (the overlay's `onClose`), and the action's effects played.
+    renderer.onAimFire = () => {
+      if (!renderer || !activeEngine || !renderer.targetingOverlay.isOpen) return;
+      renderer.targetingOverlay.confirmFire(activeEngine);
+      void processVisualEffectsAndRender();
+    };
+    // Every way the aim closes (fire, Escape, the HUD Look or Map button, the palette)
+    // takes its stack entry with it; the effect lock is the effects' own (R-rend-7).
+    renderer.targetingOverlay.onClose = () => inputHandler?.modalStack.remove('targeting');
+    settingsManager.subscribe((settings) => {
+      if (renderer) {
+        renderer.mouseVectoringEnabled = settings.mouseVectoringEnabled;
+        renderer.mouseAimEnabled = settings.mouseAimEnabled;
+        renderer.torchlightEnabled = settings.torchlightEnabled;
+        renderer.render();
+      }
+    });
+    renderer.shopOverlay.onOpenCompendium = () => openMenuTab('bestiary');
+    renderer.shopOverlay.onOpenRuneTree = () => {
+      openRuneTree();
+    };
+    renderer.shopOverlay.onGreet = (npc, eng) => {
+      if (npc.id === eng.manifest.pactKeeperNpcId) firstTimeHints.offer(eng, ['pactKeeper']);
+    };
+    renderer.onPactModalRequested = () => openMenuTab('pacts');
+    renderer.onOpenContainer = (container) => {
+      openMenuTab('inventory');
+      inventoryTab.showContainer(container);
+    };
+    // The mouse acts through the keys' gate and their post-action refresh (R-main-1).
+    renderer.canAct = playerCanAct;
+    renderer.onActionProcessed = () => void processVisualEffectsAndRender();
+    inputHandler = new InputHandler(
+      engine,
+      () => {
+        void processVisualEffectsAndRender();
+      },
+      promptSaveAndQuit,
+      renderer.targetingOverlay,
+      renderer.shopOverlay,
+      toggleDiagnostics,
+      renderer.inspectOverlay,
+      contextHelp,
+      commandPalette,
+      renderer.mapOverlay,
+      settingsManager,
+      renderer.radialMenuOverlay
+    );
+    inputHandler.characterMenuModal = characterMenuModal;
+    inputHandler.onBeforeInput = (code) => {
+      if (activeEngine) sessionGuard.noteInput(activeEngine, code);
+    };
+    characterMenuModal.setModalStack(inputHandler.modalStack);
+    inputHandler.onOpenRuneTree = openRuneTree;
+    inputHandler.runeOfReturnDiscoveryModal = runeDiscoveryModal;
+    runeDiscoveryModal.setModalStack(inputHandler.modalStack);
+    inputHandler.onOpenCompanionPack = () => {
+      openMenuTab('inventory');
+      inventoryTab.controller.setColumn3View('companion');
+    };
+    inputHandler.onDrinkPotionSlot = drinkPotionSlot;
+    inputHandler.onToggleCommandPalette = toggleCommandPalette;
+    inputHandler.onContextAction = () => runContextAction(consoleExtras.currentAction);
+    inputHandler.onCompanionCommand = runCompanionKey;
+    inputHandler.onOpenMessageLog = openMessageLog;
+    commandPalette.setModalStack(inputHandler.modalStack);
+    potionRow.setModalStack(inputHandler.modalStack);
+    diagnosticModal.setModalStack(inputHandler.modalStack);
+    feedbackModal.setModalStack(inputHandler.modalStack);
+    keybindModal.setModalStack(inputHandler.modalStack);
+    inputHandler.onToggleFeedback = () => toggleFeedback();
+  }
+
   function launchGame(engine: GameEngine, profile: CharacterProfile): void {
     overflowWarnings.reset();
     shownOffers.clear();
@@ -1401,6 +1516,8 @@ window.addEventListener('DOMContentLoaded', () => {
           if (event.targetId) combatText.markCritical(event.targetId);
           criticalLines.markNewest(engine.messages);
         }
+        const struck = event.targetId ? engine.map.getEntityById(event.targetId) : null;
+        if (struck instanceof Monster) combatText.showUnseenBlow(struck, event.amount, event.killed, renderer?.floatingTextRunner);
       } else if (isGameEvent(event, 'attack_missed')) {
         playMeleeBlow(engine, event, 'miss');
       } else if (isGameEvent(event, 'entity_killed')) {
@@ -1455,11 +1572,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Each chip reads its action's keys as bound now, so it follows a rebind (R-main-4).
     commandPalette.registerCommands(
-      catalogForPack(activeManifest).map((meta) => ({
-        ...meta,
-        shortcut: () => [meta.binding ? codesLabel(settingsManager.getCodesForAction(meta.binding)) : '', meta.fixedKeys ?? ''].filter(Boolean).join(' / '),
-        execute: gateTurnCommand(meta.spendsTurn, commandExecutors[meta.id], playerCanAct),
-      }))
+      paletteCommands(activeManifest, commandExecutors, (action) => settingsManager.getCodesForAction(action), playerCanAct)
     );
 
     /** The companion keys (Shift+C, Shift+R by default): call or send away; its skill. */
@@ -1483,119 +1596,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // A pack font that finishes loading after the first frame redraws the canvas in it.
     void applyThemeTokens(engine.manifest?.theme).then(() => renderer?.render());
-
-    // Wired once, by the page's first run: the renderer and the input handler outlive it, and the
-    // next run only hands them its engine. So nothing in here may keep this launch's `engine`;
-    // callbacks read `activeEngine` (or the engine they are given).
     if (!renderer) {
-      renderer = new CanvasRenderer(canvas!, engine);
-      inventoryTab = new InventoryTab({
-        drawItemIcon: (iconCanvas, item) => renderer?.drawItemIcon(iconCanvas, item),
-        hasPortrait: (entity) => renderer?.hasEntityPortrait(entity) ?? false,
-        drawPortrait: (canvas, entity) => renderer?.drawEntityPortrait(canvas, entity),
-        richHoverCards: () => settingsManager.getSettings().inventoryRichHoverCards,
-      });
-      inventoryTab.controller.onAimWand = (wand) => aimWand(wand);
-      characterMenuModal = new CharacterMenuModal(
-        [inventoryTab, characterTab, spellbookTab, bestiaryTab, pactsTab, storyTab],
-        () => ({
-          engine: activeEngine!,
-          worldState: activeEngine!.worldState,
-          player: activeEngine!.player,
-          map: activeEngine!.map,
-          currentFloor: activeEngine!.currentFloor,
-          turnCount: activeEngine!.turnCount,
-          manifest: activeEngine!.manifest ?? activeManifest,
-          pacts: activeEngine!.pacts,
-        }),
-        () => {
-          renderer?.render();
-        }
-      );
-      characterMenuModal.setKeyResolver((actionId) => settingsManager.getCodesForAction(actionId));
-      characterMenuModal.setCriticalLines(() => criticalLines.set);
-      characterMenuModal.setLogGroups((messages) => logGroups.observe(messages));
-      renderer.mouseVectoringEnabled = settingsManager.getSettings().mouseVectoringEnabled;
-      renderer.mouseAimEnabled = settingsManager.getSettings().mouseAimEnabled;
-      renderer.torchlightEnabled = settingsManager.getSettings().torchlightEnabled;
-      syncIdleMotion();
-      renderer.onFocusEntityChanged = (id) => combatSidebar.setFocusedEntity(id);
-      // A click while aiming fires as Enter does (tracker 4.4): the spell, the targeting
-      // entry off the stack (the overlay's `onClose`), and the action's effects played.
-      renderer.onAimFire = () => {
-        if (!renderer || !activeEngine || !renderer.targetingOverlay.isOpen) return;
-        renderer.targetingOverlay.confirmFire(activeEngine);
-        void processVisualEffectsAndRender();
-      };
-      // Every way the aim closes (fire, Escape, the HUD Look or Map button, the palette)
-      // takes its stack entry with it; the effect lock is the effects' own (R-rend-7).
-      renderer.targetingOverlay.onClose = () => inputHandler?.modalStack.remove('targeting');
-      settingsManager.subscribe((settings) => {
-        if (renderer) {
-          renderer.mouseVectoringEnabled = settings.mouseVectoringEnabled;
-          renderer.mouseAimEnabled = settings.mouseAimEnabled;
-          renderer.torchlightEnabled = settings.torchlightEnabled;
-          renderer.render();
-        }
-      });
-      renderer.shopOverlay.onOpenCompendium = () => openMenuTab('bestiary');
-      renderer.shopOverlay.onOpenRuneTree = () => {
-        openRuneTree();
-      };
-      renderer.shopOverlay.onGreet = (npc, eng) => {
-        if (npc.id === eng.manifest.pactKeeperNpcId) firstTimeHints.offer(eng, ['pactKeeper']);
-      };
-      renderer.onPactModalRequested = () => openMenuTab('pacts');
-      renderer.onOpenContainer = (container) => {
-        openMenuTab('inventory');
-        inventoryTab.showContainer(container);
-      };
-      // The mouse acts through the keys' gate and their post-action refresh (R-main-1).
-      renderer.canAct = playerCanAct;
-      renderer.onActionProcessed = () => void processVisualEffectsAndRender();
-      inputHandler = new InputHandler(
-        engine,
-        () => {
-          void processVisualEffectsAndRender();
-        },
-        promptSaveAndQuit,
-        renderer.targetingOverlay,
-        renderer.shopOverlay,
-        toggleDiagnostics,
-        renderer.inspectOverlay,
-        contextHelp,
-        commandPalette,
-        renderer.mapOverlay,
-        settingsManager,
-        renderer.radialMenuOverlay
-      );
-      inputHandler.characterMenuModal = characterMenuModal;
-      inputHandler.onBeforeInput = (code) => {
-        if (activeEngine) sessionGuard.noteInput(activeEngine, code);
-      };
-      characterMenuModal.setModalStack(inputHandler.modalStack);
-      inputHandler.onOpenRuneTree = openRuneTree;
-      inputHandler.runeOfReturnDiscoveryModal = runeDiscoveryModal;
-      runeDiscoveryModal.setModalStack(inputHandler.modalStack);
-      inputHandler.onOpenCompanionPack = () => {
-        openMenuTab('inventory');
-        inventoryTab.controller.setColumn3View('companion');
-      };
-      inputHandler.onDrinkPotionSlot = drinkPotionSlot;
-      inputHandler.onToggleCommandPalette = toggleCommandPalette;
-      inputHandler.onContextAction = () => runContextAction(consoleExtras.currentAction);
-      inputHandler.onCompanionCommand = runCompanionKey;
-      inputHandler.onOpenMessageLog = openMessageLog;
-      commandPalette.setModalStack(inputHandler.modalStack);
-      potionRow.setModalStack(inputHandler.modalStack);
-      diagnosticModal.setModalStack(inputHandler.modalStack);
-      feedbackModal.setModalStack(inputHandler.modalStack);
-      keybindModal.setModalStack(inputHandler.modalStack);
-      inputHandler.onToggleFeedback = () => toggleFeedback();
+      wireRendererAndInput(engine, { toggleDiagnostics, runCompanionKey });
     } else {
       renderer.setEngine(engine);
       inputHandler?.setEngine(engine);
     }
+    if (!renderer) return; // wireRendererAndInput builds it; this narrows the type
 
     const navCtrl = new NavigationController(engine);
     renderer.navigationController = navCtrl;

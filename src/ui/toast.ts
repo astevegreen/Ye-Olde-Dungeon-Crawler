@@ -72,7 +72,8 @@ function placeBelowHeader(container: HTMLElement): void {
 export function replaceToasts(): void {
   if (typeof document === 'undefined' || !toastContainer?.childElementCount) return;
   queueMicrotask(() => {
-    if (toastContainer?.childElementCount) placeBelowHeader(toastContainer);
+    // Only the page's own toasts: a container left from another page is not placed against this one.
+    if (toastContainer?.childElementCount && toastContainer.ownerDocument === document) placeBelowHeader(toastContainer);
   });
 }
 

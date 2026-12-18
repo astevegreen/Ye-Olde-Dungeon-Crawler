@@ -611,8 +611,8 @@ export interface HeroMarkDefinition {
  * hand-placed special room on a procedurally generated non-final floor; only the
  * quest's own boss floor gets that treatment). Reads `GameEngine.compendium`
  * (kill counts are tracked there per `definitionId` already, cross-floor and
- * persisted), so it's checked in `movement.ts` — which has real `GameEngine`
- * access — rather than an action hook (whose `EngineContext` deliberately can't
+ * persisted), so it's checked after each move or landing of the hero, in
+ * `actions/progressOffer.ts` — which has real `GameEngine` access — rather than an action hook (whose `EngineContext` deliberately can't
  * reach the compendium or open a choice modal; ARCHITECTURE.md §3).
  */
 export interface StoryChoiceTrigger {

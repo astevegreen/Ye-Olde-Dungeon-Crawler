@@ -4,6 +4,7 @@ import type { Entity } from '../entities/entity';
 import { Monster } from '../entities/monster';
 import type { Position } from '../types';
 import { harm } from './deathResolver';
+import { meetGround } from '../dungeon/landing';
 import { strengthOf } from '../stats/attributeCalculator';
 
 /** The trap type used when an entity lands on a trap tile during impulse resolution. */
@@ -45,8 +46,8 @@ export interface ImpulseResult {
  * 3. Chasm Hazard: Pushing onto a 'chasm' tile triggers an instant fatal plunge (or heavy fall damage for the hero and bosses);
  *    an invulnerable target stops on the brink.
  * 4. Trap Hazard: Pushing onto a trap tile triggers immediate trap activation.
- * 5. Landing: a target moved at least one tile meets the surface and gas where it ends
- *    (`SurfaceGrid.landOn`), never those it was shoved across.
+ * 5. Landing: a target moved at least one tile meets the ground where it ends (`meetGround`:
+ *    surface, gas, holy ground), never what it was shoved across.
  */
 export function applyImpulse(
   engine: GameEngine,
@@ -60,7 +61,7 @@ export function applyImpulse(
 ): ImpulseResult {
   const result = travel(engine, source, target, dx, dy, distance, maxDistance);
   if (result.distanceTraveled > 0 && !result.fellInChasm && !result.carriedOff && target.isAlive()) {
-    engine.surfaces.landOn(engine, target);
+    meetGround(engine, target);
     result.killed = !target.isAlive();
   }
   return result;

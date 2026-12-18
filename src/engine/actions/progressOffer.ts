@@ -68,17 +68,16 @@ function storyChoiceDue(engine: GameEngine, trigger: StoryChoiceTrigger): boolea
  * inside `Player.allocateAttribute`: that is a pure mutator with no engine handle and must not gain
  * one, and a choice would open on top of the still-open level-up modal.
  *
- * `choiceOpened` says the tile already opened one, which holds the milestones back. A run that
- * just ended (the victory portal) offers none; a prologue's scene and its aftermath hold them
- * until they are over, so a milestone never breaks into them.
+ * `choiceOpened` says the tile already opened one, which holds them all back to the next move: one
+ * window a step. A run that just ended (the victory portal) offers none; a prologue's scene and its
+ * aftermath hold them until they are over, so a milestone never breaks into them.
  */
 export function offerProgressChoices(engine: GameEngine, hero: Player, choiceOpened: boolean): void {
   if (engine.gameState && engine.gameState.runStatus !== 'active') return;
-  if (isPrologueHoldingChoices(engine.worldState, engine.manifest?.prologue, engine.currentFloor)) return;
+  if (choiceOpened || isPrologueHoldingChoices(engine.worldState, engine.manifest?.prologue, engine.currentFloor)) return;
 
   const { storyChoiceTriggers, levelMilestones, attributeMilestones } = engine.manifest ?? {};
-  const storyOpened = offerFirstDue(engine, hero, storyChoiceTriggers, (t) => storyChoiceDue(engine, t));
-  if (choiceOpened || storyOpened) return;
+  if (offerFirstDue(engine, hero, storyChoiceTriggers, (t) => storyChoiceDue(engine, t))) return;
   const levelOpened = offerFirstDue(engine, hero, levelMilestones, (m) => hero.level >= m.level && (!m.when || evaluatePredicate(m.when, engine.worldState)));
   if (levelOpened) return;
   offerFirstDue(engine, hero, attributeMilestones, (m) => hero[m.attribute] >= m.threshold);

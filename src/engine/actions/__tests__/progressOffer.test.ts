@@ -85,3 +85,24 @@ describe('the run itself', () => {
     expect(offersAfter(autosaves.loadAutosave(engine.manifest)!.engine)).toHaveLength(1);
   });
 });
+
+describe('one window a step', () => {
+  it("a tile's choice holds back a story trigger due on the same step", () => {
+    const player = new Player({ id: 'hero', name: 'Hero', position: { x: 3, y: 3 }, stats: { hp: 50, maxHp: 50, attack: 5, defense: 5 } });
+    const engine = new GameEngine({ map: new GameMap(10, 10, TILES.FLOOR), player });
+    const crossroads: ChoiceDefinition = { ...CHOICE, id: 'crossroads', title: 'The Crossroads' };
+    (engine as { manifest: GameContentManifest }).manifest = {
+      ...engine.manifest,
+      choices: { fork: CHOICE, crossroads },
+      storyChoiceTriggers: [{ id: 'fork', choiceId: 'fork' }],
+    };
+    engine.map.setTile(3, 4, { ...TILES.FLOOR, interactionHandlerId: 'crossroads' });
+    const titles: string[] = [];
+    engine.onChoiceInteract = (choice) => void titles.push(choice.title);
+    step(engine);
+    expect(titles).toEqual(['The Crossroads']);
+    // The story's choice waits for the next step, not lost.
+    step(engine);
+    expect(titles).toEqual(['The Crossroads', 'The Fork']);
+  });
+});

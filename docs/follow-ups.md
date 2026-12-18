@@ -74,18 +74,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## A. Steps and landings
 Files: `src/engine/dungeon/landing.ts`, `src/engine/actions/progressOffer.ts`, `src/engine/actions/movement.ts`,
 `src/engine/types/manifest.ts`.
-- One step can open two choice windows, a tile's and a story trigger's, since `offerProgressChoices`
-  (`src/engine/actions/progressOffer.ts:76-81`) runs the story triggers even when the tile opened one (read, not
-  reproduced). A slide or fling checks for secret doors round the tile stepped onto, not where the hero ends
-  (`actions/movement.ts:297-298`). Blink, teleport and swap landings (`setDown`, `src/engine/dungeon/landing.ts`)
-  never announce stairs or open a tile's choice. [16 Dec 2026, improvement push S1]
-- Holy ground burns a Hel-touched bearer on a step or an attack only, never on a shove, blink, teleport, swap or fling
-  (`burnOnSacredGround`), and `flingIfDue` (`actions/movement.ts`) never refreshes the hero's view before the landing
-  (both read, not reproduced). [16 Dec 2026, reviews of trap landings]
 - During the opening raid, a Phase Door scroll can drop the hero inside a barred house until the raid ends (doors
   count as a way through). [16 Dec 2026, improvement push D2a]
-- The comment on `StoryChoiceTrigger` (`src/engine/types/manifest.ts:614`) says story triggers are checked in
-  `movement.ts`; the check is in `actions/progressOffer.ts`. [16 Dec 2026, improvement push S1]
 
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,

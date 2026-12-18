@@ -267,7 +267,7 @@ function dropLoot(engine: GameEngine, killer: Entity | undefined, victim: Monste
     if (engine.rng() >= effectiveChance) continue;
     const item = dropFromRule(engine, victim, rule, 'drop', goldMult);
     if (!item) continue;
-    engine.log(`${victim.name} dropped ${item.displayName}!`);
+    engine.log(`${victim.name} dropped ${item.stackName}!`);
     dropCount += 1;
   }
   if (!isPlunderer) return;
@@ -279,7 +279,7 @@ function dropLoot(engine: GameEngine, killer: Entity | undefined, victim: Monste
   // Plunderer guarantee: if no loot dropped from table, guarantee an item drop
   const pickRule = victim.lootTable[engine.prng.nextInt(0, victim.lootTable.length - 1)];
   const item = dropFromRule(engine, victim, pickRule, 'plunder', goldMult);
-  if (item) engine.log(`*** PLUNDERER'S LUCK! You uncover hidden spoils: ${victim.name} dropped ${item.displayName}! ***`);
+  if (item) engine.log(`*** PLUNDERER'S LUCK! You uncover hidden spoils: ${victim.name} dropped ${item.stackName}! ***`);
 }
 
 /** Makes one loot rule's item and drops it; nothing when the rule yields none. */
@@ -303,7 +303,7 @@ function dropCarried(engine: GameEngine, victim: Monster): void {
   if (!victim.inventory) return;
   for (const item of victim.getItems()) {
     dropAt(engine, victim, item);
-    engine.log(`${victim.name} dropped ${item.displayName}!`);
+    engine.log(`${victim.name} dropped ${item.stackName}!`);
   }
 }
 

@@ -7,6 +7,8 @@ import { Item } from '../../items/item';
 import { Container } from '../../items/container';
 import { Merchant } from '../../economy/merchant';
 import { BankService } from '../../economy/services';
+import { Monster } from '../../entities/monster';
+import { DeathResolver } from '../../combat/deathResolver';
 import { DropAction, LootAllFromContainerAction, LootFromContainerAction, PickUpAction, StoreInContainerAction } from '../inventory-actions';
 
 /**
@@ -65,6 +67,16 @@ describe('a stack in the log reads "Name ×N"', () => {
     const hero = new Player({ position: { x: 1, y: 1 } });
     hero.inventory.primaryPack.addItem(torches());
     expect(smith.sellItem(hero, 't').message).toBe('Smith does not deal in Torch ×5.');
+  });
+
+  it('dropped by a monster that dies carrying it', () => {
+    const { engine, map } = build();
+    const thief = new Monster({ id: 'thief', name: 'Thief', position: { x: 3, y: 3 }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 }, speed: 100 });
+    map.addEntity(thief);
+    thief.carry(torches());
+    thief.hp = 0;
+    DeathResolver.resolveDeath(engine, undefined, thief);
+    expect(engine.messages).toContain('Thief dropped Torch ×5!');
   });
 
   it('a single item keeps its plain name', () => {

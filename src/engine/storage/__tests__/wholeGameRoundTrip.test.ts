@@ -78,7 +78,6 @@ const TRANSIENT: readonly Transient[] = [
     reason: "When a shop offers the item; a load restores it to the shop's stock, and it says nothing of an item the hero owns.",
   },
   { key: 'CompendiumManager.entries[].name', reason: 'Nothing shows it (the Bestiary names a monster from its definition), and the next encounter or kill writes it back.' },
-  { key: 'GameEngine._lastCloseCallTurn', reason: 'Spaces the "close call" log entries ten turns apart: a load while near death may log one more. Saving it needs engine.ts (§8.1).' },
   { key: 'GameEngine.recentGameEvents', reason: 'The last events, for the diagnostics menu.' },
   { key: 'GameEngine.lastActionName', reason: 'The last action, for the diagnostics menu.' },
   { key: 'GameEngine.lastActionResult', reason: 'What the last key press did, for the UI and the "overburdened" hint, which a reload may say again.' },

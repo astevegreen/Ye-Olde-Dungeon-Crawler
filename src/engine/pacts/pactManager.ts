@@ -8,7 +8,6 @@ export interface RunPactMutatorRules {
   playerDefenseBonus?: number; // e.g. -2 or -4
   fovRadiusModifier?: number; // e.g. -3
   monsterDensityMultiplier?: number; // e.g. 1.5
-  monsterStatMultiplier?: number; // e.g. 1.2
 }
 
 export interface RunPactRewardModifiers {
@@ -156,7 +155,6 @@ export class PactManager {
       playerDefenseBonus: 0,
       fovRadiusModifier: 0,
       monsterDensityMultiplier: 1.0,
-      monsterStatMultiplier: 1.0,
     };
 
     for (const pact of active) {
@@ -174,9 +172,6 @@ export class PactManager {
       }
       if (pact.mutators.monsterDensityMultiplier) {
         result.monsterDensityMultiplier! *= pact.mutators.monsterDensityMultiplier;
-      }
-      if (pact.mutators.monsterStatMultiplier) {
-        result.monsterStatMultiplier! *= pact.mutators.monsterStatMultiplier;
       }
     }
 

@@ -1161,7 +1161,7 @@
   },
   "src/engine/ai/pathfinding.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     }
   },
   "src/engine/analytics/__tests__/deathEnvelope.test.ts": {

@@ -74,11 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
   Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
 
-## J. Browser test coverage
-Files: `e2e/`.
-- After a relaunch, no browser test uses F1-F3, the palette, Shift+M, the shop's Compendium and Rune tree links or a
-  container double-click (`e2e/core-loop.spec.ts:423`), nor the routes "new hero after death", "Load the autosave" on
-  the game-over screen, F2 > Load State From Report and a file drop; all read correct. [16 Dec 2026, improvement push W19]
 
 ## Unsorted
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity

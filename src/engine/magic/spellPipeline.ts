@@ -59,6 +59,12 @@ function wardFirstSpell(engine: GameEngine, caster: Entity, target: Entity, dama
   return Math.max(1, Math.round(damage * ward));
 }
 
+/** Tells presentation a spell took HP off `target` (`spell_hit`); nothing when it took none. */
+function emitSpellHit(engine: GameEngine, caster: Entity, target: Entity, element: string, hurt: { damageDealt: number; killed: boolean }): void {
+  if (hurt.damageDealt <= 0) return;
+  engine.emitGameEvent({ type: 'spell_hit', turn: engine.turnCount, actorId: caster.id, targetId: target.id, amount: hurt.damageDealt, element, killed: hurt.killed });
+}
+
 /** What killed a caster caught in its own spell, for the death screen: "their own Fireball". */
 function ownSpellCause(caster: Entity, target: Entity, spell: SpellDefinition): string | undefined {
   return caster === target ? `their own ${spell.name}` : undefined;
@@ -574,7 +580,9 @@ export class SpellPipeline {
       reportsSize: true,
       line: (dealt, hurt) => SpellPipeline.damageLine(spell, caster, target, element, dealt, hurt),
       landed: (hurt) => {
-        if (!SpellPipeline.shrugsOff(hurt)) dispatchDamageHooks(engine, caster, target, hurt.damageDealt);
+        if (SpellPipeline.shrugsOff(hurt)) return;
+        emitSpellHit(engine, caster, target, element, hurt);
+        dispatchDamageHooks(engine, caster, target, hurt.damageDealt);
       },
     });
     if (SpellPipeline.shrugsOff(result)) return;
@@ -806,15 +814,17 @@ export class SpellPipeline {
       engine.log(`The ${spell.name} arcs from ${current.name} to ${nextTarget.name} for hop ${hop}!`);
 
       const hopTaken = scaleByTargetFamily(engine, caster, nextTarget, hopDamage);
+      const hopElement = damageContext ? strikeElement(engine, nextTarget, damageContext) : element;
       harm(engine, nextTarget, wardFirstSpell(engine, caster, nextTarget, hopTaken), undefined, {
         by: caster,
-        element: damageContext ? strikeElement(engine, nextTarget, damageContext) : element,
+        element: hopElement,
         // Laid water counts as shallow water, as for the first hit (`applyDamageEffect`).
         terrain: engine.surfaces.terrainAt(engine, nextTarget.x, nextTarget.y),
         pierce: damageContext?.pierce,
         damageElements: damageContext ? carriedElements(damageContext) : undefined,
         reportsSize: true,
         landed: (hurt) => {
+          emitSpellHit(engine, caster, nextTarget, hopElement, hurt);
           if (!hurt.isHeal && hurt.affinity !== 'immune') dispatchDamageHooks(engine, caster, nextTarget, hurt.damageDealt);
         },
       });

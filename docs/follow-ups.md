@@ -74,12 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
-- Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell before the next
-  `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). No existing event carries it:
-  `spell_aimed` is a monster's cast at the hero with no amount, `chaotic_proc` only a chaotic proc's `damageDealt`,
-  and `entity_killed` has no amount or position. It needs an engine event from the spell damage sites
-  (`magic/spellPipeline.ts`), an engine change. The `damage_dealt` wiring in `src/main.ts` and the `firstKeyLabel`
-  call sites have no test, as `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

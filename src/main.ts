@@ -1515,6 +1515,10 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         const struck = event.targetId ? engine.map.getEntityById(event.targetId) : null;
         if (struck instanceof Monster) combatText.showUnseenBlow(struck, event.amount, event.killed, renderer?.floatingTextRunner);
+      } else if (isGameEvent(event, 'spell_hit')) {
+        // A spell's number for a monster first seen as it was hit (`update` draws the rest).
+        const struck = event.targetId ? engine.map.getEntityById(event.targetId) : null;
+        if (struck instanceof Monster) combatText.showUnseenBlow(struck, event.amount, event.killed, renderer?.floatingTextRunner);
       } else if (isGameEvent(event, 'attack_missed')) {
         playMeleeBlow(engine, event, 'miss');
       } else if (isGameEvent(event, 'entity_killed')) {

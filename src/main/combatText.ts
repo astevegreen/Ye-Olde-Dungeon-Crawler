@@ -29,9 +29,9 @@ export class CombatTextTracker {
   }
 
   /**
-   * A blow on a monster the tracker has not seen yet (it came into view, or was spawned, and a
-   * companion or another monster hit it before the next `update()`): its number from the
-   * event's own amount and the tile it stands on. A known monster is left to `update()` and
+   * A blow or spell hit on a monster the tracker has not seen yet (it came into view, or was
+   * spawned, and was hit before the next `update()`; `damage_dealt` or `spell_hit`): its number
+   * from the event's own amount and the tile it stands on. A known monster is left to `update()` and
    * `showKill`, so no blow is shown twice.
    */
   showUnseenBlow(

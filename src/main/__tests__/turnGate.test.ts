@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from '../turnGate';
+import { canPlayerAct, closeRunOverlays, createHudLookHandler, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from '../turnGate';
 import { COMMAND_CATALOG, type CommandMetadata } from '../commandCatalog';
 import type { ActionResult, VisualEffectDescriptor } from '../../engine';
 
@@ -90,6 +90,41 @@ describe('openLookMode: Look from the HUD or the palette is the one thing open',
       { autoRestRunner: { cancel: () => calls.push('rest') }, navigationController: { cancel: () => calls.push('travel') } }
     );
     expect(calls).toEqual(['rest', 'travel']);
+  });
+});
+
+describe('the HUD Look button: a click ends a rest or click-travel, then opens Look', () => {
+  const rig = (live: boolean) => {
+    const calls: string[] = [];
+    const button = new EventTarget();
+    const renderer = {
+      targetingOverlay: { close: () => calls.push('targeting') },
+      mapOverlay: { close: () => calls.push('map') },
+      inspectOverlay: { open: () => calls.push('look') },
+      navigationController: { cancel: () => calls.push('travel') },
+      render: () => calls.push('render'),
+    };
+    button.addEventListener(
+      'click',
+      createHudLookHandler({
+        engine: () => (live ? 'engine' : null),
+        renderer: () => (live ? renderer : null),
+        autoRestRunner: () => ({ cancel: () => calls.push('rest') }),
+      })
+    );
+    return { button, calls };
+  };
+
+  it('cancels the rest and the travel before Look opens', () => {
+    const { button, calls } = rig(true);
+    button.dispatchEvent(new Event('click'));
+    expect(calls).toEqual(['rest', 'travel', 'targeting', 'map', 'look', 'render']);
+  });
+
+  it('does nothing with no run on screen', () => {
+    const { button, calls } = rig(false);
+    button.dispatchEvent(new Event('click'));
+    expect(calls).toEqual([]);
   });
 });
 

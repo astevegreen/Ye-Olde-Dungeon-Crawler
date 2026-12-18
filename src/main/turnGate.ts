@@ -59,6 +59,30 @@ export function openLookMode<E>(
   overlays.inspectOverlay.open(engine);
 }
 
+/** What the HUD Look button reaches for; each is read when the button is clicked. */
+export interface HudLookDeps<E> {
+  engine: () => E | null;
+  renderer: () => {
+    targetingOverlay: { close(): void };
+    mapOverlay: { close(): void };
+    inspectOverlay: { open(engine: E): void };
+    navigationController?: { cancel(): void };
+    render(): void;
+  } | null;
+  autoRestRunner: () => { cancel(): void } | undefined;
+}
+
+/** The HUD Look button's click: Look pauses the world, so a rest or click-travel under way ends first. */
+export function createHudLookHandler<E>(deps: HudLookDeps<E>): () => void {
+  return () => {
+    const engine = deps.engine();
+    const renderer = deps.renderer();
+    if (!engine || !renderer) return;
+    openLookMode(renderer, engine, { autoRestRunner: deps.autoRestRunner(), navigationController: renderer.navigationController });
+    renderer.render();
+  };
+}
+
 const STOCK_PIPELINE_ERROR = 'An unexpected error occurred; the action could not be completed.';
 
 /**

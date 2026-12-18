@@ -1020,10 +1020,12 @@
    width they stop growing and the strip sits centred, since the column follows the map. */
 #game-bottom-bar .hud-btn {
   flex: 1 1 0;
-  min-width: 0;
+  /* Never narrower than the badge and word side by side: the longer words (Search, Stairs)
+     took the shared width's edge padding at 1366px. */
+  min-width: min-content;
   max-width: 112px;
   justify-content: center;
-  padding: 3px 4px;
+  padding: 3px 6px;
 }
 #game-header-bar .hud-btn {
   gap: 4px;

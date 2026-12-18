@@ -93,12 +93,6 @@ Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/charac
   shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
   applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]
 
-## J. Browser test coverage
-Files: `e2e/`.
-- After a relaunch, no browser test uses F1-F3, the palette, Shift+M, the shop's Compendium and Rune tree links or a
-  container double-click (`e2e/core-loop.spec.ts:423`), nor the routes "new hero after death", "Load the autosave" on
-  the game-over screen, F2 > Load State From Report and a file drop; all read correct. [16 Dec 2026, improvement push W19]
-
 ## K. Tooling (rail audit)
 Files: `scripts/`.
 - `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue

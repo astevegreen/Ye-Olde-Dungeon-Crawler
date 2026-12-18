@@ -231,6 +231,22 @@ describe('a caster casts every spell its preferences allow', () => {
     expect(roll).not.toHaveBeenCalled();
   });
 
+  it.each(
+    ['malice_weaver', 'dark_sorcerer', 'ancient_wyrm'].flatMap((id) => ROUTINES.map((routine) => [id, routine] as const))
+  )('%s, by the %s routine, rolls no Slow that would not reach round a corner', (id, routine) => {
+    const { engine, monster } = atCorner(def(id), routine);
+    engine.player.statusManager.removeStatus('slow');
+    expect(castWouldReach(engine, monster, 'slow', engine.player.position)).toBe(false);
+    // Every chance roll would pick Slow.
+    vi.spyOn(engine.prng, 'next').mockReturnValue(0);
+    for (let turn = 0; turn < 12; turn++) {
+      monster.spellCooldown = 0;
+      const action = decide[routine](monster, engine);
+      expect(action).toBeInstanceOf(CastSpellAction);
+      expect((action as CastSpellAction).spellId).toBe('lightning_bolt');
+    }
+  });
+
   it('with neither bolt reaching it holds the cast, starts no wait and rolls nothing', () => {
     const { engine, monster } = atCorner(prefers({ spellId: 'firebolt' }, { spellId: 'cold_ray' }));
     monster.spells = ['firebolt', 'cold_ray'];

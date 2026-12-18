@@ -147,10 +147,16 @@ export class Monster extends Actor {
         blocksLos: false,
       },
     });
-    if (config.items && config.items.length > 0) {
-      for (const item of config.items) {
-        this.addItem(item);
-      }
+    for (const item of config.items ?? []) {
+      if (this.addItem(item)) continue;
+      // Starting loot its pack refuses (too heavy, too bulky) is a content bug: it still carries
+      // it, so the item drops where it dies, and the bug is on the record.
+      this.inventory.primaryPack.insertItem(item);
+      flightRecorder.recordWarning(`Monster '${config.id}' starts with '${item.id}', which its pack refuses; it carries it anyway.`, {
+        source: 'Monster.constructor',
+        entityId: config.id,
+        itemId: item.id,
+      });
     }
     this.definitionId = config.definitionId ?? 'monster';
     this.aiType = config.aiType ?? 'melee';
@@ -336,6 +342,7 @@ export class Monster extends Actor {
       aiType: def.aiType,
       aiState: 'sleeping',
       spells: def.spells,
+      spellCooldown: def.spellCooldown,
       onHitAffliction: def.onHitAffliction,
       fleeHealthPercent: def.fleeHealthPercent,
       xpValue: def.xpValue,

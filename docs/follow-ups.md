@@ -103,17 +103,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
 
-## C. Monster AI
-Files: `src/engine/ai/aiRegistry.ts`, `src/engine/ai/behaviorTree.ts`, `src/engine/ai/casterRules.ts`,
-`src/engine/entities/monster.ts`.
-- `src/engine/ai/casterRules.ts:36-37`: a chance-based Slow is picked without checking that it reaches, so at a corner
-  the Malice Weaver, Dark Sorcerer or Ancient Wyrm can lose a turn although lightning would land. No worse than before;
-  a fix changes the Weaver too. `Monster.createFromDefinition` (`src/engine/entities/monster.ts:317`, used for vault
-  guards, summons and raised foes) ignores `spellCooldown`, so those can cast on their first turn while floor-spawned
-  ones wait first. [16 Dec 2026, improvement push C2]
-- Unchecked `addItem` answer: `src/engine/entities/monster.ts:152` (starting loot). Read, not reproduced. [16 Dec
-  2026, improvement push D2c]
-
 ## D. Saves, replay and triage
 Files: `src/engine/storage/serializer.ts`, `src/engine/storage/legacyMagic.ts`, `src/engine/debug/replay.ts`,
 `src/engine/debug/triage.ts`, `src/engine/quest/dungeonArc.ts`.

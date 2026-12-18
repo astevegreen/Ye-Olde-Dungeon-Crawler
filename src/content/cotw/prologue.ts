@@ -156,6 +156,8 @@ export const COTW_PROLOGUE: PrologueDefinition = {
   endFlag: PROLOGUE_ENDED_FLAG,
   dark: true,
   heroHpFloor: 1,
+  // Its hooks bar every door (`barredDoorHook`), so no blink lands the hero behind one.
+  barsDoors: true,
   openingMessage:
     'Night, and the wind off the pines carries smoke. You are home from the hunt at last, but Bjarnarhaven is screaming: cries from the temple steps, from Olaf’s store, from the armory. In the plaza something cold is chanting.',
   closingMessage:

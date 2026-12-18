@@ -1425,6 +1425,9 @@ export interface PrologueDefinition {
   dark?: boolean;
   /** While it runs, damage cannot take the hero below this HP. Absent or 0: they can die. */
   heroHpFloor?: number;
+  /** While it runs, every town door is barred (the pack's hooks refuse them): a blink, teleport,
+   *  swap or fling never sets the hero down behind one (`StairsReach.forHero`). */
+  barsDoors?: boolean;
   /** Monsters placed when it begins, each at floor-1 strength, with ids `prologue-monster-<n>`.
    *  Those still on the map when it ends leave with it. */
   monsters?: { definitionId: string; position: Position; /** Already alert when placed: no waking-up line. */ awake?: boolean }[];

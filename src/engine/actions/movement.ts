@@ -77,7 +77,7 @@ function flingLandings(engine: GameEngine, bearer: Entity, [lo, hi]: readonly [n
     }
   }
   // The hero is never flung where no staircase can be walked to (a barred cage).
-  return bearer.type === 'player' ? new StairsReach(engine.map).landingsWithWayOut(bearer, spots) : spots;
+  return bearer.type === 'player' ? StairsReach.forHero(engine).landingsWithWayOut(bearer, spots) : spots;
 }
 
 /**

@@ -20,7 +20,8 @@ import { DeathResolver } from '../../../engine/combat/deathResolver';
 import { setCounter } from '../../../engine/state/worldState';
 import { cotwManifest } from '../index';
 import { COTW_PROLOGUE, GATEWARD_CHOICE, GATEWARD_HEARD_FLAG, PROLOGUE_VILLAGERS } from '../prologue';
-import { TOWN_STAIRS_DOWN } from '../townLayout';
+import { TOWN_BUILDINGS, TOWN_STAIRS_DOWN } from '../townLayout';
+import { SpellPipeline } from '../../../engine/magic/spellPipeline';
 
 /**
  * The night raid a new cotw hero begins with: staged by `manifest.prologue` on the town,
@@ -382,5 +383,34 @@ describe('cotw prologue: the night raid', () => {
     for (const w of warlocks) w.pursuit = { x: w.x - 4, y: w.y, searchTurns: 10 };
     for (let i = 0; i < 5; i++) wait(engine);
     expect(warlocks.map((w) => ({ x: w.x, y: w.y }))).toEqual(posts);
+  });
+});
+
+describe('cotw prologue: blinking during the raid', () => {
+  const inside = (x: number, y: number) => TOWN_BUILDINGS.some(({ bounds: b }) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2);
+
+  it('a Phase Door never sets the hero down inside a house whose door is barred', () => {
+    const engine = newRun();
+    const spots = new Set<string>();
+    // Beside the temple and Astrid's, both within a Phase Door's 6 tiles.
+    for (let i = 0; i < 200; i++) {
+      engine.map.moveEntity(engine.player, 22, 30);
+      expect(SpellPipeline.teleportEntity(engine, engine.player, 6)).toBe(true);
+      spots.add(`${engine.player.x},${engine.player.y}`);
+      expect(inside(engine.player.x, engine.player.y), `landed at ${engine.player.x},${engine.player.y}`).toBe(false);
+    }
+    expect(spots.size).toBeGreaterThan(10);
+  });
+
+  it('once the raid is over, a house is a landing again', () => {
+    const engine = newRun();
+    setFlag(engine.worldState, COTW_PROLOGUE.endFlag, true);
+    let landedInside = false;
+    for (let i = 0; i < 200 && !landedInside; i++) {
+      engine.map.moveEntity(engine.player, 22, 30);
+      SpellPipeline.teleportEntity(engine, engine.player, 6);
+      landedInside = inside(engine.player.x, engine.player.y);
+    }
+    expect(landedInside).toBe(true);
   });
 });

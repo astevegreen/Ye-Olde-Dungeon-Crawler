@@ -208,7 +208,7 @@ function applyOutcome(
         }
       }
       // The hero is never thrown where no staircase can be walked to (a barred cage).
-      const landings = player ? new StairsReach(engine.map).landingsWithWayOut(player, cells) : cells;
+      const landings = player ? StairsReach.forHero(engine).landingsWithWayOut(player, cells) : cells;
       if (landings.length === 0) return { message: format(outcome.blockedMessage), damageToCaster: 0 };
       const dest = engine.prng.choice(landings);
       engine.map.moveEntity(caster, dest.x, dest.y);

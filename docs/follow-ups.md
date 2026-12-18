@@ -71,12 +71,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   hero trades places with). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
   shows "Pack · Load"). Built: the plan's optional items S3, S4, S5 and S10.
 
-## A. Steps and landings
-Files: `src/engine/dungeon/landing.ts`, `src/engine/actions/progressOffer.ts`, `src/engine/actions/movement.ts`,
-`src/engine/types/manifest.ts`.
-- During the opening raid, a Phase Door scroll can drop the hero inside a barred house until the raid ends (doors
-  count as a way through). [16 Dec 2026, improvement push D2a]
-
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
 `src/engine/combat/deathResolver.ts`. Runs after A.

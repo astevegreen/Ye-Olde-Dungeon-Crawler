@@ -106,13 +106,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
 ## C. Monster AI
 Files: `src/engine/ai/aiRegistry.ts`, `src/engine/ai/behaviorTree.ts`, `src/engine/ai/casterRules.ts`,
 `src/engine/entities/monster.ts`.
-- An ally's `guardHeroAction` (`src/engine/ai/aiRegistry.ts:469-486`) seeks only the nearest hostile within
-  `seekRadius`: if that one is walled off, the ally returns to the hero even when a farther foe in range is reachable.
-  Also from #206: where a creature blocks a corridor and the only way round is long, an ally more than about 10 tiles
-  away can shuttle until the hero moves (hostiles do the same), and it gives up on a foe within 6 tiles whose way round
-  in the open is over about 10. `src/engine/ai/__tests__/guardHero.test.ts` pins only the sealed foe: no test for the
-  door step, a blocked corridor, a revealed trap or an unreachable hero. [10 Dec 2026, reviewer on #180; 16 Dec,
-  improvement push W16]
 - The legacy `behaviorTree` fallbacks (Caster, Melee, Brute, Coward), reached when an `aiRoutineId` is mistyped, differ
   from the current strategies. [10 Dec 2026, workday push E8]
 - `src/engine/ai/casterRules.ts:36-37`: a chance-based Slow is picked without checking that it reaches, so at a corner

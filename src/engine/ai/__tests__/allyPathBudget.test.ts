@@ -6,8 +6,7 @@ import { Player } from '../../entities/player';
 import { Monster } from '../../entities/monster';
 import { MovementAction } from '../../actions/movement';
 import { WaitAction } from '../../actions/wait';
-import { AllyStrategy } from '../aiRegistry';
-import { PURSUIT_SEARCH_BUDGET } from '../pursuit';
+import { AllyStrategy, seekSearchBudget } from '../aiRegistry';
 
 const stats = { hp: 20, maxHp: 20, attack: 3, defense: 0 };
 const strategy = new AllyStrategy();
@@ -38,8 +37,8 @@ describe('an ally\'s path search is capped', () => {
     const action = strategy.decideAction(ally, engine);
 
     // Each tile the search visits looks at its eight neighbours; an uncapped search of this
-    // 120x120 floor would look at some 100,000 tiles.
-    expect(looked.mock.calls.length).toBeLessThanOrEqual(PURSUIT_SEARCH_BUDGET * 12);
+    // 120x120 floor would look at some 100,000 tiles; the seek search is capped at a 37-tile square.
+    expect(looked.mock.calls.length).toBeLessThanOrEqual(seekSearchBudget(6) * 12);
     expect(action).toBeInstanceOf(WaitAction);
   });
 

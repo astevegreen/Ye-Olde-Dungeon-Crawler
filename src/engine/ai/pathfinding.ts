@@ -44,7 +44,21 @@ export function findPath(
   if (start.x === target.x && start.y === target.y) {
     return [];
   }
+  return findPathToNearest(map, start, (x, y) => x === target.x && y === target.y, canOpenDoors, maxVisited);
+}
 
+/**
+ * Breadth-first path to the nearest tile, by walking distance, for which `isGoal` holds: a goal
+ * tile is entered though an entity stands on it or a revealed trap lies there. The start itself
+ * is never a goal. Gives up (returns []) after `maxVisited` tiles.
+ */
+export function findPathToNearest(
+  map: GameMap,
+  start: Position,
+  isGoal: (x: number, y: number) => boolean,
+  canOpenDoors = true,
+  maxVisited = Number.POSITIVE_INFINITY
+): Position[] {
   const queue: PathNode[] = [{ x: start.x, y: start.y, parent: null }];
   const visited = new Set<number>();
   visited.add(start.y * map.width + start.x);
@@ -52,7 +66,7 @@ export function findPath(
   for (let head = 0; head < queue.length; head++) {
     const current = queue[head];
 
-    if (current.x === target.x && current.y === target.y) {
+    if (head > 0 && isGoal(current.x, current.y)) {
       // Reconstruct path (excluding start)
       const path: Position[] = [];
       let curr: PathNode | null = current;
@@ -71,7 +85,7 @@ export function findPath(
       if (visited.has(key)) continue;
 
       // Allow reaching the target even if target tile has an entity (the target itself)
-      const isTarget = nx === target.x && ny === target.y;
+      const isTarget = isGoal(nx, ny);
 
       const tile = map.getTile(nx, ny);
       if (!tile) continue;

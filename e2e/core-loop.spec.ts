@@ -20,6 +20,20 @@ const SEED = 20261216;
 const MAX_BLOWS = 40;
 
 const turnOf = (page: Page) => page.evaluate(() => window.__cotwEngine!.turnCount);
+/** Where the middle of a map tile is on the page, for the mouse. */
+const clientPointOf = (page: Page, tile: { x: number; y: number }) =>
+  page.evaluate(({ x, y }) => {
+    const r = window.__cotwRenderer as any;
+    const s = r.camera.worldToScreen(x, y, r.cellSize, r.offsetX, r.offsetY);
+    return r.viewport.virtualToClient(s.x + r.cellSize / 2, s.y + r.cellSize / 2) as { x: number; y: number };
+  }, tile);
+
+/** Waits one turn with the period key and checks that it spent one. */
+async function passATurn(page: Page): Promise<void> {
+  const before = await turnOf(page);
+  await page.keyboard.press('Period');
+  await expect.poll(() => turnOf(page)).toBeGreaterThan(before);
+}
 const logText = (page: Page) => page.locator('#log-messages-stream').innerText();
 
 /** A seeded new hero, past the opening, in town with no countdown running (it refuses a rest). */
@@ -432,11 +446,7 @@ test('after a relaunch a shop opens and closes once, and the keys and mouse play
   const beforeCast = await turnOf(page);
   await page.keyboard.press('Digit1');
   await expect.poll(() => stackIds(page)).toEqual(['targeting']);
-  const at = await page.evaluate(({ x, y }) => {
-    const r = window.__cotwRenderer as any;
-    const s = r.camera.worldToScreen(x, y, r.cellSize, r.offsetX, r.offsetY);
-    return r.viewport.virtualToClient(s.x + r.cellSize / 2, s.y + r.cellSize / 2) as { x: number; y: number };
-  }, foe);
+  const at = await clientPointOf(page, foe);
   await page.mouse.move(at.x, at.y);
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => turnOf(page), 'the click fired the spell').toBeGreaterThan(beforeCast);
@@ -596,31 +606,17 @@ test('after a relaunch a double-click on a container at the hero feet opens it i
   });
   expect(chest).not.toBeNull();
 
-  const at = await page.evaluate(({ x, y }) => {
-    const r = window.__cotwRenderer as any;
-    const s = r.camera.worldToScreen(x, y, r.cellSize, r.offsetX, r.offsetY);
-    return r.viewport.virtualToClient(s.x + r.cellSize / 2, s.y + r.cellSize / 2) as { x: number; y: number };
-  }, chest!);
+  const at = await clientPointOf(page, chest!);
   await page.mouse.dblclick(at.x, at.y);
   await expect.poll(() => stackIds(page), 'the double-click opened the inventory').toEqual(['character-menu']);
   await expect(page.locator('[data-panel="backpack"]')).toBeVisible();
   await expect(page.locator('.inv-crumbs, [data-crumb]').first(), "the chest's own view is open").toBeVisible();
 });
 
-/** Kills the hero where it stands, then plays on until the end-of-run screen is up. */
+/** Leaves the hero at 1 HP beside a hunting skeleton, then plays on until the end-of-run screen is up. */
 async function dieOnTheSpot(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const e = window.__cotwEngine!;
-    const p = e.player;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (e.map.isPassable(p.x + dx, p.y + dy) && !e.map.getEntityAt(p.x + dx, p.y + dy)) {
-        e.diagnostics.spawnMonster('ogre', { position: { x: p.x + dx, y: p.y + dy } });
-        break;
-      }
-    }
-    p.hp = 1;
-    e.updateFov();
-  });
+  await spawnSkeleton(page, 1, 'hunting');
+  await page.evaluate(() => (window.__cotwEngine!.player.hp = 1));
   await expect(async () => {
     await page.keyboard.press('Period');
     await expect(page.locator('#btn-game-over-return')).toBeVisible({ timeout: 1000 });
@@ -641,9 +637,7 @@ test('after a relaunch and a death, "Load the autosave" brings the hero back ali
   expect(await page.evaluate(() => ({ name: window.__cotwEngine!.player.name, floor: window.__cotwEngine!.currentFloor, alive: window.__cotwEngine!.player.isAlive() })))
     .toEqual({ ...hero, alive: true });
   // Play goes on.
-  const before = await turnOf(page);
-  await page.keyboard.press('Period');
-  await expect.poll(() => turnOf(page)).toBeGreaterThan(before);
+  await passATurn(page);
 });
 
 test('after a relaunch and a death, Return to title leads to a new hero who plays', async ({ page }) => {
@@ -657,18 +651,14 @@ test('after a relaunch and a death, Return to title leads to a new hero who play
   await expect.poll(() => runChanged(page), 'a new engine took over').toBe(true);
   await pastTheOpening(page);
   expect(await page.evaluate(() => window.__cotwEngine!.player.isAlive())).toBe(true);
-  const before = await turnOf(page);
-  await page.keyboard.press('Period');
-  await expect.poll(() => turnOf(page)).toBeGreaterThan(before);
+  await passATurn(page);
 });
 
 test('after a relaunch F2 > Load State From Report swaps in the reported run', async ({ page }) => {
   await relaunch(page);
   // A few turns, so the report holds a trail to replay.
   for (let i = 0; i < 3; i++) {
-    const before = await turnOf(page);
-    await page.keyboard.press('Period');
-    await expect.poll(() => turnOf(page)).toBeGreaterThan(before);
+    await passATurn(page);
   }
   const turn = await turnOf(page);
   await markRun(page);
@@ -714,7 +704,5 @@ test('after a relaunch a dropped save file replaces the run with its hero', asyn
 
   await expect.poll(() => runChanged(page), 'the dropped hero took over').toBe(true);
   expect(await page.evaluate(() => ({ name: window.__cotwEngine!.player.name, hp: window.__cotwEngine!.player.hp }))).toEqual(saved);
-  const before = await turnOf(page);
-  await page.keyboard.press('Period');
-  await expect.poll(() => turnOf(page)).toBeGreaterThan(before);
+  await passATurn(page);
 });

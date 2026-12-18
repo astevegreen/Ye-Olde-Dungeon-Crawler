@@ -134,7 +134,7 @@ import { KeybindModal } from './ui/settings/keybindModal';
 import { MainMenu } from './ui/menus/mainMenu';
 import { CombatTextTracker } from './main/combatText';
 import { installGlobalErrorHandlers } from './main/globalErrorHandlers';
-import { renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
+import { firstKeyLabel, renderHeaderInfo, renderMessageLog, renderVitalOrbs } from './main/hudReadouts';
 import { createRunModals } from './main/runModals';
 import { createCommandExecutors } from './main/commandExecutors';
 import { createRunSaves } from './main/runSaves';
@@ -476,8 +476,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   /** "Shift+Digit1" -> "⇧1": the first key bound to a potion slot, as the row shows it. */
   function formatPotionKey(slotIndex: number): string {
-    const code = settingsManager.getCodesForAction(`drink_potion_${slotIndex + 1}`)[0];
-    return code ? keyLabel(code) : '';
+    return firstKeyLabel(settingsManager.getCodesForAction(`drink_potion_${slotIndex + 1}`));
   }
 
   /** Drinks whatever potion the row shows in a slot. The caller renders afterwards. */
@@ -724,7 +723,7 @@ window.addEventListener('DOMContentLoaded', () => {
     },
     onPointAt: (x, y) => renderer?.pointAtTile(x, y),
     drawEntityIcon: (canvas, entity) => renderer?.drawEntityIcon(canvas, entity),
-    contextKey: () => keyLabel(settingsManager.getCodesForAction('context_action')[0] ?? ''),
+    contextKey: () => firstKeyLabel(settingsManager.getCodesForAction('context_action')),
     keyFor,
     smithName: () => resolveBranding(activeEngine?.manifest ?? activeManifest).runeSmithName,
   });

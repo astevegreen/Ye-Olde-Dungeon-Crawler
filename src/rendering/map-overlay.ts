@@ -144,6 +144,7 @@ export class MapOverlay {
       this.resizeWatch?.disconnect();
       this.resizeWatch = undefined;
       if (this.scrim) this.scrim.style.display = 'none';
+      replaceToasts(); // a toast the viewer pushed down goes back up
       return;
     }
     this.scrim ??= createDialogScrim('map-viewer');

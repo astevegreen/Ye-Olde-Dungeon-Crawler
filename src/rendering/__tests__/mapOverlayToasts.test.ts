@@ -19,4 +19,13 @@ describe('the map viewer and a toast already showing', () => {
     overlay.open(engine);
     expect(replaceToasts).toHaveBeenCalled();
   });
+
+  it('places them again when the viewer closes', () => {
+    const engine = new GameEngine({ map: new GameMap(10, 10, TILES.FLOOR), player: new Player({ position: { x: 5, y: 5 } }) });
+    const overlay = new MapOverlay();
+    overlay.open(engine);
+    const replaceToasts = vi.spyOn(toast, 'replaceToasts');
+    overlay.close();
+    expect(replaceToasts).toHaveBeenCalled();
+  });
 });

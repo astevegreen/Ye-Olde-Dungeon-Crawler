@@ -136,6 +136,28 @@ describe('a ground spell aimed where it can take no hold', () => {
     expect(state()).toEqual(before);
   });
 
+  it('is refused over a chasm the hero sees, as over rock', () => {
+    const { cast, state, map, engine } = build();
+    for (let y = 4; y < 7; y++) map.setTile(7, y, TILES.CHASM);
+    engine.updateFov();
+    const before = state();
+    expect(cast('cairn', 7, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND });
+    expect(state()).toEqual(before);
+  });
+
+  it('spends neither the scroll nor the charge it was cast from', () => {
+    const { hero, order, state } = walled(false);
+    const scroll = new ScrollItem({ id: 'scroll', name: 'Scroll of Cairns', spellId: 'cairn' });
+    const wand = new WandItem({ id: 'wand', name: 'Wand of Cairns', spellId: 'cairn', charges: 3 });
+    for (const item of [scroll, wand]) hero.inventory.primaryPack.addItem(item);
+    const before = state();
+    expect(order('read_scroll', { itemId: 'scroll' }, 9, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND });
+    expect(order('zap_wand', { itemId: 'wand' }, 9, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND });
+    expect(hero.inventory.findItemById('scroll')).toBeDefined();
+    expect(wand.charges).toBe(3);
+    expect(state()).toEqual(before);
+  });
+
   it('is cast when its shape still covers open ground beside the rock it was aimed at', () => {
     const { cast } = walled(false);
     expect(cast('shroud', 9, 5)).toMatchObject({ success: true });

@@ -482,6 +482,7 @@ export class SpellPipeline {
     if (geo.back && casting) SpellPipeline.runEffects({ ...ctx, targets: othersOn(cast, geo.back), tiles: geo.back });
     if (shaping.lends && casting) SpellPipeline.deliverLends(ctx, shaping.lends, reach.targets, from);
 
+    if (!casting) return { success: true, cost: actionCost, message: reach.description || `${caster.name} casts ${spell.name}.`, effects: reach.effects };
     SpellPipeline.strikeTempWalls(ctx, geo.ray?.wallTile ? [...wallsBefore, geo.ray.wallTile] : wallsBefore);
     if (geo.burst || geo.area) {
       SpellPipeline.strikeGround(engine, spell, reach.tiles.filter((t) => !stoodOn.has(`${t.x},${t.y}`)));
@@ -876,16 +877,16 @@ export class SpellPipeline {
   public static readonly NO_CLEAR_WAY = 'There is no clear way there.';
   public static readonly STAYS_PUT = 'That would leave you where you stand.';
   public static readonly NO_ONE_TO_SWAP = 'You see no one there to trade places with.';
-  public static readonly NO_GROUND = 'There is only solid rock there.';
+  public static readonly NO_GROUND = 'There is no open ground there for it to take hold on.';
 
   /**
    * Why the hero's aimed blink or swap would come to nothing or maroon them, or null when it
    * would work. Asked before any cost is paid, so the answer is free: ground out of the hero's
    * sight (`fov`) gets the same one whatever is there, or aiming would feel out the dark. A
-   * shaped spell is refused, too, where all it covers is rock the hero knows (`coversOnlyRock`).
+   * shaped spell is refused, too, where all it covers is ground the hero knows holds nothing (`coversNoGround`).
    */
   public static aimRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): string | null {
-    if (SpellPipeline.coversOnlyRock(engine, hero, spell, aim)) return SpellPipeline.NO_GROUND;
+    if (SpellPipeline.coversNoGround(engine, hero, spell, aim)) return SpellPipeline.NO_GROUND;
     for (const effect of spell.effects) {
       let refusal: string | null = null;
       if (effect.type === 'teleport' && effect.aimed) refusal = SpellPipeline.blinkRefusal(engine, hero, spell, aim, effect.range);
@@ -898,11 +899,11 @@ export class SpellPipeline {
   }
 
   /**
-   * Whether every tile the hero's shaped spell would cover is rock the hero has seen, with no
+   * Whether every tile the hero's shaped spell would cover is ground the hero has seen nothing could stand on (rock, a chasm), with no
    * temporary wall to strike nor a creature seen there. A tile never seen might be anything, so
    * it counts as ground: the answer depends only on what the hero knows.
    */
-  private static coversOnlyRock(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): boolean {
+  private static coversNoGround(engine: GameEngine, hero: Player, spell: SpellDefinition, aim: Position): boolean {
     const { area } = geometryOf({ engine, spell, caster: hero, from: { x: hero.x, y: hero.y }, aim, delayed: false });
     if (!area) return false;
     const { map, fov } = engine;

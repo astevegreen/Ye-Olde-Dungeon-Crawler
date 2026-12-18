@@ -73,4 +73,24 @@ describe('a caster killed where its own spell sets it down', () => {
     expect(wet(13, 12)).toBe(true);
     expect(bystander.hp).toBeLessThan(50);
   });
+
+  it('a blink that kills its caster strikes no wall with the damage it never cast', () => {
+    const { engine, map, caster } = build(5);
+    const struck: SpellDefinition = { ...base('steered_blink'), areaOfEffect: 3, shape: 'square', effects: [...base('steered_blink').effects, { type: 'damage', amount: 10, element: 'physical' }] };
+    map.removeTrapAt(13, 13);
+    expect(map.tempWalls.raise(map, 13, 13, { hp: 30, turns: 15 })).toBe(true);
+    SpellPipeline.executeSpell(engine, struck, caster, { x: 13, y: 12 }, undefined, 100);
+    expect(caster.isAlive()).toBe(false);
+    expect(map.tempWalls.has(13, 13)).toBe(true);
+    expect(map.tempWalls.hpAt(13, 13)).toBe(30);
+  });
+
+  it('a caster dead before its delayed blast goes off still casts all of it', () => {
+    const { engine, caster, wet } = build(5);
+    caster.takeDamage(50);
+    expect(caster.isAlive()).toBe(false);
+    const rockslide = base('rockslide');
+    SpellPipeline.executeSpell(engine, rockslide, caster, { x: 13, y: 12 }, undefined, 100, {}, { x: 10, y: 10 });
+    expect(wet(13, 12)).toBe(true);
+  });
 });

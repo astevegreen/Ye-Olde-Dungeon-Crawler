@@ -19,12 +19,8 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
   marked "Open".
 
 ## Running chunks together
-- Wave 1, side by side: A, C, F, H.
-- Wave 2, side by side: B (after A merges: both can reach `magic/spellPipeline.ts` through blink and teleport
-  landings), D, G, I.
-- Any time: E (the only chunk in `engine.ts`), J, K.
-- Engine chunks (A to E) and any chunk players see run the `reviewer` before the push; E also needs `§8.1 exception`
-  lines (`CLAUDE.md`, Commits).
+Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
+see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -74,16 +70,16 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
   Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
 
-
 ## Unsorted
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
-- At 1366 px with the hero plate at its 340 px cap, the header's `S Search` and `> Stairs` buttons are squeezed, their
-  key badges on the button edges (`src/ui/styles/layout.css`, `#game-bottom-bar`). [18 Dec 2026, chunk H screenshots]
-- Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell or ranged attack
-  before the next `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). The HUD Look
-  button's rest/travel cancel is covered only through `openLookMode`. [18 Dec 2026, reviewer on chunk I]
+- Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell before the next
+  `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). No existing event carries it:
+  `spell_aimed` is a monster's cast at the hero with no amount, `chaotic_proc` only a chaotic proc's `damageDealt`,
+  and `entity_killed` has no amount or position. It needs an engine event from the spell damage sites
+  (`magic/spellPipeline.ts`), an engine change. The `damage_dealt` wiring in `src/main.ts` and the `firstKeyLabel`
+  call sites have no test, as `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

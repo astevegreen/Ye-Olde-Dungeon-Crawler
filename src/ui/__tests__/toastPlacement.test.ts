@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { showToast } from '../toast';
+import { replaceToasts, showToast } from '../toast';
 import { ModalStackManager } from '../modalStack';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 
@@ -107,6 +107,19 @@ describe('toast placement', () => {
     await Promise.resolve();
 
     expect(top()).toBe('5px');
+  });
+
+  it('leaves a container from another page alone', async () => {
+    showToast('old page');
+    const old = document.getElementById('retro-toast-container')!;
+    old.style.top = '5px';
+
+    // The container now belongs to another document, as one left by an earlier page does.
+    Object.defineProperty(old, 'ownerDocument', { value: {} });
+    replaceToasts();
+    await Promise.resolve();
+
+    expect(old.style.top).toBe('5px');
   });
 
   it('uses the lowest of several open title rows, with the zoom correction', () => {

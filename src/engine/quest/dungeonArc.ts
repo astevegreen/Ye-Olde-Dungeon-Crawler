@@ -244,7 +244,6 @@ export class DungeonArc {
     const populationRng = () => populationPrng.next();
     // Not in a cache or a sealed cage, not on the stairs, not within a few steps of the arrival.
     const sites = new SpawnSiteFilter(map, { anchor: playerSpawn, minDistance: 4 });
-    // Rooms and corridors, the layouts' fallback, report no vaults: there a packmate may stand in one.
     const keepOut = [...(dungeon.vaultRects ?? []), ...(dungeon.thresholdRect ? [dungeon.thresholdRect] : [])];
     populateDungeonFloor(
       map,
@@ -795,5 +794,6 @@ function placeLearningStone(
   if (!carrier) return;
   carrier.deepSleep = true;
   carrier.aiState = 'sleeping';
-  carrier.addItem(createScaledItem(shardDef, `shard-f${floorNumber}`, floorNumber, ctx.rng));
+  // The shard is the stone's only key: a pack too full or too small still takes it.
+  carrier.carry(createScaledItem(shardDef, `shard-f${floorNumber}`, floorNumber, ctx.rng));
 }

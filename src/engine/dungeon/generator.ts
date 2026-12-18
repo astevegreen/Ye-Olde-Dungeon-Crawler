@@ -107,6 +107,7 @@ export class BspDungeonGenerator implements DungeonGeneratorStrategy {
       monsters: result.monsters,
       forcedVaultChestSpawns: result.forcedVaultChestSpawns,
       forcedVaultNpcSpawns: result.forcedVaultNpcSpawns,
+      vaultRects: result.vaultRects?.map((r) => ({ x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 })),
     };
   }
 }

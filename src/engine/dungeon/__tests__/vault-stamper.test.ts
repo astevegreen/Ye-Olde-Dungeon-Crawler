@@ -5,6 +5,7 @@ import { VaultStamper, type VaultBlueprint } from '../vaultStamp';
 import { COTW_VAULTS } from '../../../content/cotw/vaults';
 import { COTW_MONSTERS } from '../../../content/cotw/monsters';
 import { DungeonGenerator } from '../dungeon-generator';
+import { BspDungeonGenerator } from '../generator';
 import { PRNG } from '../prng';
 import { BraidWeaver } from '../corridors';
 import type { MonsterDefinition } from '../../bestiary/monsterDefinitions';
@@ -171,6 +172,28 @@ describe('Vault / Prefab Stamp Injector', () => {
       expect(COTW_VAULTS).toContain(blueprint);
       expect(blueprint.minFloor ?? 1).toBeLessThanOrEqual(5);
     }
+  });
+
+  // The floor's later passes keep packmates, fixtures and stones out of what a layout reports;
+  // rooms and corridors, the layouts' fallback, reported none, so a packmate could stand in a vault.
+  it('reports each vault it stamps, where it stamped it', () => {
+    const stamp = vi.spyOn(VaultStamper, 'stamp');
+    let reported = 0;
+    for (let seed = 2000; seed < 2020; seed++) {
+      stamp.mockClear();
+      const floor = new BspDungeonGenerator().generate({ width: 50, height: 35, floorNumber: 5, seed, spawnMonsters: false, vaults: COTW_VAULTS });
+      const rects = floor.vaultRects ?? [];
+      // A failed attempt stamps too; the floor returned is one attempt's, so its vaults are the last ones stamped.
+      const last = stamp.mock.calls.slice(-rects.length || stamp.mock.calls.length);
+      if (rects.length === 0) continue;
+      reported += rects.length;
+      for (const [i, r] of rects.entries()) {
+        const [, blueprint, x, y] = last[i];
+        expect(r).toMatchObject({ x1: x, y1: y, x2: x + blueprint.layout[0].length - 1, y2: y + blueprint.layout.length - 1 });
+        expect(floor.map.getTile(x + 1, y + 1)).toBeDefined();
+      }
+    }
+    expect(reported).toBeGreaterThan(0);
   });
 
   it('stamps no vault when given none, or none deep enough', () => {

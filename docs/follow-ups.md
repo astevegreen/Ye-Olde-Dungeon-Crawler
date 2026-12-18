@@ -87,28 +87,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
 
-## D. Saves, replay and triage
-Files: `src/engine/storage/serializer.ts`, `src/engine/storage/legacyMagic.ts`, `src/engine/debug/replay.ts`,
-`src/engine/debug/triage.ts`, `src/engine/quest/dungeonArc.ts`.
-- Replay version gate (#177), left over: a state snapshot or a bare save loaded by `loadReplayState`
-  (`src/engine/debug/replay.ts:375-379`) is migrated only when it carries `schemaVersion` and `data`, so a bare save
-  without them skips the gate; no test sends a refused report through a copied Markdown report or a `replay-gz` block.
-  [10 Dec 2026, reviewer on #177; rechecked 16 Dec, improvement push W22]
-- A bug-report replay of a run where a monster stuns the hero during turns a dialog postponed: live play runs the
-  hero's next action, replay forces a pass. Found by reading, not reproduced. [16 Dec 2026, improvement push W3]
-- Unchecked `addItem` answers: `src/engine/quest/dungeonArc.ts:798` (a shard into a new carrier's pack),
-  `src/engine/storage/serializer.ts:966` (an overfull monster pack could lose an item on load). Read, not reproduced.
-  [16 Dec 2026, improvement push D2c]
-- The rooms-and-corridors fallback layout reports no vaults, so a packmate may stand in one there
-  (`src/engine/quest/dungeonArc.ts:245-247`; reporting them would also move fixture sites, stones and traps).
-  [16 Dec 2026, improvement push ANSWERS]
-- F2 `diagnostics.teleportToStairs` returns null, as if it had failed, when the hero already stands on those stairs
-  (`GameMap.moveEntity` refuses a move onto the hero's own tile; `src/engine/debug/triage.ts:155-164`).
-  [16 Dec 2026, improvement push W15]
-- In an unconverted old save, quick keys [spell, its retired alias, the same spell] lose the third key
-  (`convertLegacyMagic`, `src/engine/storage/legacyMagic.ts:91`, compares with the raw earlier keys); very rare.
-  [16 Dec 2026, improvement push W7]
-
 ## E. `engine.ts` batch (§8.1)
 Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/characterMenu/pactsTab.ts`.
 - `_lastCloseCallTurn` (`src/engine/engine.ts:205, 1004`) is not saved, so a load can log one extra "close call" line;

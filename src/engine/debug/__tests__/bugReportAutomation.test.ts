@@ -219,6 +219,49 @@ describe('Bug report replay', () => {
     expect(loaded.ok ? undefined : loaded.reason).toBe(reason);
   });
 
+  // A report-time snapshot is a save too: it names its format, and one that names none is
+  // refused like an unstamped checkpoint, never decoded as this build's format (§5).
+  describe('the report-time snapshot', () => {
+    const hero = () => new ProfileManager(new MemoryStorage()).createCharacter('Snap', { manifest: cotwManifest, seed: 7 });
+    const restamp = (text: string, version: number) =>
+      text.replace(`"schemaVersion":${CURRENT_SCHEMA_VERSION}`, `"schemaVersion":${version}`);
+
+    it('names its save format, in the package and the Markdown report, and loads back', () => {
+      const { engine, profile } = hero();
+      const pkg = flightRecorder.generatePackage(engine, profile, { scope: 'crash', includeReplay: false });
+      expect((pkg.stateSnapshot as { schemaVersion?: number }).schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(pkg.markdownReport).toContain(`"schemaVersion":${CURRENT_SCHEMA_VERSION}`);
+
+      const fromPackage = loadReplayState(JSON.stringify(pkg), cotwManifest);
+      expect(fromPackage.ok && fromPackage.value.source).toBe('state-snapshot');
+      // The Markdown report's block is the envelope alone, read as a save file.
+      expect(loadReplayState(pkg.markdownReport!, cotwManifest).ok).toBe(true);
+    });
+
+    it('refuses a bare save that names no format, loading nothing', () => {
+      const { engine } = hero();
+      for (const text of [JSON.stringify(serializeGame(engine)), JSON.stringify({ stateSnapshot: serializeGame(engine) })]) {
+        const loaded = loadReplayState(text, cotwManifest);
+        expect(loaded.ok ? undefined : loaded.reason).toBe('migration-failed');
+      }
+    });
+
+    it.each([
+      ['below the version floor', CURRENT_SCHEMA_VERSION - 1, 'migration-failed'],
+      ['from a newer engine', CURRENT_SCHEMA_VERSION + 1, 'newer-than-engine'],
+    ] as const)('refuses a copied Markdown report %s, its snapshot or its checkpoint', (_label, version, reason) => {
+      const { engine, profile } = hero();
+      engine.handlePlayerAction(new WaitAction(engine.player));
+      const snapshotOnly = flightRecorder.generatePackage(engine, profile, { scope: 'crash', includeReplay: false }).markdownReport!;
+      const withReplay = flightRecorder.generatePackage(engine, profile, { scope: 'crash' }).markdownReport!;
+      expect(withReplay).toContain('Replay Data');
+      for (const report of [snapshotOnly, withReplay]) {
+        const loaded = loadReplayState(restamp(report, version), cotwManifest);
+        expect(loaded.ok ? undefined : loaded.reason).toBe(reason);
+      }
+    });
+  });
+
   // A report's checkpoint is a save too: it names the format it was written in, and one from
   // another build is held to the same gate, never decoded as if it were this build's.
   it('stamps the schema version on the checkpoint, in the package and the persisted JSON', () => {

@@ -232,6 +232,11 @@ export class FlightRecorder {
       }
       if (!this.isCheckpointEngine(engine)) {
         this.pendingCheckpointReason ??= 'game loaded';
+      } else if (engine.player?.isAlive() && !engine.player.canAct()) {
+        // A dialog put the monsters' moves off until this action, and a hold they land then
+        // spares it. The replay is never paused, so it would play those moves in the turn
+        // before and read this action as a forced pass: start it from the state that waits.
+        this.pendingCheckpointReason ??= 'turns put off';
       } else if (this.trail.length >= TRAIL_CAPACITY) {
         this.pendingCheckpointReason ??= `trail reached ${TRAIL_CAPACITY} actions`;
       }
@@ -706,9 +711,19 @@ export class FlightRecorder {
   }
 
   /** The state snapshot, or nothing when there is none or taking it throws. */
+  /**
+   * The report-time save in an envelope that names its format, as a stored save does, so
+   * `loadReplayState` holds it to the version gate (§5) and never decodes it as another build's.
+   */
+  private stampedSnapshot(engine: GameEngine, profile: CharacterProfile | undefined): Record<string, unknown> | null {
+    const data = this.generateStateSnapshot(engine, profile);
+    if (data === null) return null;
+    return { schemaVersion: CURRENT_SCHEMA_VERSION, contentManifestId: engine.manifest?.id ?? '', timestamp: data.savedAt, data };
+  }
+
   private snapshotOrNothing(engine: GameEngine, profile: CharacterProfile | undefined): unknown {
     try {
-      return this.generateStateSnapshot(engine, profile) ?? undefined;
+      return this.stampedSnapshot(engine, profile) ?? undefined;
     } catch {
       return undefined;
     }
@@ -950,8 +965,7 @@ export class FlightRecorder {
     } else if (resolved.includeSnapshot && engine) {
       lines.push('## 5. State Snapshot (at report time)');
       try {
-        const saveData = this.generateStateSnapshot(engine, profile);
-        const jsonSnapshot = safeJsonStringify(saveData);
+        const jsonSnapshot = safeJsonStringify(this.stampedSnapshot(engine, profile));
         lines.push('```json');
         lines.push(jsonSnapshot);
         lines.push('```');

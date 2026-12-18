@@ -22,6 +22,15 @@ describe('engine.diagnostics triage operations', () => {
     }
   });
 
+  it('answers the hero\'s own tile when the hero already stands on the stairs', () => {
+    const engine = newGame();
+    engine.diagnostics.jumpToFloor(2);
+    const first = engine.diagnostics.teleportToStairs('down');
+    expect(first).not.toBeNull();
+    expect(engine.diagnostics.teleportToStairs('down')).toEqual(first);
+    expect({ x: engine.player.x, y: engine.player.y }).toEqual(first);
+  });
+
   it('clamps floor jumps at town', () => {
     const engine = newGame();
     engine.diagnostics.jumpToFloor(2);

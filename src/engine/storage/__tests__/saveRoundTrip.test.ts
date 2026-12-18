@@ -112,6 +112,21 @@ const rows: ReadonlyArray<readonly [string, () => void]> = [
     },
   ],
   [
+    'carried items: a monster whose pack is past its limits keeps every item',
+    () => {
+      const { engine, profile } = newCharacter('Hauler', { seed: 4 });
+      const foe = new Monster({ id: 'heavy-foe', name: 'foe', position: { x: engine.player.x + 3, y: engine.player.y }, stats: { hp: 20, maxHp: 20, attack: 1, defense: 0 } });
+      engine.map.addEntity(foe);
+      const boulder = (id: string) => new Item({ id, name: 'Boulder', category: 'misc', weight: 1e9, bulk: 1e9 });
+      foe.inventory.primaryPack.insertItem(boulder('boulder-1'));
+      foe.inventory.primaryPack.insertItem(boulder('boulder-2'));
+
+      const loaded = roundTrip(engine, profile);
+      const items = (loaded.map.getEntityById('heavy-foe') as Monster).getItems().map((i) => i.id).sort();
+      expect(items).toEqual(['boulder-1', 'boulder-2']);
+    },
+  ],
+  [
     'heal carry: a monster and a companion keep their carry too',
     () => {
       const { engine, profile } = newCharacter('Mender', { seed: 4 });

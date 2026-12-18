@@ -161,7 +161,10 @@ function createTriageApi(engine: GameEngine): TriageAPI {
         candidates.push({ x: stairs.x + dx, y: stairs.y + dy });
       }
       const target = candidates.find((c) => engine.map.inBounds(c.x, c.y) && standableAt(engine, c.x, c.y));
-      if (!target || !engine.map.moveEntity(engine.player, target.x, target.y)) return null;
+      if (!target) return null;
+      // The map refuses a move onto the hero's own tile: already there is already done.
+      const here = target.x === engine.player.x && target.y === engine.player.y;
+      if (!here && !engine.map.moveEntity(engine.player, target.x, target.y)) return null;
       engine.updateFov();
       return target;
     },

@@ -6,6 +6,8 @@ import { Player } from '../../entities/player';
 import { ChannelRuneOfReturnAction, RuneOfReturnItem } from '../../magic/runeOfReturn';
 import { ExecuteChoiceAction } from '../../actions/choiceAction';
 import { WaitAction } from '../../actions/wait';
+import { Monster } from '../../entities/monster';
+import { cotwManifest } from '../../../content/cotw';
 import { flightRecorder } from '../flightRecorder';
 import { loadReplayState, rebuildAction, replayActionTrail } from '../replay';
 import { AutoRestManager } from '../../actions/autoRest';
@@ -177,5 +179,47 @@ describe('a replay spends nothing on a floor the hero has left', () => {
     const before = JSON.stringify(left);
     expect(replayActionTrail(engine, [entry])).toMatchObject({ replayed: 0, stoppedAt: { action, reason: expect.stringContaining('a floor the hero has left') } });
     expect(JSON.stringify(left)).toBe(before);
+  });
+});
+
+// A dialog that opens during a turn puts the monsters' moves off until the hero's next action.
+// A blow that lands then costs the turns after it, live; the replay, never paused, played those
+// moves in the earlier turn, so the hold read the next action as a forced pass.
+describe('a replay of turns a dialog put off acts as the live run did', () => {
+  it('the hero acts on, live and replayed, when a monster stuns them during those turns', () => {
+    const map = new GameMap(14, 14, TILES.FLOOR);
+    const player = new Player({ id: 'hero', name: 'Hero', position: { x: 2, y: 2 }, stats: { hp: 500, maxHp: 500, attack: 1, defense: 0 } });
+    const onHitAffliction = { type: 'stunned' as const, chance: 1, duration: 2 };
+    const stats = { hp: 500, maxHp: 500, attack: 200, defense: 0 };
+    const manifest = {
+      ...cotwManifest,
+      monsters: [...cotwManifest.monsters, { id: 'test_stunner', name: 'Stunner', stats, speed: 100, aiType: 'melee', fleeHealthPercent: 0, xpValue: 0, lootTable: [], onHitAffliction }],
+    } as typeof cotwManifest;
+    // Seed 2: the put-off blow lands (a miss would leave nothing to tell apart).
+    const engine = new GameEngine({ map, player, floor: 1, seed: 2, manifest });
+    const stunner = new Monster({
+      id: 'stunner', name: 'Stunner', definitionId: 'test_stunner', position: { x: 3, y: 2 }, stats, aiState: 'hunting', faction: 'hostile', onHitAffliction,
+    });
+    engine.addEntity(stunner);
+    stunner.energy = 0;
+    flightRecorder.requestCheckpoint('test start');
+
+    engine.setPaused(true);
+    engine.handlePlayerAction(new WaitAction(player));
+    engine.setPaused(false);
+    const live = engine.handlePlayerAction(new WaitAction(player));
+    expect(live.message).not.toBe('You are stunned!');
+    expect(engine.messages.filter((m) => /infects|waits/.test(m)).slice(0, 2)).toEqual(['Hero waits a moment.', "Stunner's bite infects Hero with stunned!"]);
+
+    const data = flightRecorder.getReplayData(engine)!;
+    expect(data.checkpoint.reason).toBe('turns put off');
+    const loaded = loadReplayState(JSON.stringify(data), manifest);
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(replayActionTrail(loaded.value.engine, loaded.value.trail)).toEqual({ replayed: 1, total: 1 });
+    const replayed = loaded.value.engine;
+    expect(replayed.messages.some((m) => m.includes('unable to act'))).toBe(engine.messages.some((m) => m.includes('unable to act')));
+    expect(replayed.turnCount).toBe(engine.turnCount);
+    expect(replayed.player.hp).toBe(player.hp);
+    expect(replayed.prng.getState()).toBe(engine.prng.getState());
   });
 });

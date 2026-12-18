@@ -174,12 +174,12 @@ function engineClassMember(symbol: ts.Symbol | undefined, requireMethod = false)
   return null;
 }
 
-const PARAMETER_PROPERTY_MODIFIERS: readonly ts.SyntaxKind[] = [
+const PARAMETER_PROPERTY_MODIFIERS: ReadonlySet<ts.SyntaxKind> = new Set([
   ts.SyntaxKind.PublicKeyword,
   ts.SyntaxKind.PrivateKeyword,
   ts.SyntaxKind.ProtectedKeyword,
   ts.SyntaxKind.ReadonlyKeyword,
-];
+]);
 
 /**
  * The node a member declaration belongs to: a method's, a field's or an accessor's parent, or a
@@ -192,7 +192,7 @@ function memberOwner(decl: ts.Declaration, requireMethod: boolean): ts.Node | un
     return decl.parent;
   }
   if (ts.isParameter(decl) && ts.isConstructorDeclaration(decl.parent)) {
-    const isParamProperty = (ts.getModifiers(decl) ?? []).some((m) => PARAMETER_PROPERTY_MODIFIERS.includes(m.kind));
+    const isParamProperty = (ts.getModifiers(decl) ?? []).some((m) => PARAMETER_PROPERTY_MODIFIERS.has(m.kind));
     if (isParamProperty) return decl.parent.parent;
   }
   return undefined;

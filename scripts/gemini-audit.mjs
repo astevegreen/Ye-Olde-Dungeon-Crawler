@@ -19,7 +19,7 @@ const PINNED = { weekly: 'Gemini weekly audit', narrative: 'How the code is orga
 
 const argv = process.argv.slice(2);
 const DRY = argv.includes('--dry-run');
-const [mode] = argv.filter((a) => a !== '--dry-run');
+const mode = argv.find((a) => a !== '--dry-run');
 // Made on first use, so a test can import this file without leaving a folder behind.
 let tmpDir;
 const tmp = () => (tmpDir ??= mkdtempSync(path.join(os.tmpdir(), 'gemini-audit-')));

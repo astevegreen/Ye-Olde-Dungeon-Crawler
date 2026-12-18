@@ -39,6 +39,8 @@ export const COTW_VAULTS: VaultBlueprint[] = [
     // Floors 6-9 only (floorLayouts.ts): its Ancient Draugr is too much for floors 1-5.
     minFloor: 6,
     maxFloor: 9,
+    // The zone's landmark only: a random draw would guard it as any vault, without its draugr.
+    scriptedOnly: true,
     layout: [
       '###########',
       '#P.......P#',

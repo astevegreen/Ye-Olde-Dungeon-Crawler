@@ -1,5 +1,4 @@
-import type { ActionHook, EngineContext } from '../../engine';
-import { Container, awardMilestone, type Companion, type Item } from '../../engine';
+import { Container, awardMilestone, type ActionHook, type Companion, type EngineContext, type Item } from '../../engine';
 import { cotwMilestone } from './renown';
 
 /** Act 1's plot device: the stolen shard of Sól's sun-chariot (quest.ts). */

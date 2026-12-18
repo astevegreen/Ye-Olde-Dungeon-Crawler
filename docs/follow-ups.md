@@ -137,22 +137,6 @@ Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/charac
   shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
   applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]
 
-## F. Content wording and content tests
-Files: `src/content/cotw/*`, `src/ui/altarModal.ts`, `src/ui/console/consoleModel.ts`,
-`src/engine/types/engineContext.ts`.
-- `draugr_barrow` (`src/content/cotw/vaults.ts:36`) does not set `scriptedOnly`, so if floors 6-9 ever fell back to the
-  plain layout a random vault draw could take it and lose its draugr (0 of 160 generated floors did); no test checks a
-  random vault's guard on a generated floor, nor a forced vault on the rooms-and-corridors route (the tests call the
-  stamper directly). [16 Dec 2026, improvement push C3]
-- No test saves and reloads Thrain's greeting (`src/content/cotw/narrative.ts`, town hook); low risk, since the hook
-  works it out again after every action in town (an old town save keeps the old greeting until the hero acts on
-  floor 0). [10 Dec 2026, reviewer on #181]
-- No test covers `COVEN_CHANNELER_STRATEGY`'s `holdsGround` keeping a low-HP channeler from fleeing
-  (`src/content/cotw/prologue.ts:528`). [16 Dec 2026, second look on #181, improvement push W21]
-- `EngineContext`'s three companion members (`src/engine/types/engineContext.ts:49-51`) could be
-  `Pick<Companion, 'name' | 'inventory'>`; do it together with the double engine import at
-  `src/content/cotw/relic.ts:1-2`. [16 Dec 2026, improvement push D2b, PR 216 Sonar]
-
 ## G. Shop and inventory
 Files: `src/ui/shop/*`, `src/ui/inventory/*`, `src/engine/economy/merchant.ts`,
 `src/rendering/tacticalTargetOverlay.ts`, `src/rendering/targeting-overlay.ts`, their CSS.

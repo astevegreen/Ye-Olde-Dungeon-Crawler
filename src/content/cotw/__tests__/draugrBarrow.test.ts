@@ -22,6 +22,8 @@ describe('The Draugr Barrow stands on floors 6-9 only', () => {
     }
     const barrow = COTW_VAULTS.find((v) => v.id === 'draugr_barrow')!;
     expect(barrow.minFloor).toBe(6);
+    // Never a random pick, even on a floor that fell back to the plain layout.
+    expect(barrow.scriptedOnly).toBe(true);
     // The Rime Hollows still open in their threshold room on floor 1, and only there.
     expect(COTW_FLOOR_LAYOUTS.filter((b) => b.minFloor <= 9 && b.threshold).map((b) => b.minFloor)).toEqual([1]);
   });

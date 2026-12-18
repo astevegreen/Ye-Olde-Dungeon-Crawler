@@ -74,12 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
 `src/engine/combat/deathResolver.ts`. Runs after A.
-- `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
-  onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
-  the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
-  Left by chunk B's PR (18 Dec): `harm` would also need the extra elements a kill reports and a
-  `remainingHpBeforeBlow` that is the hit's size, not the victim's HP, and the chain's move drops a
-  guard the lint suppressions count, so it waits for that prune.
 - A Grið forged with lightning (or beside a lightning spell) chains 16 base damage, halved, to another foe: a chain on a
   cast that dealt no damage falls back to `spell.basePower || 16` (`SpellPipeline.executeChainEffect`; 9 damage in a
   probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,

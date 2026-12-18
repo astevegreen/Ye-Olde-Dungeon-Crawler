@@ -28,7 +28,7 @@ import type {
   RaiseWallEffect,
   TargetingMode,
 } from './types';
-import { settleWound } from '../combat/deathResolver';
+import { harm } from '../combat/deathResolver';
 import type { StatusType } from '../status/types';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
 import { StairsReach } from '../dungeon/spawnSites';
@@ -44,7 +44,7 @@ import { applyImpulse } from '../combat/impulse';
 import { executeReveal } from './reveal';
 import { sensesThroughWalls } from '../fov/sensing';
 import { hasLineOfSight } from '../ai/perception';
-import { leastResistedElement } from './elements';
+import { leastResistedElement, type ElementType } from './elements';
 import { statusDisplayName } from '../status/statusName';
 
 /**
@@ -565,46 +565,47 @@ export class SpellPipeline {
     let rawDamage = scaleSpellDamage(engine, caster, element, rolled);
     rawDamage = scaleByTargetFamily(engine, caster, target, rawDamage);
     rawDamage = wardFirstSpell(engine, caster, target, rawDamage);
-    const terrain = engine.surfaces.terrainAt(engine, target.x, target.y);
-    const result = target.takeElementalDamage(rawDamage, element, engine.affinityMatrix, terrain, { pierce: effect.pierce });
-
-    if (result.affinity === 'absorbing') {
-      engine.log(`${target.name} absorbs the ${element} energy, healing ${result.healed} HP!`);
-      return;
-    }
-
-    if (result.affinity === 'immune') {
-      engine.log(`${target.name} is completely unharmed by the ${element}!`);
-      return;
-    }
-
-    let detail = '';
-    if (result.affinity === 'weak') {
-      detail = ' (Vulnerable! 150% damage)';
-    } else if (result.affinity === 'resistant') {
-      detail = ' (Resistant! 50% damage)';
-    }
-
-    if (spell.areaOfEffect > 0) {
-      engine.log(`${target.name} takes ${result.damageDealt} ${element} damage${detail}!`);
-    } else {
-      engine.log(`${caster.name}'s ${spell.name} strikes ${target.name} for ${result.damageDealt} ${element} damage${detail}!`);
-    }
-
-    dispatchDamageHooks(engine, caster, target, result.damageDealt);
-
-    settleWound(engine, target, result, caster, {
-      damageElement: element,
+    const result = harm(engine, target, rawDamage, ownSpellCause(caster, target, spell), {
+      by: caster,
+      element,
+      terrain: engine.surfaces.terrainAt(engine, target.x, target.y),
+      pierce: effect.pierce,
       damageElements: carriedElements(effect),
-      damageDealt: result.finalDamage,
-      remainingHpBeforeBlow: result.damageDealt,
-      cause: ownSpellCause(caster, target, spell),
+      reportsSize: true,
+      line: (dealt, hurt) => SpellPipeline.damageLine(spell, caster, target, element, dealt, hurt),
+      landed: (hurt) => {
+        if (!SpellPipeline.shrugsOff(hurt)) dispatchDamageHooks(engine, caster, target, hurt.damageDealt);
+      },
     });
+    if (SpellPipeline.shrugsOff(result)) return;
 
     if (engine.surfaces) {
       // The pool takes the spell's hit, not what this target's resistance or last HP let through.
       engine.surfaces.triggerElementalReaction(target.x, target.y, element, rawDamage, engine, target);
     }
+  }
+
+  /** A hit its target absorbs or is immune to: no hooks, and no pool takes it. */
+  private static shrugsOff(hurt: { affinity?: string }): boolean {
+    return hurt.affinity === 'absorbing' || hurt.affinity === 'immune';
+  }
+
+  /** The log line for a spell's hit on `target`, by how it took the element. */
+  private static damageLine(
+    spell: SpellDefinition,
+    caster: Entity,
+    target: Entity,
+    element: ElementType,
+    dealt: number,
+    hurt: { affinity?: string; healed: number }
+  ): string {
+    if (hurt.affinity === 'absorbing') return `${target.name} absorbs the ${element} energy, healing ${hurt.healed} HP!`;
+    if (hurt.affinity === 'immune') return `${target.name} is completely unharmed by the ${element}!`;
+    let detail = '';
+    if (hurt.affinity === 'weak') detail = ' (Vulnerable! 150% damage)';
+    else if (hurt.affinity === 'resistant') detail = ' (Resistant! 50% damage)';
+    if (spell.areaOfEffect > 0) return `${target.name} takes ${dealt} ${element} damage${detail}!`;
+    return `${caster.name}'s ${spell.name} strikes ${target.name} for ${dealt} ${element} damage${detail}!`;
   }
 
   /**
@@ -804,24 +805,19 @@ export class SpellPipeline {
 
       engine.log(`The ${spell.name} arcs from ${current.name} to ${nextTarget.name} for hop ${hop}!`);
 
-      // Laid water counts as shallow water, as for the first hit (`applyDamageEffect`).
-      const terrain = engine.surfaces.terrainAt(engine, nextTarget.x, nextTarget.y);
       const hopTaken = scaleByTargetFamily(engine, caster, nextTarget, hopDamage);
-      const hopElement = damageContext ? strikeElement(engine, nextTarget, damageContext) : element;
-      const result = nextTarget.takeElementalDamage(wardFirstSpell(engine, caster, nextTarget, hopTaken), hopElement, engine.affinityMatrix, terrain, {
+      harm(engine, nextTarget, wardFirstSpell(engine, caster, nextTarget, hopTaken), undefined, {
+        by: caster,
+        element: damageContext ? strikeElement(engine, nextTarget, damageContext) : element,
+        // Laid water counts as shallow water, as for the first hit (`applyDamageEffect`).
+        terrain: engine.surfaces.terrainAt(engine, nextTarget.x, nextTarget.y),
         pierce: damageContext?.pierce,
+        damageElements: damageContext ? carriedElements(damageContext) : undefined,
+        reportsSize: true,
+        landed: (hurt) => {
+          if (!hurt.isHeal && hurt.affinity !== 'immune') dispatchDamageHooks(engine, caster, nextTarget, hurt.damageDealt);
+        },
       });
-      if (!result.isHeal && result.affinity !== 'immune') dispatchDamageHooks(engine, caster, nextTarget, result.damageDealt);
-
-      // `settleWound` checks this too: the guard goes when this file's lint suppressions are next pruned.
-      if (result.damageDealt > 0) {
-        settleWound(engine, nextTarget, result, caster, {
-          damageElement: hopElement,
-          damageElements: damageContext ? carriedElements(damageContext) : undefined,
-          damageDealt: result.finalDamage,
-          remainingHpBeforeBlow: result.damageDealt,
-        });
-      }
 
       current = nextTarget;
     }

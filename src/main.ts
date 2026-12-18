@@ -56,7 +56,7 @@ import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
 import { paletteCommands } from './main/paletteCommands';
-import { canPlayerAct, closeRunOverlays, createPipelineErrorReporter, openLookMode, playEffectBatch } from './main/turnGate';
+import { canPlayerAct, closeRunOverlays, createHudLookHandler, createPipelineErrorReporter, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
@@ -1158,13 +1158,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  hudLookBtn?.addEventListener('click', () => {
-    if (activeEngine && renderer) {
-      // Look pauses the world, so a rest or click-travel under way ends first.
-      openLookMode(renderer, activeEngine, { autoRestRunner: inputHandler?.autoRestRunner, navigationController: renderer.navigationController });
-      renderer.render();
-    }
-  });
+  hudLookBtn?.addEventListener(
+    'click',
+    createHudLookHandler({ engine: () => activeEngine, renderer: () => renderer ?? null, autoRestRunner: () => inputHandler?.autoRestRunner })
+  );
 
   /**
    * The one rest (AutoRestManager), as the R key runs it: paced by the runner, the whole HUD

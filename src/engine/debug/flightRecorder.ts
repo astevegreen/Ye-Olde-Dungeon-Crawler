@@ -710,7 +710,6 @@ export class FlightRecorder {
     return { ...options, includeSnapshot, includeMap, includeReplay };
   }
 
-  /** The state snapshot, or nothing when there is none or taking it throws. */
   /**
    * The report-time save in an envelope that names its format, as a stored save does, so
    * `loadReplayState` holds it to the version gate (§5) and never decodes it as another build's.
@@ -721,6 +720,7 @@ export class FlightRecorder {
     return { schemaVersion: CURRENT_SCHEMA_VERSION, contentManifestId: engine.manifest?.id ?? '', timestamp: data.savedAt, data };
   }
 
+  /** The state snapshot, or nothing when there is none or taking it throws. */
   private snapshotOrNothing(engine: GameEngine, profile: CharacterProfile | undefined): unknown {
     try {
       return this.stampedSnapshot(engine, profile) ?? undefined;

@@ -169,10 +169,11 @@ function templePanel(engine: GameEngine, selected: number): ServicePanel {
   }
   if (next) {
     const hallow = next.effect.type === 'hallowItem';
+    const target = hallow && chosen && !offerable.includes(chosen) ? ` on ${stackLabel(chosen)}` : '';
     offers.push({
       act: 'bless',
       key: 'R',
-      label: `Receive ${next.name}${hallow && chosen && !offerable.includes(chosen) ? ` on ${stackLabel(chosen)}` : ''}`,
+      label: `Receive ${next.name}${target}`,
       detail: next.description,
       priceCp: 0,
       disabled: hallow && (!chosen || offerable.includes(chosen)),

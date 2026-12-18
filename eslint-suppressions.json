@@ -2241,7 +2241,7 @@
       "count": 5
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 4
+      "count": 3
     }
   },
   "src/ui/sidebar/combatSidebar.ts": {

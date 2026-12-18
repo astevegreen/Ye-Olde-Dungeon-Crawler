@@ -11,7 +11,7 @@ import type { Player } from '../entities/player';
 import { Monster } from '../entities/monster';
 import { HookDispatcher } from '../hooks/hookDispatcher';
 import { revealSecretDoor } from './search';
-import { openChoice } from './tileMeeting';
+import { forgetChoiceWindow, openChoice } from './tileMeeting';
 import { burnOnSacredGround } from '../combat/sacredGround';
 import { productWorn, wornModifiers } from '../items/wornModifiers';
 import { strikeTempWall } from '../surfaces/tempWalls';
@@ -101,7 +101,8 @@ function flingIfDue(engine: GameEngine, bearer: Entity): boolean {
   engine.log(`${mod.name} flings ${bearer.name} across the floor!`);
   engine.emitGameEvent({ type: 'chaotic_proc', turn: engine.turnCount, actorId: bearer.id, procType: 'trickster_step', description: mod.name, teleportDestination: dest });
   engine.recordVisualEffects([{ type: 'screen_flash', color: '#c084fc', durationMs: 150 }]);
-  setDown(engine, bearer);
+  // The end of the bearer's own step: the hero may fling into the victory portal.
+  setDown(engine, bearer, true);
   return true;
 }
 
@@ -230,6 +231,8 @@ export class MovementAction implements Action {
   /** All that a step onto `to` sets off, in order: the tile's own effects, a fling, then the arrival. */
   private finishStep(engine: GameEngine, to: Position, cost: number): ActionResult {
     const { entity } = this;
+    // The hero cannot step with a choice window open: one marked open was closed some other way.
+    if (entity === engine.player) forgetChoiceWindow(engine);
     // A trap that kills the mover or carries it off (a teleport rune) ends the step: what
     // follows (the tile's surface, perception round it, its stairs or altar) belongs to a tile
     // the mover has left.

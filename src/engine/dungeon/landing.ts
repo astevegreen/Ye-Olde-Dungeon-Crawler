@@ -17,10 +17,11 @@ export function meetGround(engine: GameEngine, entity: Entity): void {
  * Something other than its own step has put `entity` down where it now stands (a blink, a teleport
  * or its rune, a swap, a fling, a wall raised under it). It meets the tile as a step does: the trap
  * there springs, then its ground acts (`meetGround`), unless the trap killed it or carried it off;
- * the hero then hears of stairs and meets the tile's choice (`arrive`). A shove springs traps tile
- * by tile itself (`combat/impulse.ts`).
+ * the hero then hears of stairs and meets the tile's choice (`arrive`). `stepped` marks a landing
+ * that ends the hero's own step (a fling), which may enter the victory portal. A shove springs
+ * traps tile by tile itself (`combat/impulse.ts`).
  */
-export function setDown(engine: GameEngine, entity: Entity): void {
+export function setDown(engine: GameEngine, entity: Entity, stepped = false): void {
   if (!entity.isAlive()) return;
   const { x, y } = entity;
   const trap = engine.map.getTrapAt(x, y);
@@ -29,5 +30,5 @@ export function setDown(engine: GameEngine, entity: Entity): void {
     if (!entity.isAlive() || entity.x !== x || entity.y !== y) return;
   }
   meetGround(engine, entity);
-  if (entity === engine.player && entity.isAlive()) arrive(engine, entity as Player, false);
+  if (entity === engine.player && entity.isAlive()) arrive(engine, entity as Player, stepped);
 }

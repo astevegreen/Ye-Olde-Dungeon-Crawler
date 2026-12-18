@@ -252,6 +252,12 @@ Files: `scripts/`.
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
+- The hero's arrival on a landing (stairs announced, the tile's choice, holy ground) is tested for a blink, a teleport,
+  a swap, a fling and a shove, not for a teleport rune's exit (`dungeon/traps.ts:160`), Shadow-Step's slip
+  (`actions/combat.ts:94`), a surge's throw (`magic/manaOverflow.ts:117`) or a raised wall (`magic/spellPipeline.ts:248`);
+  and the raid's barred doors (`StairsReach.forHero`) only for a random teleport, not an aimed blink's refusal, a swap,
+  a fling or a surge (`src/engine/dungeon/__tests__/landing.test.ts`, `src/content/cotw/__tests__/prologue.test.ts`).
+  [18 Dec 2026, reviewer on chunk A]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

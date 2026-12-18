@@ -386,3 +386,55 @@ describe("a Trickster's fling", () => {
     expect(map.getTile(12, 11)?.type).toBe('secret_door');
   });
 });
+
+describe('a landing while a choice window waits', () => {
+  const CHOICE = { id: 'shrine', title: 'The Shrine', description: 'Kneel?', cancelable: true, options: [{ id: 'kneel', label: 'Kneel', consequences: [] }] };
+
+  /** A hero whose step onto (11, 10) opens the shrine's window, left unanswered; every other tile is a shrine too. */
+  function waiting() {
+    const s = build({ ...fixtureManifest, choices: { ...fixtureManifest.choices, shrine: CHOICE, grove: { ...CHOICE, id: 'grove', title: 'The Grove' } } });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== AT.x || y !== AT.y) s.map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'shrine' });
+    const windows: Array<{ pick: (id: string) => void; cancel?: () => void }> = [];
+    s.engine.onChoiceInteract = (_choice, pick, cancel) => void windows.push({ pick, cancel });
+    s.engine.handlePlayerAction(new MovementAction(s.player, 1, 0));
+    expect(windows).toHaveLength(1);
+    return { ...s, windows };
+  }
+
+  it('opens no second window over it (a slip aside, a surge throw)', () => {
+    const { engine, player, windows } = waiting();
+    SpellPipeline.teleportEntity(engine, player, 5);
+    expect(player.position).not.toEqual({ x: 11, y: 10 });
+    expect(windows).toHaveLength(1);
+  });
+
+  it.each([
+    ['answered', (w: { pick: (id: string) => void }) => w.pick('kneel')],
+    ['stepped away from', (w: { cancel?: () => void }) => w.cancel?.()],
+  ])('meets the tile again once the window is %s', (_how, settle) => {
+    const { engine, player, windows } = waiting();
+    settle(windows[0]);
+    // A choice not yet resolved everywhere else: the shrine's, once answered, is spent.
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== player.x || y !== player.y) engine.map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'grove' });
+    SpellPipeline.teleportEntity(engine, player, 5);
+    expect(windows).toHaveLength(2);
+  });
+});
+
+describe('landings that end in town or on stairs', () => {
+  it("a Trickster's fling into the victory portal enters it, as the step would", () => {
+    const { engine, map, player } = build();
+    wear(player, { blinkEverySteps: 1, blinkRange: [2, 4] });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (Math.max(Math.abs(x - 11), Math.abs(y - 10)) >= 2) map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'quest_victory_portal' });
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+    expect(engine.messages.some((m) => m.includes('victory portal'))).toBe(true);
+  });
+
+  it('a blink onto the victory portal leaves the hero standing on it', () => {
+    const { engine, map, cast } = build();
+    map.setTile(13, 12, { ...TILES.FLOOR, interactionHandlerId: 'quest_victory_portal' });
+    cast('steered_blink', 13, 12);
+    expect(engine.player.position).toEqual({ x: 13, y: 12 });
+    expect(engine.messages.some((m) => m.includes('victory portal'))).toBe(false);
+  });
+});

@@ -217,6 +217,7 @@ describe('Spell altars', () => {
       expect(claim('grith', 'fire')).toEqual({ success: false, cost: 0, message: REFUSED });
       expect(claim('grith', 'poison').success).toBe(false);
       expect(claim('grith', 'physical').success).toBe(false);
+      expect(claim('grith', 'arcane')).toEqual({ success: false, cost: 0, message: 'Grið would take nothing from arcane.' });
       expect(player.pendingForgeOffers).toHaveLength(1);
       expect(claim('slow', 'fire').success).toBe(true);
 

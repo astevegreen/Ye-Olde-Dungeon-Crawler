@@ -22,7 +22,8 @@ function alwaysApplies(pref: MonsterSpellPreference): boolean {
 
 /**
  * The spell content prefers for `monster` against `target`, among those it knows: the first
- * preference with a condition or a chance that holds, else an even pick among those that always
+ * preference with a condition or a chance that holds and whose flight reaches the target (round a
+ * corner a Slow that would hit the wall is passed over, unrolled), else an even pick among those that always
  * apply (taken in order, the first of them would hide every entry after it). Of two or more of
  * those, only the ones whose flight reaches the target are picked from: round a corner a bolt that
  * bounces may, where a straight one is held back and loses the turn. Undefined when none applies.
@@ -35,6 +36,7 @@ export function preferredSpell(engine: GameEngine, monster: Monster, target: Ent
   for (const pref of known) {
     if (alwaysApplies(pref)) continue;
     if (pref.skipIfTargetHasStatus && target.statusManager.hasStatus(pref.skipIfTargetHasStatus)) continue;
+    if (!castWouldReach(engine, monster, pref.spellId, target.position)) continue;
     if (pref.chance !== undefined && engine.rng() >= pref.chance) continue;
     return pref.spellId;
   }

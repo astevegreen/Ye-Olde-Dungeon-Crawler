@@ -10,7 +10,7 @@ import { Player } from '../../entities/player';
 import { GameMap } from '../../grid/map';
 import { TILES } from '../../grid/tile';
 import { deserializeGame, serializeGame } from '../../storage/serializer';
-import { CasterBehavior, MonsterAI } from '../behaviorTree';
+import { MonsterAI } from '../behaviorTree';
 import { castWouldReach } from '../perception';
 
 /**
@@ -37,13 +37,12 @@ function arena(monsterDef: MonsterDefinition, seed = 7, aiType?: string) {
   return { engine, monster };
 }
 
-/** The three paths that cast: the registry's caster and turret routines, and the legacy caster behavior. */
+/** The two paths that cast: the registry's caster and turret routines. (A legacy caster runs the first.) */
 const decide = {
   caster: MonsterAI.decideAction,
   immobile_turret: MonsterAI.decideAction,
-  'legacy caster': (monster: Monster, engine: GameEngine) => new CasterBehavior().decideAction(monster, engine),
 };
-const ROUTINES = ['caster', 'immobile_turret', 'legacy caster'] as const;
+const ROUTINES = ['caster', 'immobile_turret'] as const;
 const aiTypeOf = (routine: (typeof ROUTINES)[number]) => (routine === 'immobile_turret' ? routine : 'caster');
 
 /** What the caster does on each of its own next turns, played through the engine: a spell id, or null. */
@@ -98,10 +97,8 @@ describe('a caster waits the turns it declares between casts', () => {
   it.each([
     ['caster', 4, 4],
     ['immobile_turret', 4, 4],
-    ['legacy caster', 4, 4],
     ['caster', undefined, 2],
     ['immobile_turret', undefined, 2],
-    ['legacy caster', undefined, 2],
   ] as const)('the %s routine, declaring %s, waits %i after a cast, and none after a cast it held back', (routine, declared, expected) => {
     const { engine, monster } = arena(bolt(declared), 7, aiTypeOf(routine));
     const between = { x: 5, y: 5 };
@@ -232,6 +229,22 @@ describe('a caster casts every spell its preferences allow', () => {
       expect((action as CastSpellAction).spellId).toBe('lightning_bolt');
     }
     expect(roll).not.toHaveBeenCalled();
+  });
+
+  it.each(
+    ['malice_weaver', 'dark_sorcerer', 'ancient_wyrm'].flatMap((id) => ROUTINES.map((routine) => [id, routine] as const))
+  )('%s, by the %s routine, rolls no Slow that would not reach round a corner', (id, routine) => {
+    const { engine, monster } = atCorner(def(id), routine);
+    engine.player.statusManager.removeStatus('slow');
+    expect(castWouldReach(engine, monster, 'slow', engine.player.position)).toBe(false);
+    // Every chance roll would pick Slow.
+    vi.spyOn(engine.prng, 'next').mockReturnValue(0);
+    for (let turn = 0; turn < 12; turn++) {
+      monster.spellCooldown = 0;
+      const action = decide[routine](monster, engine);
+      expect(action).toBeInstanceOf(CastSpellAction);
+      expect((action as CastSpellAction).spellId).toBe('lightning_bolt');
+    }
   });
 
   it('with neither bolt reaching it holds the cast, starts no wait and rolls nothing', () => {

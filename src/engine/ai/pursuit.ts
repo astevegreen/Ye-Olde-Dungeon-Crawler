@@ -7,7 +7,7 @@ import type { Entity } from '../entities/entity';
 import type { Monster } from '../entities/monster';
 import type { Position } from '../types';
 import { findPath, isOpenableDoor, isRevealedTrap } from './pathfinding';
-import { stepAlongDistanceField } from './distanceField';
+import { fieldRoute, stepAlongDistanceField } from './distanceField';
 import { perceives } from './perception';
 
 /** How many turns a hunter searches around the tile where it lost its target before giving up. */
@@ -20,22 +20,44 @@ const PURSUIT_RADIUS = 10;
 /** The tiles a monster's own path search may visit: the square around it, PURSUIT_RADIUS out. */
 export const PURSUIT_SEARCH_BUDGET = (2 * PURSUIT_RADIUS + 1) ** 2;
 
+/** How far along the floor's way to its goal a far monster looks for a creature standing in it. */
+const JAM_LOOKAHEAD = 2 * PURSUIT_RADIUS;
+
 /**
  * A monster's step toward a goal: a bounded path search of its own within PURSUIT_RADIUS (it
  * routes around other monsters), else the floor's shared distance field to that goal (one search
- * per goal per turn, shared by every monster headed there, §6). A closed door on the way is
- * opened; a locked one is a wall. Null when there is no way.
+ * per goal per turn, shared by every monster headed there, §6). Where a creature stands in the
+ * field's way (`stepRoundJam`), a far monster goes round it as a near one does. A closed door on
+ * the way is opened; a locked one is a wall. Null when there is no way.
  */
 export function stepTowardAction(engine: GameEngine, monster: Monster, goal: Position): Action | null {
   const dist = Math.hypot(monster.x - goal.x, monster.y - goal.y);
   const ownPath = dist <= PURSUIT_RADIUS ? findPath(engine.map, monster.position, goal, true, PURSUIT_SEARCH_BUDGET)[0] : undefined;
-  const next = ownPath ?? stepAlongDistanceField(engine.map, monster.position, goal, engine.turnCount);
+  const roundJam = ownPath || dist <= PURSUIT_RADIUS ? undefined : stepRoundJam(engine, monster, goal);
+  const next = ownPath ?? roundJam ?? stepAlongDistanceField(engine.map, monster.position, goal, engine.turnCount);
   if (!next) return null;
   const tile = engine.map.getTile(next.x, next.y);
   if (tile && isOpenableDoor(tile)) {
     return new OpenDoorAction(monster, next.x, next.y);
   }
   return new MovementAction(monster, next.x - monster.x, next.y - monster.y);
+}
+
+/**
+ * The first step round a creature standing in the floor's way to `goal`, within JAM_LOOKAHEAD
+ * tiles: a bounded path (PURSUIT_SEARCH_BUDGET) to the first free tile past it. The field sees
+ * terrain only, so without this a far monster walked up to the creature, and once near enough
+ * for a path of its own turned back round it, then far again took the field's way back: it
+ * shuttled until the goal moved. Undefined when nothing stands in the way, or there is no way round.
+ */
+function stepRoundJam(engine: GameEngine, monster: Monster, goal: Position): Position | undefined {
+  const { map } = engine;
+  const isFree = (p: Position) => (p.x === goal.x && p.y === goal.y) || !map.getEntityAt(p.x, p.y);
+  const route = fieldRoute(map, monster.position, goal, engine.turnCount, JAM_LOOKAHEAD);
+  const jam = route.findIndex((p) => !isFree(p));
+  if (jam < 0) return undefined;
+  const past = route.slice(jam).find(isFree);
+  return past ? findPath(map, monster.position, past, true, PURSUIT_SEARCH_BUDGET)[0] : undefined;
 }
 
 /**

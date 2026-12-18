@@ -224,7 +224,6 @@ export const cotwManifest: GameContentManifest = {
     COTW_NORN_CHOICES_HOOK,
     COTW_TOWN_FURNISHING_HOOK,
     COTW_TOWN_STAGES_HOOK,
-    COTW_HREFNA_HOOK,
     COTW_TEMPLE_MET_HOOK,
     COTW_RELIC_HOOK,
     OATH_HOLD_HOOK,
@@ -235,6 +234,8 @@ export const cotwManifest: GameContentManifest = {
     COTW_VOID_DEBT_BEFORE_HOOK,
     COTW_FIRST_VOID_DEBT_HOOK,
     COTW_FIRST_ALTAR_RITE_HOOK,
+    // After the teaching hooks, so she answers to what this action taught.
+    COTW_HREFNA_HOOK,
     ...ROT_HOOKS,
   ],
   storyChoiceTriggers: [OATH_TRIGGER, ZEALOT_LEADER_TRIGGER, VIDNIR_DEFEATED_TRIGGER, ...SIPHON_GIFT_TRIGGERS],

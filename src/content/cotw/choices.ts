@@ -115,7 +115,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
         id: 'desecrate',
         label: 'Desecrate the Altar for Dark Relics',
         description:
-          'Shatter the sacred seals to seize the sacrifice dagger. Inflicts 5 backlash damage, -10 Temple standing, and alerts the monsters nearby.',
+          'Shatter the sacred seals to seize the sacrifice dagger. Inflicts 5 backlash damage, -10 Temple standing, and wakes every hostile nearby.',
         consequences: [
           { type: 'setFlag', flag: 'tyr_desecrated', value: true },
           { type: 'modifyFaction', faction: 'temple_standing', delta: -10 },
@@ -125,7 +125,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
           {
             type: 'logMessage',
             message:
-              'You smash Tyr’s sacred runes! Arcane backlash wounds you (-5 HP), a dagger is wrenched free, and an unholy wail alerts the crypts (-10 Temple Standing)!',
+              'You smash Tyr’s sacred runes! Arcane backlash wounds you (-5 HP), a dagger is wrenched free, and an unholy wail wakes every hostile nearby (-10 Temple Standing)!',
           },
         ],
       },
@@ -513,9 +513,9 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
     options: [
       {
         id: 'offer_tribute',
-        label: 'Offer Shiny Tribute — Trade from His Hoard',
+        label: 'Flatter Him — Take from His Hoard',
         description:
-          'Humor the cosmic messenger: he trades from his hoard two scraps of rune-bark that carry you between places as he runs between worlds (Scrolls of Teleportation, +10 Exploration Renown).',
+          'Humor the cosmic messenger: he throws you two scraps of rune-bark from his hoard, which carry you between places as he runs between worlds (Scrolls of Teleportation, +10 Exploration Renown).',
         consequences: [
           { type: 'setFlag', flag: 'ratatoskr_roost_resolved', value: true },
           { type: 'setFlag', flag: 'ratatoskr_slander_mark', value: true },
@@ -525,7 +525,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
           {
             type: 'logMessage',
             message:
-              'Ratatoskr snatches your offering with a manic chuckle! He flings two scraps of rune-bark at your feet (two Scrolls of Teleportation) and scuttles up the trunk screeching: “Níðhögg’s belly is full of pond-scum! Tell the slug the Eagle spat upon his tail!”',
+              'Ratatoskr preens with a manic chuckle! He flings two scraps of rune-bark at your feet (two Scrolls of Teleportation) and scuttles up the trunk screeching: “Níðhögg’s belly is full of pond-scum! Tell the slug the Eagle spat upon his tail!”',
           },
         ],
       },
@@ -551,7 +551,7 @@ export const COTW_CHOICES: Record<string, ChoiceDefinition> = {
       {
         flag: 'ratatoskr_slander_mark',
         message:
-          'Ratatoskr chitters smugly from his hollow, admiring his shiny tribute.',
+          'Ratatoskr chitters smugly from his hollow, very pleased with himself.',
       },
       {
         flag: 'ratatoskr_roost_resolved',

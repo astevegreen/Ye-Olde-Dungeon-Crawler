@@ -66,6 +66,6 @@ describe('Rime Floor, cast and stepped on', () => {
   it('its description names the slide and the stun', () => {
     const text = COTW_WAVE_ONE_SPELLS.find((s) => s.id === 'rime_floor')?.description ?? '';
     expect(text).toContain('slides 2 tiles');
-    expect(text).toContain('Hitting a wall or another creature stuns them for a turn.');
+    expect(text).toContain('Hitting a wall or another creature hurts and stuns them for a turn.');
   });
 });

@@ -63,8 +63,8 @@ export const HREFNA_REACTION_CHOICES: readonly ChoiceDefinition[] = [
   reaction(
     HREFNA_VOID_DEBT_CHOICE_ID,
     'Hrefna’s flame gutters as you come near.\n\n' +
-      '“You took more than you held, and the Void wrote it down. I feel the tally on you.\n\n' +
-      'Rest, and it shrinks. Borrow deeper, and the Void bites harder.”',
+      '“You have taken more than you held, and the Void wrote it down.\n\n' +
+      'Rest shrinks its tally. Borrow deeper, and the Void bites harder.”',
     'Hrefna taps her staff once, and its flame steadies.'
   ),
   reaction(

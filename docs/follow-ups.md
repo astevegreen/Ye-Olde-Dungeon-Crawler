@@ -101,9 +101,6 @@ Files: `e2e/`.
 
 ## K. Tooling (rail audit)
 Files: `scripts/`.
-- `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
-  specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
-  plan without a sprint. [28 Nov 2026, sprint archive]
 - SonarCloud criticals in rail files: `scripts/lib/gate-stamp.ts:66,82` and `scripts/check-ui-palette.ts:56` (S2871,
   sort without a comparator) and the `scripts/check-engine-*` complexity findings; each change gets the rail audit.
   Still open on 16 Dec. [1 Dec 2026, overnight Sonar sweep]

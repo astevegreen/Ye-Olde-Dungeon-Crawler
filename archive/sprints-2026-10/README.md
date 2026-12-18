@@ -22,3 +22,12 @@ git rm -r -q archive/sprints-2026-10
 Then restore by hand, from `git show sprints-2026-10:<path>`, the sprint lines this commit took out of `CLAUDE.md`,
 `docs/architecture/quality-gates.md`, `scripts/rail-audit.md`, `scripts/lib/second-look.mjs` and
 `scripts/lib/deploy-scope.mjs`.
+
+## The spec audit, archived 18 Dec 2026
+
+`node scripts/gemini-audit.mjs specs <issue numbers...>` had Gemini audit sprint issue specs against
+`docs/sprint.md` and comment on each issue. With the sprints gone it had nothing to audit, and the owner approved
+archiving it. Its prompt is here as `scripts/gemini-prompts/spec-audit.md`; the script keeps its `weekly` and
+`narrative` modes, and `scripts/lib/agy.mjs` keeps the `spec` kind (a plan, reviewed deep and never on the API).
+To bring it back, move the prompt to `scripts/gemini-prompts/` and restore `issueText()`, `specs()` and the
+`specs` dispatch line from `git show aa84da85:scripts/gemini-audit.mjs`.

@@ -902,12 +902,15 @@ describe('ShopDialog', () => {
       // With Eir's Mercy granted, Thor's Hallowing is next: R takes the chosen plain gear.
       dispatch.mockRestore();
       e.commandBus.dispatch({ type: 'temple_bless', payload: { blessingId: 'eirs_mercy' } });
-      const sword = new Item({ id: 'sword', name: 'Sword', category: 'weapon', slot: 'mainHand', weight: 1000, bulk: 500, identified: true });
+      const sword = new Item({ id: 'sword', name: 'Sword', category: 'weapon', slot: 'mainHand', weight: 1000, bulk: 500, quantity: 3, identified: true });
       e.player.inventory.primaryPack.addItem(sword);
       dispatch = vi.spyOn(e.commandBus, 'dispatch').mockReturnValue({ success: true, message: 'Done.' });
       shop.close();
       shop.open(npc('priest'), null, e);
       expect(html()).toContain('to hallow');
+      // A stack reads "Name ×N", in the list and on the blessing's button.
+      expect(html()).toContain('>Sword ×3</span>');
+      expect(html()).toContain("Receive Thor's Hallowing on Sword ×3");
       shop.handleKeyDown(key('r'), e);
       expect(payloads()).toEqual([{ type: 'temple_bless', payload: { blessingId: 'thors_hallowing', item: sword } }]);
     });

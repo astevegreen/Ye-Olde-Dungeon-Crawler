@@ -163,25 +163,39 @@ function isClassLike(node: ts.Node): node is ts.ClassDeclaration | ts.ClassExpre
 /** Returns `ClassName.member` if the symbol is a class member declared in engine source. */
 function engineClassMember(symbol: ts.Symbol | undefined, requireMethod = false): { className: string; member: string } | null {
   if (!symbol) return null;
-  const resolved = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const resolved = (symbol.flags & ts.SymbolFlags.Alias) === 0 ? symbol : checker.getAliasedSymbol(symbol);
   for (const decl of resolved.declarations ?? []) {
     if (!isEngineSource(decl.getSourceFile().fileName)) continue;
-    let owner: ts.Node | undefined;
-    if (ts.isMethodDeclaration(decl)) {
-      owner = decl.parent;
-    } else if (!requireMethod && (ts.isPropertyDeclaration(decl) || ts.isGetAccessorDeclaration(decl) || ts.isSetAccessorDeclaration(decl))) {
-      owner = decl.parent;
-    } else if (!requireMethod && ts.isParameter(decl) && ts.isConstructorDeclaration(decl.parent)) {
-      const isParamProperty = (ts.getModifiers(decl) ?? []).some((m) =>
-        [ts.SyntaxKind.PublicKeyword, ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.ProtectedKeyword, ts.SyntaxKind.ReadonlyKeyword].includes(m.kind)
-      );
-      if (isParamProperty) owner = decl.parent.parent;
-    }
+    const owner = memberOwner(decl, requireMethod);
     if (owner && isClassLike(owner)) {
       return { className: owner.name?.text ?? '<anonymous>', member: resolved.name };
     }
   }
   return null;
+}
+
+const PARAMETER_PROPERTY_MODIFIERS: ReadonlySet<ts.SyntaxKind> = new Set([
+  ts.SyntaxKind.PublicKeyword,
+  ts.SyntaxKind.PrivateKeyword,
+  ts.SyntaxKind.ProtectedKeyword,
+  ts.SyntaxKind.ReadonlyKeyword,
+]);
+
+/**
+ * The node a member declaration belongs to: a method's, a field's or an accessor's parent, or a
+ * constructor parameter property's class. Only a method when `requireMethod`.
+ */
+function memberOwner(decl: ts.Declaration, requireMethod: boolean): ts.Node | undefined {
+  if (ts.isMethodDeclaration(decl)) return decl.parent;
+  if (requireMethod) return undefined;
+  if (ts.isPropertyDeclaration(decl) || ts.isGetAccessorDeclaration(decl) || ts.isSetAccessorDeclaration(decl)) {
+    return decl.parent;
+  }
+  if (ts.isParameter(decl) && ts.isConstructorDeclaration(decl.parent)) {
+    const isParamProperty = (ts.getModifiers(decl) ?? []).some((m) => PARAMETER_PROPERTY_MODIFIERS.has(m.kind));
+    if (isParamProperty) return decl.parent.parent;
+  }
+  return undefined;
 }
 
 /** Returns the engine class name if the expression's static type is an engine class instance. */
@@ -211,54 +225,57 @@ function report(sf: ts.SourceFile, node: ts.Node, rule: string, member: string):
 
 function checkWriteTarget(sf: ts.SourceFile, target: ts.Expression, statement: ts.Node): void {
   const t = unwrap(target);
-  if (ts.isPropertyAccessExpression(t)) {
-    const hit = engineClassMember(checker.getSymbolAtLocation(t.name));
-    if (hit) {
-      report(sf, statement, 'PROPERTY_WRITE', `${hit.className}.${hit.member}`);
-      return;
-    }
-    const receiver = unwrap(t.expression);
-    const uncast = unwrapCasts(receiver);
-    if (uncast !== receiver) {
-      const cls = engineClassOfType(uncast);
-      if (cls) report(sf, statement, 'ANY_CAST_WRITE', `${cls}.${t.name.text}`);
-      return;
-    }
-    // The same cast through a local alias (`const o = npc as unknown as { greeting: string };
-    // o.greeting = …`): the alias's own type names no engine class (R-cotw-19).
-    const aliased = castAliasOf(receiver);
-    const aliasClass = aliased && engineClassOfType(aliased);
-    if (aliasClass) {
-      report(sf, statement, 'ANY_CAST_WRITE', `${aliasClass}.${t.name.text}`);
-      return;
-    }
-    // A plain object or interface-typed value reached through an engine member is engine
-    // state too (`engine.lastActionResult.pipelineError = …`), though its own field
-    // isn't declared on a class.
-    const owner = ownerInChain(receiver);
-    if (owner) report(sf, statement, 'NESTED_WRITE', `${owner.className}.${owner.member}`);
+  if (ts.isPropertyAccessExpression(t)) checkPropertyWrite(sf, t, statement);
+  else if (ts.isElementAccessExpression(t)) checkElementWrite(sf, t, statement);
+}
+
+function checkPropertyWrite(sf: ts.SourceFile, t: ts.PropertyAccessExpression, statement: ts.Node): void {
+  const hit = engineClassMember(checker.getSymbolAtLocation(t.name));
+  if (hit) {
+    report(sf, statement, 'PROPERTY_WRITE', `${hit.className}.${hit.member}`);
     return;
   }
-  if (ts.isElementAccessExpression(t)) {
-    const receiver = unwrap(t.expression);
-    if (ts.isPropertyAccessExpression(receiver)) {
-      const hit = engineClassMember(checker.getSymbolAtLocation(receiver.name));
-      if (hit) {
-        report(sf, statement, 'INDEXED_WRITE', `${hit.className}.${hit.member}`);
-        return;
-      }
-    }
-    // `player['hp'] = 0`, `(engine as any)['x'] = v`: a named field written by bracket.
-    const named = bracketMember(t);
-    if (named) {
-      report(sf, statement, 'INDEXED_WRITE', `${named.className}.${named.member}`);
+  const receiver = unwrap(t.expression);
+  const uncast = unwrapCasts(receiver);
+  if (uncast !== receiver) {
+    const cls = engineClassOfType(uncast);
+    if (cls) report(sf, statement, 'ANY_CAST_WRITE', `${cls}.${t.name.text}`);
+    return;
+  }
+  // The same cast through a local alias (`const o = npc as unknown as { greeting: string };
+  // o.greeting = …`): the alias's own type names no engine class (R-cotw-19).
+  const aliased = castAliasOf(receiver);
+  const aliasClass = aliased && engineClassOfType(aliased);
+  if (aliasClass) {
+    report(sf, statement, 'ANY_CAST_WRITE', `${aliasClass}.${t.name.text}`);
+    return;
+  }
+  // A plain object or interface-typed value reached through an engine member is engine
+  // state too (`engine.lastActionResult.pipelineError = …`), though its own field
+  // isn't declared on a class.
+  const owner = ownerInChain(receiver);
+  if (owner) report(sf, statement, 'NESTED_WRITE', `${owner.className}.${owner.member}`);
+}
+
+function checkElementWrite(sf: ts.SourceFile, t: ts.ElementAccessExpression, statement: ts.Node): void {
+  const receiver = unwrap(t.expression);
+  if (ts.isPropertyAccessExpression(receiver)) {
+    const hit = engineClassMember(checker.getSymbolAtLocation(receiver.name));
+    if (hit) {
+      report(sf, statement, 'INDEXED_WRITE', `${hit.className}.${hit.member}`);
       return;
     }
-    // An index write into a plain array or record reached through an engine member
-    // (`engine.lastActionResult.events[0] = …`).
-    const owner = ownerInChain(receiver);
-    if (owner) report(sf, statement, 'NESTED_WRITE', `${owner.className}.${owner.member}`);
   }
+  // `player['hp'] = 0`, `(engine as any)['x'] = v`: a named field written by bracket.
+  const named = bracketMember(t);
+  if (named) {
+    report(sf, statement, 'INDEXED_WRITE', `${named.className}.${named.member}`);
+    return;
+  }
+  // An index write into a plain array or record reached through an engine member
+  // (`engine.lastActionResult.events[0] = …`).
+  const owner = ownerInChain(receiver);
+  if (owner) report(sf, statement, 'NESTED_WRITE', `${owner.className}.${owner.member}`);
 }
 
 /**
@@ -300,50 +317,76 @@ function bracketMember(access: ts.ElementAccessExpression): { className: string;
   return cls ? { className: cls, member: key.text } : null;
 }
 
-function visit(sf: ts.SourceFile, scope: Scope, node: ts.Node): void {
+/** The expression an assignment, `++`/`--` or `delete` writes to; null for any other node. */
+function writeTarget(node: ts.Node): ts.Expression | null {
   if (
     ts.isBinaryExpression(node) &&
     node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
     node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
   ) {
-    checkWriteTarget(sf, node.left, node);
-  } else if (
+    return node.left;
+  }
+  if (
     (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
     (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)
   ) {
-    checkWriteTarget(sf, node.operand, node);
-  } else if (ts.isDeleteExpression(node)) {
-    checkWriteTarget(sf, node.expression, node);
-  } else if (ts.isCallExpression(node) && ts.isElementAccessExpression(unwrap(node.expression)) && scope === 'presentation') {
-    // `engine.map['setTile'](...)`: a subsystem method called by bracket.
-    const named = bracketMember(unwrap(node.expression) as ts.ElementAccessExpression);
-    if (named && INTERNAL_SUBSYSTEM_CLASSES.has(named.className) && !SUBSYSTEM_QUERY_NAME.test(named.member)) {
-      report(sf, node, 'SUBSYSTEM_MUTATION', `${named.className}.${named.member}`);
-    }
-  } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(unwrap(node.expression))) {
-    const callee = unwrap(node.expression) as ts.PropertyAccessExpression;
-    const methodName = callee.name.text;
-    const writesThrough =
-      ts.isIdentifier(callee.expression) &&
-      ((callee.expression.text === 'Object' && (methodName === 'assign' || methodName === 'defineProperty' || methodName === 'defineProperties')) ||
-        (callee.expression.text === 'Reflect' && (methodName === 'set' || methodName === 'defineProperty' || methodName === 'deleteProperty')));
+    return node.operand;
+  }
+  if (ts.isDeleteExpression(node)) return node.expression;
+  return null;
+}
 
-    if (writesThrough && node.arguments[0]) {
+const WRITES_THROUGH = new Map<string, readonly string[]>([
+  ['Object', ['assign', 'defineProperty', 'defineProperties']],
+  ['Reflect', ['set', 'defineProperty', 'deleteProperty']],
+]);
+
+/** `Object.assign(x, …)`, `Reflect.set(x, …)` and the like: calls that write into their first argument. */
+function writesThrough(callee: ts.PropertyAccessExpression): boolean {
+  if (!ts.isIdentifier(callee.expression)) return false;
+  return WRITES_THROUGH.get(callee.expression.text)?.includes(callee.name.text) ?? false;
+}
+
+function checkCall(sf: ts.SourceFile, scope: Scope, node: ts.CallExpression): void {
+  const callee = unwrap(node.expression);
+  if (ts.isElementAccessExpression(callee)) {
+    if (scope === 'presentation') checkBracketCall(sf, node, callee);
+  } else if (ts.isPropertyAccessExpression(callee)) {
+    if (writesThrough(callee) && node.arguments[0]) {
       const cls = engineClassOfType(castAliasOf(node.arguments[0]) ?? unwrapCasts(node.arguments[0]));
       if (cls) report(sf, node, 'OBJECT_ASSIGN', `${cls}.*`);
     } else if (scope === 'presentation') {
-      const method = engineClassMember(checker.getSymbolAtLocation(callee.name), true);
-      if (method && INTERNAL_SUBSYSTEM_CLASSES.has(method.className) && !SUBSYSTEM_QUERY_NAME.test(methodName)) {
-        report(sf, node, 'SUBSYSTEM_MUTATION', `${method.className}.${method.member}`);
-      } else if (COLLECTION_MUTATORS.has(methodName)) {
-        const receiver = unwrap(callee.expression);
-        if (ts.isPropertyAccessExpression(receiver)) {
-          const hit = engineClassMember(checker.getSymbolAtLocation(receiver.name));
-          if (hit) report(sf, node, 'COLLECTION_MUTATION', `${hit.className}.${hit.member}`);
-        }
-      }
+      checkPresentationMethodCall(sf, node, callee);
     }
   }
+}
+
+/** `engine.map['setTile'](...)`: a subsystem method called by bracket. */
+function checkBracketCall(sf: ts.SourceFile, node: ts.CallExpression, callee: ts.ElementAccessExpression): void {
+  const named = bracketMember(callee);
+  if (named && INTERNAL_SUBSYSTEM_CLASSES.has(named.className) && !SUBSYSTEM_QUERY_NAME.test(named.member)) {
+    report(sf, node, 'SUBSYSTEM_MUTATION', `${named.className}.${named.member}`);
+  }
+}
+
+function checkPresentationMethodCall(sf: ts.SourceFile, node: ts.CallExpression, callee: ts.PropertyAccessExpression): void {
+  const methodName = callee.name.text;
+  const method = engineClassMember(checker.getSymbolAtLocation(callee.name), true);
+  if (method && INTERNAL_SUBSYSTEM_CLASSES.has(method.className) && !SUBSYSTEM_QUERY_NAME.test(methodName)) {
+    report(sf, node, 'SUBSYSTEM_MUTATION', `${method.className}.${method.member}`);
+  } else if (COLLECTION_MUTATORS.has(methodName)) {
+    const receiver = unwrap(callee.expression);
+    if (ts.isPropertyAccessExpression(receiver)) {
+      const hit = engineClassMember(checker.getSymbolAtLocation(receiver.name));
+      if (hit) report(sf, node, 'COLLECTION_MUTATION', `${hit.className}.${hit.member}`);
+    }
+  }
+}
+
+function visit(sf: ts.SourceFile, scope: Scope, node: ts.Node): void {
+  const target = writeTarget(node);
+  if (target) checkWriteTarget(sf, target, node);
+  else if (ts.isCallExpression(node)) checkCall(sf, scope, node);
   ts.forEachChild(node, (child) => visit(sf, scope, child));
 }
 

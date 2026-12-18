@@ -140,26 +140,40 @@ function extraFiles(flag: string): string[] {
  *    underscore inside prose ("cast clairvoyance") is a word, not a reference, so it isn't seen;
  *  - an ID used as an unquoted object key, label or parameter name (`{ draugr_call: 3 }`).
  */
-function packReferences(text: string, presentation: boolean): { id: string; pack: string }[] {
-  const hits: { id: string; pack: string }[] = [];
+function packReferences(text: string, presentation: boolean): PackReference[] {
+  return [...literalPieces(text).flatMap((piece) => pieceReferences(piece, presentation)), ...keyReferences(text)];
+}
+
+type PackReference = { id: string; pack: string };
+
+/** Each quoted literal's text, and each text segment of a template literal with a `${}` in it. */
+function literalPieces(text: string): string[] {
   const pieces: string[] = [];
   for (const match of text.matchAll(/(['"`])((?:(?!\1)[^\\$])+)\1/g)) pieces.push(match[2]);
   for (const match of text.matchAll(/`([^`]*\$\{[^`]*)`/g)) pieces.push(...match[1].split(/\$\{[^}]*\}/));
-  for (const piece of pieces) {
-    let pack = ids.get(piece);
-    if (!pack && presentation) {
-      const ns = packNamespaces.find((prefix) => piece.startsWith(prefix));
-      if (ns) pack = ns.slice(0, -1);
-    }
-    if (pack) {
-      hits.push({ id: piece, pack });
-      continue;
-    }
-    for (const word of piece.match(/[A-Za-z0-9_]+/g) ?? []) {
-      const wordPack = word.includes('_') ? ids.get(word) : undefined;
-      if (wordPack) hits.push({ id: word, pack: wordPack });
-    }
+  return pieces;
+}
+
+/** The pack a literal piece names whole (or, in presentation, by namespace), else its underscored words. */
+function pieceReferences(piece: string, presentation: boolean): PackReference[] {
+  // `||`, not `??`: an empty pack name counts as none, as it always has.
+  const pack = ids.get(piece) || (presentation ? namespacePack(piece) : undefined);
+  if (pack) return [{ id: piece, pack }];
+  const hits: PackReference[] = [];
+  for (const word of piece.match(/[A-Za-z0-9_]+/g) ?? []) {
+    const wordPack = word.includes('_') ? ids.get(word) : undefined;
+    if (wordPack) hits.push({ id: word, pack: wordPack });
   }
+  return hits;
+}
+
+function namespacePack(piece: string): string | undefined {
+  return packNamespaces.find((prefix) => piece.startsWith(prefix))?.slice(0, -1);
+}
+
+/** Pack IDs used as unquoted object keys, labels or parameter names, with string literals blanked out. */
+function keyReferences(text: string): PackReference[] {
+  const hits: PackReference[] = [];
   const code = text.replace(/(['"`])(?:(?!\1)[^\\]|\\.)*\1/g, (s) => ' '.repeat(s.length));
   for (const match of code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\??:(?!:)/g)) {
     const pack = ids.get(match[1]);

@@ -91,16 +91,9 @@ Files: `e2e/`.
   container double-click (`e2e/core-loop.spec.ts:423`), nor the routes "new hero after death", "Load the autosave" on
   the game-over screen, F2 > Load State From Report and a file drop; all read correct. [16 Dec 2026, improvement push W19]
 
-## K. Tooling (rail audit)
-Files: `scripts/`.
-- `node scripts/gemini-audit.mjs specs` and its prompt `scripts/gemini-prompts/spec-audit.md` audit sprint issue
-  specs against `docs/sprint.md`, archived with the sprints: archive the mode and prompt, or rework them to audit a
-  plan without a sprint. [28 Nov 2026, sprint archive]
-- SonarCloud criticals in rail files: `scripts/lib/gate-stamp.ts:66,82` and `scripts/check-ui-palette.ts:56` (S2871,
-  sort without a comparator) and the `scripts/check-engine-*` complexity findings; each change gets the rail audit.
-  Still open on 16 Dec. [1 Dec 2026, overnight Sonar sweep]
-
 ## Unsorted
+- `scripts/lib/gate-stamp.ts:151` has a SonarCloud S3776 critical (cognitive complexity 34), a rail left out of
+  chunk K, which took only that file's S2871 sorts; a split needs the rail audit. [18 Dec 2026, chunk K]
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]

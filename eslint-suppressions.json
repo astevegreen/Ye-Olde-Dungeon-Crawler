@@ -285,9 +285,6 @@
     }
   },
   "scripts/check-engine-creep.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
     "sonarjs/concise-regex": {
       "count": 1
     }
@@ -295,9 +292,6 @@
   "scripts/check-engine-encapsulation.ts": {
     "sonarjs/bitwise-operators": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 3
     },
     "sonarjs/regex-complexity": {
       "count": 1

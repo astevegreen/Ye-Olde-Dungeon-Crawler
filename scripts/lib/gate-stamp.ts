@@ -51,6 +51,9 @@ function git(root: string, args: string[]): string {
   });
 }
 
+// UTF-16 code-unit order, as a bare `sort()` gives: the key must not move with a locale.
+const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
+
 const firstLine = (err: unknown): string => (err instanceof Error ? err.message : String(err)).split('\n')[0] ?? '';
 
 /**
@@ -63,7 +66,7 @@ export function treeKey(root: string, paths?: readonly string[]): string {
   const listed = git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']).split('\0');
   const under = (file: string, scope: string): boolean => (scope.endsWith('/') ? file.startsWith(scope) : file === scope);
   const hashed: [string, Buffer][] = [];
-  for (const file of [...new Set(listed.filter(Boolean))].sort()) {
+  for (const file of [...new Set(listed.filter(Boolean))].sort(byCodeUnit)) {
     if (paths && !paths.some((scope) => under(file, scope))) continue;
     try {
       hashed.push([file, createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest()]);
@@ -79,7 +82,7 @@ export function treeKey(root: string, paths?: readonly string[]): string {
   if (paths) {
     const empty = paths.find((scope) => !hashed.some(([file]) => under(file, scope)));
     if (empty !== undefined) throw new Error(`'${empty}' names no file`);
-    key.update(`paths ${[...paths].sort().join('\0')}\0`);
+    key.update(`paths ${[...paths].sort(byCodeUnit).join('\0')}\0`);
   }
   for (const [file, digest] of hashed) {
     key.update(`${file}\0`);

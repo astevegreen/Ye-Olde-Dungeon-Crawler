@@ -1,7 +1,8 @@
 // Hands Gemini (agy, headless) read-only material and posts its answer to GitHub itself, as Terminal Dusk's
 // tools/gemini-audit.mjs does. Gemini never gets GitHub access or write permission; a failed run posts one
 // "skipped" line. Changes are reviewed by scripts/second-look.mjs before a push, so there is no pull-request mode.
-// Usage: node scripts/gemini-audit.mjs specs <issue numbers...> | weekly | narrative [--dry-run]
+// Usage: node scripts/gemini-audit.mjs weekly | narrative [--dry-run]. The sprint-era `specs` mode is archived in
+// archive/sprints-2026-10/README.md.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -11,14 +12,14 @@ import { askFirstAvailable, askModel, buildPrompt, byLine, pickDepth, reviewMode
 import { apiFor } from './lib/gemini-api.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const USAGE = 'usage: node scripts/gemini-audit.mjs specs <issue numbers...> | weekly | narrative [--dry-run]';
+const USAGE = 'usage: node scripts/gemini-audit.mjs weekly | narrative [--dry-run]';
 // Every audit comment starts with this, so a reader of the issue can tell an audit from a person's comment.
 const MARKER = '<!-- gemini-audit -->';
 const PINNED = { weekly: 'Gemini weekly audit', narrative: 'How the code is organised' };
 
 const argv = process.argv.slice(2);
 const DRY = argv.includes('--dry-run');
-const [mode, ...numbers] = argv.filter((a) => a !== '--dry-run');
+const mode = argv.find((a) => a !== '--dry-run');
 // Made on first use, so a test can import this file without leaving a folder behind.
 let tmpDir;
 const tmp = () => (tmpDir ??= mkdtempSync(path.join(os.tmpdir(), 'gemini-audit-')));
@@ -83,11 +84,6 @@ export const report = (label, answer) =>
   ].join('\n');
 const skipped = (err) => `Gemini audit skipped: ${err.message}`;
 
-function issueText(n) {
-  const i = JSON.parse(gh('issue', 'view', String(n), '--json', 'number,title,body'));
-  return `# #${i.number} ${i.title}\n\n${i.body}\n`;
-}
-
 function pinnedIssue(title) {
   const found = JSON.parse(
     gh('issue', 'list', '--state', 'open', '--search', `"${title}" in:title`, '--json', 'number,title'),
@@ -110,23 +106,6 @@ function pinnedIssue(title) {
     console.error(err.message);
   }
   return n;
-}
-
-function specs() {
-  if (!numbers.length) throw new Error('specs needs at least one issue number');
-  const material = numbers.map(issueText).join('\n---\n\n');
-  let answer;
-  try {
-    answer = askGemini('spec-audit', material, { kind: 'spec' });
-  } catch (err) {
-    for (const n of numbers) post(n, skipped(err));
-    return;
-  }
-  // The prompt asks for one "## #<n>" section per issue; post each issue its own section.
-  for (const n of numbers) {
-    const section = new RegExp(String.raw`^## #${n}\b[\s\S]*?(?=^## #\d+|(?![\s\S]))`, 'm').exec(answer.response)?.[0];
-    post(n, report('spec', { ...answer, response: section ?? answer.response }));
-  }
 }
 
 function repoWide(promptName, label) {
@@ -155,8 +134,7 @@ export function cleanUp() {
 // Run as a script, not imported by a test.
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
-    if (mode === 'specs') specs();
-    else if (mode === 'weekly') repoWide('weekly-audit', 'weekly');
+    if (mode === 'weekly') repoWide('weekly-audit', 'weekly');
     else if (mode === 'narrative') repoWide('narrative', 'how the code is organised,');
     else throw new Error(USAGE);
   } catch (err) {

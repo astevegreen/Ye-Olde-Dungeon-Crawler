@@ -20,7 +20,7 @@ function takeOut(player: Player, container: Container, item: Item, except?: Cont
   const removed = container.removeItem(item.id);
   if (!removed) return null;
   // Named before storing: coins the purse can't all hold are split between purse and pack.
-  const name = removed.displayName;
+  const name = removed.stackName;
   const stored = player.inventory.storeItem(removed, except);
   if (!stored.success) container.placeItem(removed, index);
   return { name, ...stored };
@@ -73,7 +73,7 @@ export class PickUpAction implements Action {
     }
 
     // Named before storing: coins the purse can't all hold are split between purse and pack.
-    const pickedName = itemToPick.displayName;
+    const pickedName = itemToPick.stackName;
     // Try storing in player inventory (purse, belt, or pack)
     const storeResult = this.player.inventory.storeItem(itemToPick);
     if (!storeResult.success) {
@@ -83,7 +83,7 @@ export class PickUpAction implements Action {
         if (looted) return looted;
       }
 
-      const msg = `Cannot pick up ${itemToPick.displayName}: ${storeResult.reason}`;
+      const msg = `Cannot pick up ${itemToPick.stackName}: ${storeResult.reason}`;
       engine.log(msg);
       return { success: false, cost: 0, message: msg };
     }
@@ -163,7 +163,7 @@ export class DropAction implements Action {
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
 
-    const msg = `Dropped ${this.item.displayName} onto the floor.`;
+    const msg = `Dropped ${this.item.stackName} onto the floor.`;
     engine.log(msg);
 
     return { success: true, cost, message: msg };
@@ -201,7 +201,7 @@ export class EquipAction implements Action {
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
 
-    let msg = `Equipped ${item.displayName}.`;
+    let msg = `Equipped ${item.stackName}.`;
     if (item.isBound()) {
       msg += ' Oh no! It binds tightly to you; only a cleansing will take it off.';
     }
@@ -239,7 +239,7 @@ export class UnequipAction implements Action {
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
 
-    const msg = `Unequipped ${item.displayName} to pack.`;
+    const msg = `Unequipped ${item.stackName} to pack.`;
     engine.log(msg);
 
     return { success: true, cost, message: msg };
@@ -288,7 +288,7 @@ export class QuickLootAction implements Action {
         }
       }
 
-      const itemName = item.displayName;
+      const itemName = item.stackName;
       const storeResult = this.player.inventory.storeItem(item);
       if (storeResult.success) {
         engine.map.removeItemAt(this.player.x, this.player.y, item.id);
@@ -429,7 +429,7 @@ export class StoreInContainerAction implements Action {
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
 
-    const msg = `Placed ${this.item.displayName} into ${this.container.displayName}.`;
+    const msg = `Placed ${this.item.stackName} into ${this.container.displayName}.`;
     engine.log(msg);
 
     return { success: true, cost, message: msg };

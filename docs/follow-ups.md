@@ -88,10 +88,6 @@ Files: `e2e/`.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
 - At 1366 px with the hero plate at its 340 px cap, the header's `S Search` and `> Stairs` buttons are squeezed, their
   key badges on the button edges (`src/ui/styles/layout.css`, `#game-bottom-bar`). [18 Dec 2026, chunk H screenshots]
-- Other message-log sentences about a stack (drop, pick up, loot and container lines in
-  `src/engine/actions/inventory-actions.ts`, the bank's in `economy/services.ts`, a sale's refusals in
-  `economy/merchant.ts`) still show the engine's "(Nx)" (`Item.displayName`); only the sale sentence reads "Name ×N".
-  [18 Dec 2026, chunk G]
 - Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell or ranged attack
   before the next `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). The HUD Look
   button's rest/travel cancel is covered only through `openLookMode`. [18 Dec 2026, reviewer on chunk I]

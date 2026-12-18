@@ -268,10 +268,10 @@ export class Merchant {
       item = itemOrId;
     }
     if (!isSellable(item)) {
-      return { success: false, message: `No merchant will buy ${item.displayName}.` };
+      return { success: false, message: `No merchant will buy ${item.stackName}.` };
     }
     if (!this.buysItem(item)) {
-      return { success: false, message: `${this.name} does not deal in ${item.displayName}.` };
+      return { success: false, message: `${this.name} does not deal in ${item.stackName}.` };
     }
 
     // 1. A worn item is for sale only as the hero could take it off: a bound one (a negative
@@ -290,7 +290,7 @@ export class Merchant {
 
     // A container would go with everything in it, as a junk one did (R-econ-19).
     if (item instanceof Container && item.itemCount > 0) {
-      return { success: false, message: `Empty the ${item.displayName} before selling it.` };
+      return { success: false, message: `Empty the ${item.stackName} before selling it.` };
     }
 
     // 2. Remove item from player inventory (paperdoll, belt, or pack)
@@ -305,7 +305,7 @@ export class Merchant {
     }
 
     if (!removed) {
-      return { success: false, message: `Could not locate ${item.displayName} in your inventory.` };
+      return { success: false, message: `Could not locate ${item.stackName} in your inventory.` };
     }
 
     // 3. The price is settled before the merchant looks the item over: an unidentified
@@ -318,12 +318,10 @@ export class Merchant {
     item.identified = true;
     item.junk = false;
     this.stock.push(item);
-    const count = item.quantity > 1 ? ` ×${item.quantity}` : '';
 
     return {
       success: true,
-      // The interface's "Name ×N" (`stackLabel`), not `displayName`'s "(Nx)".
-      message: `Sold ${item.unitDisplayName}${count} for ${formatCurrency(sellPriceCp)}.`,
+      message: `Sold ${item.stackName} for ${formatCurrency(sellPriceCp)}.`,
       costInCp: sellPriceCp,
     };
   }

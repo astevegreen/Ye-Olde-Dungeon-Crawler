@@ -86,6 +86,10 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
 - `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
+- A Grið forged with lightning (or beside a lightning spell) chains 16 base damage, halved, to another foe: a chain on a
+  cast that dealt no damage falls back to `spell.basePower || 16` (`SpellPipeline.executeChainEffect`; 9 damage in a
+  probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,
+  follow-ups chunk F]
 
 ## D. Saves, replay and triage
 Files: `src/engine/storage/serializer.ts`, `src/engine/storage/legacyMagic.ts`, `src/engine/debug/replay.ts`,

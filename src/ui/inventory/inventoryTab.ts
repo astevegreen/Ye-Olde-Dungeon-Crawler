@@ -25,6 +25,22 @@ export interface InventoryTabOptions {
   richHoverCards?: () => boolean;
 }
 
+/** A second click in a row (the second, fourth, ... of a burst). */
+function isDoubleClick(e: MouseEvent): boolean {
+  return e.detail > 0 && e.detail % 2 === 0;
+}
+
+/**
+ * Where focus goes when the split or drop window's focused button can't take it back (a
+ * stepper at its limit): the opposite stepper, else Cancel. Never OK, where a repeated
+ * Enter would drop the stack.
+ */
+function splitFallback(mark: string): string {
+  const step = Number(/"(-?\d+)"/.exec(mark)?.[1]);
+  const opposite = Number.isFinite(step) ? `[data-split="${-step}"]:not([disabled]), ` : '';
+  return `${opposite}[data-split="cancel"]`;
+}
+
 const FILTER_LABELS: Record<BackpackFilter, string> = {
   all: 'All',
   gear: 'Gear',
@@ -174,7 +190,8 @@ export class InventoryTab implements MenuTab {
         <div class="inv-hover" hidden></div>
       </div>`;
     this.root = container.querySelector?.('.inv-root') ?? null;
-    restoreFocus(container, focused, '.inv-cell.is-focused, .inv-slot.is-focused', onCell);
+    const inSplit = c.splitDialog ? focused?.find((a) => a.startsWith('data-split=')) : undefined;
+    restoreFocus(container, focused, inSplit ? splitFallback(inSplit) : '.inv-cell.is-focused, .inv-slot.is-focused', onCell);
     this.host?.refreshChrome();
     const root = this.root;
     if (!root || typeof root.querySelectorAll !== 'function') return;
@@ -559,7 +576,8 @@ export class InventoryTab implements MenuTab {
     root.querySelectorAll<HTMLElement>('[data-cell]').forEach((el) => {
       const { panel, index } = parseCell(el);
       el.addEventListener('click', (e) => {
-        if (e.detail >= 2) c.activateCell(panel, index);
+        // Only an even count acts: a quick third click, on whatever moved into the cell, selects.
+        if (isDoubleClick(e)) c.activateCell(panel, index);
         else c.selectCell(panel, index, e.shiftKey || e.ctrlKey || e.metaKey);
       });
       el.addEventListener('contextmenu', (e) => {
@@ -575,7 +593,7 @@ export class InventoryTab implements MenuTab {
     root.querySelectorAll<HTMLElement>('[data-slot]').forEach((el) => {
       const slotIndex = Number(el.dataset.slot);
       el.addEventListener('click', (e) => {
-        if (e.detail >= 2) c.activateSlot(slotIndex);
+        if (isDoubleClick(e)) c.activateSlot(slotIndex);
         else c.selectSlot(slotIndex);
       });
       el.addEventListener('contextmenu', (e) => {

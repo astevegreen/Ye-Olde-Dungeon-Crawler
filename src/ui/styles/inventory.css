@@ -22,7 +22,7 @@
 .inv-panel.is-drop { border-color: var(--ui-info); background: color-mix(in srgb, var(--ui-info) 8%, var(--ui-surface-1)); }
 
 .inv-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-2); flex-wrap: wrap; }
-.inv-tools { display: flex; gap: var(--ui-space-1); }
+.inv-tools { display: flex; flex-wrap: wrap; gap: var(--ui-space-1); }
 /* The companion's painted portrait, above what it carries (only when the pack paints one). */
 .inv-companion-portrait {
   flex: none;
@@ -288,3 +288,21 @@
 .inv-split-amount { min-width: 3ch; text-align: center; font-size: var(--ui-text-2xl); color: var(--ui-accent); }
 .inv-split-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ui-space-2); }
 .inv-split-hint { text-align: center; }
+
+/* A narrow window (800 px): the four panels share what there is. */
+@media (max-width: 940px) {
+  .ui-tabgrid.inv-grid {
+    grid-template-columns: minmax(180px, 20fr) minmax(170px, 19fr) minmax(150px, 15fr) minmax(160px, 17fr);
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-2);
+  }
+  .inv-panel { padding: var(--ui-space-2); }
+  .inv-slot-name { font-size: 10px; white-space: normal; overflow-wrap: anywhere; }
+  .inv-panel .ui-h { white-space: normal; }
+  .inv-panel .st-subtabs { flex-wrap: wrap; }
+  .inv-load { column-gap: var(--ui-space-2); }
+}
+/* Narrow and short: the pack's list keeps its height, so the load bars and the legend go. */
+@media (max-width: 940px) and (max-height: 640px) {
+  .inv-load-bar, .inv-legend { display: none; }
+}

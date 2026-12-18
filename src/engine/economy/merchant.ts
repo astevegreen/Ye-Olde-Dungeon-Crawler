@@ -318,10 +318,12 @@ export class Merchant {
     item.identified = true;
     item.junk = false;
     this.stock.push(item);
+    const count = item.quantity > 1 ? ` ×${item.quantity}` : '';
 
     return {
       success: true,
-      message: `Sold ${item.displayName} for ${formatCurrency(sellPriceCp)}.`,
+      // The interface's "Name ×N" (`stackLabel`), not `displayName`'s "(Nx)".
+      message: `Sold ${item.unitDisplayName}${count} for ${formatCurrency(sellPriceCp)}.`,
       costInCp: sellPriceCp,
     };
   }

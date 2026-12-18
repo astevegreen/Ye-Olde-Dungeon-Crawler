@@ -40,6 +40,9 @@ export function colorLiterals(text: string): string[] {
   return found.filter((c) => !NEUTRAL.test(c.trim()));
 }
 
+// UTF-16 code-unit order, as a bare `sort()` gives, so `--update` writes the baseline's files in the same order.
+const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
+
 function walk(dir: string): string[] {
   const abs = path.join(ROOT, dir);
   if (!fs.existsSync(abs)) return [];
@@ -53,7 +56,7 @@ function walk(dir: string): string[] {
 export function scanPalette(): Record<string, number> {
   const files = [...SCOPE_DIRS.flatMap(walk), ...SCOPE_FILES.filter((f) => fs.existsSync(path.join(ROOT, f)))];
   const counts: Record<string, number> = {};
-  for (const file of files.sort()) {
+  for (const file of files.sort(byCodeUnit)) {
     if (EXEMPT.has(file)) continue;
     const n = colorLiterals(fs.readFileSync(path.join(ROOT, file), 'utf-8')).length;
     if (n > 0) counts[file] = n;

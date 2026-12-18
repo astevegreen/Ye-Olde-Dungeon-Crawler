@@ -99,11 +99,15 @@ export function convertLegacyMagic(config: GrimoireSystemConfig, input: LegacyMa
     if (target?.addedElement) forged.push({ spellId, element: target.addedElement });
   }
 
-  const quickSpells = input.quickSpells?.map((id, i, all) => {
+  // Two old spells that became one keep the first key; a spell the hero bound twice keeps both.
+  // Compared with the keys already kept, so a dropped alias between two binds drops nothing more.
+  const kept: Array<{ raw: string; spellId: string }> = [];
+  const quickSpells = input.quickSpells?.map((id) => {
     const spellId = id ? currentSpellId(config, id) : undefined;
-    if (!spellId) return null;
-    // Two old spells that became one keep the first key; a spell the hero bound twice keeps both.
-    return all.slice(0, i).some((o) => o && o !== id && currentSpellId(config, o) === spellId) ? null : spellId;
+    if (!id || !spellId) return null;
+    if (kept.some((k) => k.spellId === spellId && k.raw !== id)) return null;
+    kept.push({ raw: id, spellId });
+    return spellId;
   });
 
   const refunds: string[] = [];

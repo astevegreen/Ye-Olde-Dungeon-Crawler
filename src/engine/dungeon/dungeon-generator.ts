@@ -69,6 +69,8 @@ export interface DungeonResult {
   forcedVaultNpcSpawns?: Position[];
   /** True when `forcedVaultId` was stamped this attempt. */
   forcedVaultPlaced?: boolean;
+  /** The vaults stamped this attempt, so the floor's later passes keep packmates and fixtures out. */
+  vaultRects?: RectRoom[];
 }
 
 const FOUR_WAYS = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const;
@@ -380,6 +382,7 @@ export class DungeonGenerator {
       forcedVaultChestSpawns,
       forcedVaultNpcSpawns,
       forcedVaultPlaced,
+      vaultRects,
     };
   }
 

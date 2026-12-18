@@ -458,6 +458,16 @@ describe('Placing a stone on a generated floor', () => {
     }
   });
 
+  it('gives the carrier its shard even when the shard is past what its pack takes', () => {
+    const heavy = {
+      ...withStones,
+      items: [...(cotwManifest.items ?? []), { id: 'test_shard', name: 'Stone Shard', category: 'quest', weight: 1e9, bulk: 1e9, identified: true }],
+    } as typeof cotwManifest;
+    const { map } = DungeonArc.generateFloor(4, 7919, heavy.quest, heavy);
+    const carriers = map.getAllEntities().filter((e) => e instanceof Monster && e.getItems().some((i) => i.definitionId === 'test_shard'));
+    expect(carriers).toHaveLength(1);
+  });
+
   it('places nothing on a floor without a stone', () => {
     const { map } = DungeonArc.generateFloor(5, 7919, withStones.quest, withStones);
     expect(stoneAt(map)).toBeUndefined();

@@ -129,6 +129,15 @@ describe('convertLegacyMagic', () => {
     expect(result.refunds).toEqual([]);
   });
 
+  it('keeps a spell bound twice when its retired alias sits on a key between them', () => {
+    const result = convertLegacyMagic(GRIMOIRES, {
+      spellsKnown: ['phase_door', 'teleport'],
+      quickSpells: ['phase_door', 'teleport', 'phase_door', 'teleport'],
+      pages: [],
+    });
+    expect(result.quickSpells).toEqual(['phase_door', null, 'phase_door', null]);
+  });
+
   it('gives a spell one forge when two retired spells fold into it, and keeps one already made', () => {
     expect(convertLegacyMagic(GRIMOIRES, { spellsKnown: ['steam_lance', 'hagalaz_hail'], pages: [] }).state.forged).toEqual([{ spellId: 'cold_ray', element: 'fire' }]);
     const made = convertLegacyMagic(GRIMOIRES, {

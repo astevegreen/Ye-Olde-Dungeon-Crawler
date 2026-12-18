@@ -6,6 +6,7 @@ import type { EffectPrimitive } from '../magic/types';
 import { HookDispatcher, type HookDescriptor } from '../hooks/hookDispatcher';
 import { Actor } from './actor';
 import type { Entity } from './entity';
+import type { Item } from '../items/item';
 import { selectAttackTarget } from '../ai/targetSelection';
 import { calculateAttribute } from '../stats/attributeCalculator';
 import { type AiBehaviorType, type LootDropRule, getMonsterDefinition } from '../bestiary/monsterDefinitions';
@@ -85,7 +86,7 @@ export interface MonsterConfig {
   lootTable?: LootDropRule[];
   hooks?: HookDescriptor[];
   inventory?: import('../inventory/inventory-manager').InventoryManager;
-  items?: import('../items/item').Item[];
+  items?: Item[];
   tags?: string[];
   targetingMode?: 'player' | 'nearest_hostile';
 }
@@ -148,10 +149,9 @@ export class Monster extends Actor {
       },
     });
     for (const item of config.items ?? []) {
-      if (this.addItem(item)) continue;
+      if (this.carry(item)) continue;
       // Starting loot its pack refuses (too heavy, too bulky) is a content bug: it still carries
       // it, so the item drops where it dies, and the bug is on the record.
-      this.inventory.primaryPack.insertItem(item);
       flightRecorder.recordWarning(`Monster '${config.id}' starts with '${item.id}', which its pack refuses; it carries it anyway.`, {
         source: 'Monster.constructor',
         entityId: config.id,
@@ -171,6 +171,16 @@ export class Monster extends Actor {
     this.lootTable = config.lootTable ? [...config.lootTable] : [];
     this.hooks = config.hooks ? [...config.hooks] : [];
     this.targetingMode = config.targetingMode ?? 'player';
+  }
+
+  /**
+   * Puts an item in its pack and never loses it: one the pack refuses (too heavy, too bulky,
+   * no slot) goes in anyway, so it still drops where the monster dies. False when it was refused.
+   */
+  public carry(item: Item): boolean {
+    if (this.addItem(item)) return true;
+    this.inventory.primaryPack.insertItem(item);
+    return false;
   }
 
   /** Whether, asleep, it wakes on seeing the hero: the hero's wake radius may keep it asleep (`wakesOnSight`, ADR-0014). */

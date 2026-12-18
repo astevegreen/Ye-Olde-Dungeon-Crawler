@@ -5,8 +5,8 @@
  * flight recorder's trail, after a checkpoint save taken at an action boundary: the
  * first action on an engine, floor entry, every 250 actions, after a dialog choice or a
  * command-bus command that changes state without a player action (a trade, a sort, a
- * split, a pact, a town service, a companion call), and after any `engine.diagnostics`
- * call. One already due is taken when the replay data is read; it also carries F2 god
+ * split, a pact, a town service, a companion call), after any `engine.diagnostics`
+ * call, and before an action that finds the monsters' moves still put off by a dialog. One already due is taken when the replay data is read; it also carries F2 god
  * mode, which no save does. Checkpoint + trail replay deterministically through
  * `loadReplayState()`/`replayActionTrail()`, from F2 or headlessly with
  * `npm run replay:report -- <file>`.
@@ -328,7 +328,7 @@ function pickPayload(candidates: unknown[]): Payload | null {
   }
   for (const c of candidates) {
     const snapshot = asRecord(c)?.stateSnapshot;
-    if (isSaveLike(snapshot)) return { source: 'state-snapshot', save: snapshot, trail: [] };
+    if (isSaveLike(snapshot) || isSaveLike(asRecord(snapshot)?.data)) return { source: 'state-snapshot', save: snapshot, trail: [] };
   }
   for (const c of candidates) {
     const r = asRecord(c);
@@ -355,6 +355,20 @@ function checkpointEnvelope(checkpoint: ReplayCheckpoint, manifest?: GameContent
 }
 
 /**
+ * A report-time snapshot or a save file, gated like a checkpoint: it loads only in an envelope
+ * that names its format. A bare save names none (a report from a build before the stamp), so it
+ * is refused rather than decoded as this build's format.
+ */
+function saveEnvelope(save: unknown): Record<string, unknown> {
+  const envelope = asRecord(save);
+  if (envelope && 'schemaVersion' in envelope && isSaveLike(envelope.data)) return envelope;
+  throw new SaveLoadError(
+    'migration-failed',
+    `The save names no save format: it was made by a build older than this one (format ${CURRENT_SCHEMA_VERSION}).`
+  );
+}
+
+/**
  * Loads the game a bug report describes, from a diagnostic package (.json), a copied
  * Markdown report, a bare replay block, or a save file. A replay checkpoint wins over
  * the report-time snapshot, since checkpoint + trail reproduces how the state was
@@ -371,12 +385,13 @@ export function loadReplayState(text: string, manifest?: GameContentManifest): L
     };
   }
   try {
-    const envelope = payload.checkpoint ? checkpointEnvelope(payload.checkpoint, manifest) : asRecord(payload.save);
-    const saveData =
-      envelope && (payload.checkpoint || (typeof envelope.schemaVersion === 'number' && envelope.data))
-        ? (migrateForLoad(envelope).data as SaveData)
-        : (payload.save as SaveData);
+    const envelope = payload.checkpoint ? checkpointEnvelope(payload.checkpoint, manifest) : saveEnvelope(payload.save);
+    const saveData = migrateForLoad(envelope).data as SaveData;
     const { engine, profile } = deserializeGame(saveData, manifest);
+    // A loaded hero is topped up to a full turn. A checkpoint taken while a dialog had put the
+    // monsters' moves off holds less, and those moves come before the hero's next action.
+    const saved = Number(saveData.player?.energy);
+    if (payload.checkpoint && Number.isFinite(saved) && saved < engine.player.energy) engine.player.energy = saved;
     // God mode is no part of a save; the checkpoint carries it, or the replayed hero is mortal.
     if (payload.godMode) engine.player.isInvulnerable = true;
     return { ok: true, value: { engine, profile, source: payload.source, trail: payload.trail } };

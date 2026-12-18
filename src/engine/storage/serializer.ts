@@ -967,7 +967,8 @@ export function deserializeMapObject(
       if (mData.deepSleep) monster.deepSleep = true;
       if (mData.struckInSleep) monster.struckInSleep = true;
       if (mData.healCarry) monster.restoreHealCarry(mData.healCarry);
-      for (const node of mData.carried ?? []) monster.addItem(deserializeItem(node, definitions));
+      // What it carried comes back whole, even past its pack's limits.
+      for (const node of mData.carried ?? []) monster.carry(deserializeItem(node, definitions));
       map.addEntity(monster);
     }
   }

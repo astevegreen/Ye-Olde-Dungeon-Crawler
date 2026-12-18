@@ -77,6 +77,9 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
 - `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
+  Left by chunk B's PR (18 Dec): `harm` would also need the extra elements a kill reports and a
+  `remainingHpBeforeBlow` that is the hit's size, not the victim's HP, and the chain's move drops a
+  guard the lint suppressions count, so it waits for that prune.
 
 ## C. Monster AI
 Files: `src/engine/ai/aiRegistry.ts`, `src/engine/ai/behaviorTree.ts`, `src/engine/ai/casterRules.ts`,

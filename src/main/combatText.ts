@@ -28,6 +28,22 @@ export class CombatTextTracker {
     this.criticalTargets.add(targetId);
   }
 
+  /**
+   * A blow on a monster the tracker has not seen yet (it came into view, or was spawned, and a
+   * companion or another monster hit it before the next `update()`): its number from the
+   * event's own amount and the tile it stands on. A known monster is left to `update()` and
+   * `showKill`, so no blow is shown twice.
+   */
+  showUnseenBlow(
+    target: { id: string; x: number; y: number },
+    amount: number,
+    killed: boolean,
+    sink: CombatTextSink | undefined
+  ): void {
+    if (this.knownMonsters.has(target.id)) return;
+    sink?.spawnDamage(target.x, target.y, amount, { isPlayer: false, killed, isCrit: this.criticalTargets.has(target.id) });
+  }
+
   /** A killing blow: the fallen monster's last HP at the tile it was last seen on. */
   showKill(targetId: string, sink: CombatTextSink | undefined): void {
     const fallen = this.knownMonsters.get(targetId);

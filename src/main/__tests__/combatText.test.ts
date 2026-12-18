@@ -89,4 +89,18 @@ describe('CombatTextTracker', () => {
     tracker.showKill('wolf', out);
     expect(out.spawnDamage).not.toHaveBeenCalled();
   });
+
+  it('shows a blow on a monster it has not seen yet, and leaves a known one to update()', () => {
+    const wolf = monster('wolf', 10);
+    const { engine } = fakeEngine(20, [wolf]);
+    const tracker = new CombatTextTracker();
+    tracker.reset(engine);
+    const out = sink();
+    tracker.showUnseenBlow({ id: 'wolf', x: 3, y: 4 }, 4, false, out);
+    expect(out.spawnDamage).not.toHaveBeenCalled();
+
+    tracker.markCritical('newcomer');
+    tracker.showUnseenBlow({ id: 'newcomer', x: 7, y: 8 }, 6, true, out);
+    expect(out.spawnDamage).toHaveBeenCalledWith(7, 8, 6, { isPlayer: false, killed: true, isCrit: true });
+  });
 });

@@ -116,24 +116,6 @@ Files: `src/ui/shop/*`, `src/ui/inventory/*`, `src/engine/economy/merchant.ts`,
   "Pick up all" overlaps "Coins" and the Item panel is cut off at the right; seen in captures, older than this push,
   not compared with `main`. [16 Dec 2026, improvement push D1]
 
-## I. `main.ts` and its helpers
-Files: `src/main.ts`, `src/main/*`, `src/rendering/map-overlay.ts`.
-- Key labels: `formatPotionKey` and `contextKey` (`src/main.ts:476, 726`) format key codes by hand instead of with
-  `keyLabel`, so a slot or context action rebound to an arrow key shows "ArrowUp" on the HUD. [16 Dec 2026,
-  improvement push D1-4]
-- The map viewer is not on the modal stack, so a toast already showing when M opens it can cover the bottom of its X
-  for a few seconds; one `replaceToasts()` in `MapOverlay.sync()` (`src/rendering/map-overlay.ts:140`).
-  Opening Look with the HUD button does not stop a rest or click-travel under way (`main.ts:1160`), so turns keep
-  passing (read, not reproduced). [16 Dec 2026, improvement push D1-b, W2]
-- `CombatTextTracker` (`src/main/combatText.ts`) learns a monster only once it is seen, so a monster that appears and
-  is hit or killed by a companion or another monster before the next `update()` shows no number. Fix: pass target,
-  amount and position from the `damage_dealt` handler in `src/main.ts:1396`. [16 Dec 2026, improvement push W10]
-- `src/main.ts` `launchGame` is about 280 lines (:1362-1643); the next split is the input-handler wiring in its
-  `if (!renderer) {…} else {…}` block (:1488, about 125 lines, mostly the same in both). The slot wiring in `main.ts` is
-  covered only by the browser tests (`e2e/core-loop.spec.ts:423`); `registerCommands` (`main.ts:1455`) likewise, and
-  moving its catalog-to-palette mapping into `src/main/` would let a unit test cover it. A permanent test that launches
-  `main.ts` under happy-dom needs a fake 2D canvas context and `VITE_THEME=cotw`. [10 Dec 2026, workday push P5; 16 Dec, W19, W20]
-
 ## J. Browser test coverage
 Files: `e2e/`.
 - After a relaunch, no browser test uses F1-F3, the palette, Shift+M, the shop's Compendium and Rune tree links or a

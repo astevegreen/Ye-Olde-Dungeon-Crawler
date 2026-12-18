@@ -69,6 +69,11 @@ export class StatusManager {
     return this.getAll();
   }
 
+  /** The afflictions among them (`StatusHandler.affliction`): what a cure or a temple lifts. */
+  public getAfflictions(): StatusEffect[] {
+    return this.getAll().filter((s) => StatusHandlerRegistry.get(s.type)?.affliction);
+  }
+
   /** A blow of `amount` on `entity`, through each status's damage-taken hook (a mark lands it harder). */
   public scaleDamageTaken(entity: Entity, amount: number): number {
     for (const effect of this.effects.values()) {

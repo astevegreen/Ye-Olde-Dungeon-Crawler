@@ -19,7 +19,6 @@ import { familyModifier } from '../items/modifierRoller';
 import { RunAdvisor, type AdvisoryReport } from '../advisory/runAdvisor';
 import { growCompanion } from '../combat/lastStand';
 import { findSafeSpawnPosition } from '../spatial/collisionSolver';
-import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { restatRefusal, type AltarRestat } from '../magic/altars';
 import { grimoireAxes, statPickFor } from '../magic/grimoires';
 
@@ -185,7 +184,7 @@ export class TempleService {
 
     const isFullHp = player.hp >= player.maxHp;
     const isFullMana = player.mana >= player.maxMana;
-    const afflictions = player.statusManager.getAll().filter((s) => StatusHandlerRegistry.get(s.type)?.affliction);
+    const afflictions = player.statusManager.getAfflictions();
 
     if (isFullHp && isFullMana && afflictions.length === 0) {
       return {

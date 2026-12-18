@@ -116,3 +116,109 @@ describe('ground the hero cannot see', () => {
     }
   });
 });
+
+describe('a ground spell aimed where it can take no hold', () => {
+  /** A rock column at x = 9 the hero sees the face of; with `solidBeyond`, rock on to x = 14, out of sight. */
+  function walled(solidBeyond: boolean) {
+    const built = build();
+    built.map.setTile(8, 5, TILES.FLOOR);
+    for (let y = 1; y < 11; y++) built.map.setTile(9, y, TILES.WALL);
+    if (solidBeyond) for (let y = 1; y < 11; y++) for (let x = 10; x < 15; x++) built.map.setTile(x, y, TILES.WALL);
+    built.engine.updateFov();
+    return built;
+  }
+
+  it('is refused when every tile it covers is rock the hero knows, and spends nothing', () => {
+    const { cast, state, engine } = walled(false);
+    expect([4, 5, 6].every((y) => engine.fov.isExplored(9, y))).toBe(true);
+    const before = state();
+    expect(cast('cairn', 9, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND, aimAgain: true });
+    expect(state()).toEqual(before);
+  });
+
+  it('is refused over a chasm the hero sees, as over rock', () => {
+    const { cast, state, map, engine } = build();
+    for (let y = 4; y < 7; y++) map.setTile(7, y, TILES.CHASM);
+    engine.updateFov();
+    const before = state();
+    expect(cast('cairn', 7, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND });
+    expect(state()).toEqual(before);
+  });
+
+  it('spends neither the scroll nor the charge it was cast from', () => {
+    const { hero, order, state } = walled(false);
+    const scroll = new ScrollItem({ id: 'scroll', name: 'Scroll of Cairns', spellId: 'cairn' });
+    const wand = new WandItem({ id: 'wand', name: 'Wand of Cairns', spellId: 'cairn', charges: 3 });
+    for (const item of [scroll, wand]) hero.inventory.primaryPack.addItem(item);
+    const before = state();
+    expect(order('read_scroll', { itemId: 'scroll' }, 9, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND });
+    expect(order('zap_wand', { itemId: 'wand' }, 9, 5)).toMatchObject({ success: false, message: SpellPipeline.NO_GROUND });
+    expect(hero.inventory.findItemById('scroll')).toBeDefined();
+    expect(wand.charges).toBe(3);
+    expect(state()).toEqual(before);
+  });
+
+  it('is cast when its shape still covers open ground beside the rock it was aimed at', () => {
+    const { cast } = walled(false);
+    expect(cast('shroud', 9, 5)).toMatchObject({ success: true });
+  });
+
+  it('gets the same answer at rock out of sight as at open ground there', () => {
+    for (const solid of [false, true]) {
+      const { cast } = walled(solid);
+      expect(cast('shroud', 12, 5)).toMatchObject({ success: true });
+    }
+  });
+
+  it('is cast at a temporary wall it can strike', () => {
+    const { cast, engine, map } = build();
+    map.setTile(8, 5, TILES.FLOOR);
+    for (let y = 1; y < 11; y++) if (y !== 5) map.setTile(9, y, TILES.WALL);
+    expect(map.tempWalls.raise(map, 9, 5, { hp: 30, turns: 15, name: 'cairn' })).toBe(true);
+    engine.updateFov();
+    expect(cast('cairn', 9, 5)).toMatchObject({ success: true });
+  });
+
+  it('is cast at a creature the hero sees in the rock', () => {
+    const { cast, engine, foe } = walled(false);
+    foe(9, 5);
+    engine.updateFov();
+    expect(engine.fov.isVisible(9, 5)).toBe(true);
+    expect(cast('cairn', 9, 5)).toMatchObject({ success: true });
+  });
+});
+
+describe('a Wildfire caster', () => {
+  const reap: SpellDefinition = {
+    id: 'reap',
+    name: 'Reap',
+    school: 'Combat',
+    manaCost: 5,
+    element: 'arcane',
+    range: 8,
+    basePower: 10,
+    areaOfEffect: 0,
+    reflects: false,
+    targetType: 'tile',
+    targetingMode: 'target_entity',
+    maxTargetHpPercent: 0.25,
+    description: 'Reap',
+    effects: [{ type: 'damage', amount: 30, element: 'arcane' }],
+  };
+
+  it('whose cast is refused hears nothing of Wildfire and draws no element', () => {
+    const map = new GameMap(20, 12, TILES.FLOOR);
+    const hero = new Player({ position: HERO, spellsKnown: ['reap'] });
+    hero.perkModifiers.push({ id: 'test:wildfire', name: 'Wildfire', alignment: 'positive', category: 'blessed', randomSpellElement: true } as never);
+    map.addEntity(hero);
+    const engine = new GameEngine({ map, player: hero, floor: 1, manifest: { ...fixtureManifest, spells: [...FIXTURE_SPELLS, reap] } });
+    hero.restoreMana(hero.maxMana);
+    map.addEntity(new Monster({ id: 'foe', name: 'Foe', position: { x: 7, y: 5 }, stats: { hp: 50, maxHp: 50, attack: 1, defense: 0 } }));
+    const draws = engine.prng.getState();
+    const logged = engine.messages.length;
+    const result = engine.commandBus.dispatch({ type: 'cast_spell', payload: { spellId: 'reap', targetX: 7, targetY: 5 } });
+    expect(result).toMatchObject({ success: false, message: expect.stringContaining('too healthy to reap') });
+    expect(engine.messages.slice(logged).some((m) => m.includes('Wildfire'))).toBe(false);
+    expect(engine.prng.getState()).toEqual(draws);
+  });
+});

@@ -74,18 +74,12 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
 `src/engine/combat/deathResolver.ts`. Runs after A.
-- A refused Blood Reap with a Wildfire item logs "Wildfire turns..." and draws a random element each time, since the
-  Wildfire step (`src/engine/actions/spell-actions.ts:140-145`) runs before the refusals at :159 and :164. Ground
-  spells aimed at solid rock are not refused (`SpellPipeline.aimRefusal` covers only blink
-  and swap), so the cast may be spent for nothing (read, not reproduced). [16 Dec 2026, improvement push ANSWERS]
-- A caster its own blink or swap kills on a trap still runs the spell's later effects and what neighbours lend it
-  (`SpellPipeline.executeSelfSpell`, `executeTargetedSpell`; read, not reproduced). [16 Dec 2026, reviews of trap
-  landings]
-- The "which statuses are afflictions" filter is written in three places (`actions/spell-actions.ts:422`,
-  `economy/services.ts:188`, `afflictionsOf` in `magic/spellPipeline.ts`); one helper would serve. [16 Dec 2026, improvement push D2b]
 - `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
+  Left by chunk B's PR (18 Dec): `harm` would also need the extra elements a kill reports and a
+  `remainingHpBeforeBlow` that is the hit's size, not the victim's HP, and the chain's move drops a
+  guard the lint suppressions count, so it waits for that prune.
 - A Grið forged with lightning (or beside a lightning spell) chains 16 base damage, halved, to another foe: a chain on a
   cast that dealt no damage falls back to `spell.basePower || 16` (`SpellPipeline.executeChainEffect`; 9 damage in a
   probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,

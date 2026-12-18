@@ -174,7 +174,6 @@ export class PactsTab implements MenuTab {
       m.playerDefenseBonus ? `${m.playerDefenseBonus > 0 ? '+' : ''}${m.playerDefenseBonus} defense` : '',
       m.playerAttackBonus ? `${m.playerAttackBonus > 0 ? '+' : ''}${m.playerAttackBonus} attack` : '',
       m.fovRadiusModifier ? `${m.fovRadiusModifier} sight radius` : '',
-      m.monsterStatMultiplier && m.monsterStatMultiplier !== 1 ? `${m.monsterStatMultiplier.toFixed(1)}× monster strength` : '',
     ].filter(Boolean);
     return `
       <div class="ui-card">

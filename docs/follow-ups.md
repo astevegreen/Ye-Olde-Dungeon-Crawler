@@ -85,11 +85,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
   probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,
   follow-ups chunk F]
 
-## J. Browser test coverage
-Files: `e2e/`.
-- After a relaunch, no browser test uses F1-F3, the palette, Shift+M, the shop's Compendium and Rune tree links or a
-  container double-click (`e2e/core-loop.spec.ts:423`), nor the routes "new hero after death", "Load the autosave" on
-  the game-over screen, F2 > Load State From Report and a file drop; all read correct. [16 Dec 2026, improvement push W19]
 
 ## Unsorted
 - `scripts/lib/gate-stamp.ts:151` has a SonarCloud S3776 critical (cognitive complexity 34), a rail left out of

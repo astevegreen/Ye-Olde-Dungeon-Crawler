@@ -29,13 +29,15 @@ describe('main.ts launches under happy-dom', () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     const doc = installDom();
     const html = readFileSync('index.html', 'utf8');
-    doc.body.innerHTML = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)![1].replace(/<script[\s\S]*?<\/script>/g, '');
+    doc.documentElement.innerHTML = html;
+    for (const script of Array.from(doc.querySelectorAll('script'))) script.remove(); // main.ts is imported below
     for (const canvas of Array.from(doc.querySelectorAll('canvas'))) {
       (canvas as HTMLCanvasElement).getContext = (() => fakeContext()) as never;
     }
   });
   afterEach(() => {
     removeDom();
+    vi.resetModules(); // later files re-import what main.ts pulled in, so their mocks apply
     vi.unstubAllEnvs();
     vi.useRealTimers(); // drops the idle-motion timers the renderer left pending
   });

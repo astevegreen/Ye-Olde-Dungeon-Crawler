@@ -74,9 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
 `src/engine/combat/deathResolver.ts`. Runs after A.
-- A caster its own blink or swap kills on a trap still runs the spell's later effects and what neighbours lend it
-  (`SpellPipeline.executeSelfSpell`, `executeTargetedSpell`; read, not reproduced). [16 Dec 2026, reviews of trap
-  landings]
 - The "which statuses are afflictions" filter is written in three places (`actions/spell-actions.ts:422`,
   `economy/services.ts:188`, `afflictionsOf` in `magic/spellPipeline.ts`); one helper would serve. [16 Dec 2026, improvement push D2b]
 - `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move

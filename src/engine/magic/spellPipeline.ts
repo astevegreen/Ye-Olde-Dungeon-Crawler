@@ -400,13 +400,8 @@ export class SpellPipeline {
         powerMultiplier: shaping.powerMultiplier,
       };
 
-      for (const effect of spell.effects) {
-        if (effect.type === 'damage') {
-          ctx.lastDamageEffect = effect;
-        }
-        EffectPrimitiveRegistry.dispatch(effect, ctx);
-      }
-      if (shaping.lends) SpellPipeline.deliverLends(ctx, shaping.lends, [], startPos);
+      SpellPipeline.runEffects(ctx);
+      if (shaping.lends && caster.isAlive()) SpellPipeline.deliverLends(ctx, shaping.lends, [], startPos);
 
       if (spell.effects.some((e) => e.type === 'heal')) {
         effects.push({
@@ -484,10 +479,10 @@ export class SpellPipeline {
       color: spellColorOf(spell),
       powerMultiplier: shaping.powerMultiplier,
     };
-    SpellPipeline.runEffects(ctx);
+    const casting = SpellPipeline.runEffects(ctx);
     // The return strikes whoever stands on its way back now, the far end's creature again included.
-    if (geo.back) SpellPipeline.runEffects({ ...ctx, targets: othersOn(cast, geo.back), tiles: geo.back });
-    if (shaping.lends) SpellPipeline.deliverLends(ctx, shaping.lends, reach.targets, from);
+    if (geo.back && casting) SpellPipeline.runEffects({ ...ctx, targets: othersOn(cast, geo.back), tiles: geo.back });
+    if (shaping.lends && casting) SpellPipeline.deliverLends(ctx, shaping.lends, reach.targets, from);
 
     SpellPipeline.strikeTempWalls(ctx, geo.ray?.wallTile ? [...wallsBefore, geo.ray.wallTile] : wallsBefore);
     if (geo.burst || geo.area) {
@@ -497,12 +492,19 @@ export class SpellPipeline {
     return { success: true, cost: actionCost, message: reach.description || `${caster.name} casts ${spell.name}.`, effects: reach.effects };
   }
 
-  /** The spell's effect primitives, in order, on everything `ctx` reached. */
-  private static runEffects(ctx: EffectContext): void {
+  /**
+   * The spell's effect primitives, in order, on everything `ctx` reached. A caster that one of
+   * them kills (its blink or swap set it down on a pit) casts nothing more: false then. A caster
+   * dead before it began (a delayed blast's) still casts them all.
+   */
+  private static runEffects(ctx: EffectContext): boolean {
+    const casting = ctx.caster.isAlive();
     for (const effect of ctx.spell.effects) {
       if (effect.type === 'damage') ctx.lastDamageEffect = effect;
       EffectPrimitiveRegistry.dispatch(effect, ctx);
+      if (casting && !ctx.caster.isAlive()) return false;
     }
+    return true;
   }
 
   /** A temporary wall in the spell's reach, or the one its ray struck, takes each damage roll (P-35). */

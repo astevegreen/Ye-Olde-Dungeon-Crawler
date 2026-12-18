@@ -143,6 +143,9 @@ Files: `scripts/`.
   [18 Dec 2026, reviewer on chunk A]
 - At 1366 px with the hero plate at its 340 px cap, the header's `S Search` and `> Stairs` buttons are squeezed, their
   key badges on the button edges (`src/ui/styles/layout.css`, `#game-bottom-bar`). [18 Dec 2026, chunk H screenshots]
+- Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell or ranged attack
+  before the next `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). The HUD Look
+  button's rest/travel cancel is covered only through `openLookMode`. [18 Dec 2026, reviewer on chunk I]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

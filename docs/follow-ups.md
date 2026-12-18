@@ -87,8 +87,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
 
 ## E. `engine.ts` batch (§8.1)
 Files: `src/engine/engine.ts`, `src/engine/pacts/pactManager.ts`, `src/ui/characterMenu/pactsTab.ts`.
-- `_lastCloseCallTurn` (`src/engine/engine.ts:205, 1004`) is not saved, so a load can log one extra "close call" line;
-  derive it from the last `close_call` in `discoveryEvents`. [16 Dec 2026, improvement push W7]
 - Pacts: no pact sets `monsterStatMultiplier` and the engine applies it nowhere (`src/engine/pacts/pactManager.ts:11,178`,
   shown on the Pacts tab at `pactsTab.ts:177`). Apply it when a pact first needs it, or delete the field and the line;
   applying it needs `engine.ts` (§8.1). [16 Dec 2026, improvement push S6]

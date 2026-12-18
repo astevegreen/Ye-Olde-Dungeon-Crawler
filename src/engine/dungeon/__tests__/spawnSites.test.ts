@@ -78,6 +78,18 @@ describe('StairsReach', () => {
     expect(new StairsReach(map).strands(cell, cell)).toBe(false);
   });
 
+  it.each([
+    ['a secret door', () => {}],
+    ['a closed door', (map: GameMap) => map.setTile(14, 5, TILES.DOOR_CLOSED)],
+    ['an open door', (map: GameMap) => map.setTile(14, 5, TILES.DOOR_OPEN)],
+  ])('with the doors barred, behind %s is cut off', (_, door) => {
+    const map = room();
+    map.setTile(2, 2, TILES.STAIRS_UP);
+    door(map);
+    expect(new StairsReach(map, true).reaches(cell.x, cell.y)).toBe(false);
+    expect(new StairsReach(map, true).reaches(8, 8)).toBe(true);
+  });
+
   it('finds nothing cut off on a floor with no staircase', () => {
     const map = room();
     closeOff(map);

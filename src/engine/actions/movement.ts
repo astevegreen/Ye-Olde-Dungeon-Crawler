@@ -11,13 +11,13 @@ import type { Player } from '../entities/player';
 import { Monster } from '../entities/monster';
 import { HookDispatcher } from '../hooks/hookDispatcher';
 import { revealSecretDoor } from './search';
-import { offerProgressChoices } from './progressOffer';
-import { meetTile, meetTileAfterHold, openChoice } from './tileMeeting';
+import { forgetChoiceWindow, openChoice } from './tileMeeting';
 import { burnOnSacredGround } from '../combat/sacredGround';
 import { productWorn, wornModifiers } from '../items/wornModifiers';
 import { strikeTempWall } from '../surfaces/tempWalls';
 import { StairsReach } from '../dungeon/spawnSites';
 import { setDown } from '../dungeon/landing';
+import { arrive } from './arrival';
 
 /** Tile type identifier for shallow water terrain that imposes a movement energy penalty. */
 const SHALLOW_WATER_TILE = 'shallow_water';
@@ -77,7 +77,7 @@ function flingLandings(engine: GameEngine, bearer: Entity, [lo, hi]: readonly [n
     }
   }
   // The hero is never flung where no staircase can be walked to (a barred cage).
-  return bearer.type === 'player' ? new StairsReach(engine.map).landingsWithWayOut(bearer, spots) : spots;
+  return bearer.type === 'player' ? StairsReach.forHero(engine).landingsWithWayOut(bearer, spots) : spots;
 }
 
 /**
@@ -97,10 +97,12 @@ function flingIfDue(engine: GameEngine, bearer: Entity): boolean {
   if (landings.length === 0) return false;
   const dest = landings[Math.floor(engine.rng() * landings.length)];
   engine.map.moveEntity(bearer, dest.x, dest.y);
+  if (bearer === engine.player) engine.updateFov();
   engine.log(`${mod.name} flings ${bearer.name} across the floor!`);
   engine.emitGameEvent({ type: 'chaotic_proc', turn: engine.turnCount, actorId: bearer.id, procType: 'trickster_step', description: mod.name, teleportDestination: dest });
   engine.recordVisualEffects([{ type: 'screen_flash', color: '#c084fc', durationMs: 150 }]);
-  setDown(engine, bearer);
+  // The end of the bearer's own step: the hero may fling into the victory portal.
+  setDown(engine, bearer, true);
   return true;
 }
 
@@ -119,47 +121,6 @@ function senseSecretDoors(engine: GameEngine, hero: Player, at: Position): void 
       }
     }
   }
-}
-
-/** The portal ends the run the way the fight did: whichever ending is eligible here. */
-function enterVictoryPortal(engine: GameEngine): void {
-  engine.log('*** You step into the shimmering victory portal! ***');
-  const endingId = engine.gameState?.checkVictoryEligible(engine);
-  engine.gameState?.triggerVictory(engine, undefined, endingId === 'default' ? undefined : endingId);
-  const returnPos = engine.manifest?.quest?.townReturnPosition ?? engine.manifest?.town?.playerSpawn ?? { x: 5, y: 5 };
-  engine.changeFloor(0, returnPos);
-}
-
-/**
- * What the tile under the hero offers: stairs, the victory portal, else a stone, an altar or a
- * choice. True when it opened a choice. A held hero is asked nothing: see `meetTileAfterHold`.
- */
-function meetTileUnder(engine: GameEngine, hero: Player, held: boolean): boolean {
-  const tile = engine.map.getTile(hero.x, hero.y);
-  const handlerId = tile?.interactionHandlerId ?? tile?.type;
-  if (handlerId === 'stairs_down' || tile?.isStairsDown) {
-    engine.log("You stand upon stairs leading down. Press '>' or [Enter] to descend.");
-  } else if (handlerId === 'stairs_up' || tile?.isStairsUp) {
-    engine.log("You stand upon stairs leading up. Press '>' or [Enter] to ascend.");
-  } else if (handlerId === 'quest_victory_portal') {
-    enterVictoryPortal(engine);
-  } else if (held) {
-    meetTileAfterHold(hero);
-  } else {
-    return meetTile(engine, hero);
-  }
-  return false;
-}
-
-/**
- * The hero's move is over, however it ended: on the tile it stepped onto, or past it by an ice
- * slide or a Trickster's fling. Reads where the hero stands now, never where the step aimed.
- */
-function arrive(engine: GameEngine, hero: Player): void {
-  const held = hero.statusManager.isHeld();
-  const choiceOpened = meetTileUnder(engine, hero, held);
-  // A held hero is offered progress choices on the next step.
-  if (!held) offerProgressChoices(engine, hero, choiceOpened);
 }
 
 export class MovementAction implements Action {
@@ -270,6 +231,8 @@ export class MovementAction implements Action {
   /** All that a step onto `to` sets off, in order: the tile's own effects, a fling, then the arrival. */
   private finishStep(engine: GameEngine, to: Position, cost: number): ActionResult {
     const { entity } = this;
+    // The hero cannot step with a choice window open: one marked open was closed some other way.
+    if (entity === engine.player) forgetChoiceWindow(engine);
     // A trap that kills the mover or carries it off (a teleport rune) ends the step: what
     // follows (the tile's surface, perception round it, its stairs or altar) belongs to a tile
     // the mover has left.
@@ -290,14 +253,17 @@ export class MovementAction implements Action {
       return { success: true, cost, message: `${entity.name} was consumed by holy ground!` };
     }
 
-    if (flingIfDue(engine, entity) && !entity.isAlive()) return { success: true, cost };
+    // A fling is a landing: `setDown` has already met the tile it ends on.
+    const flung = flingIfDue(engine, entity);
+    if (flung && !entity.isAlive()) return { success: true, cost };
 
-    // What a mover leaves behind, and what the hero senses, are round the tile stepped onto,
-    // even when a slide or a fling has carried it on.
+    // What a mover leaves behind is round the tile stepped onto, even when a slide or a fling has
+    // carried it on; what the hero senses is round where they end.
     HookDispatcher.dispatch('onMove', { engine, attacker: entity, position: to });
     if (entity.type === 'player') {
-      senseSecretDoors(engine, entity as Player, to);
-      arrive(engine, entity as Player);
+      const hero = entity as Player;
+      senseSecretDoors(engine, hero, hero.position);
+      if (!flung) arrive(engine, hero, true);
     }
     return { success: true, cost };
   }

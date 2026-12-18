@@ -889,7 +889,7 @@ export class SpellPipeline {
       else if (effect.type === 'swap') refusal = SpellPipeline.swapRefusal(engine, hero, spell, aim, effect.sensed === true);
       else continue;
       if (refusal) return refusal;
-      if (new StairsReach(engine.map).strands(hero, aim)) return SpellPipeline.WOULD_STRAND;
+      if (StairsReach.forHero(engine).strands(hero, aim)) return SpellPipeline.WOULD_STRAND;
     }
     return null;
   }
@@ -955,7 +955,7 @@ export class SpellPipeline {
   /** The tile aimed at, or the nearest free one beside whoever stands on it. */
   private static landingFor(engine: GameEngine, caster: Entity, aim: Position): Position {
     if (!engine.map.getEntityAt(aim.x, aim.y)) return aim;
-    const reach = caster instanceof Player ? new StairsReach(engine.map) : null;
+    const reach = caster instanceof Player ? StairsReach.forHero(engine) : null;
     const allows = reach?.reaches(caster.x, caster.y) ? (x: number, y: number) => reach.reaches(x, y) : undefined;
     return findSafeSpawnPosition(engine.map, aim, 3, caster, allows);
   }
@@ -998,7 +998,7 @@ export class SpellPipeline {
       }
     }
 
-    const landings = entity instanceof Player ? new StairsReach(engine.map).landingsWithWayOut(entity, validTiles) : validTiles;
+    const landings = entity instanceof Player ? StairsReach.forHero(engine).landingsWithWayOut(entity, validTiles) : validTiles;
     if (landings.length === 0) return false;
 
     const rawDest = engine.prng.choice(landings);

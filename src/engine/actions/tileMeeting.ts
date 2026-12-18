@@ -10,10 +10,43 @@ import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { HOLD_STATUSES, type StatusEffect } from '../status/types';
 import { ExecuteChoiceAction } from './choiceAction';
 
-/** Opens a choice through presentation's `onChoiceInteract`, inside its own failure boundary (§4). */
-export function openChoice(engine: GameEngine, ...args: Parameters<NonNullable<GameEngine['onChoiceInteract']>>): void {
+/** The engines with a choice window open: opened and not yet answered or stepped away from. */
+const windowOpen = new WeakSet<GameEngine>();
+
+/**
+ * Opens a choice through presentation's `onChoiceInteract`, inside its own failure boundary (§4),
+ * and marks a window open until it is answered or stepped away from (`choiceWindowOpen`).
+ */
+export function openChoice(engine: GameEngine, ...[choice, onSelect, onCancel]: Parameters<NonNullable<GameEngine['onChoiceInteract']>>): void {
   const open = engine.onChoiceInteract;
-  if (open) engine.notifyPresentation('onChoiceInteract', () => open(...args));
+  if (!open) return;
+  windowOpen.add(engine);
+  const settle = () => windowOpen.delete(engine);
+  engine.notifyPresentation('onChoiceInteract', () =>
+    open(
+      choice,
+      (optionId) => {
+        settle();
+        onSelect(optionId);
+      },
+      () => {
+        settle();
+        onCancel?.();
+      }
+    )
+  );
+}
+
+/**
+ * Whether a choice window waits for the player. A window closed some other way (the run ended)
+ * leaves the mark, so a step clears it (`forgetChoiceWindow`): the hero cannot step while one is open.
+ */
+export function choiceWindowOpen(engine: GameEngine): boolean {
+  return windowOpen.has(engine);
+}
+
+export function forgetChoiceWindow(engine: GameEngine): void {
+  windowOpen.delete(engine);
 }
 
 /**

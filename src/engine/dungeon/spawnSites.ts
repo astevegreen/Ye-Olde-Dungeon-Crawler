@@ -1,6 +1,8 @@
 import type { Position, TileDefinition } from '../types';
 import type { GameMap } from '../grid/map';
 import type { FovManager } from '../fov/fov-manager';
+import type { GameEngine } from '../engine';
+import { isPrologueRunning } from '../quest/prologue';
 
 export interface SpawnSiteRules {
   /** Where the hero is (or arrives): sites must be reachable from here and not too near it. */
@@ -60,12 +62,20 @@ export class SpawnSiteFilter {
  * Where a staircase can be walked to, so where a blink, swap or fling may set the hero down:
  * never a sealed vault cage or a rock in a chasm. The walk starts at the stairs, not at the hero,
  * so one already cut off can still blink out. Every door counts as open (locked and secret ones
- * too), and a temporary wall as the floor it will give back. A floor with no staircase is all in reach.
+ * too) unless `doorsBarred` (`StairsReach.forHero`), and a temporary wall as the floor it will give
+ * back. A floor with no staircase is all in reach.
  */
 export class StairsReach {
   private readonly reach: Uint8Array | null;
 
-  constructor(private readonly map: GameMap) {
+  /** The reach on the hero's floor: a prologue that bars the doors (`PrologueDefinition.barsDoors`) shuts them while it runs. */
+  public static forHero(engine: GameEngine): StairsReach {
+    const prologue = engine.manifest?.prologue;
+    const barred = !!prologue?.barsDoors && engine.currentFloor === 0 && isPrologueRunning(engine.worldState, prologue);
+    return new StairsReach(engine.map, barred);
+  }
+
+  constructor(private readonly map: GameMap, doorsBarred = false) {
     const lasting = (x: number, y: number) => map.tempWalls.underAt(x, y) ?? map.getTile(x, y);
     const stairs: Position[] = [];
     for (let y = 0; y < map.height; y++) {
@@ -74,7 +84,12 @@ export class StairsReach {
         if (type === 'stairs_up' || type === 'stairs_down') stairs.push({ x, y });
       }
     }
-    this.reach = stairs.length > 0 ? walkFrom(map, stairs, (x, y) => isOpenGround(lasting(x, y)) || lasting(x, y)?.type === 'secret_door') : null;
+    const crosses = (x: number, y: number) => {
+      const tile = lasting(x, y);
+      if (doorsBarred && isDoor(tile)) return false;
+      return isOpenGround(tile) || tile?.type === 'secret_door';
+    };
+    this.reach = stairs.length > 0 ? walkFrom(map, stairs, crosses) : null;
   }
 
   public reaches(x: number, y: number): boolean {
@@ -104,6 +119,11 @@ export function standsInTheWay(map: GameMap, x: number, y: number): boolean {
   if (entries.length < 2) return false;
   const joined = walkFrom(map, [entries[0]], (px, py) => around(px, py) && open(px, py));
   return entries.some((p) => joined[p.y * map.width + p.x] === 0);
+}
+
+/** Any door, open, shut or secret. */
+function isDoor(tile: TileDefinition | null): boolean {
+  return !!tile && (!!tile.isDoor || !!tile.isOpenDoor || !!tile.isClosedDoor || tile.type === 'door_open' || tile.type === 'door_closed' || tile.type === 'secret_door');
 }
 
 /** A tile anyone can cross: walkable, or a door to open (a secret one is rock until found). */

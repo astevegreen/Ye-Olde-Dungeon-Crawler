@@ -288,3 +288,153 @@ describe('a landing that kills the hero', () => {
     expect(s.player.voidDebt > 0).toBe(surged);
   });
 });
+
+describe('the hero meets the tile a landing puts them on, as a step does', () => {
+  const CHOICE = { id: 'shrine', title: 'The Shrine', description: 'Kneel?', cancelable: true, options: [{ id: 'kneel', label: 'Kneel', consequences: [] }] };
+
+  it('an aimed blink onto stairs announces them', () => {
+    const { engine, map, cast } = build();
+    map.setTile(13, 12, TILES.STAIRS_DOWN);
+    cast('steered_blink', 13, 12);
+    expect(engine.player.position).toEqual({ x: 13, y: 12 });
+    expect(engine.messages.some((m) => m.includes('stairs leading down'))).toBe(true);
+  });
+
+  it("a random teleport onto a tile's choice opens it", () => {
+    const { engine, map, player } = build({ ...fixtureManifest, choices: { ...fixtureManifest.choices, shrine: CHOICE } });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== AT.x || y !== AT.y) map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'shrine' });
+    const opened: string[] = [];
+    engine.onChoiceInteract = (choice) => void opened.push(choice.title);
+    SpellPipeline.teleportEntity(engine, player, 5);
+    expect(player.position).not.toEqual(AT);
+    expect(opened).toEqual(['The Shrine']);
+  });
+
+  it("a Trickster's fling onto a tile's choice opens it once", () => {
+    const { engine, map, player } = build({ ...fixtureManifest, choices: { ...fixtureManifest.choices, shrine: CHOICE } });
+    wear(player, { blinkEverySteps: 1, blinkRange: [2, 4] });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (Math.max(Math.abs(x - 11), Math.abs(y - 10)) >= 2) map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'shrine' });
+    const opened: string[] = [];
+    engine.onChoiceInteract = (choice) => void opened.push(choice.title);
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+    expect(opened).toEqual(['The Shrine']);
+  });
+
+  it('a swap with a creature standing on stairs announces them', () => {
+    const { engine, map, foe, cast } = build();
+    foe(15, 12);
+    map.setTile(15, 12, TILES.STAIRS_UP);
+    cast('switch', 15, 12);
+    expect(engine.player.position).toEqual({ x: 15, y: 12 });
+    expect(engine.messages.some((m) => m.includes('stairs leading up'))).toBe(true);
+  });
+});
+
+describe('holy ground burns a Hel-touched hero however they arrive', () => {
+  const sacred = (map: GameMap) => {
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== AT.x || y !== AT.y) map.setTile(x, y, { ...TILES.FLOOR, sacred: true });
+  };
+
+  it.each([
+    ['an aimed blink', (s: ReturnType<typeof build>) => s.cast('steered_blink', 13, 12)],
+    ['a random teleport', (s: ReturnType<typeof build>) => SpellPipeline.teleportEntity(s.engine, s.player, 5)],
+    ['a swap', (s: ReturnType<typeof build>) => { s.foe(15, 12); s.cast('switch', 15, 12); }],
+    ['a shove', (s: ReturnType<typeof build>) => applyImpulse(s.engine, s.foe(9, 10), s.player, 1, 0, 1)],
+  ])('%s', (_how, arrive) => {
+    const s = build();
+    wear(s.player, { sacredGroundBurn: 5 });
+    sacred(s.map);
+    arrive(s);
+    expect(s.player.position).not.toEqual(AT);
+    expect(s.player.hp).toBe(95);
+  });
+
+  it("a Trickster's fling burns at the step and again where it lands", () => {
+    const s = build();
+    wear(s.player, { sacredGroundBurn: 5, blinkEverySteps: 1, blinkRange: [2, 4] });
+    sacred(s.map);
+    s.engine.handlePlayerAction(new MovementAction(s.player, 1, 0));
+    expect(s.player.position).not.toEqual({ x: 11, y: 10 });
+    expect(s.player.hp).toBe(90);
+  });
+});
+
+describe("a Trickster's fling", () => {
+  it("refreshes the hero's view before the landing", () => {
+    const { engine, player } = build();
+    wear(player, { blinkEverySteps: 1, blinkRange: [2, 4] });
+    const seen = vi.spyOn(engine, 'updateFov');
+    const landed = vi.spyOn(engine.surfaces, 'landOn');
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+    expect(landed).toHaveBeenCalled();
+    expect(seen).toHaveBeenCalled();
+    expect(seen.mock.invocationCallOrder[0]).toBeLessThan(landed.mock.invocationCallOrder[0]);
+  });
+
+  it('senses secret doors round where the hero lands, not the tile stepped onto', () => {
+    const { engine, map, player } = build();
+    player.intelligence = 20;
+    player.dexterity = 20;
+    wear(player, { blinkEverySteps: 1, blinkRange: [4, 4] });
+    // One landing left: every other tile four from the step is rock.
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (Math.max(Math.abs(x - 11), Math.abs(y - 10)) === 4 && (x !== 15 || y !== 10)) map.setTile(x, y, TILES.WALL);
+    map.setTile(16, 10, TILES.SECRET_DOOR);
+    map.setTile(12, 11, TILES.SECRET_DOOR);
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+    expect(player.position).toEqual({ x: 15, y: 10 });
+    expect(map.getTile(16, 10)?.type).not.toBe('secret_door');
+    expect(map.getTile(12, 11)?.type).toBe('secret_door');
+  });
+});
+
+describe('a landing while a choice window waits', () => {
+  const CHOICE = { id: 'shrine', title: 'The Shrine', description: 'Kneel?', cancelable: true, options: [{ id: 'kneel', label: 'Kneel', consequences: [] }] };
+
+  /** A hero whose step onto (11, 10) opens the shrine's window, left unanswered; every other tile is a shrine too. */
+  function waiting() {
+    const s = build({ ...fixtureManifest, choices: { ...fixtureManifest.choices, shrine: CHOICE, grove: { ...CHOICE, id: 'grove', title: 'The Grove' } } });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== AT.x || y !== AT.y) s.map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'shrine' });
+    const windows: Array<{ pick: (id: string) => void; cancel?: () => void }> = [];
+    s.engine.onChoiceInteract = (_choice, pick, cancel) => void windows.push({ pick, cancel });
+    s.engine.handlePlayerAction(new MovementAction(s.player, 1, 0));
+    expect(windows).toHaveLength(1);
+    return { ...s, windows };
+  }
+
+  it('opens no second window over it (a slip aside, a surge throw)', () => {
+    const { engine, player, windows } = waiting();
+    SpellPipeline.teleportEntity(engine, player, 5);
+    expect(player.position).not.toEqual({ x: 11, y: 10 });
+    expect(windows).toHaveLength(1);
+  });
+
+  it.each([
+    ['answered', (w: { pick: (id: string) => void }) => w.pick('kneel')],
+    ['stepped away from', (w: { cancel?: () => void }) => w.cancel?.()],
+  ])('meets the tile again once the window is %s', (_how, settle) => {
+    const { engine, player, windows } = waiting();
+    settle(windows[0]);
+    // A choice not yet resolved everywhere else: the shrine's, once answered, is spent.
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (x !== player.x || y !== player.y) engine.map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'grove' });
+    SpellPipeline.teleportEntity(engine, player, 5);
+    expect(windows).toHaveLength(2);
+  });
+});
+
+describe('landings that end in town or on stairs', () => {
+  it("a Trickster's fling into the victory portal enters it, as the step would", () => {
+    const { engine, map, player } = build();
+    wear(player, { blinkEverySteps: 1, blinkRange: [2, 4] });
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if (Math.max(Math.abs(x - 11), Math.abs(y - 10)) >= 2) map.setTile(x, y, { ...TILES.FLOOR, interactionHandlerId: 'quest_victory_portal' });
+    engine.handlePlayerAction(new MovementAction(player, 1, 0));
+    expect(engine.messages.some((m) => m.includes('victory portal'))).toBe(true);
+  });
+
+  it('a blink onto the victory portal leaves the hero standing on it', () => {
+    const { engine, map, cast } = build();
+    map.setTile(13, 12, { ...TILES.FLOOR, interactionHandlerId: 'quest_victory_portal' });
+    cast('steered_blink', 13, 12);
+    expect(engine.player.position).toEqual({ x: 13, y: 12 });
+    expect(engine.messages.some((m) => m.includes('victory portal'))).toBe(false);
+  });
+});

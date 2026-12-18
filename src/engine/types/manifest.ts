@@ -611,8 +611,8 @@ export interface HeroMarkDefinition {
  * hand-placed special room on a procedurally generated non-final floor; only the
  * quest's own boss floor gets that treatment). Reads `GameEngine.compendium`
  * (kill counts are tracked there per `definitionId` already, cross-floor and
- * persisted), so it's checked in `movement.ts` — which has real `GameEngine`
- * access — rather than an action hook (whose `EngineContext` deliberately can't
+ * persisted), so it's checked after each move or landing of the hero, in
+ * `actions/progressOffer.ts` — which has real `GameEngine` access — rather than an action hook (whose `EngineContext` deliberately can't
  * reach the compendium or open a choice modal; ARCHITECTURE.md §3).
  */
 export interface StoryChoiceTrigger {
@@ -1425,6 +1425,9 @@ export interface PrologueDefinition {
   dark?: boolean;
   /** While it runs, damage cannot take the hero below this HP. Absent or 0: they can die. */
   heroHpFloor?: number;
+  /** While it runs, every town door is barred (the pack's hooks refuse them): a blink, teleport,
+   *  swap or fling never sets the hero down behind one (`StairsReach.forHero`). */
+  barsDoors?: boolean;
   /** Monsters placed when it begins, each at floor-1 strength, with ids `prologue-monster-<n>`.
    *  Those still on the map when it ends leave with it. */
   monsters?: { definitionId: string; position: Position; /** Already alert when placed: no waking-up line. */ awake?: boolean }[];

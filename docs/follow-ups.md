@@ -106,8 +106,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
 ## C. Monster AI
 Files: `src/engine/ai/aiRegistry.ts`, `src/engine/ai/behaviorTree.ts`, `src/engine/ai/casterRules.ts`,
 `src/engine/entities/monster.ts`.
-- The legacy `behaviorTree` fallbacks (Caster, Melee, Brute, Coward), reached when an `aiRoutineId` is mistyped, differ
-  from the current strategies. [10 Dec 2026, workday push E8]
 - `src/engine/ai/casterRules.ts:36-37`: a chance-based Slow is picked without checking that it reaches, so at a corner
   the Malice Weaver, Dark Sorcerer or Ancient Wyrm can lose a turn although lightning would land. No worse than before;
   a fix changes the Weaver too. `Monster.createFromDefinition` (`src/engine/entities/monster.ts:317`, used for vault

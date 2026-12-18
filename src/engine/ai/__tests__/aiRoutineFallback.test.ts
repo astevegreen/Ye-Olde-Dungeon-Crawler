@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { MonsterAI, resetAiFallbackWarnings } from '../behaviorTree';
 import { Monster } from '../../entities/monster';
 import { Player } from '../../entities/player';
@@ -6,6 +6,7 @@ import { GameMap } from '../../grid/map';
 import { TILES } from '../../grid/tile';
 import { GameEngine } from '../../engine';
 import { flightRecorder } from '../../debug/flightRecorder';
+import { AIRegistry } from '../aiRegistry';
 
 // Neither registered in AIRegistry, LEGACY_ALIASES, nor AiBehaviorRegistry: forces the
 // fallback-to-default path in MonsterAI.decideAction (ARCHITECTURE.md registry-contract audit).
@@ -129,5 +130,34 @@ describe('MonsterAI fallback-strategy visibility (ARCHITECTURE.md registry-contr
     MonsterAI.decideAction(monster, engine);
 
     expect(fallbackWarnings()).toHaveLength(0);
+  });
+
+  it.each([
+    ['melee', 'aggressive_melee'],
+    ['brute', 'aggressive_melee'],
+    ['caster', 'kiting_ranged'],
+    ['coward', 'fleeing_coward'],
+  ])('a mistyped routine on a %s runs the current %s strategy', (aiType, strategyId) => {
+    const strategy = AIRegistry.get(strategyId)!;
+    const ran = vi.spyOn(strategy, 'decideAction');
+    const monster = new Monster({
+      id: `typo-${aiType}`,
+      name: 'Typo',
+      position: { x: 8, y: 5 },
+      stats: { hp: 10, maxHp: 10, attack: 3, defense: 1 },
+      definitionId: `typo-${aiType}`,
+      aiType,
+      aiRoutineId: 'agressive_mele',
+      aiState: 'hunting',
+      xpValue: 1,
+    });
+    engine.addEntity(monster);
+
+    try {
+      MonsterAI.decideAction(monster, engine);
+      expect(ran).toHaveBeenCalledWith(monster, engine);
+    } finally {
+      ran.mockRestore();
+    }
   });
 });

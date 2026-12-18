@@ -1,250 +1,42 @@
 import type { Action } from '../actions/action';
-import { getMonsterDefinition } from '../bestiary/monsterDefinitions';
-import { MovementAction } from '../actions/movement';
-import { MeleeAttackAction, WindUpDeclareAction, WindUpExecuteAction } from '../actions/combat';
+import { MeleeAttackAction, WindUpExecuteAction } from '../actions/combat';
 import { WaitAction } from '../actions/wait';
-import { OpenDoorAction } from '../actions/door';
-import { CastSpellAction, DrinkPotionAction, ZapWandAction } from '../actions/spell-actions';
+import { DrinkPotionAction, ZapWandAction } from '../actions/spell-actions';
 import { PotionItem, WandItem } from '../items/consumables';
 import type { GameEngine } from '../engine';
 import type { Monster } from '../entities/monster';
-import { findPath, findFleeStep } from './pathfinding';
 import { AiBehaviorRegistry, type AiBehaviorStrategy } from './aiBehaviorRegistry';
 import { AIRegistry } from './aiRegistry';
 import { BUILTIN_AI_TYPES } from '../bestiary/monsterDefinitions';
-import { computeDangerTiles } from './intent';
 import { selectAttackTarget } from './targetSelection';
-import { preferredSpell, startSpellCooldown } from './casterRules';
 import { bondCompanion, growCompanion } from '../combat/lastStand';
 import { flightRecorder } from '../debug/flightRecorder';
 import { huntUnseenAction, rememberTarget } from './pursuit';
 import { callForHelp, fleeAction } from './flight';
-import { castWouldReach, hasLineOfSight, perceives } from './perception';
+import { hasLineOfSight, perceives } from './perception';
 
-class CasterBehavior implements AiBehaviorStrategy {
-  public readonly id = BUILTIN_AI_TYPES.CASTER;
-  public readonly name = 'Tactical Caster';
-
-  public decideAction(monster: Monster, engine: GameEngine): Action {
-    const player = selectAttackTarget(engine, monster);
-    const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
-    const dist = Math.hypot(monster.x - player.x, monster.y - player.y);
-    const hasLos = dist <= 8 && hasLineOfSight(engine, monster.position, player.position);
-
-    if (chebyshevDist <= 1) {
-      const backStep = findFleeStep(engine.map, monster.position, player.position);
-      if (backStep) {
-        monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-        return new MovementAction(monster, backStep.x - monster.x, backStep.y - monster.y);
-      }
-      monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-      return new MeleeAttackAction(monster, player);
-    }
-
-    if (chebyshevDist >= 2 && chebyshevDist <= 5 && hasLos) {
-      // Telegraphed ability, declared by content on the monster definition (§3). The
-      // engine supplies the wind-up mechanism; the name, flavour, and shape are data.
-      const ability = getMonsterDefinition(monster.definitionId)?.telegraphedAbility;
-      if (
-        ability &&
-        monster.spells.includes(ability.requiresSpellId) &&
-        monster.spellCooldown <= 0 &&
-        chebyshevDist <= ability.range &&
-        engine.rng() < ability.chance
-      ) {
-        monster.spellCooldown = ability.cooldown;
-        const dangerTiles = computeDangerTiles(
-          monster.position,
-          player.position,
-          ability.pattern,
-          engine.map,
-          ability.range,
-          ability.radius
-        );
-        return new WindUpDeclareAction(
-          monster,
-          { x: player.x, y: player.y },
-          ability.name,
-          ability.message.replace('{monster}', monster.name),
-          {
-            targetTiles: dangerTiles,
-            pattern: ability.pattern,
-            turnsRemaining: 1,
-            multiplier: ability.multiplier,
-            element: ability.element,
-            spawnSurface: ability.spawnSurface,
-          }
-        );
-      }
-
-      if (monster.spells.length > 0 && monster.spellCooldown <= 0) {
-        // Content declares what this monster favours; the engine just applies the rules.
-        const chosenSpell = preferredSpell(engine, monster, player) ?? monster.spells[0];
-
-        // A flight that a corner would stop: it moves for a clear shot instead.
-        if (castWouldReach(engine, monster, chosenSpell, player.position)) {
-          startSpellCooldown(monster);
-          monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-          return new CastSpellAction(monster, chosenSpell, player.x, player.y, undefined, false);
-        }
-      }
-
-      if (chebyshevDist < 3) {
-        const backStep = findFleeStep(engine.map, monster.position, player.position);
-        if (backStep) {
-          monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-          return new MovementAction(monster, backStep.x - monster.x, backStep.y - monster.y);
-        }
-      }
-    }
-
-    const path = findPath(engine.map, monster.position, player.position, true);
-    if (path.length > 0) {
-      monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-      const next = path[0];
-      const tile = engine.map.getTile(next.x, next.y);
-      if (tile && (tile.isClosedDoor || tile.type === 'door_closed')) {
-        return new OpenDoorAction(monster, next.x, next.y);
-      }
-      return new MovementAction(monster, next.x - monster.x, next.y - monster.y);
-    }
-
-    monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-    return new WaitAction(monster);
-  }
-}
-
-class MeleeBehavior implements AiBehaviorStrategy {
-  public readonly id = BUILTIN_AI_TYPES.MELEE;
-  public readonly name = 'Melee Attacker';
+/**
+ * A legacy behavior id (`BUILTIN_AI_TYPES`): it names a current strategy (`LEGACY_AI_ALIASES`), and
+ * runs it. A monster whose `aiRoutineId` matches nothing falls back on its `aiType` through here, so a
+ * typo'd routine plays as the routine its type names rather than an older copy of it.
+ */
+class LegacyAliasBehavior implements AiBehaviorStrategy {
+  public constructor(
+    public readonly id: string,
+    public readonly name: string
+  ) {}
 
   public decideAction(monster: Monster, engine: GameEngine): Action {
-    const player = selectAttackTarget(engine, monster);
-    const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
-
-    if (chebyshevDist <= 1) {
-      monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-      return new MeleeAttackAction(monster, player);
-    }
-
-    monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-    const path = findPath(engine.map, monster.position, player.position, true);
-    if (path.length > 0) {
-      const next = path[0];
-      const tile = engine.map.getTile(next.x, next.y);
-      if (tile && (tile.isClosedDoor || tile.type === 'door_closed')) {
-        return new OpenDoorAction(monster, next.x, next.y);
-      }
-      return new MovementAction(monster, next.x - monster.x, next.y - monster.y);
-    }
-
-    return new WaitAction(monster);
+    const res = (AIRegistry.get(this.id) ?? AIRegistry.getDefault()).decideAction(monster, engine);
+    return 'action' in res ? res.action : res;
   }
 }
-
-class BruteBehavior implements AiBehaviorStrategy {
-  public readonly id = BUILTIN_AI_TYPES.BRUTE;
-  public readonly name = 'Brute Attacker';
-
-  public decideAction(monster: Monster, engine: GameEngine): Action {
-    const player = selectAttackTarget(engine, monster);
-    const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
-    const dist = Math.hypot(monster.x - player.x, monster.y - player.y);
-    const hasLos = dist <= 8 && hasLineOfSight(engine, monster.position, player.position);
-
-    // 1. Seismic Ground Slam (adjacent, cross pattern, radius 2, pushImpulse 2, multiplier 2.6, mud surface)
-    if (chebyshevDist <= 1) {
-      if (engine.rng() < 0.45) {
-        const dangerTiles = computeDangerTiles(monster.position, player.position, 'cross', engine.map, 1, 2);
-        return new WindUpDeclareAction(
-          monster,
-          { x: player.x, y: player.y },
-          'Seismic Ground Slam',
-          `${monster.name} lifts its massive arms high, winding up a Seismic Ground Slam!`,
-          {
-            targetTiles: dangerTiles,
-            pattern: 'cross',
-            turnsRemaining: 1,
-            multiplier: 2.6,
-            pushImpulse: 2,
-            spawnSurface: 'mud',
-          }
-        );
-      }
-      monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-      return new MeleeAttackAction(monster, player);
-    }
-
-    // 2. Battering Charge (distance 2-4 with LOS, line pattern, pushImpulse 3, multiplier 2.4)
-    if (chebyshevDist >= 2 && chebyshevDist <= 4 && hasLos) {
-      if (engine.rng() < 0.4) {
-        const dangerTiles = computeDangerTiles(monster.position, player.position, 'line', engine.map, 4);
-        return new WindUpDeclareAction(
-          monster,
-          { x: player.x, y: player.y },
-          'Battering Charge',
-          `${monster.name} lowers its massive shoulders and prepares a Battering Charge!`,
-          {
-            targetTiles: dangerTiles,
-            pattern: 'line',
-            turnsRemaining: 1,
-            multiplier: 2.4,
-            pushImpulse: 3,
-          }
-        );
-      }
-    }
-
-    monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-    const path = findPath(engine.map, monster.position, player.position, true);
-    if (path.length > 0) {
-      const next = path[0];
-      const tile = engine.map.getTile(next.x, next.y);
-      if (tile && (tile.isClosedDoor || tile.type === 'door_closed')) {
-        return new OpenDoorAction(monster, next.x, next.y);
-      }
-      return new MovementAction(monster, next.x - monster.x, next.y - monster.y);
-    }
-
-    return new WaitAction(monster);
-  }
-}
-
-class CowardBehavior implements AiBehaviorStrategy {
-  public readonly id = BUILTIN_AI_TYPES.COWARD;
-  public readonly name = 'Cowardly Attacker';
-
-  public decideAction(monster: Monster, engine: GameEngine): Action {
-    const player = selectAttackTarget(engine, monster);
-    const chebyshevDist = Math.max(Math.abs(monster.x - player.x), Math.abs(monster.y - player.y));
-
-    if (chebyshevDist <= 1) {
-      monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-      return new MeleeAttackAction(monster, player);
-    }
-
-    monster.intent = { type: 'attack', targetTile: { x: player.x, y: player.y }, turnsRemaining: 0 };
-    const path = findPath(engine.map, monster.position, player.position, true);
-    if (path.length > 0) {
-      const next = path[0];
-      const tile = engine.map.getTile(next.x, next.y);
-      if (tile && (tile.isClosedDoor || tile.type === 'door_closed')) {
-        return new OpenDoorAction(monster, next.x, next.y);
-      }
-      return new MovementAction(monster, next.x - monster.x, next.y - monster.y);
-    }
-
-    return new WaitAction(monster);
-  }
-}
-
-export { CasterBehavior, MeleeBehavior, BruteBehavior, CowardBehavior };
 
 export function registerDefaultAiBehaviors(): void {
-  AiBehaviorRegistry.register(new MeleeBehavior());
-  AiBehaviorRegistry.register(new CasterBehavior());
-  AiBehaviorRegistry.register(new BruteBehavior());
-  AiBehaviorRegistry.register(new CowardBehavior());
+  AiBehaviorRegistry.register(new LegacyAliasBehavior(BUILTIN_AI_TYPES.MELEE, 'Melee'));
+  AiBehaviorRegistry.register(new LegacyAliasBehavior(BUILTIN_AI_TYPES.CASTER, 'Tactical Caster'));
+  AiBehaviorRegistry.register(new LegacyAliasBehavior(BUILTIN_AI_TYPES.BRUTE, 'Brute'));
+  AiBehaviorRegistry.register(new LegacyAliasBehavior(BUILTIN_AI_TYPES.COWARD, 'Coward'));
 }
 
 registerDefaultAiBehaviors();

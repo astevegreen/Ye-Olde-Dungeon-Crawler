@@ -1146,9 +1146,6 @@
   },
   "src/engine/ai/behaviorTree.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 2
-    },
-    "sonarjs/no-identical-functions": {
       "count": 1
     }
   },

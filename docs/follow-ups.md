@@ -98,8 +98,6 @@ Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts
   and the raid's barred doors (`StairsReach.forHero`) only for a random teleport, not an aimed blink's refusal, a swap,
   a fling or a surge (`src/engine/dungeon/__tests__/landing.test.ts`, `src/content/cotw/__tests__/prologue.test.ts`).
   [18 Dec 2026, reviewer on chunk A]
-- At 1366 px with the hero plate at its 340 px cap, the header's `S Search` and `> Stairs` buttons are squeezed, their
-  key badges on the button edges (`src/ui/styles/layout.css`, `#game-bottom-bar`). [18 Dec 2026, chunk H screenshots]
 - Other message-log sentences about a stack (drop, pick up, loot and container lines in
   `src/engine/actions/inventory-actions.ts`, the bank's in `economy/services.ts`, a sale's refusals in
   `economy/merchant.ts`) still show the engine's "(Nx)" (`Item.displayName`); only the sale sentence reads "Name ×N".

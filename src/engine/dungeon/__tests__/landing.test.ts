@@ -15,6 +15,7 @@ import { CastSpellAction } from '../../actions/spell-actions';
 import { ManaOverflowManager } from '../../magic/manaOverflow';
 import { SpellPipeline } from '../../magic/spellPipeline';
 import { TrapInstance } from '../traps';
+import { setFlag } from '../../state/worldState';
 
 /**
  * A creature put down on a trap springs it, as a step or a shove does (the owner on 16 Dec 2026:
@@ -48,10 +49,10 @@ function build(manifest: GameContentManifest = fixtureManifest) {
   return { engine, map, player, trap, trapEverywhere, foe, cast };
 }
 
-function wear(player: Player, modifier: Partial<ItemModifier>): void {
-  const ring = new Item({ id: 'ring', name: 'Ring', category: 'ring', slot: 'fingerLeft', weight: 100, bulk: 100, identified: true });
+function wear(player: Player, modifier: Partial<ItemModifier>, slot: 'fingerLeft' | 'fingerRight' = 'fingerLeft'): void {
+  const ring = new Item({ id: `ring_${slot}`, name: 'Ring', category: 'ring', slot, weight: 100, bulk: 100, identified: true });
   ring.addModifier({ id: 'test-mod', name: 'Test Charm', alignment: 'chaotic', category: 'chaotic', ...modifier } as ItemModifier);
-  player.inventory.paperdoll.equip(ring, 'fingerLeft');
+  player.inventory.paperdoll.equip(ring, slot);
 }
 
 const sprung = (traps: TrapInstance[]) => traps.filter((t) => t.triggered);
@@ -436,5 +437,158 @@ describe('landings that end in town or on stairs', () => {
     cast('steered_blink', 13, 12);
     expect(engine.player.position).toEqual({ x: 13, y: 12 });
     expect(engine.messages.some((m) => m.includes('victory portal'))).toBe(false);
+  });
+});
+
+describe('the hero meets the tile however else a landing puts them there', () => {
+  const CHOICE = { id: 'shrine', title: 'The Shrine', description: 'Kneel?', cancelable: true, options: [{ id: 'kneel', label: 'Kneel', consequences: [] }] };
+  const displace = { kind: 'displace' as const, weight: 1, radius: 4, message: 'Displaced.', blockedMessage: 'Blocked.' };
+  const surgeTier = { minDebt: 1, label: 'Surge', color: '#fff', burstRadius: 1, burstDurationMs: 1, outcomes: [displace] };
+  const manifest: GameContentManifest = {
+    ...fixtureManifest,
+    choices: { ...fixtureManifest.choices, shrine: CHOICE },
+    magic: { ...fixtureManifest.magic, overflow: { debtName: 'Debt', tiers: [surgeTier] } },
+  };
+  const cairn = { ...FIXTURE_SPELLS.find((sp) => sp.id === 'steered_blink')!, id: 'cairn', name: 'Cairn', effects: [{ type: 'raise_wall' as const, hp: 30, turns: 15 }] };
+
+  type Setup = ReturnType<typeof build>;
+  /** Each arrival: the tile it starts from that the ground must leave plain, and what sets the hero down. */
+  const arrivals: Array<[string, { plain?: { x: number; y: number }; arrange?: (s: Setup) => void; land: (s: Setup) => void }]> = [
+    [
+      "a teleport rune's exit",
+      {
+        plain: { x: 11, y: 10 },
+        arrange: (s) => {
+          s.player.dexterity = 5;
+          s.trap('teleport', 11, 10);
+        },
+        land: (s) => void new MovementAction(s.player, 1, 0).perform(s.engine),
+      },
+    ],
+    [
+      "Shadow-Step's slip",
+      {
+        arrange: (s) => {
+          wear(s.player, { evadeBlinkRange: 1, evasionBonus: 1 }, 'fingerRight');
+          s.foe(11, 10);
+        },
+        land: (s) => {
+          const f = s.map.getEntityById('foe')!;
+          for (let i = 0; i < 20 && s.player.x === AT.x && s.player.y === AT.y; i++) new MeleeAttackAction(f, s.player).perform(s.engine);
+        },
+      },
+    ],
+    ["a mana surge's throw", { land: (s) => void ManaOverflowManager.evaluateOverflow(s.engine, s.player, 5) }],
+    [
+      'a wall raised under the hero',
+      {
+        arrange: (s) => void s.foe(13, 10),
+        land: (s) => void SpellPipeline.executeSpell(s.engine, cairn, s.map.getEntityById('foe')!, { ...AT }),
+      },
+    ],
+  ];
+
+  /** Every tile but the hero's and `plain` made `tile`. */
+  const everywhere = (map: GameMap, tile: typeof TILES.FLOOR, plain?: { x: number; y: number }) => {
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) if ((x !== AT.x || y !== AT.y) && (x !== plain?.x || y !== plain?.y)) map.setTile(x, y, tile);
+  };
+
+  it.each(arrivals)("%s burns a Hel-touched hero on holy ground", (_how, { plain, arrange, land }) => {
+    const s = build(manifest);
+    wear(s.player, { sacredGroundBurn: 5 });
+    everywhere(s.map, { ...TILES.FLOOR, sacred: true }, plain);
+    arrange?.(s);
+    land(s);
+    expect(s.player.position).not.toEqual(AT);
+    expect(s.player.position).not.toEqual(plain);
+    expect(s.player.hp).toBe(95);
+  });
+
+  it.each(arrivals)("%s opens the tile's choice", (_how, { plain, arrange, land }) => {
+    const s = build(manifest);
+    everywhere(s.map, { ...TILES.FLOOR, interactionHandlerId: 'shrine' }, plain);
+    const opened: string[] = [];
+    s.engine.onChoiceInteract = (choice) => void opened.push(choice.title);
+    arrange?.(s);
+    land(s);
+    expect(s.player.position).not.toEqual(AT);
+    expect(opened).toEqual(['The Shrine']);
+  });
+});
+
+describe("the raid's barred doors keep every landing out of a house", () => {
+  /*
+   * A house east of the hero, its door open at (14, 10) and its inside x 15-17, y 8-12; the stairs
+   * at (10, 12). While the raid runs its door is barred, so nothing inside has a way to the stairs.
+   */
+  const INSIDE = { x: 15, y: 10 };
+  const inside = ({ x, y }: { x: number; y: number }) => x >= 15 && x <= 17 && y >= 8 && y <= 12;
+
+  function raid(running: boolean, manifest: GameContentManifest = fixtureManifest) {
+    const s = build({ ...manifest, prologue: { playerSpawn: { ...AT }, startFlag: 'raid', endFlag: 'raid_over', barsDoors: true } });
+    s.engine.currentFloor = 0;
+    setFlag(s.engine.worldState, 'raid', true);
+    if (!running) setFlag(s.engine.worldState, 'raid_over', true);
+    for (let y = 7; y <= 13; y++) for (let x = 14; x <= 18; x++) if (x === 14 || x === 18 || y === 7 || y === 13) s.map.setTile(x, y, TILES.WALL);
+    s.map.setTile(14, 10, TILES.DOOR_OPEN);
+    s.map.setTile(10, 12, TILES.STAIRS_DOWN);
+    s.engine.updateFov();
+    let n = 0;
+    /** A creature on every free tile `allowed` takes, but those inside the house, so only those are left to land on. */
+    const fillBut = (allowed: (x: number, y: number) => boolean) => {
+      for (let y = 0; y < 20; y++) {
+        for (let x = 0; x < 20; x++) {
+          if (!allowed(x, y) || inside({ x, y }) || !s.map.isPassable(x, y) || s.map.getEntityAt(x, y)) continue;
+          s.map.addEntity(new Monster({ id: `blocker_${n++}`, name: 'Blocker', position: { x, y }, stats: { hp: 50, maxHp: 50, attack: 0, defense: 0 }, speed: 1, faction: 'neutral' }));
+        }
+      }
+    };
+    return { ...s, fillBut };
+  }
+  const spell = (id: string) => FIXTURE_SPELLS.find((sp) => sp.id === id)!;
+
+  it.each([
+    [true, SpellPipeline.WOULD_STRAND],
+    [false, null],
+  ])('an aimed blink inside is refused while the raid runs (running: %s)', (running, refusal) => {
+    const { engine, player } = raid(running);
+    expect(engine.fov.isVisible(INSIDE.x, INSIDE.y)).toBe(true);
+    expect(SpellPipeline.aimRefusal(engine, player, spell('steered_blink'), INSIDE)).toBe(refusal);
+  });
+
+  it.each([
+    [true, SpellPipeline.WOULD_STRAND],
+    [false, null],
+  ])('a swap with a creature inside is refused while the raid runs (running: %s)', (running, refusal) => {
+    const { engine, player, foe } = raid(running);
+    foe(INSIDE.x, INSIDE.y);
+    expect(SpellPipeline.aimRefusal(engine, player, spell('switch'), INSIDE)).toBe(refusal);
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])("a Trickster's fling never sets the hero down inside while the raid runs (running: %s)", (running, landsInside) => {
+    const s = raid(running);
+    wear(s.player, { blinkEverySteps: 1, blinkRange: [4, 4] });
+    // The step ends on (11, 10): every landing four from it but the house's own is taken.
+    s.fillBut((x, y) => Math.max(Math.abs(x - 11), Math.abs(y - 10)) === 4);
+    s.engine.handlePlayerAction(new MovementAction(s.player, 1, 0));
+    expect(inside(s.player)).toBe(landsInside);
+    if (!landsInside) expect(s.player.position).toEqual({ x: 11, y: 10 });
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])("a mana surge never throws the hero inside while the raid runs (running: %s)", (running, landsInside) => {
+    const displace = { kind: 'displace' as const, weight: 1, radius: 3, message: 'Displaced.', blockedMessage: 'Blocked.' };
+    const tier = { minDebt: 1, label: 'Surge', color: '#fff', burstRadius: 1, burstDurationMs: 1, outcomes: [displace] };
+    const s = raid(running, { ...fixtureManifest, magic: { ...fixtureManifest.magic, overflow: { debtName: 'Debt', tiers: [tier] } } });
+    s.map.moveEntity(s.player, 12, 10);
+    s.fillBut(() => true);
+    ManaOverflowManager.evaluateOverflow(s.engine, s.player, 5);
+    expect(inside(s.player)).toBe(landsInside);
+    expect(s.engine.messages.some((m) => m.includes(landsInside ? 'Displaced.' : 'Blocked.'))).toBe(true);
   });
 });

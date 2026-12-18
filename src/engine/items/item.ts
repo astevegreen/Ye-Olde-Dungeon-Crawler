@@ -230,6 +230,11 @@ export class Item {
     return this.displayName.replace(/\s\(\d+x\)$/, '');
   }
 
+  /** The name the log gives the whole stack, as the interface reads it: "Torch ×5" (`ui/stackLabel.ts`). */
+  public get stackName(): string {
+    return this.quantity > 1 ? `${this.unitDisplayName} ×${this.quantity}` : this.unitDisplayName;
+  }
+
   public get displayName(): string {
     const qtyTag = this.quantity > 1 ? ` (${this.quantity}x)` : '';
     if (!this.identified) {

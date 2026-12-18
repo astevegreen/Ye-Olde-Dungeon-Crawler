@@ -146,65 +146,76 @@ export interface RunResult {
   stamped: string[];
 }
 
-/**
- * Run `gates` in order, skipping each one already stamped for this exact tree (or its own
- * `paths`), stopping at the first failure. After a full pass, stamp the gates that ran,
- * provided what they are keyed on did not change underneath them.
- */
-export function runStamped(opts: RunOptions): RunResult {
-  const { root, gates, commands } = opts;
-  const log = opts.log ?? ((line: string) => console.log(line));
-  for (const gate of gates) if (!commands[gate]) throw new Error(`gate-stamp: unknown gate '${gate}'`);
+/** How `runStamped` keys its gates: gates naming the same paths share one scope, and so one tree key. */
+interface Scoping {
+  scopeOf: (gate: string) => string;
+  keyOf: (gate: string) => string;
+}
 
-  // Gates naming the same paths share one key; one that can't be computed leaves them unstamped.
-  const scopeOf = (gate: string): string => JSON.stringify(commands[gate]!.paths ?? null);
-  const keyOf = (gate: string): string => treeKey(root, commands[gate]!.paths);
+function scopingFor(root: string, commands: Record<string, GateCommand>): Scoping {
+  return {
+    scopeOf: (gate) => JSON.stringify(commands[gate]!.paths ?? null),
+    keyOf: (gate) => treeKey(root, commands[gate]!.paths),
+  };
+}
+
+/** Each scope's tree key, computed once; one that can't be computed is null, so its gates run unstamped. */
+function scopeKeys(gates: string[], { scopeOf, keyOf }: Scoping, log: (line: string) => void): Map<string, string | null> {
   const keys = new Map<string, string | null>();
-  if (opts.useStamps !== false) {
-    for (const gate of gates) {
-      if (keys.has(scopeOf(gate))) continue;
-      try {
-        keys.set(scopeOf(gate), keyOf(gate));
-      } catch (err) {
-        keys.set(scopeOf(gate), null);
-        log(`gate-stamp: cannot fingerprint the tree for ${gate} (${firstLine(err)}); running it unstamped`);
-      }
+  for (const gate of gates) {
+    if (keys.has(scopeOf(gate))) continue;
+    try {
+      keys.set(scopeOf(gate), keyOf(gate));
+    } catch (err) {
+      keys.set(scopeOf(gate), null);
+      log(`gate-stamp: cannot fingerprint the tree for ${gate} (${firstLine(err)}); running it unstamped`);
     }
   }
-  const keyFor = (gate: string): string | null => keys.get(scopeOf(gate)) ?? null;
+  return keys;
+}
 
+/** When each gate already passed on its key, for those stamped (none with `force`). */
+function knownPasses(root: string, gates: string[], keyFor: (gate: string) => string | null, force: boolean | undefined): Stamps {
   const known: Stamps = {};
   for (const gate of gates) {
     const key = keyFor(gate);
-    const when = key && !opts.force ? readStamps(root, key)[gate] : undefined;
+    const when = key && !force ? readStamps(root, key)[gate] : undefined;
     if (when) known[gate] = when;
   }
-  const skipped = gates.filter((gate) => known[gate]);
-  if (skipped.length > 0) {
-    const when = skipped.map((gate) => `${gate} ${known[gate]}`).join(', ');
-    log(`gate-stamp: already passed on this exact tree, not re-running: ${when}`);
-  }
+  return known;
+}
 
-  const todo = gates.filter((gate) => !known[gate]);
+/** Runs each gate in order; the first one to fail stops the rest and gives its status, else 0. */
+function runGates(root: string, todo: string[], commands: Record<string, GateCommand>, log: (line: string) => void): number {
   for (const gate of todo) {
     const { file, args, shell } = commands[gate]!;
     log(`gate-stamp: ${[file, ...args].join(' ')}`);
     const result = spawnSync(file, args, { cwd: root, stdio: 'inherit', shell });
-    if (result.status !== 0) return { status: result.status ?? 1, skipped, stamped: [] };
+    if (result.status !== 0) return result.status ?? 1;
   }
+  return 0;
+}
 
+/** The tree key for `gate` now, or null when it can't be computed (unverifiable, so unstamped). */
+function keyNow(keyOf: (gate: string) => string, gate: string): string | null {
+  try {
+    return keyOf(gate);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Stamps the gates that ran in each scope whose key is unchanged since before they ran; returns
+ * the gates stamped. A scope whose tree changed underneath them is logged and left unstamped.
+ */
+function stampPasses(root: string, keys: Map<string, string | null>, todo: string[], scoping: Scoping, log: (line: string) => void): Set<string> {
   const stamped = new Set<string>();
   let changed = false;
   for (const [scope, key] of keys) {
-    const ran = todo.filter((gate) => scopeOf(gate) === scope);
+    const ran = todo.filter((gate) => scoping.scopeOf(gate) === scope);
     if (!key || ran.length === 0) continue;
-    let after: string | null = null;
-    try {
-      after = keyOf(ran[0]!);
-    } catch {
-      // Unverifiable, so unstamped.
-    }
-    if (after !== key) {
+    if (keyNow(scoping.keyOf, ran[0]!) !== key) {
       changed = true;
       continue;
     }
@@ -216,5 +227,34 @@ export function runStamped(opts: RunOptions): RunResult {
     }
   }
   if (changed) log('gate-stamp: the tree changed while the gates ran, so no stamp was written');
+  return stamped;
+}
+
+/**
+ * Run `gates` in order, skipping each one already stamped for this exact tree (or its own
+ * `paths`), stopping at the first failure. After a full pass, stamp the gates that ran,
+ * provided what they are keyed on did not change underneath them.
+ */
+export function runStamped(opts: RunOptions): RunResult {
+  const { root, gates, commands } = opts;
+  const log = opts.log ?? ((line: string) => console.log(line));
+  for (const gate of gates) if (!commands[gate]) throw new Error(`gate-stamp: unknown gate '${gate}'`);
+
+  const scoping = scopingFor(root, commands);
+  const keys = opts.useStamps === false ? new Map<string, string | null>() : scopeKeys(gates, scoping, log);
+  const keyFor = (gate: string): string | null => keys.get(scoping.scopeOf(gate)) ?? null;
+
+  const known = knownPasses(root, gates, keyFor, opts.force);
+  const skipped = gates.filter((gate) => known[gate]);
+  if (skipped.length > 0) {
+    const when = skipped.map((gate) => `${gate} ${known[gate]}`).join(', ');
+    log(`gate-stamp: already passed on this exact tree, not re-running: ${when}`);
+  }
+
+  const todo = gates.filter((gate) => !known[gate]);
+  const status = runGates(root, todo, commands, log);
+  if (status !== 0) return { status, skipped, stamped: [] };
+
+  const stamped = stampPasses(root, keys, todo, scoping, log);
   return { status: 0, skipped, stamped: gates.filter((gate) => stamped.has(gate)) };
 }

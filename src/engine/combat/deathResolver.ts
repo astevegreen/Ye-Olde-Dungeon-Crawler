@@ -13,7 +13,7 @@ import type { Companion } from '../entities/companion';
 import type { GameEngine } from '../engine';
 import { getTileDefinition } from '../grid/tile';
 import { HookDispatcher } from '../hooks/hookDispatcher';
-import { BASE_ACTION_COST } from '../types';
+import { BASE_ACTION_COST, type TileType } from '../types';
 import { createMonsterTrophy } from '../compendium/trophies';
 import { hasMasteryPerk, recordMasteryKill } from '../compendium/compendiumManager';
 import { DeathEnvelopeTracker } from '../analytics/deathEnvelope';
@@ -26,7 +26,7 @@ import { productAgainst } from '../compendium/familyPerks';
 import { dropTile } from '../dungeon/itemPlacement';
 import { setOffEndings } from '../status/endings';
 import { raiseSlain } from '../magic/raise';
-import type { ElementType } from '../magic/elements';
+import type { ElementType, ElementalAffinity } from '../magic/elements';
 import { livingFloorMonsters } from '../world/floorPopulation';
 
 /** Pact and Plunderer gold multipliers: a coin pile's worth is its count. */
@@ -267,7 +267,7 @@ function dropLoot(engine: GameEngine, killer: Entity | undefined, victim: Monste
     if (engine.rng() >= effectiveChance) continue;
     const item = dropFromRule(engine, victim, rule, 'drop', goldMult);
     if (!item) continue;
-    engine.log(`${victim.name} dropped ${item.displayName}!`);
+    engine.log(`${victim.name} dropped ${item.stackName}!`);
     dropCount += 1;
   }
   if (!isPlunderer) return;
@@ -279,7 +279,7 @@ function dropLoot(engine: GameEngine, killer: Entity | undefined, victim: Monste
   // Plunderer guarantee: if no loot dropped from table, guarantee an item drop
   const pickRule = victim.lootTable[engine.prng.nextInt(0, victim.lootTable.length - 1)];
   const item = dropFromRule(engine, victim, pickRule, 'plunder', goldMult);
-  if (item) engine.log(`*** PLUNDERER'S LUCK! You uncover hidden spoils: ${victim.name} dropped ${item.displayName}! ***`);
+  if (item) engine.log(`*** PLUNDERER'S LUCK! You uncover hidden spoils: ${victim.name} dropped ${item.stackName}! ***`);
 }
 
 /** Makes one loot rule's item and drops it; nothing when the rule yields none. */
@@ -303,7 +303,7 @@ function dropCarried(engine: GameEngine, victim: Monster): void {
   if (!victim.inventory) return;
   for (const item of victim.getItems()) {
     dropAt(engine, victim, item);
-    engine.log(`${victim.name} dropped ${item.displayName}!`);
+    engine.log(`${victim.name} dropped ${item.stackName}!`);
   }
 }
 
@@ -338,6 +338,8 @@ interface Hurt {
   isHeal: boolean;
   healed: number;
   killed: boolean;
+  /** How the victim took its element; absent for harm with none. */
+  affinity?: ElementalAffinity;
 }
 
 /** Where one source of harm differs from a plain, nameless one (`harm`). */
@@ -346,6 +348,12 @@ interface HarmOptions {
   by?: Entity;
   /** Its element: it goes through the victim's affinity, as a spell of it would, and a kill reports it. */
   element?: ElementType;
+  /** With `element`: the ground the victim stands on, which can strengthen or weaken it (a bolt into water). */
+  terrain?: TileType;
+  /** With `element`: it lands on a resistance as neutral (a spell's `pierce`). */
+  pierce?: boolean;
+  /** Further elements it carries, which a kill also reports (a rite that wants one of them). */
+  damageElements?: ElementType[];
   /** Its line in the log. */
   line?: (dealt: number, hurt: Hurt) => string;
   /** What comes after the line and before the wound is settled: the source's own records, effects and hooks. */
@@ -361,21 +369,25 @@ interface HarmOptions {
 /**
  * The one path for harm: takes the damage, logs `line` (given what was dealt), and settles the
  * wound (`settleWound`). With no creature behind it, `cause` names it on the death screen
- * ("Slain by a pit trap"). Two kinds pair the two by hand: spell hits (`spellPipeline.ts`),
- * which need terrain and pierce, and status ticks, which settle one wound a turn.
+ * ("Slain by a pit trap"). Status ticks pair the two by hand, since they settle one wound a turn.
  */
 export function harm(engine: GameEngine, victim: Entity, amount: number, cause: string | undefined, opts: HarmOptions = {}): Hurt {
   const { by, element } = opts;
   const hpBefore = victim.hp;
   const hurt: Hurt = element
-    ? victim.takeElementalDamage(amount, element, engine.affinityMatrix)
+    ? victim.takeElementalDamage(amount, element, engine.affinityMatrix, opts.terrain, { pierce: opts.pierce })
     : { ...victim.takeDamage(amount), finalDamage: amount, isHeal: false, healed: 0 };
   if (opts.line) engine.log(opts.line(hurt.damageDealt, hurt));
   opts.landed?.(hurt);
   if (opts.unsettled) return hurt;
   const size = opts.reportsSize ? { damageDealt: hurt.finalDamage, remainingHpBeforeBlow: hpBefore } : {};
   const { damageDealt } = hurt;
-  settleWound(engine, victim, { damageDealt, killed: hurt.killed || opts.fatal === true }, by, { cause, damageElement: element, ...size });
+  settleWound(engine, victim, { damageDealt, killed: hurt.killed || opts.fatal === true }, by, {
+    cause,
+    damageElement: element,
+    damageElements: opts.damageElements,
+    ...size,
+  });
   return hurt;
 }
 

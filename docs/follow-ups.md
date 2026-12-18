@@ -66,44 +66,21 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   slip, a mana surge's throw, a teleport rune's exit, a wall raised under a creature, and the companion or neutral the
   hero trades places with). Kept as built, no change: a purchase may leave the hero too burdened to move (the shop
   shows "Pack · Load"). Built: the plan's optional items S3, S4, S5 and S10.
-
-## B. Spell casting
-Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
-`src/engine/combat/deathResolver.ts`. Runs after A.
-- `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
-  onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
-  the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]
-  Left by chunk B's PR (18 Dec): `harm` would also need the extra elements a kill reports and a
-  `remainingHpBeforeBlow` that is the hit's size, not the victim's HP, and the chain's move drops a
-  guard the lint suppressions count, so it waits for that prune.
-- A Grið forged with lightning (or beside a lightning spell) chains 16 base damage, halved, to another foe: a chain on a
-  cast that dealt no damage falls back to `spell.basePower || 16` (`SpellPipeline.executeChainEffect`; 9 damage in a
-  probe). The foe it spares is untouched. Decide whether a no-damage spell's chain should strike at all. [18 Dec 2026,
-  follow-ups chunk F]
-
+- 18 Dec, on the follow-ups wrap-up ("proceed on recommendations"): kept as built per Y34 (owner, 1 Dec): a chain on a
+  cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
+  Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
 
 ## Unsorted
-- `scripts/lib/gate-stamp.ts:151` has a SonarCloud S3776 critical (cognitive complexity 34), a rail left out of
-  chunk K, which took only that file's S2871 sorts; a split needs the rail audit. [18 Dec 2026, chunk K]
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
-- The hero's arrival on a landing (stairs announced, the tile's choice, holy ground) is tested for a blink, a teleport,
-  a swap, a fling and a shove, not for a teleport rune's exit (`dungeon/traps.ts:160`), Shadow-Step's slip
-  (`actions/combat.ts:94`), a surge's throw (`magic/manaOverflow.ts:117`) or a raised wall (`magic/spellPipeline.ts:248`);
-  and the raid's barred doors (`StairsReach.forHero`) only for a random teleport, not an aimed blink's refusal, a swap,
-  a fling or a surge (`src/engine/dungeon/__tests__/landing.test.ts`, `src/content/cotw/__tests__/prologue.test.ts`).
-  [18 Dec 2026, reviewer on chunk A]
-- Other message-log sentences about a stack (drop, pick up, loot and container lines in
-  `src/engine/actions/inventory-actions.ts`, the bank's in `economy/services.ts`, a sale's refusals in
-  `economy/merchant.ts`) still show the engine's "(Nx)" (`Item.displayName`); only the sale sentence reads "Name ×N".
-  [18 Dec 2026, chunk G]
-- Combat numbers: only melee emits `damage_dealt`, so a monster that appears and is hit by a spell before the next
-  `update()` still shows no number (`CombatTextTracker.showUnseenBlow`, `src/main.ts`). No existing event carries it:
-  `spell_aimed` is a monster's cast at the hero with no amount, `chaotic_proc` only a chaotic proc's `damageDealt`,
-  and `entity_killed` has no amount or position. It needs an engine event from the spell damage sites
-  (`magic/spellPipeline.ts`), an engine change. The `damage_dealt` wiring in `src/main.ts` and the `firstKeyLabel`
-  call sites have no test, as `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I]
+- Combat numbers: harm to a monster that is neither a melee blow (`damage_dealt`) nor a spell hit (`spell_hit`)
+  emits no event, so a monster hit by it before the next `update()` shows no number: a surface reaction a spell lit
+  (`surfaces/surfaceGrid.ts:294`), a push into a wall or chasm (`combat/impulse.ts`), a monster's wind-up surge
+  (`actions/combat.ts:374`), traps and hook `damage` primitives (`hooks/hookDispatcher.ts:356`). [18 Dec 2026,
+  reviewer on the follow-ups wrap-up]
+- `src/main.ts`'s `damage_dealt` and `spell_hit` routing to `CombatTextTracker`, and the `firstKeyLabel` call sites,
+  have no test: `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I and the follow-ups wrap-up]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

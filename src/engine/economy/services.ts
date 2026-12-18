@@ -477,7 +477,7 @@ export class BankService {
     }
     engine.player.inventory.primaryPack.removeItem(item.id);
     depositToVault(engine.worldState, BankService.STASH_VAULT_ID, item);
-    return { success: true, message: `You leave ${item.displayName} with the bank.`, costInCp: 0 };
+    return { success: true, message: `You leave ${item.stackName} with the bank.`, costInCp: 0 };
   }
 
   /** Takes a stashed item back into the pack, if the pack has room for it. */
@@ -485,10 +485,10 @@ export class BankService {
     const item = BankService.stashedItems(engine).find((i) => i.id === itemId);
     if (!item) return { success: false, message: 'The bank keeps nothing like that for you.', costInCp: 0 };
     if (!engine.player.inventory.primaryPack.addItem(item)) {
-      return { success: false, message: `Your pack has no room for ${item.displayName}.`, costInCp: 0 };
+      return { success: false, message: `Your pack has no room for ${item.stackName}.`, costInCp: 0 };
     }
     removeFromVault(engine.worldState, BankService.STASH_VAULT_ID, item);
-    return { success: true, message: `You take ${item.displayName} back from the bank.`, costInCp: 0 };
+    return { success: true, message: `You take ${item.stackName} back from the bank.`, costInCp: 0 };
   }
 
   /**

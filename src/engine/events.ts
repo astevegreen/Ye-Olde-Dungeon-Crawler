@@ -37,6 +37,7 @@ export type BuiltInGameEventType =
   | 'damage_dealt'
   | 'attack_missed'
   | 'spell_aimed'
+  | 'spell_hit'
   | 'entity_killed'
   | 'level_transition'
   | 'rune_of_return_discovered'
@@ -88,6 +89,17 @@ export interface AttackMissedEvent extends GameEventBase {
 export interface SpellAimedEvent extends GameEventBase {
   type: 'spell_aimed';
   spellId: string;
+}
+
+/**
+ * A spell hurt a creature: `actorId`'s spell took `amount` HP off `targetId` (a spell's hit or a
+ * chain's hop). Kept apart from `damage_dealt`, which is a melee blow's and plays its swing.
+ */
+export interface SpellHitEvent extends GameEventBase {
+  type: 'spell_hit';
+  amount: number;
+  element: string;
+  killed: boolean;
 }
 
 /**
@@ -144,6 +156,7 @@ export type GameEvent =
   | DamageDealtEvent
   | AttackMissedEvent
   | SpellAimedEvent
+  | SpellHitEvent
   | VoidDebtAccruedEvent
   | EntityKilledEvent
   | LevelTransitionEvent

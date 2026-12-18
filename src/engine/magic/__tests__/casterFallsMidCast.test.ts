@@ -94,3 +94,54 @@ describe('a caster killed where its own spell sets it down', () => {
     expect(wet(13, 12)).toBe(true);
   });
 });
+
+describe('a hero killed where their own spell sets them down', () => {
+  it('casts nothing more, and the run ends once, slain by the trap', () => {
+    const { engine, bystander, wet } = build(50);
+    const hero = engine.player;
+    engine.map.moveEntity(hero, 10, 12);
+    hero.hp = 1;
+    hero.dexterity = 5;
+    bystander.isHostileTo = (e) => e === hero;
+    const runStates: string[] = [];
+    engine.gameState.onStateChanged = (status) => void runStates.push(status);
+    SpellPipeline.executeSpell(engine, spells.blink, hero, { x: 13, y: 12 }, undefined, 100, LEND_HARM);
+    expect(hero.position).toEqual({ x: 13, y: 12 });
+    expect(hero.isAlive()).toBe(false);
+    expect(runStates).toEqual(['fallen']);
+    expect(engine.gameState.causeOfDeath).toContain('a pit trap');
+    expect(wet(13, 12)).toBe(false);
+    expect(bystander.hp).toBe(50);
+  });
+});
+
+describe('a caster killed by its own burst', () => {
+  /** A blast (no shape, which would spare its caster) that strikes a 3×3, then lays water: aimed beside the caster, it catches it. */
+  const burst: SpellDefinition = { ...base('rockslide'), shape: undefined, areaOfEffect: 1, delay: undefined };
+
+  it('finishes the blow it struck, then casts nothing more: no later effect, no lend', () => {
+    const { engine, caster, bystander, monster, wet } = build(5);
+    const foe = monster('foe', 12, 10, 50);
+    foe.isHostileTo = (e) => e === caster;
+    SpellPipeline.executeSpell(engine, burst, caster, { x: 11, y: 10 }, undefined, 100, LEND_HARM);
+    expect(caster.isAlive()).toBe(false);
+    // The burst's blow lands on all it covers; the lend's 7 never reaches the bystander outside it.
+    expect(foe.hp).toBe(40);
+    expect(bystander.hp).toBe(50);
+    expect(wet(11, 10) || wet(12, 10) || wet(10, 10)).toBe(false);
+  });
+
+  it('a hero caster is slain by their own spell, once', () => {
+    const { engine, wet } = build(50);
+    const hero = engine.player;
+    engine.map.moveEntity(hero, 5, 15);
+    hero.hp = 5;
+    const runStates: string[] = [];
+    engine.gameState.onStateChanged = (status) => void runStates.push(status);
+    SpellPipeline.executeSpell(engine, burst, hero, { x: 6, y: 15 }, undefined, 100);
+    expect(hero.isAlive()).toBe(false);
+    expect(runStates).toEqual(['fallen']);
+    expect(engine.gameState.killerName).toBe(`their own ${burst.name}`);
+    expect(wet(6, 15)).toBe(false);
+  });
+});

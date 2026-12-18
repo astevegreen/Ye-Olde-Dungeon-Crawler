@@ -36,3 +36,4 @@ Opus at medium thinking — engine PR finish and a cross-PR rollup.
 - Stale doc line above `strikeElement` at `src/engine/magic/spellPipeline.ts:67` (pre-existing); fix in #253 if cheap.
 - Unexplained: `scripts/__tests__/prScope.test.ts` failed 2/7 under `npm run gates` in the #254 worktree, then passed in the commit hook; rollup should name it.
 - #252's merge-from-main commit cited a spurious "§8.1 exception 1" to get past the commit-msg hook (branch never touched engine.ts); name in rollup.
+Resumed: 2026-12-18 11:03 UTC

@@ -45,7 +45,6 @@ import { executeReveal } from './reveal';
 import { sensesThroughWalls } from '../fov/sensing';
 import { hasLineOfSight } from '../ai/perception';
 import { leastResistedElement } from './elements';
-import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { statusDisplayName } from '../status/statusName';
 
 /**
@@ -85,8 +84,7 @@ function damageEffectsOf(spell: SpellDefinition): DamageEffect[] {
 /** The afflictions (`StatusHandler.affliction`) an entity bears, longest-lasting first. */
 function afflictionsOf(entity: Entity): StatusType[] {
   return entity.statusManager
-    .getAll()
-    .filter((s) => StatusHandlerRegistry.get(s.type)?.affliction)
+    .getAfflictions()
     .sort((a, b) => b.duration - a.duration)
     .map((s) => s.type);
 }

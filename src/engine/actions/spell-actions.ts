@@ -28,7 +28,6 @@ import {
 import type { GrimoireAxis } from '../magic/magicConfig';
 import { forgedTitle, type StatPickOutcome } from '../magic/grimoires';
 import { forgeOfferElements, forgeRefusal } from '../magic/altars';
-import { StatusHandlerRegistry } from '../status/statusHandlers';
 import { outOfReach, useUp } from './useUp';
 import type { SpellDefinition } from '../magic/types';
 
@@ -420,7 +419,7 @@ export class DrinkPotionAction implements Action {
         case 'cure_status': {
           if (effect.status === 'all') {
             // Every affliction (`StatusHandler.affliction`), not a status named "all".
-            const afflictions = this.user.statusManager.getAll().filter((s) => StatusHandlerRegistry.get(s.type)?.affliction);
+            const afflictions = this.user.statusManager.getAfflictions();
             for (const s of afflictions) this.user.statusManager.removeStatus(s.type);
             messages.push(afflictions.length ? `purging ${afflictions.map((s) => s.type).join(', ')}` : 'finding nothing to purge');
           } else {

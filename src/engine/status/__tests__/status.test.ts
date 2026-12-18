@@ -152,3 +152,13 @@ describe('Status Affliction System', () => {
     });
   });
 });
+
+describe('the afflictions a creature bears', () => {
+  it('are its statuses whose handler marks them afflictions, in the order it holds them', () => {
+    const mgr = new StatusManager();
+    mgr.applyStatus({ type: 'slow', duration: 2 });
+    mgr.applyStatus({ type: 'haste', duration: 9 });
+    mgr.applyStatus({ type: 'poison', duration: 5 });
+    expect(mgr.getAfflictions().map((s) => s.type)).toEqual(['slow', 'poison']);
+  });
+});

@@ -74,8 +74,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## B. Spell casting
 Files: `src/engine/magic/spellPipeline.ts`, `src/engine/actions/spell-actions.ts`, `src/engine/economy/services.ts`,
 `src/engine/combat/deathResolver.ts`. Runs after A.
-- The "which statuses are afflictions" filter is written in three places (`actions/spell-actions.ts:422`,
-  `economy/services.ts:188`, `afflictionsOf` in `magic/spellPipeline.ts`); one helper would serve. [16 Dec 2026, improvement push D2b]
 - `src/engine/magic/spellPipeline.ts` has two damage sites (`takeElementalDamage` in `applyDamageEffect` and `executeChainEffect`) that could move
   onto `harm()` in `combat/deathResolver.ts` if `harm` also took terrain and pierce; the chain's kept guard goes with
   the next suppression prune (a rail edit). [16 Dec 2026, improvement push S2]

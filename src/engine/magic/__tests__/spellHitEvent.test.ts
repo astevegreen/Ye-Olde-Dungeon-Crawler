@@ -61,6 +61,24 @@ describe('a spell hit emits spell_hit', () => {
     expect(hits()[1].amount).toBe(b.maxHp - b.hp);
   });
 
+  it.each(['immune', 'absorbing'] as const)('none for a creature %s to it, struck or reached by a chain hop', (affinity) => {
+    const { engine, hero, foe, hits } = build();
+    foe('a', 8, 5);
+    const b = foe('b', 10, 5);
+    b.elementalResistances = { lightning: affinity };
+    const chained: SpellDefinition = { ...base('storm_burst'), areaOfEffect: 0, effects: [...base('storm_burst').effects, { type: 'chain', maxHops: 1, hopRange: 4, damageDecay: 0.5 }] };
+    SpellPipeline.executeSpell(engine, chained, hero, { x: 8, y: 5 });
+    expect(hits().map((h) => h.targetId)).toEqual(['a']);
+  });
+
+  it('none for a creature that absorbs the first hit', () => {
+    const { engine, hero, foe, hits } = build();
+    const a = foe('a', 8, 5);
+    a.elementalResistances = { fire: 'absorbing' };
+    SpellPipeline.executeSpell(engine, base('flame_burst'), hero, { x: 8, y: 5 });
+    expect(hits()).toEqual([]);
+  });
+
   it('none for a creature immune to it', () => {
     const { engine, hero, foe, hits } = build();
     const a = foe('a', 8, 5);

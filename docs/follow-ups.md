@@ -74,6 +74,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]
+- Combat numbers: harm to a monster that is neither a melee blow (`damage_dealt`) nor a spell hit (`spell_hit`)
+  emits no event, so a monster hit by it before the next `update()` shows no number: a surface reaction a spell lit
+  (`surfaces/surfaceGrid.ts:294`), a push into a wall or chasm (`combat/impulse.ts`), a monster's wind-up surge
+  (`actions/combat.ts:374`), traps and hook `damage` primitives (`hooks/hookDispatcher.ts:356`). [18 Dec 2026,
+  reviewer on the follow-ups wrap-up]
+- `src/main.ts`'s `damage_dealt` and `spell_hit` routing to `CombatTextTracker`, and the `firstKeyLabel` call sites,
+  have no test: `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I and the follow-ups wrap-up]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

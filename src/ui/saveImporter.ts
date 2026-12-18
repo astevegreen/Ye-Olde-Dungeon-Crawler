@@ -143,6 +143,9 @@ export interface ManifestMismatchDialogOptions {
 
 const MISMATCH_MODAL_ID = 'manifest-mismatch';
 
+/** Drops the warning now up, without answering it: a second save dropped on top replaces it. */
+let discardOpenWarning: (() => void) | null = null;
+
 /**
  * Asks before importing a save made with another pack's rules: non-destructive, in the
  * one dialog frame. It sits on the crash layer, above the save-code window it can open
@@ -151,6 +154,7 @@ const MISMATCH_MODAL_ID = 'manifest-mismatch';
 export function showManifestMismatchDialog(options: ManifestMismatchDialogOptions): void {
   const { detectedManifestId, activeGameName, heroName, onConfirm, onCancel, modalStack } = options;
 
+  discardOpenWarning?.();
   const scrim = createDialogScrim('manifest-mismatch-modal', 'crash');
   if (!scrim) return;
   scrim.innerHTML = dialogHtml({
@@ -192,12 +196,21 @@ export function showManifestMismatchDialog(options: ManifestMismatchDialogOption
 
   // Settles once, however the dialog closes: a button, or the stack's Escape.
   let settled = false;
-  const settle = (confirmed: boolean): void => {
-    if (settled) return;
+  const release = (): void => {
     settled = true;
+    discardOpenWarning = null;
     scrim.style.display = 'none';
     scrim.removeEventListener('keydown', onOwnKey);
     window.removeEventListener('keyup', onWindowKeyUp, true);
+  };
+  discardOpenWarning = () => {
+    release();
+    // So the next warning remembers where focus was before this one, not a button in it.
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  };
+  const settle = (confirmed: boolean): void => {
+    if (settled) return;
+    release();
     // A key still held (Enter on Cancel) must not press what takes focus next, by its repeats.
     if (heldCode) swallowHeldKey(heldCode);
     modalStack?.remove(MISMATCH_MODAL_ID);

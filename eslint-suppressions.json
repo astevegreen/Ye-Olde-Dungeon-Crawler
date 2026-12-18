@@ -2216,7 +2216,7 @@
   },
   "src/ui/settings/keybindModal.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 2
+      "count": 1
     },
     "sonarjs/no-nested-template-literals": {
       "count": 1

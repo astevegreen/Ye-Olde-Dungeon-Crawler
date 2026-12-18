@@ -593,6 +593,8 @@ canvas.it-frame { box-shadow: 0 0 0 2px var(--it-frame); border-radius: 3px; }
 .pc-cost { color: var(--ui-bad); }
 .pc-gain { color: var(--ui-good); }
 .pc-subh { margin-top: var(--ui-space-3); }
+/* A sentence standing over a card's rows, set off from them. */
+.pc-subh + .ui-note { margin-bottom: var(--ui-space-2); }
 
 /* ---- Bestiary tab --------------------------------------------------------------- */
 

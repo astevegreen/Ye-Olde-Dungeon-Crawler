@@ -26,6 +26,8 @@ export interface FixedKey {
   readonly actionId?: string | ((code: string) => string);
   /** Codes that act only in one situation, so Settings do not refuse them (see the row). */
   readonly conditional?: readonly string[];
+  /** InputHandler reads this row after the stairs row, so a typed `>` on its key climbs. */
+  readonly yieldsToTyped?: boolean;
 }
 
 export const FIXED_KEYS = {
@@ -36,7 +38,7 @@ export const FIXED_KEYS = {
   bestiary: { codes: ['KeyB'], does: 'opens the Bestiary', actionId: 'compendium' },
   pacts: { codes: ['KeyP'], does: 'opens Pacts', actionId: 'pact' },
   levelPoints: { codes: ['KeyU'], does: 'opens the Character tab' },
-  character: { codes: ['KeyE'], does: 'opens the Character tab', actionId: 'character_menu' },
+  character: { codes: ['KeyE'], does: 'opens the Character tab', actionId: 'character_menu', yieldsToTyped: true },
   inventory: { codes: ['KeyI'], does: 'opens the Inventory', actionId: 'inventory' },
   spellbook: { codes: ['KeyZ'], does: 'opens the Spellbook', actionId: 'cast_spell' },
   look: { codes: ['KeyX', 'KeyL'], does: 'starts Look', actionId: 'inspect' },
@@ -44,9 +46,9 @@ export const FIXED_KEYS = {
   search: { codes: ['KeyS'], does: 'searches', actionId: 'search' },
   map: { codes: ['KeyM'], does: 'opens the map', actionId: 'map' },
   quit: { codes: ['KeyQ'], does: 'saves and quits' },
-  pickup: { codes: ['KeyG', 'Comma'], does: 'picks up', actionId: 'pickup' },
+  pickup: { codes: ['KeyG', 'Comma'], does: 'picks up', actionId: 'pickup', yieldsToTyped: true },
   // Read before `pickup`: the chord is Quick-Loot's, not a bare G/comma with Shift held.
-  quickLoot: { codes: ['Shift+KeyG', 'Shift+Comma'], does: 'quick-loots', actionId: 'quick_loot' },
+  quickLoot: { codes: ['Shift+KeyG', 'Shift+Comma'], does: 'quick-loots', actionId: 'quick_loot', yieldsToTyped: true },
   quickSpell: {
     codes: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'],
     does: 'casts quick spell',
@@ -93,6 +95,11 @@ export function fixedKeyForChar(char: string): { does: string; actionId?: string
   const row = Object.values<FixedKey>(FIXED_KEYS).find((r) => r.chars?.includes(char));
   if (!row) return undefined;
   return typeof row.actionId === 'string' ? { does: row.does, actionId: row.actionId } : { does: row.does };
+}
+
+/** The codes a typed character is judged ahead of (a Dvorak `>` is Shift on the E key). */
+export function codesYieldingToTyped(): ReadonlySet<string> {
+  return new Set(Object.values<FixedKey>(FIXED_KEYS).flatMap((row) => (row.yieldsToTyped ? row.codes : [])));
 }
 
 /** Every refused code with what it does and the action that owns it; the table, flattened. */

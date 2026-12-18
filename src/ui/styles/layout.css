@@ -908,7 +908,8 @@
   font-family: var(--ui-font-family, "Courier New", Courier, monospace);
 }
 
-/* The hero's plate: name, depth, level (with its experience bar) and renown, in one row. */
+/* The hero's plate: name, depth, level (with its experience bar) and renown, in one row,
+   or two when they don't fit, so the points badge never cuts them short. */
 #hud-portrait {
   position: relative;
   flex: 0 1 auto;
@@ -919,8 +920,10 @@
   padding: 0 8px;
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
+  align-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   border-right: 1px solid var(--ui-line-strong);
   background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--ui-accent) 10%, transparent) 0%, color-mix(in srgb, var(--ui-surface-0) 60%, transparent) 75%);
   font-size: 11px;

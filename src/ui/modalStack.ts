@@ -1,4 +1,4 @@
-import { pressFocusedButton } from './pressFocused';
+import { isDialogKey, pressFocusedButton } from './pressFocused';
 import { replaceToasts } from './toast';
 
 export interface UIModal {
@@ -259,6 +259,12 @@ export class ModalStackManager {
       return false;
     }
 
+    // A key that closes a dialog, or opens one over it, must do nothing more while held:
+    // its repeats would act on whatever is there now (Enter would take the stairs).
+    const dialogKey = !e.repeat && isDialogKey(e);
+    const markIfLeft = (): void => {
+      if (dialogKey && (!active.isOpen || this.top() !== active)) this.heldPress = e.code;
+    };
     const handled = active.handleKeyDown(e);
     // If the modal closed itself as a result of handling the key event, purge it immediately
     if (!active.isOpen) {
@@ -273,12 +279,14 @@ export class ModalStackManager {
     }
 
     if (handled) {
+      markIfLeft();
       return true;
     }
 
     // Default modal behavior: Escape closes the active top modal
     if (e.code === 'Escape' || e.key === 'Escape') {
       this.pop();
+      markIfLeft();
       return true;
     }
 

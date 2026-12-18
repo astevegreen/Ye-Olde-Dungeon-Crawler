@@ -8,6 +8,7 @@ import {
   statusDisplayName,
   type GameEngine,
   type Item,
+  enterClimbsStairs,
 } from '../../engine';
 import type { UiIconName } from '../icons';
 import { stackLabel } from '../stackLabel';
@@ -233,10 +234,10 @@ export function formatGroundStatus(engine: GameEngine, x: number, y: number): Gr
   let promptIcon: UiIconName | undefined;
 
   if (tile.type === 'stairs_down') {
-    promptText = 'Stairs Down — Press [>] or [Enter] to descend';
+    promptText = `Stairs Down — Press [>]${enterClimbsStairs(engine) ? ' or [Enter]' : ''} to descend`;
     promptIcon = 'stairs';
   } else if (tile.type === 'stairs_up') {
-    promptText = 'Stairs Up — Press [>] or [Enter] to ascend';
+    promptText = `Stairs Up — Press [>]${enterClimbsStairs(engine) ? ' or [Enter]' : ''} to ascend`;
     promptIcon = 'stairs';
   } else if (tile.type === 'door_closed') {
     promptText = 'Closed Door — Bump or press [C] to open';

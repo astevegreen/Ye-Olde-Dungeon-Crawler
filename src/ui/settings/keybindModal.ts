@@ -1,5 +1,5 @@
 import type { UIModal, ModalStackManager } from '../modalStack';
-import { SettingsManager, ACTION_METADATA, hardWiredConflict, isHardWiredChord, type ActionMetadata } from './settingsManager';
+import { SettingsManager, ACTION_METADATA, bindingNeverFires, hardWiredConflict, isHardWiredChord, type ActionMetadata } from './settingsManager';
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml } from '../html';
 import { keyLabel } from '../keyLabel';
@@ -7,6 +7,7 @@ import { formatStorageStatus, getStoragePersistenceInfo } from '../persistenceIn
 import { AUTO_PICKUP_GROUPS, type AutoPickupGroup } from '../autoPickup';
 import { UI_SCALE_STEPS, type UiScaleSetting } from '../uiScale';
 import { reducesMotion } from '../platform';
+import { focusMark, restoreFocus } from '../keepFocus';
 
 /** A modifier key's own code: Shift, Control, Alt, Meta (and Firefox's older "OS"), either side. */
 const MODIFIER_CODE = /^(Shift|Control|Alt|Meta|OS)(Left|Right)$/;
@@ -87,61 +88,15 @@ export class KeybindModal implements UIModal {
     // and the buffer slider keep their native keys.
     e.stopPropagation();
 
+    // A held Enter or Space must not be bound, or press the "+" the redraw gave focus to.
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return true;
+    }
+
     try {
       // If currently listening for a key to bind
-      if (this.listeningActionId) {
-        e.preventDefault();
-
-        if (e.code === 'Escape') {
-          this.listeningActionId = null;
-          this.setStatus('Keybinding cancelled.');
-          this.renderContent();
-          return true;
-        }
-
-        // A modifier pressed alone is the start of a chord, not the key to bind (R-ui-8).
-        if (MODIFIER_CODE.test(e.code)) return true;
-
-        const actionId = this.listeningActionId;
-        const actionMeta = ACTION_METADATA.find((m) => m.id === actionId);
-        const actionName = actionMeta?.name ?? actionId;
-
-        // InputHandler leaves Ctrl, Alt and Meta chords to the browser, so none could work.
-        if (e.ctrlKey || e.altKey || e.metaKey) {
-          this.setStatus(`Ctrl, Alt and Cmd chords belong to the browser, so the game can't use them. Press another key (Esc to cancel).`);
-          this.renderContent();
-          return true;
-        }
-
-        // Shift chords are stored as InputHandler reads them, "Shift+<code>".
-        const code = e.shiftKey ? `Shift+${e.code}` : e.code;
-        const key = keyLabel(code);
-
-        // A key the game answers before it reads bindings would never reach this action.
-        const taken = hardWiredConflict(actionId, code, e.key);
-        if (taken) {
-          // A chord the table names whole (Shift+Period) is fixed only with Shift held.
-          const chord = code !== e.code && !isHardWiredChord(code, e.key);
-          this.setStatus(
-            `${keyLabel(chord || code === e.code ? e.code : code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
-          );
-          this.renderContent();
-          return true;
-        }
-        this.listeningActionId = null;
-
-        const result = this.settingsManager.bindKey(actionId, code);
-        if (result.conflictWith) {
-          const conflictMeta = ACTION_METADATA.find((m) => m.id === result.conflictWith);
-          const conflictName = conflictMeta?.name ?? result.conflictWith;
-          this.setStatus(`Moved ${key} from "${conflictName}" to "${actionName}".`);
-        } else {
-          this.setStatus(`Bound ${key} to "${actionName}".`);
-        }
-
-        this.renderContent();
-        return true;
-      }
+      if (this.listeningActionId) return this.bindPressed(e, this.listeningActionId);
 
       // Default modal key navigation
       if (e.code === 'Escape') {
@@ -155,6 +110,60 @@ export class KeybindModal implements UIModal {
       this.close();
       throw err;
     }
+  }
+
+  /** The key pressed while a "+" is listening: binds it, refuses it, or cancels. */
+  private bindPressed(e: KeyboardEvent, actionId: string): true {
+    e.preventDefault();
+
+    if (e.code === 'Escape') {
+      this.listeningActionId = null;
+      this.setStatus('Keybinding cancelled.');
+      this.renderContent();
+      return true;
+    }
+
+    // A modifier pressed alone is the start of a chord, not the key to bind (R-ui-8).
+    if (MODIFIER_CODE.test(e.code)) return true;
+
+    const actionMeta = ACTION_METADATA.find((m) => m.id === actionId);
+    const actionName = actionMeta?.name ?? actionId;
+
+    // InputHandler leaves Ctrl, Alt and Meta chords to the browser, so none could work.
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+      this.setStatus(`Ctrl, Alt and Cmd chords belong to the browser, so the game can't use them. Press another key (Esc to cancel).`);
+      this.renderContent();
+      return true;
+    }
+
+    // Shift chords are stored as InputHandler reads them, "Shift+<code>".
+    const code = e.shiftKey ? `Shift+${e.code}` : e.code;
+    const key = keyLabel(code);
+
+    // A key the game answers before it reads bindings would never reach this action.
+    const taken = hardWiredConflict(actionId, code, e.key);
+    if (taken) {
+      // A chord the table names whole (Shift+Period) is fixed only with Shift held.
+      const chord = code !== e.code && !isHardWiredChord(code, e.key);
+      this.setStatus(
+        `${keyLabel(chord || code === e.code ? e.code : code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
+      );
+      this.renderContent();
+      return true;
+    }
+    this.listeningActionId = null;
+
+    const result = this.settingsManager.bindKey(actionId, code);
+    if (result.conflictWith) {
+      const conflictMeta = ACTION_METADATA.find((m) => m.id === result.conflictWith);
+      const conflictName = conflictMeta?.name ?? result.conflictWith;
+      this.setStatus(`Moved ${key} from "${conflictName}" to "${actionName}".`);
+    } else {
+      this.setStatus(`Bound ${key} to "${actionName}".`);
+    }
+
+    this.renderContent();
+    return true;
   }
 
   private setStatus(msg: string): void {
@@ -347,12 +356,14 @@ export class KeybindModal implements UIModal {
   }
 
   private renderContent(): void {
+    const focused = this.modalEl ? focusMark(this.modalEl) : null;
     this.renderMovementToggles();
     this.renderStorage();
     const activeTab = this.modalEl?.querySelector('.tab-btn.active') as HTMLElement | null;
     const cat = (activeTab?.getAttribute('data-cat') as ActionMetadata['category']) || 'Locomotion';
     this.renderKeybindList(cat);
     this.updateStatusBar();
+    if (this.modalEl) restoreFocus(this.modalEl, focused);
     this.holdFocus();
   }
 
@@ -449,51 +460,57 @@ export class KeybindModal implements UIModal {
 
       const boundCodes = this.settingsManager.getCodesForAction(meta.id);
 
-      for (const code of boundCodes) {
-        const badge = document.createElement('span');
-        badge.className = 'keybind-badge';
-        badge.title = `Remove ${keyLabel(code)}`;
-        badge.innerHTML = `<span>${escapeHtml(keyLabel(code))}</span><span class="set-key-x" aria-hidden="true">✕</span>`;
-
-        // Click to unbind
-        badge.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.settingsManager.unbindKey(code);
-          this.setStatus(`Removed ${keyLabel(code)} from "${meta.name}".`);
-          this.renderContent();
-        });
-
-        badgesCol.appendChild(badge);
-      }
-
-      // "+" adds a key; while listening it says so
-      const addBtn = document.createElement('button');
-      addBtn.type = 'button';
-
-      if (this.listeningActionId === meta.id) {
-        addBtn.textContent = 'Press a key...';
-        addBtn.className = 'ui-btn ui-btn--sm ui-btn--primary';
-      } else {
-        addBtn.className = 'ui-btn ui-btn--sm';
-        addBtn.textContent = boundCodes.length === 0 ? '+ Add a key' : '+';
-        addBtn.title = `Add alternative keybinding for ${meta.name}`;
-      }
-
-      addBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (this.listeningActionId === meta.id) {
-          this.listeningActionId = null;
-          this.setStatus('Keybinding cancelled.');
-        } else {
-          this.listeningActionId = meta.id;
-          this.setStatus(`Press a key for "${meta.name}" (Esc to cancel).`);
-        }
-        this.renderContent();
-      });
-
-      badgesCol.appendChild(addBtn);
+      for (const code of boundCodes) badgesCol.appendChild(this.keyBadge(meta, code));
+      badgesCol.appendChild(this.addButton(meta, boundCodes.length));
       row.appendChild(badgesCol);
       listEl.appendChild(row);
     }
+  }
+
+  /** A bound key: click to remove it. */
+  private keyBadge(meta: ActionMetadata, code: string): HTMLElement {
+    const badge = document.createElement('span');
+    // A key saved before the game took it over never reaches this action: say so.
+    const taken = bindingNeverFires(meta.id, code);
+    badge.className = taken ? 'keybind-badge is-dead' : 'keybind-badge';
+    badge.title = taken ? `Never fires: ${keyLabel(code)} ${taken}. Click to remove.` : `Remove ${keyLabel(code)}`;
+    const dead = taken ? '<span class="set-key-dead">never fires</span>' : '';
+    badge.innerHTML = `<span>${escapeHtml(keyLabel(code))}</span>${dead}<span class="set-key-x" aria-hidden="true">✕</span>`;
+    badge.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.settingsManager.unbindKey(code);
+      this.setStatus(`Removed ${keyLabel(code)} from "${meta.name}".`);
+      this.renderContent();
+    });
+    return badge;
+  }
+
+  /** "+" adds a key; while listening it says so. */
+  private addButton(meta: ActionMetadata, boundCount: number): HTMLButtonElement {
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.setAttribute?.('data-add-action', meta.id);
+
+    if (this.listeningActionId === meta.id) {
+      addBtn.textContent = 'Press a key...';
+      addBtn.className = 'ui-btn ui-btn--sm ui-btn--primary';
+    } else {
+      addBtn.className = 'ui-btn ui-btn--sm';
+      addBtn.textContent = boundCount === 0 ? '+ Add a key' : '+';
+      addBtn.title = `Add alternative keybinding for ${meta.name}`;
+    }
+
+    addBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.listeningActionId === meta.id) {
+        this.listeningActionId = null;
+        this.setStatus('Keybinding cancelled.');
+      } else {
+        this.listeningActionId = meta.id;
+        this.setStatus(`Press a key for "${meta.name}" (Esc to cancel).`);
+      }
+      this.renderContent();
+    });
+    return addBtn;
   }
 }

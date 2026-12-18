@@ -10,7 +10,7 @@ import { fillManaTerms } from './characterMenu/characterTab';
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml } from './html';
-import { focusedButtonTakesKey } from './pressFocused';
+import { focusedButtonTakesKey, isRepeatedDialogKey } from './pressFocused';
 
 /** One earned mastery waiting on a perk choice. */
 export interface MasteryChoiceRequest {
@@ -142,6 +142,10 @@ export class MasteryChoiceModal implements UIModal {
 
     // A focused button takes Enter and Space: the modal stack presses it.
     if (focusedButtonTakesKey(e, this.overlayEl)) return false;
+    if (isRepeatedDialogKey(e)) {
+      e.preventDefault();
+      return true;
+    }
 
     if (e.key === 'Escape') {
       e.preventDefault();

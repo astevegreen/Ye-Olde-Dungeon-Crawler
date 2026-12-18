@@ -14,6 +14,7 @@ import {
   AutoRestManager,
   type Action,
   flightRecorder,
+  setEnterClimbsStairs,
 } from '../engine';
 import { runAndExplain } from '../ui/actionFeedback';
 import type { AutoRestRunner } from '../ui/autoRestRunner';
@@ -155,11 +156,18 @@ export class InputHandler {
     this.contextHelp = contextHelp;
     this.commandPalette = commandPalette;
     this.mapOverlay = mapOverlay;
+    this.tellStairHints();
     this.init();
+  }
+
+  /** The stair hints name Enter only while the player's bindings leave it to the stairs. */
+  private tellStairHints(): void {
+    setEnterClimbsStairs(this.engine, () => (this.settingsManager.getActionForCode('Enter') ?? 'stairs') === 'stairs');
   }
 
   public setEngine(engine: GameEngine): void {
     this.engine = engine;
+    this.tellStairHints();
   }
 
   /**

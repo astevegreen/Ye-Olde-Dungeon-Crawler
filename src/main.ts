@@ -1063,8 +1063,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!activeEngine || !inputHandler || messageLogModal.isOpen) return;
     if (inputHandler.modalStack.size > 0) return;
     renderer?.mapOverlay.close();
-    messageLogModal.open(activeEngine.messages, activeEngine.player.name, criticalLines.set, logGroups.observe(activeEngine.messages));
+    // Pushed first, so the stack remembers the control the reader came from, not the log it focuses.
     pushModal(messageLogModal.id, messageLogModal);
+    messageLogModal.open(activeEngine.messages, activeEngine.player.name, criticalLines.set, logGroups.observe(activeEngine.messages));
   }
   document.getElementById('btn-log-history')?.addEventListener('click', () => openMessageLog());
 

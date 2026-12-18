@@ -1,7 +1,7 @@
 import type { UIModal } from './modalStack';
 import { createDialogScrim, dialogButton, dialogHtml } from './dialog';
 import { escapeHtml, keyChip } from './html';
-import { focusedButtonTakesKey } from './pressFocused';
+import { focusedButtonTakesKey, isDialogKey } from './pressFocused';
 
 /** "A", "A and B", "A, B and C". */
 function listNames(names: readonly string[]): string {
@@ -65,6 +65,10 @@ export class ControlsPrimer implements UIModal {
     if (!this.isOpen) return false;
     // A focused button takes Enter and Space: the modal stack presses it.
     if (focusedButtonTakesKey(e, this.scrim)) return false;
+    if (e.repeat) {
+      if (isDialogKey(e)) e.preventDefault();
+      return true;
+    }
     if (e.key === 'Enter' || e.key === 'Escape') {
       e.preventDefault();
       this.close();

@@ -74,6 +74,11 @@ export class MessageLogModal implements UIModal {
     }
   }
 
+  /** The dialog, so the modal stack keeps Tab inside it and gives focus back when it closes (§6). */
+  public focusRoot(): HTMLElement | null {
+    return this.scrim;
+  }
+
   public close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;

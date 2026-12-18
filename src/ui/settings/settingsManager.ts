@@ -3,7 +3,7 @@ import { MemoryStorage } from '../../engine';
 import { getBrowserStorage } from '../platform';
 import { AUTO_PICKUP_GROUPS, DEFAULT_AUTO_PICKUP, type AutoPickupGroup } from '../autoPickup';
 import { UI_SCALE_STEPS, type UiScaleSetting } from '../uiScale';
-import { fixedKeyForChar, flattenFixedKeys } from './fixedKeys';
+import { codesYieldingToTyped, FIXED_KEYS, fixedKeyForChar, flattenFixedKeys } from './fixedKeys';
 
 export interface ActionMetadata {
   id: string;
@@ -76,6 +76,24 @@ export const ACTION_METADATA: ActionMetadata[] = [
  */
 export const HARD_WIRED_KEYS: Readonly<Record<string, { does: string; actionId?: string }>> = flattenFixedKeys();
 
+const YIELDING = codesYieldingToTyped();
+
+/** Actions InputHandler reads before most fixed keys: only these rows' keys still take them over. */
+const READ_EARLY = /^(context_action|drink_potion_\d|companion_call|companion_skill|message_log)$/;
+const AHEAD_OF_EARLY: ReadonlySet<string> = new Set(
+  (['menu', 'help', 'diagnostics', 'feedback', 'bestiary', 'pacts', 'levelPoints', 'look', 'spellbook'] as const).flatMap(
+    (id) => FIXED_KEYS[id].codes
+  )
+);
+
+/** For a saved binding: what the key does instead, when pressing it never reaches `actionId`; else null. */
+export function bindingNeverFires(actionId: string, code: string): string | null {
+  const conflict = hardWiredConflict(actionId, code);
+  if (!conflict) return null;
+  const bare = code.startsWith('Shift+') ? code.slice('Shift+'.length) : code;
+  return READ_EARLY.test(actionId) && !AHEAD_OF_EARLY.has(bare) ? null : conflict;
+}
+
 /**
  * What a hard-wired key does, when binding `code` to `actionId` would never work; else null.
  * A Shift chord ("Shift+KeyC") is judged by its bare key, whose hard-wired branch answers it
@@ -88,16 +106,19 @@ export function hardWiredConflict(actionId: string, code: string, key?: string):
   // A chord the table names whole (Shift+Period) is judged as it is; any other by its bare key.
   const fixedCode = Object.hasOwn(HARD_WIRED_KEYS, code) ? code : bare;
   const wired = Object.hasOwn(HARD_WIRED_KEYS, fixedCode) ? HARD_WIRED_KEYS[fixedCode] : undefined;
-  if (wired) return wired.actionId !== actionId ? wired.does : null;
-  // A key typed as a fixed character (the German `>` is Shift+IntlBackslash) is answered by its character.
+  // A key typed as a fixed character (the German `>` is Shift+IntlBackslash) is answered by
+  // its character, ahead of its place where InputHandler reads it that way.
   const typed = key ? fixedKeyForChar(key) : undefined;
+  if (wired && !(typed && YIELDING.has(fixedCode))) return wired.actionId !== actionId ? wired.does : null;
   return typed && typed.actionId !== actionId ? typed.does : null;
 }
 
 /** Whether the table names `code` whole, a Shift chord that is fixed only with Shift held (Shift+Period). */
 export function isHardWiredChord(code: string, key?: string): boolean {
   if (!code.startsWith('Shift+')) return false;
-  return Object.hasOwn(HARD_WIRED_KEYS, code) || (!Object.hasOwn(HARD_WIRED_KEYS, code.slice('Shift+'.length)) && !!key && !!fixedKeyForChar(key));
+  if (Object.hasOwn(HARD_WIRED_KEYS, code)) return true;
+  const bare = code.slice('Shift+'.length);
+  return (!Object.hasOwn(HARD_WIRED_KEYS, bare) || YIELDING.has(bare)) && !!key && !!fixedKeyForChar(key);
 }
 
 export interface GameSettings {

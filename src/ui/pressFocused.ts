@@ -9,6 +9,19 @@ function isPressKey(e: KeyboardEvent): boolean {
   return e.key === 'Enter' || e.key === ' ';
 }
 
+/** Whether this key confirms or closes a dialog: Enter, Space or Escape. */
+export function isDialogKey(e: KeyboardEvent): boolean {
+  return isPressKey(e) || e.key === 'Escape';
+}
+
+/**
+ * Whether this is the auto-repeat of such a key. A dialog cancels it and does nothing: a key
+ * held since before the dialog opened must not confirm or close it.
+ */
+export function isRepeatedDialogKey(e: KeyboardEvent): boolean {
+  return e.repeat && isDialogKey(e);
+}
+
 /** The enabled button inside `root` that has focus, if any. */
 export function focusedButton(root: HTMLElement | null | undefined): HTMLElement | null {
   const active = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);

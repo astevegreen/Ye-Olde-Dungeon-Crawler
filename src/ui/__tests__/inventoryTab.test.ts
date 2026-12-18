@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InventoryTab } from '../inventory/inventoryTab';
-import { COIN_BULK_CM3, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player } from '../../engine';
+import { COIN_BULK_CM3, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player, getMaxCarryWeight } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
 
 describe('InventoryTab', () => {
@@ -134,4 +134,49 @@ describe('InventoryTab', () => {
     tab.onActivate(state(), 'backward');
     expect(tab.controller.inspector.focusedPanel).toBe('inspector');
   });
+  const torches = () => new Item({ id: 'torches', name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity: 5, identified: true });
+  const stepper = (delta: number) => el.querySelector<HTMLButtonElement>(`[data-split="${delta}"]`)!;
+
+  it('keeps focus on a split window button when a stepper reaches its limit, never on OK', () => {
+    document.body.appendChild(el);
+    const stack = torches();
+    player.inventory.primaryPack.addItem(stack);
+    tab.onActivate(state());
+    tab.controller.splitDialog = { item: stack, amount: 3, maxQuantity: 5, mode: 'split' };
+    (tab as unknown as { render(): void }).render();
+    stepper(1).focus();
+    stepper(1).click(); // 4: the most a split can take off five
+    expect(stepper(1).disabled).toBe(true);
+    expect(document.activeElement).toBe(stepper(-1));
+  });
+
+  it("acts on an even click only, so a quick third click leaves what moved into the cell alone", () => {
+    const activate = vi.spyOn(tab.controller, 'activateCell').mockImplementation(() => {});
+    const click = (detail: number) => el.querySelector('[data-cell]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    click(2);
+    click(3);
+    expect(activate).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards a worn slot against a triple click the same way', () => {
+    const activate = vi.spyOn(tab.controller, 'activateSlot').mockImplementation(() => {});
+    const click = (detail: number) => el.querySelector('[data-slot]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    click(2);
+    click(3);
+    expect(activate).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the number pad Enter as Enter in the split window', () => {
+    const stack = torches();
+    player.inventory.primaryPack.addItem(stack);
+    tab.controller.splitDialog = { item: stack, amount: 2, maxQuantity: 5, mode: 'split' };
+    expect(tab.controller.handleKeyDown({ code: 'NumpadEnter', preventDefault: () => {} } as unknown as KeyboardEvent)).toBe(true);
+    expect(tab.controller.splitDialog).toBeNull();
+  });
+
+  it('limits the load by the Strength the hero carries with', () => {
+    vi.spyOn(player, 'carryStrength', 'get').mockReturnValue(player.strength * 2);
+    expect(tab.controller.load().maxGrams).toBe(getMaxCarryWeight(player.strength * 2));
+  });
+
 });

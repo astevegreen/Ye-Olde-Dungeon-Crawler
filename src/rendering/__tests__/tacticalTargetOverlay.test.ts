@@ -129,4 +129,9 @@ describe('TacticalTargetOverlay', () => {
     expect(pileLabelHtml([ware('a', 'Rock')])).toMatch(/Rock$/);
     expect(pileLabelHtml([ware('a', 'Rock'), ware('b', 'Stick'), ware('c', 'Bone')])).toContain('Rock (+2 more)');
   });
+  it('counts a stacked pile as "Name ×N"', () => {
+    const stack = new Item({ id: 't', name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity: 5, identified: true });
+    expect(pileLabelHtml([stack])).toMatch(/Torch ×5$/);
+  });
+
 });

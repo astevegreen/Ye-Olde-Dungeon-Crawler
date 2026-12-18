@@ -5,6 +5,7 @@ import type { ThemeTokens } from '../engine';
 import { resolveThemeTokens } from './theme';
 import { drawAllyBrackets, drawHostileBrackets } from './markers/markers';
 import { escapeHtml } from '../ui/html';
+import { stackLabel } from '../ui/stackLabel';
 import { iconHtml, type UiIconName } from '../ui/icons';
 import type { MapCardSpec } from '../ui/mapCards/mapCardLayer';
 
@@ -131,10 +132,10 @@ export function targetCardHtml(monster: Monster, manifest?: GameEngine['manifest
 export function pileLabelHtml(items: readonly Item[]): string {
   const first = items[0];
   if (first instanceof Container) {
-    return `${iconHtml('chest')} ${escapeHtml(first.displayName)}${first.wasOpened ? '' : ' (unopened)'}`;
+    return `${iconHtml('chest')} ${escapeHtml(stackLabel(first))}${first.wasOpened ? '' : ' (unopened)'}`;
   }
   const more = items.length > 1 ? ` (+${items.length - 1} more)` : '';
-  return `${iconHtml('loot')} ${escapeHtml(first.displayName)}${more}`;
+  return `${iconHtml('loot')} ${escapeHtml(stackLabel(first))}${more}`;
 }
 
 function fixtureLabel(tile: TileDefinition | null | undefined): { icon: UiIconName; text: string } | null {

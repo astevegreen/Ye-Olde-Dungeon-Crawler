@@ -246,6 +246,16 @@ describe('ShopDialog', () => {
     expect(sent.map((c) => [c.type, c.payload?.item?.id])).toEqual([['sage_identify', 'ring']]);
   });
 
+  it.each([
+    ['banker', 'stash', true],
+    ['sage', 'items', false],
+  ] as const)('lists a stack as "Name ×N" for the %s', (role, view, identified) => {
+    engine.player.inventory.primaryPack.addItem(new Item({ id: 't', name: 'Torch', category: identified ? 'misc' : 'weapon', weight: 100, bulk: 50, quantity: 5, quality: 'normal', identified, value: 5 }));
+    const list = servicePanelFor(engine, npc(role), 0, view)!.choices!.join('');
+    expect(list).toContain('×5');
+    expect(list).not.toContain('5x');
+  });
+
   it('lets only the pact keeper seal and renounce pacts, one number key each', () => {
     const keeperEngine = new GameEngine({
       map: new GameMap(20, 20),
@@ -640,6 +650,34 @@ describe('ShopDialog', () => {
         expect(selectedRow()).toBeUndefined();
         shop.handleKeyDown(key('ArrowDown'), engine);
         expect(selectedRow()).toBe('1');
+      });
+
+      it("keeps Buy's gap when Sell sells out too, and J on a sold-out Sell list picks nothing", () => {
+        const shop = open(new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', ['Alpha', 'Bravo', 'Charlie'].map((n) => ware(n, `${n} Cap`))));
+        const pack = engine.player.inventory.primaryPack;
+        pack.addItem(ware('x', 'Old Boot'));
+        shop.handleKeyDown(key('Enter'), engine); // Alpha Cap sells out: Buy's gap is at the top
+        shop.handleKeyDown(key('s'), engine);
+        while (shop.selectedSellIndex >= 0) shop.handleKeyDown(key('Enter'), engine); // Sell empties too
+        shop.handleKeyDown(key('j'), engine);
+        expect(shop.selectedSellIndex).toBe(-1);
+        shop.selectedBuyIndex = -1;
+        shop.activeTab = 'buy';
+        shop.handleKeyDown(key('ArrowDown'), engine);
+        expect(selectedRow()).toBe('0');
+      });
+
+      it("enters Sell at its top when J is pressed from Buy, as S would", () => {
+        const shop = open(new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', []));
+        const pack = engine.player.inventory.primaryPack;
+        pack.addItem(ware('x', 'Old Boot'));
+        pack.addItem(ware('y', 'Odd Sock'));
+        shop.handleKeyDown(key('s'), engine);
+        shop.handleKeyDown(key('Enter'), engine); // the selected ware sells out
+        expect(shop.selectedSellIndex).toBe(-1);
+        shop.handleKeyDown(key('b'), engine);
+        shop.handleKeyDown(key('j'), engine); // nothing marked: it only shows the list
+        expect(shop.selectedSellIndex).toBe(0);
       });
 
       it('holds for selling: the sold-out row leaves nothing selected, and a stray Enter sells nothing', () => {

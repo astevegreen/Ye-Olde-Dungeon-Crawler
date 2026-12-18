@@ -60,6 +60,14 @@
 /* A long name and comparison note can push the trade button below the dialog's fold: it stays in view. */
 .shop-detail > .ui-btn { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 var(--ui-space-3) 0 var(--ui-surface-2); }
 
+/* A short window: the list and the item take the room left above the footer and scroll. */
+@media (max-height: 680px) {
+  .shop-trade { flex: 1 1 0; min-height: 190px; grid-template-rows: minmax(0, 1fr); }
+  .shop-trade > .ui-col { min-height: 0; }
+  .shop-trade .shop-list { flex: 1 1 0; height: auto; min-height: 0; }
+  .shop-trade .shop-detail { min-height: 0; overflow-y: auto; }
+}
+
 /* Town services: one card of facts and offers. */
 .shop-offers { display: flex; flex-direction: column; margin-top: var(--ui-space-2); }
 .shop-offer {

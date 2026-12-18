@@ -264,3 +264,13 @@ describe('through the keyboard handler and the modal stack', () => {
     expect(spent()).toEqual(before);
   });
 });
+
+describe("the number pad's Enter", () => {
+  it('confirms an aim as Enter does', () => {
+    const { hero, overlay, press, aimKeys } = setup();
+    aimKeys(CLEAR);
+    press('NumpadEnter');
+    expect(overlay.isOpen).toBe(false);
+    expect(hero.position).toEqual(CLEAR);
+  });
+});

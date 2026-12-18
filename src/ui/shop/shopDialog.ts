@@ -18,6 +18,7 @@ import { escapeHtml, keyChip } from '../html';
 import { focusMark, restoreFocus, type FocusMark } from '../keepFocus';
 import { formatLoad, formatPlayerLoad, formatWeight } from '../units';
 import { rowLabel } from '../stackLabel';
+import { pressFocusedButton } from '../pressFocused';
 import { itemFrameClass, itemToneClass } from '../inventory/itemTone';
 import { itemDetailHtml } from '../inventory/itemDetail';
 import { ItemInspector } from '../inventory/itemInspector';
@@ -119,7 +120,7 @@ export class ShopDialog {
    * Where a Buy or Sell row stood when its last ware sold out, so the first arrow after it
    * picks the row now standing there (Down) or the one above (Up). The index is -1 meanwhile.
    */
-  private gap: RowSnapshot = { before: [], after: [] };
+  private gaps: Record<'buy' | 'sell', RowSnapshot> = { buy: { before: [], after: [] }, sell: { before: [], after: [] } };
 
   constructor(options: ShopDialogOptions = {}) {
     this.options = options;
@@ -250,20 +251,13 @@ export class ShopDialog {
     // presses it itself, once per press, past the same guard as the letter keys.
     if (key === 'Enter' || key === ' ') {
       event.preventDefault();
-      if (!this.holdsBack(event)) this.pressFocused();
+      if (!this.holdsBack(event)) pressFocusedButton(event, this.scrim);
       return true;
     }
     const offer = panel?.offers.find((o) => o.key === letter);
     if (offer && !offer.disabled && !this.holdsBack(event)) this.run(offer.act, engine, offer.arg);
     // Every other key is swallowed while the dialog is open.
     return true;
-  }
-
-  /** Clicks the enabled control that has focus inside the dialog, if any. */
-  private pressFocused(): void {
-    const active = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
-    if (!active || !this.scrim || active === this.scrim || !this.scrim.contains(active)) return;
-    if (!active.hasAttribute('disabled')) active.click();
   }
 
   // ---- Merchant state ----------------------------------------------------------
@@ -349,7 +343,7 @@ export class ShopDialog {
   private settleSelection(engine: GameEngine, tab: 'buy' | 'sell', snap: RowSnapshot): void {
     const keys = this.rowsFor(engine, tab).map((row) => this.rowKey(row[0], tab, engine));
     const at = snap.key === undefined ? -1 : keys.indexOf(snap.key);
-    if (snap.key !== undefined && at < 0) this.gap = snap;
+    if (snap.key !== undefined && at < 0) this.gaps[tab] = snap;
     if (tab === 'buy') this.selectedBuyIndex = at;
     else this.selectedSellIndex = at;
   }
@@ -357,7 +351,8 @@ export class ShopDialog {
   /** With nothing selected: the nearest surviving ware below the gap (Down) or above it (Up). */
   private gapTarget(engine: GameEngine, step: number): number {
     const keys = this.rowsFor(engine).map((row) => this.rowKey(row[0], this.activeTab, engine));
-    const near = (step > 0 ? this.gap.after : this.gap.before).find((key) => keys.includes(key));
+    const gap = this.gaps[this.activeTab === 'sell' ? 'sell' : 'buy'];
+    const near = (step > 0 ? gap.after : gap.before).find((key) => keys.includes(key));
     if (near !== undefined) return keys.indexOf(near);
     return step > 0 ? keys.length - 1 : 0;
   }
@@ -481,7 +476,8 @@ export class ShopDialog {
   /** Sells everything marked as junk in one go (tracker 2.5, Q2 "C"). */
   public sellJunk(engine: GameEngine): void {
     if (!this.merchant) return;
-    this.activeTab = 'sell';
+    // Entering the list goes through `setTab`; already there, a sold-out row stays unselected.
+    if (this.activeTab !== 'sell') this.setTab('sell');
     // Anything marked goes to the merchant, who says why a filled container stays.
     if (!this.getSellableItems(engine).some((item) => item.junk)) {
       this.report({ success: false, message: 'Nothing in your pack is marked as junk. Mark it with J in your inventory.' }, 'info');

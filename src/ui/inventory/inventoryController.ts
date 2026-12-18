@@ -4,6 +4,7 @@ import {
   type ContainerSortMode,
   type EquipmentSlot,
   type GameEngine,
+  getMaxCarryWeight,
   type Item,
   PotionItem,
   RuneOfReturnItem,
@@ -612,7 +613,7 @@ export class InventoryController {
     if (this.splitDialog) {
       if (code === 'Escape') {
         this.splitDialog = null;
-      } else if (code === 'Enter') {
+      } else if (code === 'Enter' || code === 'NumpadEnter') {
         this.confirmSplit();
         return true;
       } else {
@@ -665,7 +666,7 @@ export class InventoryController {
     }
 
     // Enter / Space: open a container, else the selected item's first available action.
-    if (code === 'Enter' || code === 'Space') {
+    if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') {
       const panel = this.inspector.focusedPanel;
       const index = this.inspector.focusedIndex;
       const selected = this.inspector.selectedItem;
@@ -819,11 +820,11 @@ export class InventoryController {
     const inv = player.inventory;
     return {
       grams: inv.totalWeight(),
-      maxGrams: player.strength * 2500,
+      maxGrams: getMaxCarryWeight(player.carryStrength),
       bulk: inv.primaryPack.containedBulk(),
       maxBulk: inv.primaryPack.maxBulkCapacity,
-      level: inv.getEncumbrance(player.strength),
-      costPct: Math.round(inv.getEncumbranceMultiplier(player.strength) * 100),
+      level: inv.getEncumbrance(player.carryStrength),
+      costPct: Math.round(inv.getEncumbranceMultiplier(player.carryStrength) * 100),
     };
   }
 }

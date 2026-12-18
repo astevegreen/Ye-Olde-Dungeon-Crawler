@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Player } from '../../entities/player';
 import { ItemFactory } from '../../items/factory';
+import { Item } from '../../items/item';
 import { addCurrencyToPlayer, getPlayerTotalCp } from '../currency';
 import {
   Merchant,
@@ -286,4 +287,11 @@ describe('Merchant Economy & Trading Engine', () => {
     expect(result.success).toBe(false);
     expect(result.message).toContain('cursed and bound to your body');
   });
+  it('says what stack it sold as "Name ×N"', () => {
+    const merchant = new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', []);
+    const hero = new Player({ position: { x: 1, y: 1 } });
+    hero.inventory.primaryPack.addItem(new Item({ id: 't', name: 'Torch', category: 'misc', weight: 100, bulk: 50, quantity: 5, identified: true, value: 5 }));
+    expect(merchant.sellItem(hero, 't').message).toMatch(/^Sold Torch ×5 for /);
+  });
+
 });

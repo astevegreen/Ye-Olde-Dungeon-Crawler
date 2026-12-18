@@ -31,3 +31,4 @@ archiving it. Its prompt is here as `scripts/gemini-prompts/spec-audit.md`; the 
 `narrative` modes, and `scripts/lib/agy.mjs` keeps the `spec` kind (a plan, reviewed deep and never on the API).
 To bring it back, move the prompt to `scripts/gemini-prompts/` and restore `issueText()`, `specs()` and the
 `specs` dispatch line from `git show aa84da85:scripts/gemini-audit.mjs`.
+Bringing back the whole sprint machinery? Move the prompt out before the `git rm` above, which would delete it.

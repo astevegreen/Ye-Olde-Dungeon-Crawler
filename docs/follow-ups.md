@@ -74,14 +74,20 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      2 turns) while the rite countdown refuses Rest. Options: (1) keep as built, (2) a cheaper or free first arrow in
      the prologue, (3) say once, when Seiðr runs low, that melee and kills restore it. Rec: Option 3.
   2. Reading before play: the controls card and early tips (factions, grimoire, kill rites, pacts) felt like homework
-     to five of six. Options: (1) keep, (2) hold the tips until the prologue raid ends, (3) shorten the controls card to
-     movement, F and the spell keys. Rec: Options 2 and 3.
+     to five of six, and again to five of six in round 2. Options: (1) keep, (2) hold the tips until the prologue raid
+     ends, (3) shorten the controls card to movement, F and the spell keys. Rec: Options 2 and 3.
   3. Diagonals: three testers missed that Y U B N move diagonally (`src/rendering/inputKeys.ts:16-19`). Options: (1)
      keep, (2) show Y U B N on the controls card. Rec: Option 2.
-  4. Statues and frozen fountains in the village read as walkable to three testers. Options: (1) keep, (2) a darker
-     base or outline on blocking village props. Rec: Option 2.
+  4. Statues and frozen fountains in the village read as walkable to three testers, and to four of six in round 2,
+     who bumped the fountain under the raid countdown (its 2x2 footprint matches its sprite). Options: (1) keep, (2) a
+     darker base or outline on blocking village props. Rec: Option 2.
   5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
+- Open, from AI playtest round 2 ([`playtests/2026-12-19-round-2.md`](playtests/2026-12-19-round-2.md)):
+  1. The raid countdown: four of six testers saw it but didn't know that a villager not freed in time is lost, or that
+     killing the warlocks doesn't stop it (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in
+     the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
+     villager is lost. Rec: Option 3.
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`, `src/ui/console/consoleModel.ts`, `src/ui/shop/shopDialog.ts`, `src/rendering/mapPointer.ts`)
 - Click-to-walk stops on every step that any hostile is in view (`src/ui/navigation.ts:78-81`), even one already in view
@@ -95,11 +101,39 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   and buy on Enter, or keep numbers fixed while the dialog is open. [18 Dec 2026, AI playtest round 1]
 - The map hover card stays on its old tile after a click and the camera's recentre (`src/rendering/mapPointer.ts`, set
   on mouse move only): clear it on click. [18 Dec 2026, AI playtest round 1]
+- Click-travel into a villager's tile talks to them, the hero stays put, and travel says "you were carried off your
+  path" (`src/ui/navigation.ts:130`, a blink's message; the bump is `src/engine/actions/movement.ts:49-58`): stop the
+  walk quietly, or stop it one tile short of an NPC. [19 Dec 2026, AI playtest round 2]
+
+## Chunk Q: AI playtest round 2, inventory (`src/ui/inventory/inventoryTab.ts`, `src/ui/styles/inventory.css`)
+- The Purse line shows coins held against capacity (`inventoryTab.ts:305`), not their worth, which only the character
+  sheet and shops show; all four round 2 testers who gave their gold read the coin count as their money. Show the
+  total worth beside it. [19 Dec 2026, AI playtest round 2]
+- The weight bar is a plain percent of max carry (`inventoryTab.ts:298-300`), with no mark where Burdened starts
+  (about half): add a tick there. [19 Dec 2026, AI playtest round 2]
+- Equipped and empty paper-doll slots share their box and name styles (`inventory.css:85-117`); only the icon and an
+  empty slot's dashed border differ, and a tester missed their starting armour. Give a filled slot its own style,
+  checked with `visual-check`. [19 Dec 2026, AI playtest round 2]
 
 ## Unsorted
 - Magic Arrow fires and spends Seiðr when its ray hits a wall or nothing (`src/engine/actions/spell-actions.ts:137-143`
   refuses only for spells that need a target); check whether the aim overlay already warns, then refuse a blocked ray
-  free, as a refused blink is. [18 Dec 2026, AI playtest round 1]
+  free, as a refused blink is. [18 Dec 2026, AI playtest round 1] The same for a target past its range (Magic Arrow
+  reaches 6): only blink and swap refuse "Too far" (`src/engine/magic/spellPipeline.ts:894-905`), and the aim card's
+  range note is for bursts only (`src/rendering/targeting-overlay.ts:569-586`). [19 Dec 2026, AI playtest round 2]
+- The stairs line ("You stand upon stairs leading down…") is logged on every step that lands on stairs
+  (`src/engine/actions/arrival.ts:25-28`, run by `movement.ts:266`), so a click-travel path that crosses stairs leaves a
+  stale line and a following '>' fails: skip it mid-travel, or log it only where travel stops. [19 Dec 2026, AI
+  playtest round 2]
+- Shops have no name on the map: the hover card names only stairs and doors
+  (`src/rendering/tacticalTargetOverlay.ts:141-153`), and the building names in `TOWN_BUILDINGS`
+  (`src/content/cotw/townLayout.ts:58-63`) never reach it. Name a shop's door on hover. [19 Dec 2026, AI playtest round 2]
+- Brandr's and Sigrun's freed lines say the gift drops "at your feet" (`src/content/cotw/prologue.ts:116`), but
+  `freeVillager` drops it on the villager's tile (`prologue.ts:271-273`): drop it on the hero's tile, or change the
+  line. [19 Dec 2026, AI playtest round 2]
+- Two round 2 testers found the text too small; none found the Interface size setting
+  (`src/ui/settings/settingsManager.ts:131`). Check that it scales the message log and stat boxes, and point to it from
+  the controls card or help. [19 Dec 2026, AI playtest round 2]
 - The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
   only played against a scripted fake endpoint; once a key is set, run one short tester per provider
   (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]

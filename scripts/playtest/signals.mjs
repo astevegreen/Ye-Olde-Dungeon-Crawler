@@ -13,17 +13,19 @@ export const MIN_STALL = 3; // inputs in a row that changed nothing before it co
 const INPUTS = new Set(['press', 'type_text', 'click', 'hover', 'scroll', 'drag']);
 
 /**
- * The parts of the state that any visible effect of an input changes. The page
- * text is left out in the game, where the message log scrolls on every bump:
- * walking into the same wall twice changed nothing but the log. The newest
- * message stands in for it, so only a different message counts.
+ * The parts of the state that any visible effect of an input changes. In the
+ * game the page text is read without the message log (`hudHash`), which scrolls
+ * on every bump: walking into the same wall twice changed nothing but the log.
+ * The newest message stands in for it, so only a different message counts, and
+ * an overlay or the spell aim opening counts as an effect (AI playtest round 3).
+ * A round logged before `hudHash` leaves the game's page text out altogether.
  */
 export function stateKey(t) {
   if (!t || t.error) return null;
   const inGame = t.inGame && t.screen === 'game';
   return JSON.stringify([
     t.inGame, t.floor, t.turn, t.hp, t.level, t.xp, t.x, t.y, t.gold, t.items, t.kills,
-    t.status, t.screen, inGame ? null : t.uiHash, (t.lastMessages ?? []).at(-1) ?? null,
+    t.status, t.screen, inGame ? (t.hudHash ?? null) : t.uiHash, (t.lastMessages ?? []).at(-1) ?? null,
   ]);
 }
 

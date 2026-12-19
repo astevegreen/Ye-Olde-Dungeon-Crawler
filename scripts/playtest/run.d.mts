@@ -19,9 +19,11 @@ export interface RoundOptions {
   triageModel: string;
   plant: string | null;
   compare: string | null;
+  start: string;
   jobs: Job[];
 }
 export declare const RUNNERS: string[];
+export declare const STARTS: string[];
 export declare function parseModel(spec: string, defaultRunner?: string): Job;
 export declare function parseArgs(argv: string[]): RoundOptions;
 export declare function jobName(job: Job, persona: string, play?: number, repeat?: number): string;

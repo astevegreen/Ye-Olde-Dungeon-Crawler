@@ -211,6 +211,8 @@ describe('parseArgs and personas', () => {
     for (const t of ['hover', 'scroll', 'drag', 'optional note']) expect(tools).toContain(t);
     expect(PLAY_PROMPT).not.toMatch(/satisfied/);
     expect(PLAY_PROMPT).toMatch(/do not stop early/);
+    // Round 4: all twenty quit on their own, most within 111 actions.
+    expect(PLAY_PROMPT).toMatch(/keep playing until you are truly stuck, your character dies/);
   });
 
   it('never describes the game in the tester prompt', () => {
@@ -432,6 +434,9 @@ describe('signals', () => {
     const dialog = (h: string) => stateKey(game({ screen: 'dialog: Shop', uiHash: h }) as never);
     expect(dialog('b')).not.toBe(dialog('a'));
     expect(stateKey(game({ uiHash: 'b' }) as never)).toBe(stateKey(game() as never));
+    // Round 3 counted pressing 1 (the spell aim) as no effect: the screen off the log changed.
+    expect(stateKey(game({ hudHash: 'aim' }) as never)).not.toBe(stateKey(game({ hudHash: 'map' }) as never));
+    expect(stateKey(game({ hudHash: 'map', uiHash: 'b' }) as never)).toBe(stateKey(game({ hudHash: 'map' }) as never));
     expect(stateKey(game({ lastMessages: ['You see a door.'] }) as never)).not.toBe(stateKey(game() as never));
     const bump = (log: string[]) => stateKey(game({ lastMessages: log }) as never);
     expect(bump(['a', 'You bump into a wall.', 'You bump into a wall.'])).toBe(bump(['You bump into a wall.']));
@@ -664,6 +669,12 @@ describe('planted problems', () => {
     expect(() => parseArgs(['--plant', 'nope'])).toThrow(/Unknown plant/);
     expect(gameServerVars({ gameUrl: 'u', outDir: 'o', plant: 'hide-hp' }).PLAYTEST_PLANT).toBe('hide-hp');
     expect(gameServerVars({ gameUrl: 'u', outDir: 'o' }).PLAYTEST_PLANT).toBeUndefined();
+    // The dungeon start (round 4: two of twenty testers reached floor 1).
+    expect(gameServerVars({ gameUrl: 'u', outDir: 'o', start: 'dungeon' }).PLAYTEST_START).toBe('dungeon');
+    expect(gameServerVars({ gameUrl: 'u', outDir: 'o', start: 'title' }).PLAYTEST_START).toBeUndefined();
+    expect(parseArgs([]).start).toBe('title');
+    expect(parseArgs(['--start', 'dungeon']).start).toBe('dungeon');
+    expect(() => parseArgs(['--start', 'floor9'])).toThrow(/Unknown start/);
     const testers = [
       { name: 'a', summary: { plant: { id: 'hide-hp', planted: 0 } }, signals: null, actions: [] },
       { name: 'b', summary: { plant: { id: 'hide-hp', planted: 2 } }, signals: null, actions: [] },

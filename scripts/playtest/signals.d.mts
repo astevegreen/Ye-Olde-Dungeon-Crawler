@@ -3,6 +3,7 @@ export interface Truth {
   inGame: boolean;
   screen?: string;
   uiHash?: string;
+  hudHash?: string;
   floor?: number;
   deepestFloor?: number;
   turn?: number;

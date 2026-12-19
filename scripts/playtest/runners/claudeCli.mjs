@@ -115,7 +115,7 @@ function parseLine(line) {
  * Run one `claude -p` call; stream its events to `transcript`, check isolation
  * on the init event, and kill it on a breach or a time-out.
  */
-function runClaude({ args, prompt, cwd, transcript, timeoutMs, checkIsolation = true }) {
+export function runClaude({ args, prompt, cwd, transcript, timeoutMs, checkIsolation = true }) {
   return new Promise((resolveRun) => {
     const child = spawn(claudePath(), args, { cwd, env: testerEnv(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     const out = {

@@ -22,3 +22,20 @@ export declare function playClaudeCli(opts: {
   systemPromptFile: string;
   opts: { turns: number; timeoutMin: number; imgWidth: number; stallLimit?: number; disabledPlugins?: string[] };
 }): Promise<PlaySessionResult>;
+export interface ClaudeRun {
+  sessionId: string | null;
+  isolation: string[] | null;
+  result: Record<string, unknown> | null;
+  lastText: string;
+  stderr: string;
+  killed: string | null;
+  code?: number | null;
+}
+export declare function runClaude(opts: {
+  args: string[];
+  prompt: string;
+  cwd: string;
+  transcript: string;
+  timeoutMs: number;
+  checkIsolation?: boolean;
+}): Promise<ClaudeRun>;

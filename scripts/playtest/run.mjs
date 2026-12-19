@@ -11,6 +11,7 @@
 //                                 [--probe-model sonnet]  (the isolation probe's model)
 //                                 [--stall-limit 25]      (end a session after this many inputs in a row change nothing; 0 = never)
 //                                 [--repeat 1]            (plays of each model x persona; agreement needs 2 or more)
+//                                 [--triage] [--triage-model opus] (group and check the complaints after the round: triage.mjs)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -21,8 +22,8 @@
 //    for OpenRouter or a local server) or GEMINI_API_KEY; isolated by
 //    construction, so a round with no claude-cli job skips the probe.
 // Output: .prompts/playtest/<stamp>/: per tester summary.json and signals.json
-// (scripts/playtest/signals.mjs), and round.json with the round's arc and what
-// the runs agree on.
+// (scripts/playtest/signals.mjs), round.json with the round's arc and what the
+// runs agree on, and with --triage findings.md (scripts/playtest/triage.mjs).
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -33,6 +34,7 @@ import { log } from './session.mjs';
 import { comparePerception, computeSignals, roundAgreement, roundArc } from './signals.mjs';
 import { apiKeyEnv, playApi } from './runners/apiRunner.mjs';
 import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
+import { triageRound } from './triage.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -81,6 +83,7 @@ const VALUE_FLAGS = {
   '--personas': (o, v) => (o.personas = toList(v)),
   '--runner': (o, v) => (o.runner = v),
   '--probe-model': (o, v) => (o.probeModel = v),
+  '--triage-model': (o, v) => (o.triageModel = v),
 };
 
 function validate(opts) {
@@ -106,11 +109,13 @@ export function parseArgs(argv) {
     stallLimit: 25,
     repeat: 1,
     probeModel: null,
+    triage: false,
+    triageModel: 'opus',
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--probe-only') {
-      opts.probeOnly = true;
+    if (a === '--probe-only' || a === '--triage') {
+      opts[a === '--triage' ? 'triage' : 'probeOnly'] = true;
       continue;
     }
     if (!(a in NUMBER_FLAGS) && !(a in VALUE_FLAGS)) throw new Error(`Unknown argument: ${a}`);
@@ -255,6 +260,12 @@ async function main() {
   const agreement = roundAgreement(played);
   writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, arc, agreement, summaries }, null, 2));
   log(`round done: ${join(roundDir, 'round.json')}`);
+  if (opts.triage) {
+    await triageRound(roundDir, { model: opts.triageModel, timeoutMin: opts.timeoutMin }).catch((err) => {
+      log(`triage failed: ${err?.message ?? err} (rerun: node scripts/playtest/triage.mjs ${roundDir})`);
+      process.exitCode = 1;
+    });
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

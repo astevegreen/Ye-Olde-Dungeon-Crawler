@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +21,17 @@ import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/api
 import { DEBRIEF_PROMPT, PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
 import { gameServerVars, parseDebrief } from '../playtest/session.mjs';
 import { comparePerception, computeSignals, roundAgreement, roundArc, stateKey } from '../playtest/signals.mjs';
+import {
+  FINDINGS_SCHEMA,
+  buildDossier,
+  findingsMarkdown,
+  loadRound,
+  normalizeFindings,
+  parseTriageArgs,
+  triageAnswer,
+  triageArgs,
+  triagePrompt,
+} from '../playtest/triage.mjs';
 
 const init = (over: Record<string, unknown> = {}) => ({
   type: 'system',
@@ -492,5 +505,116 @@ describe('repeats and agreement', () => {
     expect(a.misread).toEqual({ gold: { wrong: 2, answered: 2 }, hp: { wrong: 1, answered: 3 } });
     expect(a.ended).toEqual({ quit: 2, stalled: 1 });
     expect(a.keepPlaying).toEqual({ maybe: 1, no: 1 });
+  });
+});
+
+describe('triage', () => {
+  const truth = (over: Record<string, unknown> = {}) => ({
+    inGame: true, screen: 'game', floor: 0, turn: 3, hp: 30, maxHp: 30, level: 1, gold: 100, lastMessages: ['a', 'b', 'c', 'd'], ...over,
+  });
+  /** A round folder on disk: two testers, one with a cited note, a stall and a debrief. */
+  function fixtureRound() {
+    const dir = mkdtempSync(join(tmpdir(), 'triage-'));
+    const tester = (name: string, summary: Record<string, unknown>, signals: Record<string, unknown>, actions: object[]) => {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, name, 'summary.json'), JSON.stringify(summary));
+      writeFileSync(join(dir, name, 'signals.json'), JSON.stringify(signals));
+      writeFileSync(join(dir, name, 'actions.jsonl'), actions.map((a) => JSON.stringify(a)).join('\n') + '\n');
+    };
+    tester(
+      'haiku-newcomer-r1',
+      {
+        model: 'haiku', persona: 'newcomer', ended: 'quit', quitReason: 'I could not find the shop',
+        notes: [{ step: 2, text: 'Where is the shop?' }, { step: 3, text: 'Nice art.' }],
+        lastTruth: truth({ turn: 9 }),
+        debrief: { confusing: ['the shop'], stuck: [], frustrating: ['walking into walls'], one_change: 'a map', keep_playing: 'no', rating: 4 },
+      },
+      { arc: { inGame: 1 }, stalls: [{ from: 2, to: 5, length: 3, screen: 'game', inputs: ['press g on game'] }], noEffect: [], perception: null },
+      [
+        { step: 1, tool: 'click', args: {}, shot: 'shots/0001.jpg', truth: { inGame: false, screen: 'title' } },
+        { step: 2, tool: 'press', args: { keys: ['g'] }, shot: 'shots/0002.jpg', truth: truth() },
+        { step: 2, tool: 'note', text: 'Where is the shop?' },
+        { step: 3, tool: 'press', args: { keys: ['g'] }, shot: 'shots/0003.jpg', truth: truth() },
+      ],
+    );
+    tester(
+      'haiku-newcomer-r2',
+      { model: 'haiku', persona: 'newcomer', ended: 'error_max_turns', notes: [{ step: 4, text: 'No idea where to buy things.' }], debrief: { confusing: [] } },
+      { arc: {}, stalls: [], noEffect: [] },
+      [{ step: 4, tool: 'look', shot: 'shots/0004.jpg', truth: truth({ screen: 'dialog: Shop' }) }],
+    );
+    mkdirSync(join(dir, 'probe-1'));
+    writeFileSync(join(dir, 'round.json'), JSON.stringify({ arc: { reached: {} }, agreement: { runs: 2 } }));
+    return dir;
+  }
+
+  it('gives every complaint an id, with the input and state its note was written beside', () => {
+    const dossier = buildDossier(loadRound(fixtureRound()));
+    expect(dossier.runs).toBe(2);
+    const [t1, t2] = dossier.testers;
+    expect(t1.folder).toBe('haiku-newcomer-r1');
+    expect(t1.complaints.map((c) => c.id)).toEqual(['t1.n2', 't1.n3', 't1.confusing.0', 't1.frustrating.0', 't1.one_change', 't1.quit']);
+    const n2 = t1.complaints[0];
+    expect(n2.at).toMatchObject({ tool: 'press', shot: 'shots/0002.jpg', truth: { floor: 0, lastMessages: ['b', 'c', 'd'] } });
+    expect(t2.complaints.map((c) => c.id)).toEqual(['t2.n4']);
+    expect(t2.complaints[0].at?.truth).toMatchObject({ screen: 'dialog: Shop' });
+    expect(t1.stalls).toHaveLength(1);
+    expect(triagePrompt(dossier)).toContain('"t1.quit"');
+  });
+
+  it('counts runs from the ids, drops unknown ones, and ranks by runs, then signals, then real', () => {
+    const dossier = buildDossier(loadRound(fixtureRound()));
+    const answer = {
+      findings: [
+        { title: 'Walls', sources: ['t1.frustrating.0'], verdict: 'by-design', backedBySignals: false, signals: '', explanation: 'x', code: [] },
+        { title: 'Ghost', sources: ['t9.n1'], verdict: 'real', backedBySignals: true, signals: '', explanation: '', code: [] },
+        { title: 'Art', sources: ['t1.n3'], verdict: 'real', backedBySignals: true, signals: 'none', explanation: '', code: [] },
+        {
+          title: 'The shop is hard to find', sources: ['t1.n2', 't1.quit', 't2.n4', 't2.n4', 'nope'], verdict: 'real', backedBySignals: true,
+          signals: 'a stall on game at steps 2-5', explanation: 'y', code: [{ path: 'src/ui/shop.ts', line: 12, why: 'no hint' }],
+        },
+      ],
+    };
+    const r = normalizeFindings(answer, dossier);
+    expect(r.findings.map((f) => [f.id, f.title, f.runs])).toEqual([
+      ['F1', 'The shop is hard to find', 2],
+      ['F2', 'Art', 1],
+      ['F3', 'Walls', 1],
+    ]);
+    expect(r.findings[0].evidence.map((e) => [e.tester, e.step, e.shot])).toEqual([
+      ['haiku-newcomer-r1', 2, 'shots/0002.jpg'],
+      ['haiku-newcomer-r1', null, null],
+      ['haiku-newcomer-r2', 4, 'shots/0004.jpg'],
+    ]);
+    expect(r.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/unknown complaint id nope/), expect.stringMatching(/Ghost.*dropped/)]));
+    expect(r.ungrouped).toBe(2);
+    const md = findingsMarkdown(r, { round: 'r', model: 'opus' });
+    expect(md).toContain('| F1 | The shop is hard to find | real | 2 of 2 | yes |');
+    expect(md).toContain('- haiku-newcomer-r1, step 2, shots/0002.jpg: "Where is the shop?"');
+    expect(md).toContain('`src/ui/shop.ts:12`: no hint');
+    expect(normalizeFindings(null, dossier).findings).toEqual([]);
+  });
+
+  it('runs read-only in the repo with a JSON schema, and reads the structured answer first', () => {
+    const args = triageArgs({ model: 'opus' });
+    const at = (flag: string) => args[args.indexOf(flag) + 1];
+    expect(at('--tools')).toBe('Read,Grep,Glob');
+    expect(at('--allowedTools')).toBe('Read,Grep,Glob');
+    expect(JSON.parse(at('--settings'))).toMatchObject({ disableAllHooks: true });
+    expect(JSON.parse(at('--json-schema'))).toEqual(FINDINGS_SCHEMA);
+    expect(args).toContain('--strict-mcp-config');
+    expect(args).not.toContain('--mcp-config');
+    expect(triageAnswer({ result: { structured_output: { findings: [] } } })).toEqual({ findings: [] });
+    expect(triageAnswer({ result: { result: 'Here: {"findings": [1]}' } })).toEqual({ findings: [1] });
+    expect(triageAnswer({ result: null, lastText: 'nothing' })).toBeNull();
+  });
+
+  it('parses its own arguments and run.mjs --triage', () => {
+    expect(parseTriageArgs(['r', '--model', 'sonnet'])).toEqual({ roundDir: 'r', model: 'sonnet', timeoutMin: 20 });
+    expect(() => parseTriageArgs([])).toThrow(/usage/);
+    expect(() => parseTriageArgs(['a', 'b'])).toThrow(/One round folder/);
+    expect(() => parseTriageArgs(['a', '--timeout-min', '0'])).toThrow(/above 0/);
+    expect(parseArgs([]).triage).toBe(false);
+    expect(parseArgs(['--triage', '--triage-model', 'sonnet'])).toMatchObject({ triage: true, triageModel: 'sonnet' });
   });
 });

@@ -32,6 +32,13 @@ record of what the testers saw and said.
   The account email is the one thing a subscription login always shows the tester; it says nothing about the game. An
   API tester is isolated by construction (its only context is the persona, the prompts and the game's tools), so a
   round of API testers alone skips the probe.
+- `--triage` (or `node scripts/playtest/triage.mjs <round folder>` afterwards) has one `claude -p` on the
+  subscription, `--triage-model` (opus), read the round in the repo with Read, Grep and Glob only. It groups the
+  testers' complaints (notes, debrief answers, quit reasons), checks each group against the code and the logged state,
+  and writes `findings.md` and `findings.json`: each finding's verdict (real, by-design or tester-limit), how many runs
+  raised it, whether the signals back it, its evidence (tester, step, shot) and the code that settles it. The agent
+  only groups complaint ids; the script counts the runs, so a count is never the model's guess. `dossier.json` is what
+  it was given.
 - A round is a small playtest, not a soak (`CLAUDE.md`, Verification): a few testers, a couple of hundred turns at most.
 
 ## Reading the findings
@@ -41,7 +48,7 @@ record of what the testers saw and said.
   real, by design or a tester limit before filing it.
 - Opus costs most and goes furthest; Haiku costs cents and reports the first minutes well.
 
-The plan for the rest of the pipeline (a triage agent, planted problems, an owner baseline, before and after):
+The plan for the rest of the pipeline (planted problems, an owner baseline, before and after):
 [pipeline-plan.md](pipeline-plan.md).
 
 ## Rounds

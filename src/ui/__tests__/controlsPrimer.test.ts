@@ -53,10 +53,13 @@ describe('the controls primer names the hero’s magic', () => {
     expect(primerHtml()).toContain('Late Spell');
   });
 
-  it('keeps the potion keys', () => {
-    const html = render({ keyFor: (action) => (action === 'drink_potion_1' ? 'P1' : action === 'drink_potion_4' ? 'P4' : undefined) });
-    expect(html).toContain('P1');
-    expect(html).toContain('P4');
-    expect(html).toContain('drink the potions');
+  it('keeps to moving, the context key and the spells (owner, 19 Dec 2026)', () => {
+    const html = render({ keyFor: (action) => (action === 'context_action' ? 'G' : action === 'cast_spell' ? 'Q' : undefined) });
+    expect(html).toContain('<span class="ui-key">G</span> does what the moment needs');
+    expect(html).toContain('<span class="ui-key">Q</span> opens the Spellbook');
+    expect(html).toContain('Diagonals.');
+    expect(html).not.toContain('drink the potions');
+    expect(html).not.toContain('controls-primer-more');
+    expect(document.querySelectorAll('#controls-primer .ui-fact')).toHaveLength(4);
   });
 });

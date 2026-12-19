@@ -9,9 +9,19 @@ function listNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
+/** The diagonal moves, and the way each one steps. */
+const DIAGONALS: ReadonlyArray<readonly [string, string]> = [
+  ['move_nw', 'north-west'],
+  ['move_ne', 'north-east'],
+  ['move_sw', 'south-west'],
+  ['move_se', 'south-east'],
+];
+
 export interface ControlsPrimerOptions {
   /** The label of the first key bound to an action, or undefined when none is. */
   keyFor: (action: string) => string | undefined;
+  /** The labels of every key bound to an action, as the player bound them; the diagonals' letter keys come from here. */
+  keysFor?: (action: string) => readonly string[];
   /** The display names of the spells the new hero knows, read as the primer opens. */
   spellNames: () => readonly string[];
   /** The pack's word for the spell resource (`resolveBranding(manifest).manaName`). */
@@ -92,6 +102,13 @@ export class ControlsPrimer implements UIModal {
     const mana = escapeHtml(this.options.manaName());
     const spells = this.options.spellNames().map((name) => escapeHtml(name));
     const known = spells.length ? `You know ${listNames(spells)}; each cast spends ${mana}. ` : `Spells spend ${mana}. `;
+    // The letter keys bound to a diagonal (Y and N by default; U and B open other things), named as bound.
+    const letters = DIAGONALS.flatMap(([action, bearing]) => {
+      const letter = this.options.keysFor?.(action).find((label) => /^[A-Z]$/.test(label));
+      return letter ? [`${keyChip(letter)} ${bearing}`] : [];
+    });
+    const verb = letters.length === 1 ? 'does' : 'do';
+    const byLetter = letters.length ? `, and so ${verb} ${listNames(letters)}` : '';
     this.scrim.innerHTML = dialogHtml({
       title: 'Before you set out',
       kicker: 'Controls',
@@ -99,10 +116,10 @@ export class ControlsPrimer implements UIModal {
       body: `
         <div class="ui-dialog-lede">A word on moving, since it matters from your first step.</div>
         ${fact('Move.', 'The arrow keys, or the number pad. Walk into an enemy to strike it.')}
-        ${fact('Diagonals.', `The number pad's corner keys (7, 9, 1, 3) step diagonally. With no number pad, press two arrow keys together: Up and Right steps north-east. Cutting corners keeps you out of a monster's reach.`)}
+        ${fact('Diagonals.', `The number pad's corner keys (7, 9, 1, 3) step diagonally${byLetter}. With no number pad, press two arrow keys together: Up and Right steps north-east. Cutting corners keeps you out of a monster's reach.`)}
         ${fact('Act.', `${key('context_action', 'F')} does what the moment needs: strike, take the stairs, pick up, talk. The button under the map names it.`)}
         ${fact('Spells.', `${known}The number keys cast the spells on your belt; ${key('cast_spell', 'Z')} opens the Spellbook.`)}
-        <div class="ui-note">Every other key is one press of K away; Esc opens the menu, where Settings changes any key.</div>
+        <div class="ui-note">In play, ${keyChip('Ctrl+K')} lists every command and its key; Esc opens the menu, where Settings changes any key.</div>
         <label class="ui-note"><input type="checkbox" id="controls-primer-hide"> Don't show this before new heroes</label>`,
       hints: [
         { keys: ['K'], label: 'see every key' },

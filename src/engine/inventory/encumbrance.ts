@@ -14,6 +14,10 @@ export function getMaxCarryWeight(strength: number): number {
   return Math.max(1, strength) * GRAMS_PER_STRENGTH;
 }
 
+/** The share of the hero's most carry past which they are Burdened, then Overburdened. */
+export const BURDENED_AT = 0.5;
+export const OVERBURDENED_AT = 0.75;
+
 /**
  * Determines current encumbrance tier given carried weight and strength.
  */
@@ -21,10 +25,10 @@ export function getEncumbranceLevel(totalWeight: number, strength: number): Encu
   const maxWeight = getMaxCarryWeight(strength);
   const ratio = totalWeight / maxWeight;
 
-  if (ratio <= 0.5) {
+  if (ratio <= BURDENED_AT) {
     return EncumbranceLevel.Unencumbered;
   }
-  if (ratio <= 0.75) {
+  if (ratio <= OVERBURDENED_AT) {
     return EncumbranceLevel.Burdened;
   }
   if (ratio <= 1.0) {

@@ -113,8 +113,13 @@
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-radius);
 }
-.inv-slot.is-empty .inv-slot-well { border-style: dashed; border-color: var(--ui-line-strong); }
+.inv-slot.is-empty .inv-slot-well { border-style: dashed; border-color: var(--ui-line-strong); background: transparent; }
 .inv-slot-name { max-width: 100%; color: var(--ui-text-muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A worn item reads at a glance: a lit well and a bright name, against an empty slot's faint dashed one
+   (a tester missed their starting armour, AI playtest round 2). */
+.inv-slot:not(.is-empty) .inv-slot-well { border-color: var(--ui-accent); box-shadow: inset 0 0 0 1px var(--ui-accent-soft); }
+.inv-slot:not(.is-empty) .inv-slot-name { color: var(--ui-text); }
+.inv-slot.is-empty .inv-slot-name { color: var(--ui-text-faint); }
 .inv-slot.is-blocked { opacity: 0.5; }
 .inv-plus { position: absolute; right: 2px; bottom: 1px; font-weight: bold; color: var(--ui-rarity-enchanted); }
 
@@ -197,7 +202,11 @@
 /* What the gear weighs; the hero's stats are on the Character tab. */
 .inv-load { grid-template-columns: auto 1fr; font-size: var(--ui-text-sm); }
 .inv-load-bar { grid-column: 1 / -1; margin-top: -2px; }
-.inv-load-bar .ui-bar { display: block; }
+.inv-load-bar .ui-bar { display: block; position: relative; }
+/* Where Burdened and Overburdened begin on the weight bar. */
+.inv-load-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.inv-load-tick.is-warn { background: var(--ui-warn); }
+.inv-load-tick.is-bad { background: var(--ui-bad); }
 /* A short window gives the purse its count without the bar, so the pack grid keeps its height. */
 @media (max-height: 700px) {
   .inv-load-bar.is-purse { display: none; }

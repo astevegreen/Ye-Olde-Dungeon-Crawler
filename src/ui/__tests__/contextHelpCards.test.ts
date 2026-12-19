@@ -31,6 +31,12 @@ describe('F1 cards for altars, the Story and the Rune of Return', () => {
     expect(rows({ ...cotwManifest, companions: [] })).not.toContain('Shift+C / Shift+R');
   });
 
+  // AI playtest round 2: two testers found the text too small, and none found the setting.
+  it('points the dungeon card to the Interface size setting for larger text', () => {
+    const esc = new ContextHelp().getHelpContent('exploration', cotwManifest).bullets.find((b) => b.key.startsWith('Esc'));
+    expect(esc?.label).toContain('Interface size');
+  });
+
   it('has an altar card and a Story card', () => {
     const help = new ContextHelp();
     expect(help.getHelpContent('altar', cotwManifest).title).toBe('Altars');

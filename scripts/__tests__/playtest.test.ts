@@ -24,6 +24,7 @@ import { comparePerception, computeSignals, roundAgreement, roundArc, stateKey }
 import {
   FINDINGS_SCHEMA,
   buildDossier,
+  cell,
   findingsMarkdown,
   loadRound,
   normalizeFindings,
@@ -581,6 +582,7 @@ describe('triage', () => {
       ['F2', 'Art', 1],
       ['F3', 'Walls', 1],
     ]);
+    expect(cell('a\\|b|c\nd')).toBe('a\\\\\\|b\\|c d');
     expect(r.findings[0].evidence.map((e) => [e.tester, e.step, e.shot])).toEqual([
       ['haiku-newcomer-r1', 2, 'shots/0002.jpg'],
       ['haiku-newcomer-r1', null, null],

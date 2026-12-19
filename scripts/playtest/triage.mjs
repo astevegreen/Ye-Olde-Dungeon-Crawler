@@ -268,7 +268,12 @@ export function normalizeFindings(answer, dossier) {
   return { runs: dossier.runs, findings, ungrouped: [...index.keys()].filter((id) => !cited.has(id)).length, warnings };
 }
 
-const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+/** A table cell: backslashes first, so an escaped pipe can't be undone by the text before it. */
+export const cell = (s) =>
+  String(s ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ');
 const verdictOf = (f) => f.verdict ?? '?';
 const codeRef = (c) => (c.line ? `${c.path}:${c.line}` : c.path);
 

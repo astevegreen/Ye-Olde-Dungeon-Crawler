@@ -49,6 +49,7 @@ export interface TriageResult {
   costUsd?: number | null;
 }
 export declare const VERDICTS: string[];
+export declare function cell(s: unknown): string;
 export declare const FINDINGS_SCHEMA: Record<string, unknown>;
 export declare const TRIAGE_SYSTEM: string;
 export declare function loadRound(roundDir: string): { round: Record<string, any>; testers: TesterFolder[] };

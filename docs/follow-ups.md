@@ -100,6 +100,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Magic Arrow fires and spends Seiðr when its ray hits a wall or nothing (`src/engine/actions/spell-actions.ts:137-143`
   refuses only for spells that need a target); check whether the aim overlay already warns, then refuse a blocked ray
   free, as a refused blink is. [18 Dec 2026, AI playtest round 1]
+- The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
+  only played against a scripted fake endpoint; once a key is set, run one short tester per provider
+  (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]

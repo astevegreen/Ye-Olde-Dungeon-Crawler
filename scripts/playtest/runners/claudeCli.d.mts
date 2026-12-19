@@ -20,5 +20,5 @@ export declare function playClaudeCli(opts: {
   gameUrl: string;
   model: string;
   systemPromptFile: string;
-  opts: { turns: number; timeoutMin: number; imgWidth: number; disabledPlugins?: string[] };
+  opts: { turns: number; timeoutMin: number; imgWidth: number; stallLimit?: number; disabledPlugins?: string[] };
 }): Promise<PlaySessionResult>;

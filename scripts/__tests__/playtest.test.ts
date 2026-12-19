@@ -16,8 +16,9 @@ import { handleMessage } from '../playtest/protocol.mjs';
 import { parseArgs, parseModel } from '../playtest/run.mjs';
 import { DEFAULT_DISABLED_PLUGINS, claudeArgs } from '../playtest/runners/claudeCli.mjs';
 import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/apiRunner.mjs';
-import { PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
-import { parseDebrief } from '../playtest/session.mjs';
+import { DEBRIEF_PROMPT, PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
+import { gameServerVars, parseDebrief } from '../playtest/session.mjs';
+import { comparePerception, computeSignals, roundArc, stateKey } from '../playtest/signals.mjs';
 
 const init = (over: Record<string, unknown> = {}) => ({
   type: 'system',
@@ -367,5 +368,83 @@ describe('createMcpClient', () => {
     await expect(client.callTool('nope')).rejects.toThrow(/Unknown tool/);
     expect(seen.map((m) => m.method)).toEqual(['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'tools/call']);
     expect(await client.close()).toBe('closed');
+  });
+});
+
+describe('signals', () => {
+  const game = (over: Record<string, unknown> = {}) => ({
+    inGame: true, screen: 'game', uiHash: 'a', floor: 0, deepestFloor: 0, turn: 0, x: 5, y: 5,
+    hp: 30, maxHp: 30, level: 1, xp: 0, gold: 100, items: 4, kills: 0, status: 'active', lastMessages: [],
+    ...over,
+  });
+  const run = [
+    { step: 1, tool: 'look', truth: { inGame: false, screen: 'title', uiHash: 't' } },
+    { step: 2, tool: 'click', args: {}, truth: game() },
+    { step: 3, tool: 'note', text: 'hm' },
+    { step: 3, tool: 'press', args: { keys: ['ArrowUp'] }, truth: game({ turn: 1, y: 4 }) },
+    { step: 4, tool: 'press', args: { keys: ['g'] }, truth: game({ turn: 1, y: 4 }) },
+    { step: 5, tool: 'press', args: { keys: ['g'] }, truth: game({ turn: 1, y: 4 }) },
+    { step: 6, tool: 'look', truth: game({ turn: 1, y: 4 }) },
+    { step: 7, tool: 'click', args: {}, truth: game({ turn: 1, y: 4 }) },
+    { step: 8, tool: 'press', args: { keys: ['b'] }, truth: game({ turn: 2, gold: 60, items: 5 }) },
+    { step: 9, tool: 'press', args: { keys: ['>'] }, truth: game({ turn: 3, floor: 1, deepestFloor: 1, hp: 22 }) },
+    { step: 10, tool: 'press', args: { keys: ['f'] }, truth: game({ turn: 4, floor: 1, deepestFloor: 1, hp: 22, kills: 1, xp: 9, level: 2 }) },
+    { step: 11, tool: 'press', args: { keys: ['<'] }, truth: game({ turn: 5, floor: 0, deepestFloor: 1, hp: 0, status: 'dead', causeOfDeath: 'a rat' }) },
+    { step: 11, tool: 'quit', reason: 'died', truth: game({ hp: 0 }) },
+  ];
+
+  it('reads the arc of a whole run', () => {
+    const { arc } = computeSignals(run, { ended: 'quit' });
+    expect(arc).toMatchObject({
+      inGame: 2, firstTurn: 3, firstItem: 8, firstGoldSpent: 8, firstDescent: 9, firstDamage: 9,
+      firstKill: 10, firstLevelUp: 10, backInTown: 11, deepestFloor: 1, ended: 'died',
+    });
+  });
+
+  it('counts inputs that changed nothing, and a run of three as a stall; a look neither breaks nor extends it', () => {
+    const s = computeSignals(run);
+    expect(s.inputs).toBe(9);
+    expect(s.noEffectInputs).toBe(3);
+    expect(s.stalls).toEqual([{ from: 4, to: 7, length: 3, screen: 'game', inputs: ['press g on game', 'click on game'] }]);
+    expect(s.noEffect[0]).toEqual({ input: 'press g on game', count: 2 });
+    expect(s.screens).toMatchObject({ title: 1, game: 10 });
+  });
+
+  it('treats a new message, or changed text off the map, as an effect; the same message again is none', () => {
+    const dialog = (h: string) => stateKey(game({ screen: 'dialog: Shop', uiHash: h }) as never);
+    expect(dialog('b')).not.toBe(dialog('a'));
+    expect(stateKey(game({ uiHash: 'b' }) as never)).toBe(stateKey(game() as never));
+    expect(stateKey(game({ lastMessages: ['You see a door.'] }) as never)).not.toBe(stateKey(game() as never));
+    const bump = (log: string[]) => stateKey(game({ lastMessages: log }) as never);
+    expect(bump(['a', 'You bump into a wall.', 'You bump into a wall.'])).toBe(bump(['You bump into a wall.']));
+    expect(stateKey({ inGame: false, error: 'gone' })).toBeNull();
+  });
+
+  it('compares what the tester believed with the logged state', () => {
+    const truth = game({ floor: 2, hp: 18, level: 3, gold: 240 });
+    const p = comparePerception({ floor: '2', hp: 20, level: 1, gold: null, trying_to: 'find the stairs' }, truth as never);
+    expect(p).toMatchObject({ answered: 3, correct: 2, goal: 'find the stairs' });
+    expect(p?.fields.level).toEqual({ said: 1, actual: 3, match: false });
+    expect(p?.fields.gold.match).toBeNull();
+    expect(comparePerception(undefined, truth as never)).toBeNull();
+    expect(comparePerception({ floor: 1 }, { inGame: false })).toBeNull();
+  });
+
+  it('sums a round: who reached each milestone, the median step, stalls from counts or lists', () => {
+    const a = computeSignals(run);
+    const b = { arc: { inGame: 4, firstTurn: 6, deepestFloor: 3 }, noEffectShare: 0.1, stalls: 2 };
+    const r = roundArc([a, b, null]);
+    expect(r.reached.inGame).toEqual({ testers: 2, of: 2, medianStep: 3 });
+    expect(r.reached.firstKill).toEqual({ testers: 1, of: 2, medianStep: 10 });
+    expect(r.deepestFloor).toEqual({ median: 2, max: 3 });
+    expect(r.stalls).toBe(3);
+  });
+
+  it('asks the debrief where the tester stopped, and passes the stall limit to the server', () => {
+    expect(DEBRIEF_PROMPT).toMatch(/where_i_stopped/);
+    expect(gameServerVars({ gameUrl: 'u', outDir: 'o', stallLimit: 25 }).PLAYTEST_STALL_LIMIT).toBe('25');
+    expect(gameServerVars({ gameUrl: 'u', outDir: 'o', stallLimit: 0 }).PLAYTEST_STALL_LIMIT).toBeUndefined();
+    expect(parseArgs([]).stallLimit).toBe(25);
+    expect(parseArgs(['--stall-limit', '0']).stallLimit).toBe(0);
   });
 });

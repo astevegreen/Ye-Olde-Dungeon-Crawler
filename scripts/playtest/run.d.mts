@@ -12,6 +12,7 @@ export interface RoundOptions {
   probeOnly: boolean;
   imgWidth: number;
   keepScreenshots: number;
+  stallLimit: number;
   probeModel: string | null;
   jobs: Job[];
 }

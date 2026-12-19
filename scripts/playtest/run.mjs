@@ -9,6 +9,7 @@
 //                                 [--runner claude-cli]   (for models given without a prefix)
 //                                 [--keep-screenshots 6]  (API runners: screenshots kept in context; 0 = all)
 //                                 [--probe-model sonnet]  (the isolation probe's model)
+//                                 [--stall-limit 25]      (end a session after this many inputs in a row change nothing; 0 = never)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -18,7 +19,8 @@
 //    provider's HTTP API with ANTHROPIC_API_KEY, OPENAI_API_KEY (OPENAI_BASE_URL
 //    for OpenRouter or a local server) or GEMINI_API_KEY; isolated by
 //    construction, so a round with no claude-cli job skips the probe.
-// Output: .prompts/playtest/<stamp>/.
+// Output: .prompts/playtest/<stamp>/: per tester summary.json and signals.json
+// (scripts/playtest/signals.mjs), and round.json with the round's arc.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -26,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_IMG_WIDTH, MIN_IMG_WIDTH, VIEWPORT } from './coords.mjs';
 import { PERSONAS, systemPrompt } from './personas.mjs';
 import { log } from './session.mjs';
+import { comparePerception, computeSignals, roundArc } from './signals.mjs';
 import { apiKeyEnv, playApi } from './runners/apiRunner.mjs';
 import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
 
@@ -57,6 +60,7 @@ const NUMBER_FLAGS = {
   '--timeout-min': ['timeoutMin', 1],
   '--img-width': ['imgWidth', 1],
   '--keep-screenshots': ['keepScreenshots', 0],
+  '--stall-limit': ['stallLimit', 0],
 };
 
 function parseCount(flag, raw) {
@@ -96,6 +100,7 @@ export function parseArgs(argv) {
     probeOnly: false,
     imgWidth: DEFAULT_IMG_WIDTH,
     keepScreenshots: 6,
+    stallLimit: 25,
     probeModel: null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -146,7 +151,14 @@ async function playOne({ roundDir, gameUrl, job, persona, opts }) {
 
   const actions = readJsonl(join(dir, 'actions.jsonl'));
   const quitEntry = actions.find((a) => a.tool === 'quit');
-  const lastTruth = [...actions].reverse().find((a) => a.truth)?.truth ?? null;
+  const stallStop = actions.find((a) => a.tool === 'stall-stop');
+  const lastTruth = [...actions].reverse().find((a) => a.truth?.inGame !== undefined)?.truth ?? null;
+  let ended = result.ended;
+  if (quitEntry) ended = 'quit';
+  else if (stallStop) ended = 'stalled';
+  const signals = computeSignals(actions, { ended });
+  signals.perception = comparePerception(result.debrief?.where_i_stopped, lastTruth);
+  writeFileSync(join(dir, 'signals.json'), JSON.stringify(signals, null, 2));
   const summary = {
     model: job.model,
     runner: job.runner,
@@ -154,15 +166,19 @@ async function playOne({ roundDir, gameUrl, job, persona, opts }) {
     imgWidth: opts.imgWidth,
     keepScreenshots: job.runner === 'claude-cli' ? undefined : opts.keepScreenshots,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
-    ended: quitEntry ? 'quit' : result.ended,
+    ended,
     quitReason: quitEntry?.reason ?? null,
     isolation: result.isolation,
     turns: result.turns,
     estCostUsd: result.estCostUsd,
     usage: result.usage,
-    actions: actions.filter((a) => a.tool !== 'note' && a.tool !== 'quit').length,
+    actions: actions.filter((a) => a.shot).length,
     notes: actions.filter((a) => a.tool === 'note').map((a) => ({ step: a.step, text: a.text })),
     lastTruth,
+    arc: signals.arc,
+    stalls: signals.stalls.length,
+    noEffectShare: signals.noEffectShare,
+    perception: signals.perception ? `${signals.perception.correct}/${signals.perception.answered}` : null,
     debrief: result.debrief,
     debriefRaw: result.debrief ? undefined : result.debriefRaw,
     stderr: result.stderr,
@@ -225,7 +241,8 @@ async function main() {
       ended: `harness error: ${err?.message ?? err}`,
     })),
   );
-  writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, summaries }, null, 2));
+  const arc = roundArc(summaries.map((s) => (s.arc ? s : null)));
+  writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, arc, summaries }, null, 2));
   log(`round done: ${join(roundDir, 'round.json')}`);
 }
 

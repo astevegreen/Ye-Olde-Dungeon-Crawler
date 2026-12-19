@@ -20,7 +20,7 @@ import { BashDoorAction } from '../../../engine/actions/door';
 import { DeathResolver } from '../../../engine/combat/deathResolver';
 import { setCounter } from '../../../engine/state/worldState';
 import { cotwManifest } from '../index';
-import { COTW_PROLOGUE, GATEWARD_CHOICE, GATEWARD_HEARD_FLAG, PROLOGUE_VILLAGERS } from '../prologue';
+import { COTW_PROLOGUE, GATEWARD_CHOICE, GATEWARD_HEARD_FLAG, PROLOGUE_OBJECTIVES, PROLOGUE_VILLAGERS } from '../prologue';
 import { TOWN_BUILDINGS, TOWN_STAIRS_DOWN } from '../townLayout';
 import { SpellPipeline } from '../../../engine/magic/spellPipeline';
 
@@ -245,6 +245,11 @@ describe('cotw prologue: the night raid', () => {
     expect(step(engine, 1, 0).message).toMatch(/Bjorn leans on his spear/);
   });
 
+  it('says in its objective what the countdown costs: the held go down with the coven (AI playtests 2-4)', () => {
+    const raid = PROLOGUE_OBJECTIVES.find((o) => o.id === 'cotw_objective_prologue_raid');
+    expect(raid?.text).toMatch(/still held when the rite ends are dragged below/);
+  });
+
   it('ends when the countdown runs out: the held are taken, dawn comes, Hallvard waits', () => {
     const engine = newRun();
     const sigrun = villager(engine, 'prologue-sigrun');
@@ -265,6 +270,9 @@ describe('cotw prologue: the night raid', () => {
     expect(engine.getWorldFlag('prologue-sigrun_saved')).toBe(true);
     expect(engine.getWorldFlag('prologue-eir_taken')).toBe(true);
     expect(engine.getWorldFlag('prologue-brandr_taken')).toBe(true);
+    // Each one taken gets a line of their own (AI playtests 2-4: the stakes, said).
+    expect(engine.messages.some((m) => m.includes('They drag Eir, the temple’s acolyte, down into the dark.'))).toBe(true);
+    expect(engine.messages.some((m) => m.includes('They drag Sigrun'))).toBe(false);
     expect(engine.map.lit).toBe(true);
     expect(engine.map.getEntityById('prologue-hallvard')).toBeInstanceOf(NPC);
   });

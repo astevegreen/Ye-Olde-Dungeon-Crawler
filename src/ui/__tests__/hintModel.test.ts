@@ -300,6 +300,22 @@ describe('FirstTimeHints', () => {
     expect(seen('factionStanding')).toBe(true);
   });
 
+  it('holds its hints, unshown and unflagged, while the prologue raid runs, and shows them once it ends (owner, 19 Dec 2026)', () => {
+    const engine = new ProfileManager(new MemoryStorage(), cotwManifest).createCharacter('Hild', { manifest: cotwManifest, prologue: true }).engine;
+    const hints = new FirstTimeHints({ keyFor: () => undefined, enabled: () => true });
+    const id = Object.keys(cotwManifest.firstTimeHints ?? {})[0];
+
+    hints.offer(engine, [id]);
+    hints.showHeld(engine);
+    expect(hints.element.hidden).toBe(true);
+    expect(engine.player.tutorialFlags[hintFlag(id)]).toBeFalsy();
+
+    engine.diagnostics.endPrologue?.();
+    hints.showHeld(engine);
+    expect(hints.element.hidden).toBe(false);
+    expect(engine.player.tutorialFlags[hintFlag(id)]).toBe(true);
+  });
+
   it("queues an item's first-pickup hint behind the others, once, and records it when shown", () => {
     const engine = buildEngine({ firstTimeHints: HINTS, items: [RUNE] });
     const hints = new FirstTimeHints({ keyFor: () => undefined, enabled: () => true });

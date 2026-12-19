@@ -77,6 +77,7 @@ import { AltarModal, forgePreviewHtml } from './ui/altarModal';
 import { MasteryChoiceModal } from './ui/masteryChoiceModal';
 import { RuneOfReturnDiscoveryModal } from './ui/runeOfReturnDiscoveryModal';
 import { AutoRestRunner } from './ui/autoRestRunner';
+import { AutoExplorer } from './ui/autoExplore';
 import { NavigationController } from './ui/navigation';
 import { cotwManifest } from './content/cotw';
 import { initStoragePersistence } from './ui/persistenceInit';
@@ -1189,6 +1190,14 @@ window.addEventListener('DOMContentLoaded', () => {
     refresh();
   }
 
+  /** Auto-explore, as its key starts it, the HUD redrawn each step. */
+  function startExplore(): void {
+    if (!activeEngine || !renderer) return;
+    const refresh = (): void => void processVisualEffectsAndRender();
+    inputHandler?.autoExplorer?.start({ onStep: refresh, onDone: refresh });
+    refresh();
+  }
+
   /**
    * Whether a HUD button or the mouse may act now: the keys' own gate. No dialog up (the
    * F1 card and the aiming reticle leave the HUD clickable while the world is paused), no
@@ -1573,6 +1582,7 @@ window.addEventListener('DOMContentLoaded', () => {
       triggerQuickSpell,
       processVisualEffectsAndRender,
       startRest,
+      startExplore,
       toggleDiagnostics,
       openMessageLog,
       toggleFeedback: () => toggleFeedback(),
@@ -1625,6 +1635,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (inputHandler) {
       inputHandler.navigationController = navCtrl;
       inputHandler.autoRestRunner = restRunner;
+      inputHandler.autoExplorer = new AutoExplorer(engine, navCtrl);
     }
 
     window.__cotwRenderer = renderer;

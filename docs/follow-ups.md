@@ -84,9 +84,12 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   south-east by default. U and B were not added: they open the Character tab and the Bestiary (`fixedKeys.ts`), and
   only the number pad steps north-east and south-west (checked in the built game). The card's "every other key is one
   press of K away" was wrong too, since K moves north in play; it now names Ctrl+K. [19 Dec 2026, AI playtest round 1]
+- 19 Dec, on AI playtest round 1 ("I approve all your recommendations except for #7"): auto-explore (round 1's
+  question 5, Option 2). Shift+O, rebindable and in the command palette, walks to the nearest unexplored ground, leg
+  after leg, and stops when a monster comes into view, when there is nothing reachable left, or when anything stops a
+  click-to-walk (a key, damage, a trap ahead). It won't set out with a monster in sight (`src/ui/autoExplore.ts`).
+  [19 Dec 2026, AI playtest round 1]
 - Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
-  5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
-     walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
   6. Kills and Seiðr: the approved early-Seiðr line (Option 3) assumed melee and kills restore Seiðr. They don't,
      unless the hero wears Spell-Thief gear or has Essence Siphon (`deathResolver.ts`), so the line built instead points
      to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the

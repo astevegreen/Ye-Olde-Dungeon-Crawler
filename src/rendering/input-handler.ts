@@ -18,6 +18,7 @@ import {
 } from '../engine';
 import { runAndExplain } from '../ui/actionFeedback';
 import type { AutoRestRunner } from '../ui/autoRestRunner';
+import type { AutoExplorer } from '../ui/autoExplore';
 import type { NavigationController } from '../ui/navigation';
 import type { TargetingOverlay } from './targeting-overlay';
 import type { ShopDialog } from '../ui/shop/shopDialog';
@@ -108,6 +109,7 @@ export class InputHandler {
   }
   public autoRestRunner?: AutoRestRunner;
   public navigationController?: NavigationController;
+  public autoExplorer?: AutoExplorer;
   private radialHeldKeys = new Set<string>();
 
   private boundKeyDownHandler?: (e: KeyboardEvent) => void;
@@ -180,6 +182,7 @@ export class InputHandler {
     this.radialHeldKeys.clear();
     this.pendingCloseDoorDirection = false;
     this.autoRestRunner?.cancel();
+    this.autoExplorer?.stop();
     this.navigationController?.cancel();
   }
 
@@ -845,6 +848,12 @@ export class InputHandler {
       } else {
         AutoRestManager.executeFullRest(this.engine);
       }
+      this.onActionProcessed();
+      return true;
+    }
+    // Shift+O (or wherever `explore` is bound): walk to unexplored ground until a foe shows.
+    if (userAction === 'explore') {
+      this.autoExplorer?.start({ onStep: () => this.onActionProcessed(), onDone: () => this.onActionProcessed() });
       this.onActionProcessed();
       return true;
     }

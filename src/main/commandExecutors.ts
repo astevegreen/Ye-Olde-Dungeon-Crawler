@@ -38,6 +38,8 @@ export interface CommandExecutorDeps {
   /** Plays and redraws what the last action queued. */
   processVisualEffectsAndRender: () => Promise<void>;
   startRest: () => void;
+  /** Auto-explore, as its key starts it. */
+  startExplore: () => void;
   toggleDiagnostics: () => void;
   openMessageLog: () => void;
   toggleFeedback: () => void;
@@ -116,6 +118,7 @@ export function createCommandExecutors(deps: CommandExecutorDeps): CommandExecut
       void processVisualEffectsAndRender();
     },
     rest: () => deps.startRest(),
+    explore: () => deps.startExplore(),
     search: (eng) => {
       const act = new SearchAction(eng.player, eng.rng);
       eng.handlePlayerAction(act);

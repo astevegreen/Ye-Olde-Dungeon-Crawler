@@ -1,4 +1,4 @@
-import type { GameEngine } from '../../engine';
+import { isPrologueRunning, type GameEngine } from '../../engine';
 import { iconElement } from '../icons';
 import { hintFlag, itemHintFlag, resolveHintText, unseenHints } from './hintModel';
 
@@ -17,7 +17,9 @@ export interface FirstTimeHintsOptions {
  * on screen: the one offered with nothing queued at once, as before, and each one queued
  * behind it when its turn comes. Flagged when queued, the ones still waiting were lost
  * with the queue on a quit, a load or hints turned off (R-ui-17); unflagged, they are
- * offered again the next time the hero meets them.
+ * offered again the next time the hero meets them. While a pack's prologue runs, the queue
+ * waits unshown and unflagged (owner, 19 Dec 2026: the raid's tips read as homework); the
+ * first update after it ends shows them (`showHeld`).
  */
 export class FirstTimeHints {
   public readonly element: HTMLElement;
@@ -91,6 +93,13 @@ export class FirstTimeHints {
     return unseenHints(engine, Object.keys(engine.manifest.firstTimeHints ?? {})).length > 0;
   }
 
+  /** Shows the queue held back while the prologue ran, once it has ended; called each update. */
+  public showHeld(engine: GameEngine): void {
+    if (this.queue.length === 0 || !this.element.hidden) return;
+    this.engine = engine;
+    this.render();
+  }
+
   /** Closes the shown hint; the next queued one, if any, takes its place. */
   public dismiss(): void {
     this.queue.shift();
@@ -106,8 +115,9 @@ export class FirstTimeHints {
 
   private render(): void {
     const hint = this.queue[0];
-    this.element.hidden = !hint;
-    if (!hint) return;
+    const held = !!this.engine && isPrologueRunning(this.engine.worldState, this.engine.manifest.prologue);
+    this.element.hidden = !hint || held;
+    if (!hint || held) return;
     this.engine?.player.markTutorialSeen(hint.flag);
     this.titleEl.replaceChildren(iconElement('info'), ` ${hint.title}`);
     this.textEl.textContent = hint.text;

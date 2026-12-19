@@ -26,6 +26,7 @@ export const ACTION_METADATA: ActionMetadata[] = [
   { id: 'move_sw', name: 'Move Southwest', category: 'Locomotion', defaultCodes: ['Numpad1'] },
   { id: 'move_se', name: 'Move Southeast', category: 'Locomotion', defaultCodes: ['Numpad3', 'KeyN'] },
   { id: 'wait', name: 'Wait / Pass Turn', category: 'Locomotion', defaultCodes: ['Space', 'Numpad5', 'Period'] },
+  { id: 'explore', name: 'Auto-Explore', category: 'Locomotion', defaultCodes: ['Shift+KeyO'] },
 
   // Combat & Magic
   { id: 'cast_spell', name: 'Cast Spell / Grimoire', category: 'Combat & Magic', defaultCodes: ['KeyZ'] },

@@ -38,6 +38,7 @@ export const COMMAND_CATALOG = [
   { id: 'consolidate-coins', spendsTurn: false, title: 'Consolidate Coinage to Purse', category: 'Action', description: 'Deposit loose coins into your total purchasing power' },
   { id: 'wait', spendsTurn: true, title: 'Pass Turn (Wait)', category: 'Action', binding: 'wait', description: 'Wait one turn and let energy advance' },
   { id: 'rest', spendsTurn: true, title: 'Rest to Regain HP and {mana}', category: 'Action', binding: 'rest', description: 'Rest until HP and {mana} are both full' },
+  { id: 'explore', spendsTurn: true, title: 'Auto-Explore', category: 'Action', binding: 'explore', description: 'Walk to the nearest unexplored ground, on and on, until a foe comes into view' },
   { id: 'search', spendsTurn: true, title: 'Search for Secrets & Traps', category: 'Action', binding: 'search', description: 'Examine adjacent walls and floors for hidden traps or doors' },
   { id: 'stairs', spendsTurn: true, title: 'Use Stairs Up / Down', category: 'Action', binding: 'stairs', fixedKeys: '>', description: 'Descend deeper into the dungeon or return to the floor above' },
   { id: 'message-log', spendsTurn: false, title: 'Message Log History', category: 'Help', binding: 'message_log', description: 'Read back the recent lines of the log' },

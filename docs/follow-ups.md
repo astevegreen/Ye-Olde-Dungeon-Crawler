@@ -79,11 +79,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   1's question 2, Options 2 and 3). First-time hints wait, unshown, until the prologue raid ends, and the controls
   card keeps to moving, diagonals, the context key F and the spells. The potion keys, the mouse, the log and F3 went;
   K still opens every key. [19 Dec 2026, AI playtest rounds 1-2]
+- 19 Dec, on AI playtest round 1 ("I approve all your recommendations except for #7"): auto-explore (round 1's
+  question 5, Option 2). Shift+O, rebindable and in the command palette, walks to the nearest unexplored ground, leg
+  after leg, and stops when a monster comes into view, when there is nothing reachable left, or when anything stops a
+  click-to-walk (a key, damage, a trap ahead). It won't set out with a monster in sight (`src/ui/autoExplore.ts`).
+  [19 Dec 2026, AI playtest round 1]
 - Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
   3. Diagonals: three testers missed that Y U B N move diagonally (`src/rendering/inputKeys.ts:16-19`). Options: (1)
      keep, (2) show Y U B N on the controls card. Rec: Option 2.
-  5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
-     walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
   6. Kills and Seiðr: the approved early-Seiðr line (Option 3) assumed melee and kills restore Seiðr. They don't,
      unless the hero wears Spell-Thief gear or has Essence Siphon (`deathResolver.ts`), so the line built instead points
      to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the

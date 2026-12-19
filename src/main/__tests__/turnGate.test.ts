@@ -53,7 +53,7 @@ describe('gateTurnCommand: palette commands that spend a turn pass the one gate'
   it('the catalog marks exactly these commands as turn-spending', () => {
     const turns = (COMMAND_CATALOG as readonly CommandMetadata[]).filter((c) => c.spendsTurn).map((c) => c.id).sort();
     expect(turns).toEqual(
-      ['cast-quick-spell-1', 'channel_rune_of_return', 'quick-loot', 'rest', 'search', 'stairs', 'use_companion_skill', 'wait'].sort()
+      ['cast-quick-spell-1', 'channel_rune_of_return', 'explore', 'quick-loot', 'rest', 'search', 'stairs', 'use_companion_skill', 'wait'].sort()
     );
   });
 });

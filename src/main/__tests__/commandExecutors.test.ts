@@ -43,6 +43,7 @@ function makeDeps(over: Partial<CommandExecutorDeps> = {}) {
     triggerQuickSpell: vi.fn(),
     processVisualEffectsAndRender: vi.fn(() => Promise.resolve()),
     startRest: vi.fn(),
+    startExplore: vi.fn(),
     toggleDiagnostics: vi.fn(),
     openMessageLog: vi.fn(),
     toggleFeedback: vi.fn(),

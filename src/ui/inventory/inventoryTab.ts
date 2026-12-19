@@ -1,4 +1,4 @@
-import { Container, type Entity, type GameEngine, type Item, formatCurrency } from '../../engine';
+import { BURDENED_AT, Container, OVERBURDENED_AT, type Entity, type GameEngine, type Item, formatCurrency, getPlayerTotalCp } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
 import type { MenuFooter, MenuHost, MenuTab } from '../characterMenu/menuTab';
 import { escapeHtml, keyChip } from '../html';
@@ -301,6 +301,15 @@ export class InventoryTab implements MenuTab {
     // Coins past the purse's room spill into the pack, so a full purse shows as a warning.
     const fill = c.engine ? purseFill(c.engine.player) : null;
     const coinWord = fill?.capacity === 1 ? 'coin' : 'coins';
+    // What the coins are worth: testers read the purse's coin count as their money (AI playtest round 2).
+    const worth = c.engine ? `<dt>Money</dt><dd class="ui-num">${escapeHtml(formatCurrency(getPlayerTotalCp(c.engine.player)))}</dd>` : '';
+    // Where Burdened and Overburdened begin on the weight bar.
+    const ticks = [
+      [BURDENED_AT, 'warn', 'Burdened past here'],
+      [OVERBURDENED_AT, 'bad', 'Overburdened past here'],
+    ]
+      .map(([at, tone, title]) => `<b class="inv-load-tick is-${tone}" style="left: ${Number(at) * 100}%" title="${title}"></b>`)
+      .join('');
     const purse = fill
       ? `<dt>Purse</dt><dd class="ui-num">${fill.held.toLocaleString()} / ${fill.capacity.toLocaleString()} ${coinWord}${fill.loose > 0 ? ` <span class="ui-faint">· ${fill.loose.toLocaleString()} loose in the pack</span>` : ''}</dd>
           <dd class="inv-load-bar is-purse"><span class="ui-bar is-${fill.held >= fill.capacity ? 'warn' : 'info'}"><i style="width: ${fill.capacity > 0 ? Math.min(100, Math.round((fill.held / fill.capacity) * 100)) : 0}%"></i></span></dd>`
@@ -320,9 +329,10 @@ export class InventoryTab implements MenuTab {
         </div>
         <dl class="ui-kv inv-load">
           <dt>Weight</dt><dd class="ui-num">${escapeHtml(formatLoad(load.grams, load.maxGrams))}</dd>
-          <dd class="inv-load-bar"><span class="ui-bar is-${tone}"><i style="width: ${weightPct}%"></i></span></dd>
+          <dd class="inv-load-bar"><span class="ui-bar is-${tone}"><i style="width: ${weightPct}%"></i>${ticks}</span></dd>
           <dt>Space</dt><dd class="ui-num">${load.bulk} / ${load.maxBulk} cm³</dd>
           <dd class="inv-load-bar"><span class="ui-bar is-info"><i style="width: ${bulkPct}%"></i></span></dd>
+          ${worth}
           ${purse}
           <dt>Load</dt><dd class="inv-load-level is-${tone}">${escapeHtml(load.level)}${load.costPct !== 100 ? ` <span class="ui-faint">· moves cost ${load.costPct}%</span>` : ''}</dd>
         </dl>

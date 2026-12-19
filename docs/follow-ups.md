@@ -101,16 +101,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The map hover card stays on its old tile after a click and the camera's recentre (`src/rendering/mapPointer.ts`, set
   on mouse move only): clear it on click. [18 Dec 2026, AI playtest round 1]
 
-## Chunk Q: AI playtest round 2, inventory (`src/ui/inventory/inventoryTab.ts`, `src/ui/styles/inventory.css`)
-- The Purse line shows coins held against capacity (`inventoryTab.ts:305`), not their worth, which only the character
-  sheet and shops show; all four round 2 testers who gave their gold read the coin count as their money. Show the
-  total worth beside it. [19 Dec 2026, AI playtest round 2]
-- The weight bar is a plain percent of max carry (`inventoryTab.ts:298-300`), with no mark where Burdened starts
-  (about half): add a tick there. [19 Dec 2026, AI playtest round 2]
-- Equipped and empty paper-doll slots share their box and name styles (`inventory.css:85-117`); only the icon and an
-  empty slot's dashed border differ, and a tester missed their starting armour. Give a filled slot its own style,
-  checked with `visual-check`. [19 Dec 2026, AI playtest round 2]
-
 ## Unsorted
 - A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
   (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`

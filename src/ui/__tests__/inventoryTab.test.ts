@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InventoryTab } from '../inventory/inventoryTab';
-import { COIN_BULK_CM3, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player, getMaxCarryWeight } from '../../engine';
+import { BURDENED_AT, COIN_BULK_CM3, COIN_VALUES, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player, formatCurrency, getMaxCarryWeight } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
 
 describe('InventoryTab', () => {
@@ -172,6 +172,29 @@ describe('InventoryTab', () => {
     tab.controller.splitDialog = { item: stack, amount: 2, maxQuantity: 5, mode: 'split' };
     expect(tab.controller.handleKeyDown({ code: 'NumpadEnter', preventDefault: () => {} } as unknown as KeyboardEvent)).toBe(true);
     expect(tab.controller.splitDialog).toBeNull();
+  });
+
+  // AI playtest round 2: testers read the purse's coin count as their money.
+  it('shows what every coin the hero holds is worth, purse and pack alike, beside the purse', () => {
+    player.inventory.paperdoll.equip(ItemFactory.createCoinPurse('purse'), 'purse');
+    player.inventory.storeItem(new CoinItem({ id: 'gold', denomination: 'gold', count: 3 }));
+    player.inventory.primaryPack.addItem(new CoinItem({ id: 'silver', denomination: 'silver', count: 4 }));
+    tab.onActivate(state());
+    const money = /<dt>Money<\/dt><dd class="ui-num">([^<]*)</.exec(el.innerHTML)?.[1];
+    expect(money).toBe(formatCurrency(3 * COIN_VALUES.gold + 4 * COIN_VALUES.silver));
+    expect(el.innerHTML.indexOf('<dt>Money</dt>')).toBeLessThan(el.innerHTML.indexOf('<dt>Purse</dt>'));
+  });
+
+  it('marks where Burdened begins on the weight bar', () => {
+    const tick = el.querySelector<HTMLElement>('.inv-load-tick.is-warn');
+    expect(tick?.style.left).toBe(`${BURDENED_AT * 100}%`);
+    expect(tick?.title).toBe('Burdened past here');
+    expect(el.querySelectorAll('.inv-load-tick')).toHaveLength(2);
+  });
+
+  it('tags only an empty slot is-empty, the class its faint, dashed style hangs on', () => {
+    expect(el.querySelector('[data-slot-id="head"]')?.classList.contains('is-empty')).toBe(false);
+    expect(el.querySelector('[data-slot-id="feet"]')?.classList.contains('is-empty')).toBe(true);
   });
 
   it('limits the load by the Strength the hero carries with', () => {

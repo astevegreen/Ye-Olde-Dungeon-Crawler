@@ -736,7 +736,7 @@ export class ShopDialog {
         ${
           showPurse
             ? `<dl class="ui-kv shop-purse">
-          <dt>Purse</dt><dd class="ui-num shop-purse-total">${escapeHtml(formatCurrency(getPlayerTotalCp(engine.player)))}</dd>
+          <dt>Money</dt><dd class="ui-num shop-purse-total">${escapeHtml(formatCurrency(getPlayerTotalCp(engine.player)))}</dd>
           <dt>Pack</dt><dd class="ui-num">${escapeHtml(formatLoad(pack.totalWeight(), pack.maxWeightCapacity))} <span class="ui-faint">· Load</span> ${escapeHtml(formatPlayerLoad(engine.player))}</dd>
         </dl>`
             : ''

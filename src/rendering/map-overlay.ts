@@ -1,4 +1,4 @@
-import { TileInspector, type GameEngine } from '../engine';
+import { TileInspector, getCurrentObjective, type GameEngine } from '../engine';
 import { resolveThemeTokens } from './theme';
 import { drawFloorMap } from './floorMap';
 import { createDialogScrim, dialogButton, dialogHtml } from '../ui/dialog';
@@ -9,6 +9,21 @@ import { focusedButton, pressFocusedButton } from '../ui/pressFocused';
 
 /** Floor 0 is the pack's town, named as the sidebar names it. */
 const floorName = (engine: GameEngine, f: number): string => (f === 0 ? engine.manifest?.town?.name ?? 'Town' : `Floor ${f}`);
+
+/**
+ * Where the current objective's creatures (`pointTo`) stand on the hero's floor, and what the
+ * objective calls them: a raid's held villagers until each is freed (AI playtest round 1; owner,
+ * 19 Dec 2026). A creature gone from the floor is no longer marked.
+ */
+export function objectiveMarks(engine: GameEngine): { label: string; at: { x: number; y: number }[] } | undefined {
+  const pointTo = getCurrentObjective(engine)?.pointTo;
+  if (!pointTo) return undefined;
+  const at = pointTo.entityIds.flatMap((id) => {
+    const e = engine.map.getEntityById(id);
+    return e ? [{ x: e.x, y: e.y }] : [];
+  });
+  return at.length > 0 ? { label: pointTo.label, at } : undefined;
+}
 
 /**
  * The map viewer (M): every floor the hero has explored, one at a time, in the one dialog
@@ -160,6 +175,8 @@ export class MapOverlay {
     const here = this.viewedFloor === engine.currentFloor;
     const map = engine.getFloorMap(this.viewedFloor);
     const landmarks = TileInspector.floorLandmarks(engine, this.viewedFloor);
+    const goal = here ? objectiveMarks(engine) : undefined;
+    const goalLabel = goal ? goal.label.charAt(0).toUpperCase() + goal.label.slice(1) : '';
     const focusKey = this.focusKey(scrim);
 
     const chips = visited
@@ -184,6 +201,7 @@ export class MapOverlay {
           <span><i class="mv-sw is-floor"></i>Floor</span><span><i class="mv-sw is-wall"></i>Wall</span>
           <span><i class="mv-sw is-stairs"></i>Stairs</span><span><i class="mv-sw is-door"></i>Door</span>
           <span><i class="mv-sw is-danger"></i>Trap${here ? ', monster' : ''}</span><span><i class="mv-sw is-you"></i>You</span>
+          ${goal ? `<span><i class="mv-sw is-goal"></i>${escapeHtml(goalLabel)}</span>` : ''}
         </div>
         ${landmarks.length > 0 ? `<div class="ui-note mv-landmarks"><b>Landmarks</b> ${landmarks.map((l) => escapeHtml(l.label)).join(' · ')}</div>` : ''}`,
       hints: [
@@ -261,6 +279,7 @@ export class MapOverlay {
         live: here,
         traps: true,
         hero: here ? { x: engine.player.x, y: engine.player.y } : null,
+        marks: here ? objectiveMarks(engine)?.at : undefined,
         maxCell: Math.round(48 * dpr),
       });
     }

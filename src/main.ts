@@ -1044,6 +1044,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const code = settingsManager.getCodesForAction(action)[0];
       return code ? keyLabel(code) : undefined;
     },
+    keysFor: (action) => settingsManager.getCodesForAction(action).map(keyLabel),
     // Getters: the primer opens after launchGame, once the new hero's engine exists.
     spellNames: () => {
       const engine = activeEngine;

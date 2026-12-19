@@ -12,6 +12,8 @@ export interface FloorMapOptions {
   /** Mark revealed traps. */
   traps?: boolean;
   hero?: { x: number; y: number } | null;
+  /** Where the current objective's creatures stand (`pointTo`): a diamond in the ally color on a dark keyline. */
+  marks?: ReadonlyArray<{ x: number; y: number }>;
   /** The largest block per tile, in canvas pixels. */
   maxCell?: number;
 }
@@ -21,6 +23,7 @@ export interface FloorMapOptions {
  * sidebar's minimap and the map viewer. Colors are the pack's roles (ADR-0011): floor in
  * the strong line color (the line color once out of sight), walls in a raised surface,
  * stairs in gold, doors in the frame color, traps and monsters in the danger color, the
+ * objective's creatures as ally-colored diamonds (as the quest pennant over them), the
  * hero in the info color (the accent sits too close to the frame for doors and the hero
  * to tell apart).
  */
@@ -62,6 +65,26 @@ export function drawFloorMap(
       if (!(entity instanceof Monster) || !entity.isAlive() || !sight.isVisible(entity.x, entity.y)) continue;
       ctx.fillRect(ox + entity.x * cell - 1, oy + entity.y * cell - 1, cell + 2, cell + 2);
     }
+  }
+
+  const diamond = (cx: number, cy: number, r: number): void => {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r, cy);
+    ctx.closePath();
+  };
+  for (const m of opts.marks ?? []) {
+    const cx = ox + m.x * cell + cell / 2;
+    const cy = oy + m.y * cell + cell / 2;
+    const r = Math.max(3, cell);
+    diamond(cx, cy, r + 1.5);
+    ctx.fillStyle = theme.markerInk;
+    ctx.fill();
+    diamond(cx, cy, r);
+    ctx.fillStyle = theme.ally;
+    ctx.fill();
   }
 
   if (opts.hero) {

@@ -292,7 +292,7 @@ export async function playClaudeCli({ dir, gameUrl, model, systemPromptFile, opt
   const cwd = testerFolder();
   try {
     const playMcp = join(dir, 'mcp-play.json');
-    writeMcpConfig(playMcp, { gameUrl, outDir: dir, imgWidth: opts.imgWidth, stallLimit: opts.stallLimit, plant: opts.plant });
+    writeMcpConfig(playMcp, { gameUrl, outDir: dir, imgWidth: opts.imgWidth, stallLimit: opts.stallLimit, plant: opts.plant, start: opts.start });
     const play = await runClaude({
       args: claudeArgs({ model, systemPromptFile, mcpConfigFile: playMcp, maxTurns: opts.turns, disabledPlugins: opts.disabledPlugins }),
       prompt: PLAY_PROMPT,

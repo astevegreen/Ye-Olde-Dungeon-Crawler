@@ -10,11 +10,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const GAME_SERVER_SCRIPT = join(here, 'gameServer.mjs');
 
 /** The game server's own settings (see gameServer.mjs); the caller adds the OS environment. */
-export function gameServerVars({ gameUrl, outDir, closed = false, imgWidth, stallLimit, plant }) {
+export function gameServerVars({ gameUrl, outDir, closed = false, imgWidth, stallLimit, plant, start }) {
   const env = { PLAYTEST_GAME_URL: gameUrl, PLAYTEST_OUT_DIR: outDir };
   if (imgWidth) env.PLAYTEST_IMG_WIDTH = String(imgWidth);
   if (stallLimit) env.PLAYTEST_STALL_LIMIT = String(stallLimit);
   if (plant) env.PLAYTEST_PLANT = plant;
+  if (start && start !== 'title') env.PLAYTEST_START = start;
   if (closed) env.PLAYTEST_CLOSED = '1';
   return env;
 }

@@ -91,11 +91,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the
      pool), which gives a caster a way back mid-fight. Rec: Option 1 until the rules settle; Option 2 changes balance
      everywhere, not just the raid. [19 Dec 2026]
-- Open, from AI playtest round 2 ([`playtests/2026-12-19-round-2.md`](playtests/2026-12-19-round-2.md)):
-  1. The raid countdown: four of six testers saw it but didn't know that a villager not freed in time is lost, or that
-     killing the warlocks doesn't stop it; eight of twelve in round 3, fourteen of twenty in round 4
-     (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
-     villager is lost. Rec: Option 3.
+- 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): the raid objective says
+  that any villager still held when the rite ends is dragged below (round 2's question 1, Option 3). The
+  objective says "dragged below", not "lost", because they come back as floor 22's captives. The loss line already
+  existed ("They drag Eir, the temple's acolyte, down into the dark."). [19 Dec 2026, AI playtest rounds 2-4]
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
@@ -111,14 +110,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
   foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
   warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
-- Playtest signals count pressing 1 (the spell aim) as an input with no effect in all twelve round 3 runs: in the game,
-  the state key leaves out the screen hash (`scripts/playtest/signals.mjs:26`), so opening an overlay or the aim reads
-  as nothing. Count a changed screen hash as an effect, or skip inputs that only open an overlay. [19 Dec 2026, AI
-  playtest round 3]
-- AI playtesters don't reach the dungeon: in round 4 all twenty quit on their own (20-111 actions) against a 400-turn
-  budget, Haiku in the prologue raid and Sonnet mostly "to give feedback", so two of twenty saw floor 1. Give
-  `scripts/playtest/run.mjs` a dungeon start (a fresh hero on floor 1) and a play-prompt line asking the tester to play
-  until stuck or dead (`scripts/playtest/personas.mjs`). [19 Dec 2026, AI playtest round 4]
 - The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
   only played against a scripted fake endpoint; once a key is set, run one short tester per provider
   (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]

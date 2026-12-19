@@ -9,7 +9,8 @@
 //      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed),
 //      PLAYTEST_IMG_WIDTH (width of the image the tester sees; default 960, 1366 for full size),
 //      PLAYTEST_STALL_LIMIT (end the session after this many inputs in a row change nothing; 0 = never),
-//      PLAYTEST_PLANT (a planted problem from plants.mjs, put into the page before the game loads).
+//      PLAYTEST_PLANT (a planted problem from plants.mjs, put into the page before the game loads),
+//      PLAYTEST_START (dungeon: a fresh hero on floor 1, page.mjs startInDungeon).
 //
 // The game always lays out at 1366x768 and the shots on disk stay full size;
 // the tester sees a scaled copy, and its points are scaled back.
@@ -33,6 +34,7 @@ const STALL_LIMIT = Math.max(0, Number.parseInt(process.env.PLAYTEST_STALL_LIMIT
 
 const closedMode = process.env.PLAYTEST_CLOSED === '1';
 const plant = process.env.PLAYTEST_PLANT || null;
+const start = process.env.PLAYTEST_START || 'title';
 const gameUrl = process.env.PLAYTEST_GAME_URL;
 const outDir = process.env.PLAYTEST_OUT_DIR;
 if (!closedMode && (!gameUrl || !outDir)) {
@@ -59,7 +61,7 @@ function log(entry) {
 async function ensurePage() {
   if (page) return page;
   mkdirSync(join(outDir, 'shots'), { recursive: true });
-  ({ browser, page } = await openGame({ gameUrl, plant, pending }));
+  ({ browser, page } = await openGame({ gameUrl, plant, start, pending }));
   if (MODEL_VIEWPORT.width < VIEWPORT.width) resizerPage = await browser.newPage();
   return page;
 }

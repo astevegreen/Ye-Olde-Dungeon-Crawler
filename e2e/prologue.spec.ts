@@ -59,7 +59,7 @@ test.describe('the opening', () => {
     expect(await stackIds(page)).toEqual([]);
 
     // The raid: its objective and its countdown.
-    await expect(page.locator('#console-objective')).toContainText('Strike each thrall down to free its captive before the coven is done');
+    await expect(page.locator('#console-objective')).toContainText('Strike each thrall down to free its captive: any still held when the rite ends are dragged below.');
     await expect(page.locator('#console-objective')).toContainText('held villager');
     await expect(page.locator('.sb-cond-name', { hasText: 'Coven’s rite' })).toBeVisible();
     const eir = await page.evaluate(() => {

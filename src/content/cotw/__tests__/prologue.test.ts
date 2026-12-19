@@ -61,6 +61,46 @@ describe('cotw prologue: the night raid', () => {
     for (const v of PROLOGUE_VILLAGERS) expect({ x: villager(engine, v.id).x, y: villager(engine, v.id).y }).toEqual(v.position);
   });
 
+  it('says once, when Seiðr falls below the cheapest spell, how it comes back while the rite bars rest', () => {
+    const engine = newRun();
+    const told = () => engine.messages.filter((m) => m.startsWith('Your Seiðr runs low')).length;
+    engine.player.consumeMana(engine.player.mana - 3); // Magic Arrow's 3 left: not low yet
+    wait(engine);
+    expect(told()).toBe(0);
+    engine.player.consumeMana(1);
+    wait(engine);
+    expect(told()).toBe(1);
+    expect(engine.messages.some((m) => m.endsWith('Sigrun, held by Olaf’s store, carries a Seiðr draught.'))).toBe(true);
+    wait(engine);
+    wait(engine);
+    expect(told()).toBe(1);
+  });
+
+  it('points a hero who freed Sigrun to the draught she left, and says nothing to one with no costly spell', () => {
+    const engine = newRun();
+    const sigrun = villager(engine, 'prologue-sigrun');
+    killCaptor(engine, sigrun);
+    standBeside(engine, sigrun);
+    step(engine, 1, 0);
+    engine.player.consumeMana(engine.player.mana);
+    wait(engine);
+    expect(engine.messages.some((m) => m.endsWith('or drink the Seiðr draught Sigrun left you.'))).toBe(true);
+
+    const spellless = newRun();
+    spellless.player.spellsKnown = [];
+    spellless.player.consumeMana(spellless.player.mana);
+    wait(spellless);
+    expect(spellless.messages.some((m) => m.startsWith('Your Seiðr runs low'))).toBe(false);
+  });
+
+  it('says nothing of Seiðr once the raid is over', () => {
+    const engine = newRun();
+    engine.diagnostics.endPrologue?.();
+    engine.player.consumeMana(engine.player.mana);
+    wait(engine);
+    expect(engine.messages.some((m) => m.startsWith('Your Seiðr runs low'))).toBe(false);
+  });
+
   it('logs each raid refusal once, since the key and console callers drop the result', () => {
     const engine = newRun();
     const logged = (text: string) => engine.messages.filter((m) => m.includes(text)).length;

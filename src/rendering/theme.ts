@@ -231,6 +231,7 @@ export const THEME_CSS_VARIABLES: ReadonlyArray<readonly [string, keyof ThemeTok
   ['--ui-warn', 'warn'],
   ['--ui-bad', 'bad'],
   ['--ui-info', 'info'],
+  ['--ui-ally', 'ally'],
   ['--ui-health', 'health'],
   ['--ui-mana', 'mana'],
   ['--ui-xp', 'xp'],

@@ -339,6 +339,7 @@
 .mv-sw.is-door { background: var(--ui-frame); }
 .mv-sw.is-danger { background: var(--ui-bad); }
 .mv-sw.is-you { background: var(--ui-info); }
+.mv-sw.is-goal { background: var(--ui-ally); transform: rotate(45deg) scale(0.85); box-shadow: 0 0 0 1px var(--ui-surface-0); }
 
 /* Load a saved game: a card per autosave and per character save. */
 .slot-list { display: flex; flex-direction: column; gap: var(--ui-space-2); }

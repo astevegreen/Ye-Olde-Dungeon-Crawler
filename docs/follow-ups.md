@@ -88,6 +88,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   that any villager still held when the rite ends is dragged below (round 2's question 1, Option 3). The
   objective says "dragged below", not "lost", because they come back as floor 22's captives. The loss line already
   existed ("They drag Eir, the temple's acolyte, down into the dark."). [19 Dec 2026, AI playtest rounds 2-4]
+- 19 Dec, on AI playtest round 4 ("I approve all your recommendations except for #7"): the full map (M) marks where
+  the current objective's creatures stand (`pointTo`), so the raid's held villagers show as diamonds until each is
+  freed, explored or not, with a legend entry in the objective's own words (round 4's finding 4;
+  `src/rendering/map-overlay.ts`). [19 Dec 2026, AI playtest round 4]
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the

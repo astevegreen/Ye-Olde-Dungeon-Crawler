@@ -15,6 +15,8 @@ export interface RoundOptions {
   stallLimit: number;
   repeat: number;
   probeModel: string | null;
+  triage: boolean;
+  triageModel: string;
   jobs: Job[];
 }
 export declare const RUNNERS: string[];

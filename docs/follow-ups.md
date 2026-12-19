@@ -95,6 +95,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
 
 ## Unsorted
+- Held first-time hints show after the prologue raid through `firstTimeHints.showHeld`, called from `main.ts`'s
+  per-turn hints step; only the class is tested. An e2e that triggers an event hint during the raid (an altar, a
+  kill rite) and sees it once the raid ends would cover the wiring. [19 Dec 2026, review of the raid hint hold]
 - The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
   (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
 - `bearingTo` (`src/ui/console/consoleModel.ts`) nests two ternaries (SonarCloud on PR #273); rewriting it with `if`s

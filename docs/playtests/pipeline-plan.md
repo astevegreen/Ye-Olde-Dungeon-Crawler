@@ -21,9 +21,10 @@ Mass rounds stay deferred until the rules and mechanics are locked (owner, 15 De
 2. **Perception check** (built)
    - The debrief also asks what the tester believes about the game state where they stopped (floor, health, level, gold, what they were trying to do).
    - These answers are compared with the logged state, so the report shows where a tester misread the screen, and which of their complaints may come from that misreading.
-3. **Repeats and agreement**
+3. **Repeats and agreement** (built)
    - `--repeat N` plays each model and persona N times.
-   - A finding counts only when it shows up in more than one run, and the report gives its count ("4 of 6 runs").
+   - `round.json`'s `agreement` keeps what two or more runs share: inputs that did nothing, the screens where testers stalled, how often each perception field was misread, how runs ended and whether testers would keep playing. Each comes with its count ("2 of 3 runs").
+   - Complaints in the testers' own words are grouped and counted by the triage agent (phase 4), since matching free text needs a reader.
 4. **Triage agent**
    - After a round, an agent with read-only access to the repo reads every tester's notes, signals and debrief.
    - It groups the complaints, checks each group against the code and the logged state, and sorts each one: real problem, by design, or the tester could not see it.

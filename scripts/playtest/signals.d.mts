@@ -63,3 +63,14 @@ export declare function roundArc(
   noEffectShare: { median: number | null };
   stalls: number;
 };
+export declare const MIN_AGREE: number;
+export declare function roundAgreement(
+  list: Array<(Partial<Signals> & { debrief?: Record<string, unknown> | null }) | null>,
+): {
+  runs: number;
+  noEffect: { input: string; runs: number }[];
+  stallScreens: { screen: string; runs: number }[];
+  misread: Record<string, { wrong: number; answered: number }>;
+  ended: Record<string, number>;
+  keepPlaying: Record<string, number>;
+};

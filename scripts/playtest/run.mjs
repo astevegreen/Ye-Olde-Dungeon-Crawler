@@ -10,6 +10,7 @@
 //                                 [--keep-screenshots 6]  (API runners: screenshots kept in context; 0 = all)
 //                                 [--probe-model sonnet]  (the isolation probe's model)
 //                                 [--stall-limit 25]      (end a session after this many inputs in a row change nothing; 0 = never)
+//                                 [--repeat 1]            (plays of each model x persona; agreement needs 2 or more)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -20,7 +21,8 @@
 //    for OpenRouter or a local server) or GEMINI_API_KEY; isolated by
 //    construction, so a round with no claude-cli job skips the probe.
 // Output: .prompts/playtest/<stamp>/: per tester summary.json and signals.json
-// (scripts/playtest/signals.mjs), and round.json with the round's arc.
+// (scripts/playtest/signals.mjs), and round.json with the round's arc and what
+// the runs agree on.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -28,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_IMG_WIDTH, MIN_IMG_WIDTH, VIEWPORT } from './coords.mjs';
 import { PERSONAS, systemPrompt } from './personas.mjs';
 import { log } from './session.mjs';
-import { comparePerception, computeSignals, roundArc } from './signals.mjs';
+import { comparePerception, computeSignals, roundAgreement, roundArc } from './signals.mjs';
 import { apiKeyEnv, playApi } from './runners/apiRunner.mjs';
 import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
 
@@ -61,6 +63,7 @@ const NUMBER_FLAGS = {
   '--img-width': ['imgWidth', 1],
   '--keep-screenshots': ['keepScreenshots', 0],
   '--stall-limit': ['stallLimit', 0],
+  '--repeat': ['repeat', 1],
 };
 
 function parseCount(flag, raw) {
@@ -101,6 +104,7 @@ export function parseArgs(argv) {
     imgWidth: DEFAULT_IMG_WIDTH,
     keepScreenshots: 6,
     stallLimit: 25,
+    repeat: 1,
     probeModel: null,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -121,10 +125,14 @@ export function parseArgs(argv) {
   return opts;
 }
 
-/** The tester's folder name: the bare model for claude-cli, as before; the runner too otherwise. */
-function jobName({ runner, model }, persona) {
+/**
+ * The tester's folder name: the bare model for claude-cli, as before; the runner
+ * too otherwise; and which play it is when each is played more than once.
+ */
+export function jobName({ runner, model }, persona, play = 1, repeat = 1) {
   const who = runner === 'claude-cli' ? model : `${runner.replace(/-api$/, '')}-${model}`;
-  return `${who.replace(/[^\w.-]+/g, '-')}-${persona}`;
+  const base = `${who.replace(/[^\w.-]+/g, '-')}-${persona}`;
+  return repeat > 1 ? `${base}-r${play}` : base;
 }
 
 function readJsonl(file) {
@@ -135,8 +143,8 @@ function readJsonl(file) {
     .map((l) => JSON.parse(l));
 }
 
-async function playOne({ roundDir, gameUrl, job, persona, opts }) {
-  const name = jobName(job, persona);
+async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
+  const name = jobName(job, persona, play, opts.repeat);
   const dir = join(roundDir, name);
   mkdirSync(dir, { recursive: true });
   const system = systemPrompt(persona);
@@ -163,6 +171,7 @@ async function playOne({ roundDir, gameUrl, job, persona, opts }) {
     model: job.model,
     runner: job.runner,
     persona,
+    play,
     imgWidth: opts.imgWidth,
     keepScreenshots: job.runner === 'claude-cli' ? undefined : opts.keepScreenshots,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
@@ -185,7 +194,7 @@ async function playOne({ roundDir, gameUrl, job, persona, opts }) {
   };
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 2));
   log(`${name}: done (${summary.ended}, ${summary.actions} actions, ${summary.notes.length} notes)`);
-  return summary;
+  return { summary, signals };
 }
 
 async function pool(items, size, fn) {
@@ -232,17 +241,19 @@ async function main() {
   }
   if (opts.probeOnly) return;
 
-  const work = opts.jobs.flatMap((job) => opts.personas.map((persona) => ({ job, persona })));
-  const summaries = await pool(work, opts.concurrency, ({ job, persona }) =>
-    playOne({ roundDir, gameUrl, job, persona, opts }).catch((err) => ({
-      model: job.model,
-      runner: job.runner,
-      persona,
-      ended: `harness error: ${err?.message ?? err}`,
+  const plays = Array.from({ length: opts.repeat }, (_, i) => i + 1);
+  const work = opts.jobs.flatMap((job) => opts.personas.flatMap((persona) => plays.map((play) => ({ job, persona, play }))));
+  const results = await pool(work, opts.concurrency, ({ job, persona, play }) =>
+    playOne({ roundDir, gameUrl, job, persona, play, opts }).catch((err) => ({
+      summary: { model: job.model, runner: job.runner, persona, play, ended: `harness error: ${err?.message ?? err}` },
+      signals: null,
     })),
   );
-  const arc = roundArc(summaries.map((s) => (s.arc ? s : null)));
-  writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, arc, summaries }, null, 2));
+  const summaries = results.map((r) => r.summary);
+  const arc = roundArc(results.map((r) => r.signals));
+  const played = results.filter((r) => r.signals).map((r) => ({ ...r.signals, debrief: r.summary.debrief }));
+  const agreement = roundAgreement(played);
+  writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, arc, agreement, summaries }, null, 2));
   log(`round done: ${join(roundDir, 'round.json')}`);
 }
 

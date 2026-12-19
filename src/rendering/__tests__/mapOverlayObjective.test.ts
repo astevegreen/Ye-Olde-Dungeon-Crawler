@@ -75,6 +75,20 @@ describe('the map viewer marks the objective', () => {
     expect(legend()).not.toContain('Held villager');
   });
 
+  it('marks nothing, and names no one, on another floor than the hero\'s', () => {
+    const engine = buildEngine([{ id: 'free', text: 'Free them.', pointTo: { entityIds: ['far'], label: 'held villager' } }]);
+    engine.addEntity(new NPC({ id: 'far', name: 'Far', role: 'villager', position: { x: 2, y: 2 } }));
+    overlay.open(engine);
+    expect(legend()).toContain('Held villager');
+
+    const marks = recordMarks();
+    overlay.prevFloor(engine);
+
+    expect(overlay.viewedFloor).not.toBe(engine.currentFloor);
+    expect(marks.count()).toBe(0);
+    expect(legend()).not.toContain('Held villager');
+  });
+
   it('marks nothing without an objective that points at anyone', () => {
     const engine = buildEngine([{ id: 'go', text: 'Go down.' }]);
     const marks = recordMarks();

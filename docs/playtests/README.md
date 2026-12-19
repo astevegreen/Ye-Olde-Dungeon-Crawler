@@ -9,7 +9,8 @@ record of what the testers saw and said.
 - `npm run build`, then `node scripts/playtest/run.mjs --models haiku,sonnet,opus --personas newcomer,veteran`.
   Flags: `--turns` (120), `--concurrency` (3), `--timeout-min` (60), `--img-width` (960; 1366 sends full-size shots),
   `--probe-model` (the first Claude model), `--probe-only` (the isolation check alone), `--stall-limit` (25: a session
-  ends, as "stalled", after that many inputs in a row change nothing in the game or on screen; 0 never ends one).
+  ends, as "stalled", after that many inputs in a row change nothing in the game or on screen; 0 never ends one),
+  `--repeat` (1: plays of each model and persona; folders get `-r1`, `-r2` and so on when it is above 1).
 - A bare model (`haiku`) runs as `claude -p` on the owner's Claude subscription. A prefixed one runs on a provider's API
   with its key in the environment: `anthropic:<model>` (`ANTHROPIC_API_KEY`), `openai:<model>` (`OPENAI_API_KEY`;
   `OPENAI_BASE_URL` for OpenRouter or a local server), `gemini:<model>` (`GEMINI_API_KEY`). `--runner` sets the runner
@@ -17,7 +18,8 @@ record of what the testers saw and said.
 - The output goes to `.prompts/playtest/<stamp>/` (gitignored): per tester, `summary.json` (debrief, notes, quit
   reason, turns, cost or token usage), `signals.json`, `actions.jsonl` (every action beside the game's real state:
   floor, position, health, gold, items, kills and the screen or dialog in front), `shots/` and the transcript.
-  `round.json` holds every summary and the round's arc.
+  `round.json` holds every summary, the round's arc, and `agreement`: the no-effect inputs and stall screens that two or
+  more runs share, how often each perception field was misread, and how runs ended and felt.
 - `signals.json` (`scripts/playtest/signals.mjs`) is what the run shows without the tester's words:
   - `arc`: the step at which each milestone of the run was first reached (in the game, first move, first damage,
     kill, level-up, item, purchase, descent, back in town), the deepest floor and how the run ended.
@@ -39,7 +41,7 @@ record of what the testers saw and said.
   real, by design or a tester limit before filing it.
 - Opus costs most and goes furthest; Haiku costs cents and reports the first minutes well.
 
-The plan for the rest of the pipeline (repeats, a triage agent, planted problems, an owner baseline, before and after):
+The plan for the rest of the pipeline (a triage agent, planted problems, an owner baseline, before and after):
 [pipeline-plan.md](pipeline-plan.md).
 
 ## Rounds

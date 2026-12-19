@@ -13,9 +13,11 @@ export interface RoundOptions {
   imgWidth: number;
   keepScreenshots: number;
   stallLimit: number;
+  repeat: number;
   probeModel: string | null;
   jobs: Job[];
 }
 export declare const RUNNERS: string[];
 export declare function parseModel(spec: string, defaultRunner?: string): Job;
 export declare function parseArgs(argv: string[]): RoundOptions;
+export declare function jobName(job: Job, persona: string, play?: number, repeat?: number): string;

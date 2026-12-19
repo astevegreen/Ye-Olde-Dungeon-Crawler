@@ -13,12 +13,12 @@ import { modelViewport, scaleClick, VIEWPORT } from '../playtest/coords.mjs';
 import { pressPlan } from '../playtest/keys.mjs';
 import { createMcpClient } from '../playtest/mcpClient.mjs';
 import { handleMessage } from '../playtest/protocol.mjs';
-import { parseArgs, parseModel } from '../playtest/run.mjs';
+import { jobName, parseArgs, parseModel } from '../playtest/run.mjs';
 import { DEFAULT_DISABLED_PLUGINS, claudeArgs } from '../playtest/runners/claudeCli.mjs';
 import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/apiRunner.mjs';
 import { DEBRIEF_PROMPT, PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
 import { gameServerVars, parseDebrief } from '../playtest/session.mjs';
-import { comparePerception, computeSignals, roundArc, stateKey } from '../playtest/signals.mjs';
+import { comparePerception, computeSignals, roundAgreement, roundArc, stateKey } from '../playtest/signals.mjs';
 
 const init = (over: Record<string, unknown> = {}) => ({
   type: 'system',
@@ -446,5 +446,51 @@ describe('signals', () => {
     expect(gameServerVars({ gameUrl: 'u', outDir: 'o', stallLimit: 0 }).PLAYTEST_STALL_LIMIT).toBeUndefined();
     expect(parseArgs([]).stallLimit).toBe(25);
     expect(parseArgs(['--stall-limit', '0']).stallLimit).toBe(0);
+  });
+});
+
+describe('repeats and agreement', () => {
+  it('names each play of a repeated tester, and leaves single plays as before', () => {
+    const cli = { runner: 'claude-cli', model: 'haiku' };
+    expect(jobName(cli, 'newcomer')).toBe('haiku-newcomer');
+    expect(jobName(cli, 'newcomer', 2, 3)).toBe('haiku-newcomer-r2');
+    expect(jobName({ runner: 'openai-api', model: 'gpt/x:free' }, 'veteran', 1, 2)).toBe('openai-gpt-x-free-veteran-r1');
+    expect(parseArgs([]).repeat).toBe(1);
+    expect(parseArgs(['--repeat', '3']).repeat).toBe(3);
+    expect(() => parseArgs(['--repeat', '0'])).toThrow(/above 0/);
+  });
+
+  it('keeps only what two or more runs share, and counts each run once', () => {
+    const fields = (gold: boolean | null, hp: boolean) => ({
+      fields: { gold: { said: 0, actual: 9, match: gold }, hp: { said: 1, actual: 1, match: hp } },
+      answered: 2,
+      correct: 1,
+      goal: null,
+    });
+    const runs = [
+      {
+        noEffect: [{ input: 'click on game', count: 4 }, { input: 'press 1 on game', count: 1 }],
+        stalls: [{ from: 1, to: 4, length: 3, screen: 'dialog: Shop', inputs: [] }, { from: 9, to: 12, length: 3, screen: 'dialog: Shop', inputs: [] }],
+        perception: fields(false, true),
+        arc: { ended: 'quit' },
+        debrief: { keep_playing: 'maybe' },
+      },
+      {
+        noEffect: [{ input: 'click on game', count: 1 }, { input: 'press g on game', count: 2 }],
+        stalls: [{ from: 3, to: 6, length: 3, screen: 'dialog: Shop', inputs: [] }],
+        perception: fields(false, false),
+        arc: { ended: 'stalled' },
+        debrief: { keep_playing: 'no' },
+      },
+      { noEffect: [{ input: 'press g on game', count: 1 }], stalls: [], perception: fields(null, true), arc: { ended: 'quit' }, debrief: null },
+      null,
+    ];
+    const a = roundAgreement(runs as never);
+    expect(a.runs).toBe(3);
+    expect(a.noEffect).toEqual([{ input: 'click on game', runs: 2 }, { input: 'press g on game', runs: 2 }]);
+    expect(a.stallScreens).toEqual([{ screen: 'dialog: Shop', runs: 2 }]);
+    expect(a.misread).toEqual({ gold: { wrong: 2, answered: 2 }, hp: { wrong: 1, answered: 3 } });
+    expect(a.ended).toEqual({ quit: 2, stalled: 1 });
+    expect(a.keepPlaying).toEqual({ maybe: 1, no: 1 });
   });
 });

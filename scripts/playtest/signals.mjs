@@ -187,3 +187,50 @@ export function roundArc(signalsList) {
     stalls: list.reduce((n, s) => n + stallCount(s), 0),
   };
 }
+
+export const MIN_AGREE = 2; // runs that must share a signal before it counts as agreement
+
+/** Each key that `keysOf` gives for at least MIN_AGREE runs, with how many runs gave it, most first. */
+function shared(list, keysOf) {
+  const runs = new Map();
+  for (const s of list) {
+    for (const k of new Set(keysOf(s))) runs.set(k, (runs.get(k) ?? 0) + 1);
+  }
+  return [...runs.entries()]
+    .filter(([, n]) => n >= MIN_AGREE)
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, n]) => ({ key, runs: n }));
+}
+
+const tally = (values) => {
+  const out = {};
+  for (const v of values) if (v !== undefined && v !== null && v !== '') out[v] = (out[v] ?? 0) + 1;
+  return out;
+};
+
+/**
+ * What a round's runs agree on, from each run's signals and debrief: no-effect
+ * inputs and stall screens that more than one run hit, how often each field of
+ * the perception check was misread, and how the runs ended and felt. Free-text
+ * complaints are grouped by the triage step, not here.
+ */
+export function roundAgreement(list) {
+  const runs = list.filter(Boolean);
+  const misread = {};
+  for (const s of runs) {
+    for (const [field, v] of Object.entries(s.perception?.fields ?? {})) {
+      if (v.match === null) continue;
+      misread[field] ??= { wrong: 0, answered: 0 };
+      misread[field].answered++;
+      if (!v.match) misread[field].wrong++;
+    }
+  }
+  return {
+    runs: runs.length,
+    noEffect: shared(runs, (s) => (s.noEffect ?? []).map((n) => n.input)).map(({ key, runs: n }) => ({ input: key, runs: n })),
+    stallScreens: shared(runs, (s) => (s.stalls ?? []).map((st) => st.screen)).map(({ key, runs: n }) => ({ screen: key, runs: n })),
+    misread,
+    ended: tally(runs.map((s) => s.arc?.ended)),
+    keepPlaying: tally(runs.map((s) => s.debrief?.keep_playing)),
+  };
+}

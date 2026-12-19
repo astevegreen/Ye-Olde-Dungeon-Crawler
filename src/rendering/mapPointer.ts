@@ -101,6 +101,9 @@ export class MapPointer {
     const worldCoords = this.worldAt(clickX, clickY);
     if (!worldCoords) return;
     if (host.canAct && !host.canAct()) return;
+    // The camera recentres on the hero as they move, so the card's old tile is no longer under
+    // the pointer: it waits for the next mouse move (AI playtest round 1).
+    host.tacticalTargetOverlay.clearHover();
     const engine = host.engine;
     const p = engine.player;
     const isAdjacent =

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
 import { COTW_PACTS } from '../../content/cotw/pacts';
-import { getObjectiveLine, getTrayChips, getCompanionCard, resolveContextAction } from '../console/consoleModel';
+import { getObjectiveLine, getTrayChips, getCompanionCard, resolveContextAction, bearingTo } from '../console/consoleModel';
 
 function buildEngine(manifest?: unknown, floor?: number) {
   const map = new GameMap(20, 20, TILES.FLOOR);
@@ -235,7 +235,7 @@ describe('getObjectiveLine', () => {
       const engine = stonePack(4);
       const m = bearer();
       engine.addEntity(m);
-      expect(getObjectiveLine(engine)).toEqual({ text: 'Learn a spell.', bearing: 'bearer 5 SE' });
+      expect(getObjectiveLine(engine)).toEqual({ text: 'Learn a spell.', bearing: 'bearer 5 S' });
 
       const dropped = m.getItems()[0];
       m.removeItem(dropped);
@@ -257,5 +257,17 @@ describe('getObjectiveLine', () => {
 
   it('is undefined for a pack with no objectives', () => {
     expect(getObjectiveLine(buildEngine())).toBeUndefined();
+  });
+});
+
+// AI playtest round 1: the bearing flipped between NE and SE on one tile of sideways drift.
+describe('the objective bearing', () => {
+  it('keeps to the axis within 22.5° of it, and turns diagonal past that', () => {
+    expect(bearingTo(1, 11)).toBe('S');
+    expect(bearingTo(-1, 11)).toBe('S');
+    expect(bearingTo(5, 11)).toBe('SE');
+    expect(bearingTo(-12, -1)).toBe('W');
+    expect(bearingTo(5, -5)).toBe('NE');
+    expect(bearingTo(0, 0)).toBe('');
   });
 });

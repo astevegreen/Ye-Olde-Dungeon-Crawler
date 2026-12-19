@@ -33,7 +33,7 @@ import { MapPointer, type MapPointerHost } from './mapPointer';
 import { MouseVectorOverlay } from './mouseVectorOverlay';
 import { RadialMenuOverlay } from './radialMenu';
 import { FloatingTextRunner } from './floatingTextRunner';
-import { TacticalTargetOverlay, isAlly } from './tacticalTargetOverlay';
+import { TacticalTargetOverlay, isAlly, townSigns } from './tacticalTargetOverlay';
 import { MapCardLayer, type MapCardSpec } from '../ui/mapCards/mapCardLayer';
 import { escapeHtml, keyChip } from '../ui/html';
 import { getAudibleEntitiesInRadius, getAudibleTilesInRadius, ECHOLOCATION_HEARING_RADIUS } from '../engine';
@@ -511,6 +511,7 @@ export class CanvasRenderer {
     cards.set('aim', this.targetingOverlay.card(this.engine, this.camera, this.cellSize, this.offsetX, this.offsetY, virtualW));
     cards.setGroup('windup', this.intentOverlay.cards(this.engine, this.camera, this.cellSize, this.offsetX, this.offsetY));
     cards.setGroup('portal', this.portalCards());
+    cards.setGroup('sign', this.signCards());
     cards.set('hover', hoverShown ? this.tacticalTargetOverlay.card(this.engine, this.camera, this.cellSize, this.offsetX, this.offsetY) : null);
   }
 
@@ -1243,6 +1244,26 @@ export class CanvasRenderer {
           html: `${escapeHtml(tile.name)} <span>· step in</span>`,
         };
       }
+    }
+    return cards;
+  }
+
+  /**
+   * A sign on each town door the hero has seen, naming its building, on the street side. The
+   * pointer's own label names a hovered door, so that door's sign steps aside.
+   */
+  private signCards(): Record<string, MapCardSpec> {
+    const cards: Record<string, MapCardSpec> = {};
+    const hover = this.tacticalTargetOverlay.hoveredTile;
+    for (const sign of townSigns(this.engine)) {
+      if (hover?.x === sign.x && hover?.y === sign.y) continue;
+      const screen = this.camera.worldToScreen(sign.x, sign.y, this.cellSize, this.offsetX, this.offsetY);
+      if (!screen) continue;
+      cards[`${sign.x},${sign.y}`] = {
+        className: 'mc-pill is-sign',
+        place: { tile: { x: screen.x, y: screen.y, size: this.cellSize }, below: sign.streetBelow },
+        html: escapeHtml(sign.name),
+      };
     }
     return cards;
   }

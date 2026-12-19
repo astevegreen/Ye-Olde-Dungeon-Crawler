@@ -1,6 +1,7 @@
 import { TileInspector, getCurrentObjective, type GameEngine } from '../engine';
 import { resolveThemeTokens } from './theme';
 import { drawFloorMap } from './floorMap';
+import { townSigns } from './tacticalTargetOverlay';
 import { createDialogScrim, dialogButton, dialogHtml } from '../ui/dialog';
 import { escapeHtml } from '../ui/html';
 import { replaceToasts } from '../ui/toast';
@@ -280,6 +281,7 @@ export class MapOverlay {
         traps: true,
         hero: here ? { x: engine.player.x, y: engine.player.y } : null,
         marks: here ? objectiveMarks(engine)?.at : undefined,
+        signs: townSigns(engine, this.viewedFloor),
         maxCell: Math.round(48 * dpr),
       });
     }

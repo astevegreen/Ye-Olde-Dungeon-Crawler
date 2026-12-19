@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GameEngine, GameMap, Monster, Player, type SpellDefinition } from '../../engine';
+import { GameEngine, GameMap, Monster, Player, TILES, type SpellDefinition } from '../../engine';
 import { aimCardHtml, type SpellbookEntry } from '../targeting-overlay';
 
 describe('aiming card markup', () => {
@@ -49,6 +49,44 @@ describe('aiming card markup', () => {
         expect(aimCardHtml(open, throwBall, x, y), `aimed at ${x},${y}`).not.toContain('Bursts short');
       }
     }
+  });
+
+  it('says why a ray won’t strike the creature aimed at: someone first, a wall, or its range', () => {
+    const arrow = { ...spell, reflects: false, range: 6, targetingMode: 'ray' } as unknown as SpellDefinition;
+    const fire: SpellbookEntry = { ...entry, spellDef: arrow };
+    const engine = engineWithTarget(); // the hero at (2, 2), an imp at (5, 2)
+    expect(aimCardHtml(engine, fire, 5, 2)).not.toMatch(/Hits|Falls short/);
+
+    engine.map.addEntity(new Monster({ id: 'bjorn', name: 'Bjorn', position: { x: 4, y: 2 }, stats: { hp: 9, maxHp: 9, attack: 1, defense: 0 } }));
+    engine.updateFov();
+    expect(aimCardHtml(engine, fire, 5, 2)).toContain('Hits Bjorn first');
+
+    const far = engineWithTarget();
+    far.map.addEntity(new Monster({ id: 'far', name: 'Wolf', position: { x: 10, y: 9 }, stats: { hp: 9, maxHp: 9, attack: 1, defense: 0 } }));
+    expect(aimCardHtml(far, fire, 10, 9)).toContain('Falls short: out of range');
+    expect(aimCardHtml(far, fire, 9, 9)).not.toMatch(/Hits|Falls short/); // open ground says nothing
+
+    const walled = engineWithTarget();
+    walled.map.setTile(4, 2, TILES.WALL);
+    expect(aimCardHtml(walled, fire, 5, 2)).toContain('Falls short: a wall is in the way');
+
+    // A bounce ray names whoever its ricochet strikes first.
+    const bounce = { ...arrow, reflects: true, range: 12, targetingMode: 'bounce_ray' } as unknown as SpellDefinition;
+    const room = engineWithTarget();
+    room.map.addEntity(new Monster({ id: 'wolf', name: 'Wolf', position: { x: 2, y: 5 }, stats: { hp: 9, maxHp: 9, attack: 1, defense: 0 } }));
+    room.updateFov();
+    expect(aimCardHtml(room, { ...entry, spellDef: bounce }, 2, 1)).toContain('Hits Wolf first');
+  });
+
+  it('names no creature in a ray’s way that the hero can’t see', () => {
+    const arrow = { ...spell, reflects: false, range: 6, targetingMode: 'ray' } as unknown as SpellDefinition;
+    const map = GameMap.createBoxRoom(12, 12);
+    const engine = new GameEngine({ map, player: new Player({ id: 'hero', name: 'Hero', position: { x: 2, y: 2 } }), floor: 1, fovRadius: 1 });
+    map.addEntity(new Monster({ id: 'lurker', name: 'Lurker', position: { x: 5, y: 2 }, stats: { hp: 9, maxHp: 9, attack: 1, defense: 0 } }));
+    map.addEntity(new Monster({ id: 'imp', name: 'Imp', position: { x: 6, y: 2 }, stats: { hp: 9, maxHp: 9, attack: 1, defense: 0 } }));
+    engine.updateFov();
+    expect(engine.fov.isVisible(5, 2)).toBe(false); // sight never drops below 2
+    expect(aimCardHtml(engine, { ...entry, spellDef: arrow }, 6, 2)).not.toContain('Lurker');
   });
 
   it('shows the power the cast will have', () => {

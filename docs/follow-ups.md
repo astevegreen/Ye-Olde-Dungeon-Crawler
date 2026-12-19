@@ -116,15 +116,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   checked with `visual-check`. [19 Dec 2026, AI playtest round 2]
 
 ## Unsorted
-- Magic Arrow fires and spends Seiðr when its ray hits a wall or nothing (`src/engine/actions/spell-actions.ts:137-143`
-  refuses only for spells that need a target); check whether the aim overlay already warns, then refuse a blocked ray
-  free, as a refused blink is. [18 Dec 2026, AI playtest round 1] The same for a target past its range (Magic Arrow
-  reaches 6): only blink and swap refuse "Too far" (`src/engine/magic/spellPipeline.ts:894-905`), and the aim card's
-  range note is for bursts only (`src/rendering/targeting-overlay.ts:569-586`). [19 Dec 2026, AI playtest round 2]
-  Seven of twelve round 3 testers lost Seiðr to it, the most raised defect of that round. [19 Dec 2026, AI playtest
-  round 3] A friendly in the ray's path gets no warning either: the aim card's "X is in the way" note is for bursts
-  only (`targeting-overlay.ts:569-575`), and a round 4 arrow aimed at a warlock hit Bjorn (`src/engine/magic/castReach.ts:184`).
-  Work the shortfall note out for rays too. [19 Dec 2026, AI playtest round 4]
+- A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
+  (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
+  refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
+  foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
+  warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
 - Playtest signals count pressing 1 (the spell aim) as an input with no effect in all twelve round 3 runs: in the game,
   the state key leaves out the screen hash (`scripts/playtest/signals.mjs:26`), so opening an overlay or the aim reads
   as nothing. Count a changed screen hash as an effect, or skip inputs that only open an overlay. [19 Dec 2026, AI

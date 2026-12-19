@@ -37,6 +37,13 @@ describe('F1 cards for altars, the Story and the Rune of Return', () => {
     expect(esc?.label).toContain('Interface size');
   });
 
+  // AI playtest round 6: three of four testers asked for auto-explore, which the help never named.
+  it('names auto-explore on the dungeon card', () => {
+    // On the map's row: one more row runs the card into the messages at 1366x768 (e2e/gameplay.spec.ts).
+    const row = new ContextHelp().getHelpContent('exploration', cotwManifest).bullets.find((b) => b.key.includes('Shift+O'));
+    expect(row?.label).toMatch(/auto-explore/i);
+  });
+
   it('has an altar card and a Story card', () => {
     const help = new ContextHelp();
     expect(help.getHelpContent('altar', cotwManifest).title).toBe('Altars');

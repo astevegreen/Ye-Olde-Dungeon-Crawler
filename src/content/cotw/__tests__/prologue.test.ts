@@ -16,6 +16,7 @@ import {
   type GameEngine,
 } from '../../../engine';
 import { ClimbStairsAction } from '../../../engine/actions/stairs';
+import { BashDoorAction } from '../../../engine/actions/door';
 import { DeathResolver } from '../../../engine/combat/deathResolver';
 import { setCounter } from '../../../engine/state/worldState';
 import { cotwManifest } from '../index';
@@ -58,6 +59,32 @@ describe('cotw prologue: the night raid', () => {
     const placed = engine.map.getAllEntities().filter((e) => e instanceof Monster && e.id.startsWith('prologue-monster-'));
     expect(placed).toHaveLength(COTW_PROLOGUE.monsters!.length);
     for (const v of PROLOGUE_VILLAGERS) expect({ x: villager(engine, v.id).x, y: villager(engine, v.id).y }).toEqual(v.position);
+  });
+
+  it('logs each raid refusal once, since the key and console callers drop the result', () => {
+    const engine = newRun();
+    const logged = (text: string) => engine.messages.filter((m) => m.includes(text)).length;
+
+    engine.map.moveEntity(engine.player, 12, 12);
+    step(engine, 0, -1);
+    engine.handlePlayerAction(new OpenDoorAction(engine.player, 12, 11));
+    engine.handlePlayerAction(new BashDoorAction(engine.player, 12, 11));
+    expect(logged('The door is barred from within.')).toBe(3);
+
+    const bjorn = villager(engine, 'npc-guard');
+    standBeside(engine, bjorn);
+    const talk = step(engine, 1, 0);
+    expect(talk).toMatchObject({ success: false, cost: 0 });
+    expect(logged('Bjorn leans on his spear')).toBe(1);
+
+    const eir = villager(engine, 'prologue-eir');
+    standBeside(engine, eir);
+    step(engine, 1, 0);
+    expect(logged('Strike it down first!')).toBe(1);
+
+    engine.map.moveEntity(engine.player, TOWN_STAIRS_DOWN.x, TOWN_STAIRS_DOWN.y);
+    engine.handlePlayerAction(new ClimbStairsAction(engine.player));
+    expect(logged('holds the cellar mouth shut')).toBe(1);
   });
 
   it('will not free a villager while their thrall stands over them', () => {

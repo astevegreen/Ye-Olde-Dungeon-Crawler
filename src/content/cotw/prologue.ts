@@ -113,7 +113,7 @@ export const PROLOGUE_VILLAGERS: Villager[] = [
     where: 'by the armory',
     position: { x: 42, y: 12 },
     greeting: 'I only came out for the forge chisel. Now look at me.',
-    freedMessage: 'Brandr runs for the longhouse and drops his forge chisel at your feet. "Keep it. Gunther will forge me another."',
+    freedMessage: 'Brandr runs for the longhouse and drops his forge chisel in the snow. "Keep it. Gunther will forge me another."',
     gift: { itemId: 'rime_bit_chisel' },
   },
 ];
@@ -392,6 +392,15 @@ function dawnLine(saved: number, struckDown: boolean): string {
 }
 
 /**
+ * A raid refusal: costs nothing, and its line goes to the log here, as a wall bump's does,
+ * since the pipeline returns a short-circuited result unlogged and the key callers drop it.
+ */
+function refuse(ctx: EngineContext, message: string) {
+  ctx.log(message);
+  return { proceed: false, result: { success: false, cost: 0, message } } as const;
+}
+
+/**
  * Bumping a held villager frees them, unless their thrall still stands beside them. While
  * the raid lasts the houses are barred, the cellar sealed by the coven's rite, and the folk
  * out in the lanes have no time for trade, so the night plays out in the lanes.
@@ -416,18 +425,18 @@ const PROLOGUE_MOVE_HOOK: ActionHook = {
     if (target instanceof NPC && villagerFor(target.id)) {
       const captor = captorBeside(engine, target);
       if (captor) {
-        return { proceed: false, result: { success: false, cost: 0, message: `The ${captor.name} stands over ${target.name}. Strike it down first!` } };
+        return refuse(engine, `The ${captor.name} stands over ${target.name}. Strike it down first!`);
       }
       freeVillager(engine, target);
       return { proceed: false, result: { success: true, cost: 0, message: `You free ${target.name}.` } };
     }
     if (target instanceof NPC) {
-      return { proceed: false, result: { success: false, cost: 0, message: RAID_LINES[target.id] ?? RAID_LINE_DEFAULT } };
+      return refuse(engine, RAID_LINES[target.id] ?? RAID_LINE_DEFAULT);
     }
 
     const tile = engine.map.getTile(x, y);
     if (engine.currentFloor === 0 && (tile?.isClosedDoor || tile?.isOpenDoor)) {
-      return { proceed: false, result: { success: false, cost: 0, message: 'The door is barred from within.' } };
+      return refuse(engine, 'The door is barred from within.');
     }
   },
 };
@@ -438,7 +447,7 @@ const PROLOGUE_STAIRS_HOOK: ActionHook = {
   actionType: 'ClimbStairsAction',
   execute: ({ actor, engine }) => {
     if (actor !== engine.player || !isPrologueRunning(engine.worldState, COTW_PROLOGUE)) return;
-    return { proceed: false, result: { success: false, cost: 0, message: 'The coven’s rite holds the cellar mouth shut with black frost.' } };
+    return refuse(engine, 'The coven’s rite holds the cellar mouth shut with black frost.');
   },
 };
 
@@ -496,7 +505,7 @@ const barredDoorHook = (actionType: 'OpenDoorAction' | 'BashDoorAction'): Action
   actionType,
   execute: ({ actor, engine }) => {
     if (actor !== engine.player || engine.currentFloor !== 0 || !isPrologueRunning(engine.worldState, COTW_PROLOGUE)) return;
-    return { proceed: false, result: { success: false, cost: 0, message: 'The door is barred from within.' } };
+    return refuse(engine, 'The door is barred from within.');
   },
 });
 

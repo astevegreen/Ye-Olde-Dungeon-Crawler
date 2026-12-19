@@ -116,12 +116,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   checked with `visual-check`. [19 Dec 2026, AI playtest round 2]
 
 ## Unsorted
-- A content pre-hook's refusal never reaches the player: during the prologue raid, Talk or a bump on Bjorn or Ranvild,
-  a barred door and a captor-guarded villager refuse with a line (`src/content/cotw/prologue.ts:419`, `:425`, `:430`,
-  `:499`), but the pipeline returns a short-circuited result unlogged (`src/engine/actions/actionPipeline.ts:111-116`,
-  §8.1) and the key and console callers drop it (`src/rendering/input-handler.ts:145`, `src/main.ts:663-671`). Five of
-  twelve round 3 testers found Talk dead, and one quit stuck behind Bjorn; nine of twenty in round 4. Log a refused player action's message once,
-  as a wall bump does (`movement.ts:216-218`). [19 Dec 2026, AI playtest round 3]
 - A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
   (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
@@ -146,9 +140,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Shops have no name on the map: the hover card names only stairs and doors
   (`src/rendering/tacticalTargetOverlay.ts:141-153`), and the building names in `TOWN_BUILDINGS`
   (`src/content/cotw/townLayout.ts:58-63`) never reach it. Name a shop's door on hover. [19 Dec 2026, AI playtest round 2]
-- Brandr's and Sigrun's freed lines say the gift drops "at your feet" (`src/content/cotw/prologue.ts:116`), but
-  `freeVillager` drops it on the villager's tile (`prologue.ts:271-273`): drop it on the hero's tile, or change the
-  line. [19 Dec 2026, AI playtest round 2]
 - Two round 2 testers found the text too small; none found the Interface size setting
   (`src/ui/settings/settingsManager.ts:131`). Check that it scales the message log and stat boxes, and point to it from
   the controls card or help. [19 Dec 2026, AI playtest round 2]

@@ -117,19 +117,22 @@ export class AutoRestManager {
    * running away does not keep the hero from resting (rest still stops on any damage).
    */
   public static findVisibleHostile(engine: GameEngine): Entity | null {
+    return AutoRestManager.visibleHostiles(engine)[0] ?? null;
+  }
+
+  /** Every hostile the hero can see that is not fleeing: what stops a rest, and a click-to-travel when new. */
+  public static visibleHostiles(engine: GameEngine): Entity[] {
     const fov = engine.fov;
-    for (const entity of engine.map.getAllEntities()) {
-      if (
-        entity instanceof Monster &&
-        entity.isAlive() &&
-        entity.aiState !== 'fleeing' &&
-        fov.isVisible(entity.x, entity.y) &&
-        engine.player.isHostileTo(entity)
-      ) {
-        return entity;
-      }
-    }
-    return null;
+    return engine.map
+      .getAllEntities()
+      .filter(
+        (entity) =>
+          entity instanceof Monster &&
+          entity.isAlive() &&
+          entity.aiState !== 'fleeing' &&
+          fov.isVisible(entity.x, entity.y) &&
+          engine.player.isHostileTo(entity)
+      );
   }
 
   /**

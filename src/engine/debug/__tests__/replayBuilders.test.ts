@@ -92,6 +92,7 @@ describe('a rebuilt action is the action that was recorded', () => {
     const { engine, player, goblin, potion, get } = world();
     const actions: Action[] = [
       new MovementAction(player, 1, -1),
+      new MovementAction(player, 1, 0, true),
       new SearchAction(player, engine.rng, 3),
       new DisarmTrapAction(player, 4, 5),
       new SmartCloseDoorAction(player, { dx: 0, dy: 1 }),

@@ -90,7 +90,7 @@ const lost = (p: Params, k: string): boolean => str(p, k) !== undefined && item(
  * everything after it. `replayBuilders.test.ts` fails when a player action has none.
  */
 const BUILDERS: Record<string, Builder> = {
-  MovementAction: (e, p) => new MovementAction(e.player, num(p, 'dx') ?? 0, num(p, 'dy') ?? 0),
+  MovementAction: (e, p) => new MovementAction(e.player, num(p, 'dx') ?? 0, num(p, 'dy') ?? 0, bool(p, 'passingThrough')),
   WaitAction: (e) => new WaitAction(e.player),
   ClimbStairsAction: (e) => new ClimbStairsAction(e.player),
   SearchAction: (e, p) => new SearchAction(e.player, e.rng, num(p, 'radius') ?? 2),

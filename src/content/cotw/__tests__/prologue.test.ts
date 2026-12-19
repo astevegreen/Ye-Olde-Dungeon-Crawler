@@ -270,6 +270,9 @@ describe('cotw prologue: the night raid', () => {
     expect(engine.getWorldFlag('prologue-sigrun_saved')).toBe(true);
     expect(engine.getWorldFlag('prologue-eir_taken')).toBe(true);
     expect(engine.getWorldFlag('prologue-brandr_taken')).toBe(true);
+    // Each one taken gets a line of their own (AI playtests 2-4: the stakes, said).
+    expect(engine.messages.some((m) => m.includes('They drag Eir, the temple’s acolyte, down into the dark.'))).toBe(true);
+    expect(engine.messages.some((m) => m.includes('They drag Sigrun'))).toBe(false);
     expect(engine.map.lit).toBe(true);
     expect(engine.map.getEntityById('prologue-hallvard')).toBeInstanceOf(NPC);
   });

@@ -18,6 +18,7 @@ export interface RoundOptions {
   triage: boolean;
   triageModel: string;
   plant: string | null;
+  compare: string | null;
   jobs: Job[];
 }
 export declare const RUNNERS: string[];

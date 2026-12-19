@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -36,6 +36,7 @@ import {
   triageArgs,
   triagePrompt,
 } from '../playtest/triage.mjs';
+import { compareFindings, compareRoundDirs, similarity } from '../playtest/compare.mjs';
 
 const init = (over: Record<string, unknown> = {}) => ({
   type: 'system',
@@ -700,5 +701,56 @@ describe('human runner', () => {
     expect(jobName(o.jobs[0], 'owner')).toBe('owner');
     expect(jobName(o.jobs[0], 'owner', 2, 2)).toBe('owner-r2');
     expect(parseArgs(['--runner', 'human', '--plant', 'hide-hp']).plant).toBe('hide-hp');
+  });
+});
+
+describe('before and after', () => {
+  const reach = (testers: number, of = 2, medianStep: number | null = testers ? 5 : null) => ({ testers, of, medianStep });
+  const finding = (title: string, explanation = '', runs = 1, code: { path: string }[] = []) => ({ title, explanation, runs, of: 2, code });
+
+  it('pairs differently worded findings about one problem, and leaves unrelated ones apart', () => {
+    const a = finding('Character stats and the 5 leftover points are never explained');
+    const b = finding('Character creation shows stats and a points pool no one has explained yet');
+    const c = finding('Ranvild steps away when approached, so the talk never happened');
+    expect(similarity(a, b).match).toBe(true);
+    expect(similarity(a, c).match).toBe(false);
+    const sameFile = finding('Rite timer meaning unclear', '', 1, [{ path: 'src/ui/hud.ts' }]);
+    const other = finding('Timer stakes unknown', '', 1, [{ path: 'src/ui/hud.ts' }]);
+    expect(similarity(sameFile, other).sameFile).toBe(true);
+    // The closest pair is taken first, and each earlier finding pairs once.
+    const { rows, gone } = compareFindings([c, a], [b, finding('The rescue objective points at the wrong people')]);
+    expect(rows.map((r) => r.before?.title ?? 'new')).toEqual(['new', b.title]);
+    expect(gone.map((g) => g.title)).toEqual(['The rescue objective points at the wrong people']);
+  });
+
+  it('writes compare.md beside the newer round, with or without triage', () => {
+    const root = mkdtempSync(join(tmpdir(), 'compare-'));
+    const round = (name: string, reached: Record<string, ReturnType<typeof reach>>, findings?: unknown) => {
+      const dir = join(root, name);
+      mkdirSync(dir);
+      const agreement = { runs: 2, noEffect: name === 'old' ? [{ input: 'press 1 on game', runs: 2 }] : [], stallScreens: [] };
+      writeFileSync(join(dir, 'round.json'), JSON.stringify({ arc: { reached, deepestFloor: { median: 0, max: 1 } }, agreement }));
+      if (findings) writeFileSync(join(dir, 'findings.json'), JSON.stringify(findings));
+      return dir;
+    };
+    const old = round('old', { inGame: reach(2), firstDescent: reach(0) }, { findings: [finding('Seidr is never explained', '', 2)] });
+    const now = round('now', { inGame: reach(2), firstDescent: reach(1) }, { findings: [finding('Seidr and Megin are not explained', '', 1)], plants: [] });
+    const c = compareRoundDirs(now, old);
+    expect(c.arc.find((r) => r.milestone === 'firstDescent')?.change).toBe('+50 pts');
+    expect(c.arc.find((r) => r.milestone === 'inGame')?.change).toBe('=');
+    expect(c.agreement.noEffect).toEqual([{ input: 'press 1 on game', before: '2/2', now: '–' }]);
+    expect(c.findings?.rows[0].before?.title).toBe('Seidr is never explained');
+    const md = readFileSync(join(now, 'compare.md'), 'utf8');
+    expect(md).toContain('| firstDescent | 0/2 | 1/2 (step 5) | +50 pts |');
+    expect(md).toContain('| Seidr and Megin are not explained | 1/2 | Seidr is never explained | 2/2 |');
+    expect(JSON.parse(readFileSync(join(now, 'compare.json'), 'utf8')).before).toBe('old');
+    const bare = round('bare', { inGame: reach(1) });
+    compareRoundDirs(bare, old);
+    expect(readFileSync(join(bare, 'compare.md'), 'utf8')).toContain('run triage on it to compare findings');
+  });
+
+  it('checks --compare before any game is played', () => {
+    expect(() => parseArgs(['--compare', join(tmpdir(), 'no-such-round')])).toThrow(/no round\.json/);
+    expect(() => parseArgs(['--runner', 'human', '--plant', 'no-such-plant'])).toThrow(/Unknown plant/);
   });
 });

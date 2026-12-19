@@ -6,17 +6,27 @@
 //
 // Env: PLAYTEST_GAME_URL (file:// URL of the built game),
 //      PLAYTEST_OUT_DIR (where actions.jsonl and screenshots go),
-//      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed).
+//      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed),
+//      PLAYTEST_IMG_WIDTH (width of the image the tester sees; default 960, 1366 for full size).
+//
+// The game always lays out at 1366x768 and the shots on disk stay full size;
+// the tester sees a scaled copy, and its points are scaled back.
 
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { modelViewport, scaleClick, VIEWPORT } from './coords.mjs';
 import { serveStdio } from './protocol.mjs';
+import { pressPlan } from './keys.mjs';
 
-const VIEWPORT = { width: 1366, height: 768 };
-const SETTLE_TRIES = 12; // let moves and effects play before the next look
+const MODEL_VIEWPORT = modelViewport(process.env.PLAYTEST_IMG_WIDTH);
+const MODEL_JPEG_QUALITY = 0.72;
+const SETTLE_MS = 150; // after input, let a move or an effect play before the next look
+const FIRST_SETTLE_MS = 300; // after the page loads
+const CHORD_HOLD_MS = 50; // arrows held together, so the game reads one diagonal chord
 const MAX_KEYS = 20;
 const MAX_TEXT = 200;
+const MAX_SCROLL = 2000;
 
 const closedMode = process.env.PLAYTEST_CLOSED === '1';
 const gameUrl = process.env.PLAYTEST_GAME_URL;
@@ -28,9 +38,11 @@ if (!closedMode && (!gameUrl || !outDir)) {
 
 let browser = null;
 let page = null;
+let resizerPage = null; // a blank page of its own, never the game's
 let step = 0;
 let quit = null;
 const pending = { dialogs: [], pageErrors: [], blocked: [] };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function log(entry) {
   if (!outDir) return;
@@ -50,32 +62,35 @@ async function ensurePage() {
     return route.abort();
   });
   page = await context.newPage();
+  if (MODEL_VIEWPORT.width < VIEWPORT.width) resizerPage = await browser.newPage();
   page.on('dialog', async (d) => {
     pending.dialogs.push(`${d.type()}: ${d.message()}`);
     await d.accept().catch(() => {});
   });
   page.on('pageerror', (err) => pending.pageErrors.push(String(err?.message ?? err)));
   await page.goto(gameUrl, { waitUntil: 'load' });
-  await settle(page);
+  await settle(page, FIRST_SETTLE_MS);
   return page;
 }
 
-const nextFrames = (p) =>
-  p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+const nextFrames = (p, n = 2) =>
+  p.evaluate(
+    (count) =>
+      new Promise((done) => {
+        const tick = (left) => (left <= 0 ? done() : requestAnimationFrame(() => tick(left - 1)));
+        tick(count);
+      }),
+    n,
+  );
 
 /**
- * Wait until the screen stops changing, as a player waits for a move or an
- * effect to finish. Ambient animation (falling snow) never stops, so give up
- * after a few tries.
+ * Let a move or an effect play out, as a player waits a moment before looking.
+ * A fixed window, not a wait for a still screen: ambient animation (falling
+ * snow) never stops, and comparing screenshots cost a dozen encodes a turn.
  */
-async function settle(p) {
-  let prev = null;
-  for (let i = 0; i < SETTLE_TRIES; i++) {
-    await nextFrames(p);
-    const shot = await p.screenshot({ type: 'jpeg', quality: 30 });
-    if (prev?.equals(shot)) return;
-    prev = shot;
-  }
+async function settle(p, ms = SETTLE_MS) {
+  await nextFrames(p, 3);
+  await sleep(ms);
 }
 
 // Harness-only: read the engine the way a debugger would. Never returned to the tester.
@@ -88,12 +103,15 @@ async function truth() {
       return {
         inGame: true,
         floor: e.currentFloor,
+        deepestFloor: gs.deepestFloor ?? e.currentFloor,
         turn: e.turnCount,
         hp: e.player.hp,
         maxHp: e.player.maxHp,
         level: e.player.level,
         xp: e.player.xp,
-        status: gs.status ?? gs.questStatus ?? null,
+        status: gs.runStatus ?? null,
+        causeOfDeath: gs.causeOfDeath || null,
+        killerName: gs.killerName || null,
         lastMessages: Array.isArray(e.messages) ? e.messages.slice(-4) : [],
       };
     });
@@ -102,11 +120,34 @@ async function truth() {
   }
 }
 
+/** The full-size shot, scaled to what the tester sees, as base64 JPEG. */
+async function forModel(buf) {
+  const b64 = buf.toString('base64');
+  if (!resizerPage) return b64;
+  const dataUrl = await resizerPage.evaluate(
+    async ({ b64, width, height, quality }) => {
+      const res = await fetch(`data:image/jpeg;base64,${b64}`);
+      const bmp = await createImageBitmap(await res.blob());
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, 0, 0, width, height);
+      bmp.close();
+      return canvas.toDataURL('image/jpeg', quality);
+    },
+    { b64, ...MODEL_VIEWPORT, quality: MODEL_JPEG_QUALITY },
+  );
+  return dataUrl.slice(dataUrl.indexOf(',') + 1);
+}
+
 async function screen() {
   const n = String(++step).padStart(4, '0');
   const file = join(outDir, 'shots', `${n}.jpg`);
   const buf = await page.screenshot({ type: 'jpeg', quality: 70, path: file });
-  return { image: { type: 'image', data: buf.toString('base64'), mimeType: 'image/jpeg' }, shot: `shots/${n}.jpg` };
+  return { image: { type: 'image', data: await forModel(buf), mimeType: 'image/jpeg' }, shot: `shots/${n}.jpg` };
 }
 
 function drain() {
@@ -118,7 +159,7 @@ function drain() {
 }
 
 /** Run an input action, then show the screen, as a player would see it. */
-async function act(tool, args, doIt) {
+async function act(tool, args, note, doIt) {
   if (closedMode) return closed();
   if (quit) return text('You have already stopped playing.');
   await ensurePage();
@@ -129,6 +170,7 @@ async function act(tool, args, doIt) {
   const { image, shot } = await screen();
   const events = drain();
   log({ step, tool, args, shot, truth: await truth(), ...events });
+  if (typeof note === 'string' && note.trim()) log({ step, tool: 'note', text: note.trim() });
   const content = [];
   // A browser dialog is something a player would see, so say what it said.
   for (const d of events.dialogs) content.push({ type: 'text', text: `A browser pop-up said: "${d}". You pressed OK.` });
@@ -139,30 +181,48 @@ async function act(tool, args, doIt) {
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
 const closed = () => text('The game is closed; the session is over.');
 
+const NOTE = {
+  type: 'string',
+  description: 'Optional: a sentence or two of thinking aloud to go with this action, instead of a separate note call.',
+};
+const X = { type: 'number', minimum: 0, maximum: MODEL_VIEWPORT.width };
+const Y = { type: 'number', minimum: 0, maximum: MODEL_VIEWPORT.height };
+const SCREEN = `in screenshot pixels (the screen is ${MODEL_VIEWPORT.width}x${MODEL_VIEWPORT.height})`;
+const at = (x, y) => scaleClick(x, y, MODEL_VIEWPORT, VIEWPORT);
+const schema = (properties, required) => ({
+  type: 'object',
+  properties: { ...properties, note: NOTE },
+  required,
+  additionalProperties: false,
+});
+
 const tools = [
   {
     name: 'look',
     description: 'Look at the screen.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: () => act('look', {}),
+    inputSchema: schema({}, []),
+    run: ({ note } = {}) => act('look', {}, note),
   },
   {
     name: 'press',
     description:
-      'Press one or more keys in order, then see the screen. Key names: letters and digits ("a", "5"), ' +
-      '"Enter", "Escape", "Space", "Tab", "Backspace", "ArrowUp"/"ArrowDown"/"ArrowLeft"/"ArrowRight", ' +
-      '"F1"-"F12", and combinations such as "Shift+G" or "Control+s".',
-    inputSchema: {
-      type: 'object',
-      properties: { keys: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_KEYS } },
-      required: ['keys'],
-      additionalProperties: false,
-    },
-    run: ({ keys }) => {
+      'Press one or more keys in order, then see the screen. Key names: letters and top-row digits ("a", "5"), ' +
+      '"Enter", "Escape", "Space", "Tab", "Backspace", "ArrowUp"/"ArrowDown"/"ArrowLeft"/"ArrowRight", "F1"-"F12", ' +
+      'and the number pad as "Numpad0"-"Numpad9" and "NumpadEnter" (not the same keys as the top-row digits). ' +
+      'Modifier combinations such as "Shift+G" or "Control+s"; two keys held at once, such as "ArrowUp+ArrowRight".',
+    inputSchema: schema({ keys: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: MAX_KEYS } }, ['keys']),
+    run: ({ keys, note }) => {
       const list = Array.isArray(keys) ? keys.slice(0, MAX_KEYS).map(String) : [String(keys)];
-      return act('press', { keys: list }, async (p) => {
+      return act('press', { keys: list }, note, async (p) => {
         for (const k of list) {
-          await p.keyboard.press(k);
+          const plan = pressPlan(k);
+          if (plan.held) {
+            for (const part of plan.held) await p.keyboard.down(part);
+            await sleep(CHORD_HOLD_MS);
+            for (const part of [...plan.held].reverse()) await p.keyboard.up(part);
+          } else {
+            await p.keyboard.press(plan.key);
+          }
           await nextFrames(p);
         }
       });
@@ -171,38 +231,65 @@ const tools = [
   {
     name: 'type_text',
     description: 'Type some text (for example a name), then see the screen.',
-    inputSchema: {
-      type: 'object',
-      properties: { text: { type: 'string', maxLength: MAX_TEXT } },
-      required: ['text'],
-      additionalProperties: false,
-    },
-    run: ({ text: t }) => {
+    inputSchema: schema({ text: { type: 'string', maxLength: MAX_TEXT } }, ['text']),
+    run: ({ text: t, note }) => {
       const s = String(t ?? '').slice(0, MAX_TEXT);
-      return act('type_text', { text: s }, (p) => p.keyboard.type(s, { delay: 30 }));
+      return act('type_text', { text: s }, note, (p) => p.keyboard.type(s, { delay: 30 }));
     },
   },
   {
     name: 'click',
-    description: `Click a point on the screen, in screenshot pixels (the screen is ${VIEWPORT.width}x${VIEWPORT.height}), then see the screen.`,
-    inputSchema: {
-      type: 'object',
-      properties: {
-        x: { type: 'number', minimum: 0, maximum: VIEWPORT.width },
-        y: { type: 'number', minimum: 0, maximum: VIEWPORT.height },
-        button: { type: 'string', enum: ['left', 'right'] },
-      },
-      required: ['x', 'y'],
-      additionalProperties: false,
+    description: `Click a point on the screen, ${SCREEN}, then see the screen.`,
+    inputSchema: schema({ x: X, y: Y, button: { type: 'string', enum: ['left', 'right'] } }, ['x', 'y']),
+    run: ({ x, y, button, note }) => {
+      const v = at(x, y);
+      const b = button === 'right' ? 'right' : 'left';
+      return act('click', { x, y, viewportX: v.x, viewportY: v.y, button: b }, note, (p) => p.mouse.click(v.x, v.y, { button: b }));
     },
-    run: ({ x, y, button }) =>
-      act('click', { x, y, button: button ?? 'left' }, (p) =>
-        p.mouse.click(Number(x), Number(y), { button: button === 'right' ? 'right' : 'left' }),
-      ),
+  },
+  {
+    name: 'hover',
+    description: `Move the mouse to a point on the screen without clicking, ${SCREEN}, then see the screen.`,
+    inputSchema: schema({ x: X, y: Y }, ['x', 'y']),
+    run: ({ x, y, note }) => {
+      const v = at(x, y);
+      return act('hover', { x, y, viewportX: v.x, viewportY: v.y }, note, (p) => p.mouse.move(v.x, v.y));
+    },
+  },
+  {
+    name: 'scroll',
+    description:
+      `Turn the mouse wheel over a point on the screen, ${SCREEN}, then see the screen. ` +
+      `deltaY is in pixels: positive scrolls down, negative up (at most ${MAX_SCROLL} either way).`,
+    inputSchema: schema({ x: X, y: Y, deltaY: { type: 'number', minimum: -MAX_SCROLL, maximum: MAX_SCROLL } }, ['x', 'y', 'deltaY']),
+    run: ({ x, y, deltaY, note }) => {
+      const v = at(x, y);
+      const d = Math.max(-MAX_SCROLL, Math.min(MAX_SCROLL, Math.round(Number(deltaY) || 0)));
+      return act('scroll', { x, y, deltaY: d, viewportX: v.x, viewportY: v.y }, note, async (p) => {
+        await p.mouse.move(v.x, v.y);
+        await p.mouse.wheel(0, d);
+      });
+    },
+  },
+  {
+    name: 'drag',
+    description: `Press the left mouse button at one point, move to another and let go, ${SCREEN}, then see the screen.`,
+    inputSchema: schema({ fromX: X, fromY: Y, toX: X, toY: Y }, ['fromX', 'fromY', 'toX', 'toY']),
+    run: ({ fromX, fromY, toX, toY, note }) => {
+      const from = at(fromX, fromY);
+      const to = at(toX, toY);
+      const args = { fromX, fromY, toX, toY, viewportFrom: from, viewportTo: to };
+      return act('drag', args, note, async (p) => {
+        await p.mouse.move(from.x, from.y);
+        await p.mouse.down();
+        await p.mouse.move(to.x, to.y, { steps: 8 });
+        await p.mouse.up();
+      });
+    },
   },
   {
     name: 'note',
-    description: 'Think aloud: a sentence or two about what you expect, notice, enjoy or find confusing.',
+    description: 'Think aloud without acting: a sentence or two about what you expect, notice, enjoy or find confusing.',
     inputSchema: {
       type: 'object',
       properties: { text: { type: 'string' } },
@@ -226,8 +313,14 @@ const tools = [
     },
     run: async ({ reason }) => {
       if (closedMode) return closed();
+      if (quit) return text('You have already stopped playing.');
       quit = String(reason ?? '');
       log({ step, tool: 'quit', reason: quit, truth: page ? await truth() : null });
+      // Free Chromium before the debrief; the game is over for this tester.
+      await browser?.close().catch(() => {});
+      browser = null;
+      page = null;
+      resizerPage = null;
       return text('You stopped playing. You can stop now.');
     },
   },

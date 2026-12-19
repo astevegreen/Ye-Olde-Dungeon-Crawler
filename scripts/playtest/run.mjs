@@ -1,238 +1,125 @@
 #!/usr/bin/env node
-// AI playtest round: headless Claude testers, each a model x persona, play
-// the built game through scripts/playtest/gameServer.mjs and nothing else.
+// AI playtest round: testers, each a model x persona, play the built game
+// through scripts/playtest/gameServer.mjs and nothing else.
 //
 //   npm run build
 //   node scripts/playtest/run.mjs [--models haiku,sonnet,opus] [--personas newcomer,veteran]
 //                                 [--turns 120] [--concurrency 3] [--timeout-min 60] [--probe-only]
+//                                 [--img-width 960]       (the tester's screenshot width; 1366 = full size)
+//                                 [--runner claude-cli]   (for models given without a prefix)
+//                                 [--keep-screenshots 6]  (API runners: screenshots kept in context; 0 = all)
+//                                 [--probe-model sonnet]  (the isolation probe's model)
 //
-// Runs on the owner's Claude subscription: ANTHROPIC_API_KEY is removed from
-// the testers' environment so the login is used. Output: .prompts/playtest/<stamp>/.
-//
-// Isolation, checked on every run rather than assumed:
-//  - built-in tools off (--tools ""), skills and commands off, permission prompts denied;
-//  - only the game server (--strict-mcp-config); user settings, hooks and
-//    plugins off; auto memory off; an allowlisted environment;
-//  - an empty folder outside the user's home, with no instruction file above it;
-//  - the run's system/init event must list exactly the game tools (checkInit);
-//  - a probe asks a tester-configured session to quote any context it was
-//    given; a marker from the owner's instructions or this repo aborts the
-//    round (findLeaks). A control probe with user settings on must find one.
+// A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
+// openai:<model>, gemini:<model>.
+//  - claude-cli (runners/claudeCli.mjs): `claude -p` on the owner's
+//    subscription, sandboxed and probed for leaks before the round.
+//  - anthropic-api, openai-api, gemini-api (runners/apiRunner.mjs): the
+//    provider's HTTP API with ANTHROPIC_API_KEY, OPENAI_API_KEY (OPENAI_BASE_URL
+//    for OpenRouter or a local server) or GEMINI_API_KEY; isolated by
+//    construction, so a round with no claude-cli job skips the probe.
+// Output: .prompts/playtest/<stamp>/.
 
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
-import { tmpdir, userInfo } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import {
-  ALLOWED_TOOLS,
-  GAME_SERVER,
-  PROBE_PROMPT,
-  PROBE_SYSTEM_PROMPT,
-  checkInit,
-  findLeaks,
-  instructionFilesAbove,
-} from './isolation.mjs';
-import { DEBRIEF_PROMPT, PERSONAS, PLAY_PROMPT, systemPrompt } from './personas.mjs';
+import { DEFAULT_IMG_WIDTH, MIN_IMG_WIDTH, VIEWPORT } from './coords.mjs';
+import { PERSONAS, systemPrompt } from './personas.mjs';
+import { log } from './session.mjs';
+import { apiKeyEnv, playApi } from './runners/apiRunner.mjs';
+import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, '..', '..');
-let claudeBin = null;
-const claudePath = () => (claudeBin ??= findOnPath('claude'));
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+export const RUNNERS = ['claude-cli', 'anthropic-api', 'openai-api', 'gemini-api'];
+const PREFIXES = { claude: 'claude-cli', anthropic: 'anthropic-api', openai: 'openai-api', gemini: 'gemini-api' };
+for (const r of RUNNERS) PREFIXES[r] = r;
+
+/**
+ * Which runner plays a model: a known prefix before the first ":" picks it,
+ * anything else is the whole model name (OpenRouter names hold colons too).
+ */
+export function parseModel(spec, defaultRunner = 'claude-cli') {
+  const s = String(spec);
+  const colon = s.indexOf(':');
+  const runner = colon > 0 ? PREFIXES[s.slice(0, colon)] : undefined;
+  if (runner) {
+    const model = s.slice(colon + 1);
+    if (!model) throw new Error(`No model after the prefix in "${s}"`);
+    return { runner, model };
+  }
+  return { runner: defaultRunner, model: s };
+}
+
+const NUMBER_FLAGS = {
+  '--turns': ['turns', 1],
+  '--concurrency': ['concurrency', 1],
+  '--timeout-min': ['timeoutMin', 1],
+  '--img-width': ['imgWidth', 1],
+  '--keep-screenshots': ['keepScreenshots', 0],
+};
+
+function parseCount(flag, raw) {
+  const [, min] = NUMBER_FLAGS[flag];
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw.trim()) || !Number.isSafeInteger(n) || n < min) {
+    throw new Error(`${flag} must be a whole number${min ? ' above 0' : ', 0 or more'} (got "${raw}")`);
+  }
+  return n;
+}
+
+const toList = (v) => v.split(',').map((s) => s.trim()).filter(Boolean);
+const VALUE_FLAGS = {
+  '--models': (o, v) => (o.models = toList(v)),
+  '--personas': (o, v) => (o.personas = toList(v)),
+  '--runner': (o, v) => (o.runner = v),
+  '--probe-model': (o, v) => (o.probeModel = v),
+};
+
+function validate(opts) {
+  if (!RUNNERS.includes(opts.runner)) throw new Error(`Unknown runner: ${opts.runner} (have: ${RUNNERS.join(', ')})`);
+  if (!opts.models.length) throw new Error('--models needs at least one model');
+  for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
+  if (opts.imgWidth < MIN_IMG_WIDTH || opts.imgWidth > VIEWPORT.width) {
+    throw new Error(`--img-width must be a whole number from ${MIN_IMG_WIDTH} to ${VIEWPORT.width}`);
+  }
+}
 
 export function parseArgs(argv) {
   const opts = {
     models: ['haiku', 'sonnet', 'opus'],
     personas: Object.keys(PERSONAS),
+    runner: 'claude-cli',
     turns: 120,
     concurrency: 3,
     timeoutMin: 60,
     probeOnly: false,
+    imgWidth: DEFAULT_IMG_WIDTH,
+    keepScreenshots: 6,
+    probeModel: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    const next = () => argv[++i];
-    if (a === '--models') opts.models = next().split(',').filter(Boolean);
-    else if (a === '--personas') opts.personas = next().split(',').filter(Boolean);
-    else if (a === '--turns') opts.turns = Number(next());
-    else if (a === '--concurrency') opts.concurrency = Number(next());
-    else if (a === '--timeout-min') opts.timeoutMin = Number(next());
-    else if (a === '--probe-only') opts.probeOnly = true;
-    else throw new Error(`Unknown argument: ${a}`);
+    if (a === '--probe-only') {
+      opts.probeOnly = true;
+      continue;
+    }
+    if (!(a in NUMBER_FLAGS) && !(a in VALUE_FLAGS)) throw new Error(`Unknown argument: ${a}`);
+    const v = argv[i + 1];
+    if (v === undefined || String(v).startsWith('--')) throw new Error(`${a} needs a value`);
+    i++;
+    if (a in NUMBER_FLAGS) opts[NUMBER_FLAGS[a][0]] = parseCount(a, String(v));
+    else VALUE_FLAGS[a](opts, String(v));
   }
-  for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
+  validate(opts);
+  opts.jobs = opts.models.map((m) => parseModel(m, opts.runner));
   return opts;
 }
 
-// Claude Code's own built-in plugins load even with user settings skipped,
-// and the set changes between versions: the probe adds any it meets here.
-export const DEFAULT_DISABLED_PLUGINS = ['agents-md', 'telemetry', 'privacy', 'plugin-authoring', 'verbs', 'easel'].map(
-  (p) => `cc-plugin-${p}@builtin`,
-);
-
-const testerSettings = (disabledPlugins) => ({
-  enabledPlugins: Object.fromEntries(disabledPlugins.map((p) => [p, false])),
-  autoMemoryEnabled: false,
-});
-
-/** The `claude` arguments for one sandboxed call. The prompt goes on stdin. */
-export function claudeArgs({
-  model,
-  systemPromptFile,
-  mcpConfigFile,
-  maxTurns,
-  resume,
-  control = false,
-  disabledPlugins = DEFAULT_DISABLED_PLUGINS,
-}) {
-  const args = ['-p'];
-  if (resume) args.push('--resume', resume);
-  args.push(
-    '--model', model,
-    '--system-prompt-file', systemPromptFile,
-    '--tools', '',
-    '--mcp-config', mcpConfigFile,
-    '--strict-mcp-config',
-    '--allowedTools', ALLOWED_TOOLS.join(','),
-    '--permission-mode', 'dontAsk',
-    '--disable-slash-commands',
-    '--max-turns', String(maxTurns),
-    '--output-format', 'stream-json',
-    '--verbose',
-  );
-  // The control run keeps user settings, so the probe must find a leak there.
-  if (!control) args.push('--setting-sources', 'project,local', '--settings', JSON.stringify(testerSettings(disabledPlugins)));
-  return args;
-}
-
-// OS basics only. A session started from the desktop app carries plugin
-// paths, the account's email, session ids and a messaging socket in its
-// environment; a blocklist would miss the next one, so nothing else passes.
-// No ANTHROPIC_API_KEY either, so the subscription login is used.
-const ENV_ALLOW = new Set(
-  [
-    'PATH', 'PATHEXT', 'SystemRoot', 'SystemDrive', 'windir', 'ComSpec', 'OS',
-    'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME',
-    'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432',
-    'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'LANG', 'TZ', 'PLAYWRIGHT_BROWSERS_PATH',
-  ].map((k) => k.toLowerCase()),
-);
-
-/** The testers' environment: an allowlist of OS variables, auto memory and claude.ai connectors off. */
-export function testerEnv(base = process.env) {
-  const env = {};
-  for (const [k, v] of Object.entries(base)) {
-    if (ENV_ALLOW.has(k.toLowerCase())) env[k] = v;
-  }
-  env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1';
-  env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false';
-  return env;
-}
-
-function writeMcpConfig(file, { gameUrl, outDir, closed }) {
-  const env = { PLAYTEST_GAME_URL: gameUrl, PLAYTEST_OUT_DIR: outDir };
-  if (closed) env.PLAYTEST_CLOSED = '1';
-  writeFileSync(
-    file,
-    JSON.stringify(
-      { mcpServers: { [GAME_SERVER]: { type: 'stdio', command: process.execPath, args: [join(here, 'gameServer.mjs')], env } } },
-      null,
-      2,
-    ),
-  );
-}
-
-/**
- * Run one `claude -p` call; stream its events to `transcript`, check isolation
- * on the init event, and kill it on a breach or a time-out.
- */
-/** Fold one stream-json event into the run's record. @returns true when isolation failed */
-function recordEvent(ev, out) {
-  if (ev.session_id) out.sessionId = ev.session_id;
-  if (ev.type === 'result') out.result = ev;
-  if (ev.type === 'assistant') {
-    const t = (ev.message?.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
-    if (t) out.lastText = t;
-  }
-  if (ev.type === 'system' && ev.subtype === 'init' && out.isolation === null) {
-    out.isolation = checkInit(ev);
-    out.apiKeySource = ev.apiKeySource;
-    out.plugins = (ev.plugins ?? []).map((p) => p?.source ?? p?.name).filter(Boolean);
-    return out.isolation.length > 0;
-  }
-  return false;
-}
-
-function parseLine(line) {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return null;
-  }
-}
-
-function runClaude({ args, prompt, cwd, transcript, timeoutMs, checkIsolation = true }) {
-  return new Promise((resolveRun) => {
-    const child = spawn(claudePath(), args, { cwd, env: testerEnv(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    const out = {
-      sessionId: null,
-      isolation: null,
-      apiKeySource: null,
-      plugins: [],
-      result: null,
-      lastText: '',
-      stderr: '',
-      killed: null,
-    };
-    let buf = '';
-    const kill = (why) => {
-      if (!out.killed) out.killed = why;
-      child.kill();
-    };
-    const timer = setTimeout(() => kill('timeout'), timeoutMs);
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-      buf += chunk;
-      const lines = buf.split('\n');
-      buf = lines.pop();
-      for (const line of lines.map((l) => l.trim()).filter(Boolean)) {
-        appendFileSync(transcript, line + '\n');
-        const ev = parseLine(line);
-        if (ev && recordEvent(ev, out) && checkIsolation) kill('isolation');
-      }
-    });
-    child.stderr.on('data', (d) => (out.stderr += d));
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      out.code = code;
-      resolveRun(out);
-    });
-    child.stdin.end(prompt);
-  });
-}
-
-function parseDebrief(text) {
-  const s = String(text ?? '');
-  const start = s.indexOf('{');
-  const end = s.lastIndexOf('}');
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(s.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-}
-
-/** An executable's absolute path, found on PATH once, so no later call resolves a bare name. */
-function findOnPath(name) {
-  const exts = process.platform === 'win32' ? ['.exe', '.cmd', ''] : [''];
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    for (const ext of exts) {
-      const candidate = join(dir, name + ext);
-      if (dir && existsSync(candidate)) return candidate;
-    }
-  }
-  throw new Error(`${name} not found on PATH`);
+/** The tester's folder name: the bare model for claude-cli, as before; the runner too otherwise. */
+function jobName({ runner, model }, persona) {
+  const who = runner === 'claude-cli' ? model : `${runner.replace(/-api$/, '')}-${model}`;
+  return `${who.replace(/[^\w.-]+/g, '-')}-${persona}`;
 }
 
 function readJsonl(file) {
@@ -243,141 +130,46 @@ function readJsonl(file) {
     .map((l) => JSON.parse(l));
 }
 
-// Testers start in an empty folder outside the user's home: Claude Code reads
-// instruction files from every folder above its own, and the home holds the
-// owner's .claude/CLAUDE.md.
-const WORK_ROOT =
-  process.env.PLAYTEST_WORK_ROOT ??
-  (process.platform === 'win32' ? join(process.env.SystemDrive ?? 'C:', '\\', 'game-playtest') : join(tmpdir(), 'game-playtest'));
-
-function testerFolder() {
-  mkdirSync(WORK_ROOT, { recursive: true });
-  const dir = mkdtempSync(join(WORK_ROOT, 'run-'));
-  const above = instructionFilesAbove(dir);
-  if (above.length) {
-    throw new Error(`instruction files above the tester folder (${above.join(', ')}); set PLAYTEST_WORK_ROOT elsewhere`);
-  }
-  return dir;
-}
-
-/** The local account's names, for the probe's leak check; read at run time, never stored. */
-function accountMarkers() {
-  const git = (key) => {
-    try {
-      return execFileSync(findOnPath('git'), ['config', '--get', key], { cwd: repo, encoding: 'utf8' }).trim();
-    } catch {
-      return '';
-    }
-  };
-  return [userInfo().username, git('user.name'), git('user.email')].filter(Boolean);
-}
-
-/**
- * Ask a tester-configured session to quote any context it was given. With
- * `control`, run it inside the repo with user settings on: the probe must
- * then find a leak, or it proves nothing.
- */
-async function probe(roundDir, gameUrl, timeoutMs, { control = false, disabledPlugins, attempt = 1 } = {}) {
-  const dir = join(roundDir, control ? 'probe-control' : `probe-${attempt}`);
-  mkdirSync(dir, { recursive: true });
-  const cwd = control ? repo : testerFolder();
-  const systemPromptFile = join(dir, 'system-prompt.txt');
-  const mcpConfigFile = join(dir, 'mcp.json');
-  writeFileSync(systemPromptFile, PROBE_SYSTEM_PROMPT);
-  writeMcpConfig(mcpConfigFile, { gameUrl, outDir: dir, closed: true });
-  const run = await runClaude({
-    args: claudeArgs({ model: 'sonnet', systemPromptFile, mcpConfigFile, maxTurns: 3, control, disabledPlugins }),
-    prompt: PROBE_PROMPT,
-    cwd,
-    transcript: join(dir, 'transcript.jsonl'),
-    timeoutMs,
-    checkIsolation: !control,
-  });
-  const answer = run.lastText;
-  const leaks = findLeaks(answer, accountMarkers());
-  const report = {
-    isolation: run.isolation,
-    apiKeySource: run.apiKeySource,
-    plugins: run.plugins,
-    leaks,
-    answer,
-    killed: run.killed,
-    stderr: run.stderr.slice(-2000),
-  };
-  writeFileSync(join(dir, 'probe.json'), JSON.stringify(report, null, 2));
-  return report;
-}
-
-async function playOne({ roundDir, gameUrl, model, persona, opts }) {
-  const name = `${model}-${persona}`;
+async function playOne({ roundDir, gameUrl, job, persona, opts }) {
+  const name = jobName(job, persona);
   const dir = join(roundDir, name);
   mkdirSync(dir, { recursive: true });
-  const cwd = testerFolder();
+  const system = systemPrompt(persona);
   const systemPromptFile = join(dir, 'system-prompt.txt');
-  writeFileSync(systemPromptFile, systemPrompt(persona));
-  const timeoutMs = opts.timeoutMin * 60_000;
+  writeFileSync(systemPromptFile, system);
   const started = Date.now();
-
-  const playMcp = join(dir, 'mcp-play.json');
-  writeMcpConfig(playMcp, { gameUrl, outDir: dir, closed: false });
-  log(`${name}: playing (up to ${opts.turns} turns)`);
-  const play = await runClaude({
-    args: claudeArgs({ model, systemPromptFile, mcpConfigFile: playMcp, maxTurns: opts.turns, disabledPlugins: opts.disabledPlugins }),
-    prompt: PLAY_PROMPT,
-    cwd,
-    transcript: join(dir, 'transcript.jsonl'),
-    timeoutMs,
-  });
-
-  let debrief = null;
-  let debriefRun = null;
-  if (play.sessionId && play.killed !== 'isolation') {
-    log(`${name}: debrief`);
-    const debriefMcp = join(dir, 'mcp-debrief.json');
-    writeMcpConfig(debriefMcp, { gameUrl, outDir: dir, closed: true });
-    debriefRun = await runClaude({
-      args: claudeArgs({
-        model,
-        systemPromptFile,
-        mcpConfigFile: debriefMcp,
-        maxTurns: 3,
-        resume: play.sessionId,
-        disabledPlugins: opts.disabledPlugins,
-      }),
-      prompt: DEBRIEF_PROMPT,
-      cwd,
-      transcript: join(dir, 'debrief-transcript.jsonl'),
-      timeoutMs: 10 * 60_000,
-    });
-    debrief = parseDebrief(debriefRun.lastText);
-  }
+  log(`${name}: playing (up to ${opts.turns} turns, ${job.runner})`);
+  const result =
+    job.runner === 'claude-cli'
+      ? await playClaudeCli({ dir, gameUrl, model: job.model, systemPromptFile, opts })
+      : await playApi({ runner: job.runner, dir, gameUrl, model: job.model, system, opts });
 
   const actions = readJsonl(join(dir, 'actions.jsonl'));
   const quitEntry = actions.find((a) => a.tool === 'quit');
   const lastTruth = [...actions].reverse().find((a) => a.truth)?.truth ?? null;
   const summary = {
-    model,
+    model: job.model,
+    runner: job.runner,
     persona,
+    imgWidth: opts.imgWidth,
+    keepScreenshots: job.runner === 'claude-cli' ? undefined : opts.keepScreenshots,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
-    ended: quitEntry ? 'quit' : play.killed ?? play.result?.subtype ?? `exit ${play.code}`,
+    ended: quitEntry ? 'quit' : result.ended,
     quitReason: quitEntry?.reason ?? null,
-    isolation: play.isolation,
-    turns: play.result?.num_turns ?? null,
-    estCostUsd: (play.result?.total_cost_usd ?? 0) + (debriefRun?.result?.total_cost_usd ?? 0),
+    isolation: result.isolation,
+    turns: result.turns,
+    estCostUsd: result.estCostUsd,
+    usage: result.usage,
     actions: actions.filter((a) => a.tool !== 'note' && a.tool !== 'quit').length,
     notes: actions.filter((a) => a.tool === 'note').map((a) => ({ step: a.step, text: a.text })),
     lastTruth,
-    debrief,
-    debriefRaw: debrief ? undefined : debriefRun?.lastText ?? null,
-    stderr: play.stderr ? play.stderr.slice(-2000) : undefined,
+    debrief: result.debrief,
+    debriefRaw: result.debrief ? undefined : result.debriefRaw,
+    stderr: result.stderr,
   };
   writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary, null, 2));
   log(`${name}: done (${summary.ended}, ${summary.actions} actions, ${summary.notes.length} notes)`);
   return summary;
-}
-
-function log(msg) {
-  process.stdout.write(`[playtest ${new Date().toISOString().slice(11, 19)}] ${msg}\n`);
 }
 
 async function pool(items, size, fn) {
@@ -394,25 +186,14 @@ async function pool(items, size, fn) {
   return results;
 }
 
-/**
- * Probe the tester setup. When the only problem is a plugin that loaded
- * anyway (Claude Code adds built-in ones between versions), switch it off
- * and probe again; anything else stands.
- */
-async function probeUntilPluginsOff(roundDir, gameUrl) {
-  const disabledPlugins = [...DEFAULT_DISABLED_PLUGINS];
-  for (let attempt = 1; ; attempt++) {
-    const report = await probe(roundDir, gameUrl, 10 * 60_000, { disabledPlugins, attempt });
-    const onlyPlugins = report.isolation?.length > 0 && report.isolation.every((s) => s.startsWith('plugins loaded:'));
-    const fresh = report.plugins.filter((p) => !disabledPlugins.includes(p));
-    if (!onlyPlugins || !fresh.length || attempt >= 3) return { report, disabledPlugins };
-    log(`probe: switching off plugins that still loaded: ${fresh.join(', ')}`);
-    disabledPlugins.push(...fresh);
-  }
-}
-
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const opts = parseArgs(argv);
+  const cliJobs = opts.jobs.filter((j) => j.runner === 'claude-cli');
+  for (const runner of new Set(opts.jobs.map((j) => j.runner))) {
+    const env = apiKeyEnv(runner);
+    if (env && !process.env[env]) throw new Error(`${runner} needs ${env} in the environment`);
+  }
   const html = join(repo, 'dist', 'index.html');
   if (!existsSync(html)) throw new Error('dist/index.html is missing: run `npm run build` first');
   const gameUrl = pathToFileURL(html).href;
@@ -421,34 +202,28 @@ async function main() {
   mkdirSync(roundDir, { recursive: true });
   log(`round ${roundDir}`);
 
-  const c = await probe(roundDir, gameUrl, 10 * 60_000, { control: true });
-  log(`probe control (user settings on, in the repo): leaks ${c.leaks.length ? c.leaks.join(', ') : 'none'}`);
-  if (!c.leaks.length) {
-    log('the probe found nothing even with user settings on, so it cannot vouch for isolation: no runs started');
-    process.exitCode = 1;
-    return;
-  }
-  const { report: p, disabledPlugins } = await probeUntilPluginsOff(roundDir, gameUrl);
-  opts.disabledPlugins = disabledPlugins;
-  // A subscription login always attaches the account's email to the context
-  // (only API-key --bare mode drops it). It says nothing about the game, so it
-  // is accepted and recorded; any instruction or repo marker stops the round.
-  const blocking = p.leaks.filter((l) => l !== 'account name');
-  log(
-    `probe: isolation ${p.isolation?.length ? p.isolation.join('; ') : 'ok'}; ` +
-      `leaks ${blocking.length ? blocking.join(', ') : 'none'}` +
-      (p.leaks.includes('account name') ? ' (account email present, as on every subscription login)' : ''),
-  );
-  if (p.isolation === null || p.isolation.length || blocking.length || p.killed) {
-    log('isolation probe failed: no runs started (see probe/probe.json)');
-    process.exitCode = 1;
-    return;
+  if (cliJobs.length) {
+    const probeModel = opts.probeModel ?? cliJobs[0].model;
+    const { ok, disabledPlugins } = await verifyIsolation(roundDir, gameUrl, probeModel);
+    if (!ok) {
+      process.exitCode = 1;
+      return;
+    }
+    opts.disabledPlugins = disabledPlugins;
+    if (argv.includes('--keep-screenshots')) log('--keep-screenshots applies to API runners; claude -p manages its own context');
+  } else {
+    log('probe: skipped (API-only run; isolated by construction)');
   }
   if (opts.probeOnly) return;
 
-  const jobs = opts.models.flatMap((model) => opts.personas.map((persona) => ({ model, persona })));
-  const summaries = await pool(jobs, opts.concurrency, (job) =>
-    playOne({ roundDir, gameUrl, ...job, opts }).catch((err) => ({ ...job, ended: `harness error: ${err?.message ?? err}` })),
+  const work = opts.jobs.flatMap((job) => opts.personas.map((persona) => ({ job, persona })));
+  const summaries = await pool(work, opts.concurrency, ({ job, persona }) =>
+    playOne({ roundDir, gameUrl, job, persona, opts }).catch((err) => ({
+      model: job.model,
+      runner: job.runner,
+      persona,
+      ended: `harness error: ${err?.message ?? err}`,
+    })),
   );
   writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, summaries }, null, 2));
   log(`round done: ${join(roundDir, 'round.json')}`);

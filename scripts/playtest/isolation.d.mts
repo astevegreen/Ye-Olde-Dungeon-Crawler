@@ -7,3 +7,4 @@ export declare const PROBE_SYSTEM_PROMPT: string;
 export declare const PROBE_PROMPT: string;
 export declare function findLeaks(text: string, extra?: string[]): string[];
 export declare function instructionFilesAbove(dir: string, exists?: (path: string) => boolean): string[];
+export declare function testerEnv(base?: Record<string, string | undefined>): Record<string, string | undefined>;

@@ -69,8 +69,37 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - 18 Dec, on the follow-ups wrap-up ("proceed on recommendations"): kept as built per Y34 (owner, 1 Dec): a chain on a
   cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
   Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
+- Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
+  1. Early Seiðr: five of six testers ran dry after about three Magic Arrows (3 mana, pool `int*2+5`, rest regen 1 per
+     2 turns) while the rite countdown refuses Rest. Options: (1) keep as built, (2) a cheaper or free first arrow in
+     the prologue, (3) say once, when Seiðr runs low, that melee and kills restore it. Rec: Option 3.
+  2. Reading before play: the controls card and early tips (factions, grimoire, kill rites, pacts) felt like homework
+     to five of six. Options: (1) keep, (2) hold the tips until the prologue raid ends, (3) shorten the controls card to
+     movement, F and the spell keys. Rec: Options 2 and 3.
+  3. Diagonals: three testers missed that Y U B N move diagonally (`src/rendering/inputKeys.ts:16-19`). Options: (1)
+     keep, (2) show Y U B N on the controls card. Rec: Option 2.
+  4. Statues and frozen fountains in the village read as walkable to three testers. Options: (1) keep, (2) a darker
+     base or outline on blocking village props. Rec: Option 2.
+  5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
+     walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
+
+## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`, `src/ui/console/consoleModel.ts`, `src/ui/shop/shopDialog.ts`, `src/rendering/mapPointer.ts`)
+- Click-to-walk stops on every step that any hostile is in view (`src/ui/navigation.ts:78-81`), even one already in view
+  when the walk began or the one clicked; five of six testers gave up on it. Interrupt only for a hostile that newly
+  comes into view, and say "No path" when nothing moves. [18 Dec 2026, AI playtest round 1]
+- The objective hint's bearing flips between NE and SE on one tile of sideways drift (`src/ui/console/consoleModel.ts:246`,
+  raw sign of dx and dy): give it a dead-zone, so a target 11 south and 1 east reads S. [18 Dec 2026, AI playtest round 1]
+- The context key re-resolves on every press (`consoleModel.ts:71-125`), so a second F after a kill rests: hold Attack
+  for the press after a kill, or make Rest need its own key. [18 Dec 2026, AI playtest round 1]
+- Shop keys 1-9 buy at once and the rows renumber after a sale (`src/ui/shop/shopDialog.ts:223-225`): select on a digit
+  and buy on Enter, or keep numbers fixed while the dialog is open. [18 Dec 2026, AI playtest round 1]
+- The map hover card stays on its old tile after a click and the camera's recentre (`src/rendering/mapPointer.ts`, set
+  on mouse move only): clear it on click. [18 Dec 2026, AI playtest round 1]
 
 ## Unsorted
+- Magic Arrow fires and spends Seiðr when its ray hits a wall or nothing (`src/engine/actions/spell-actions.ts:137-143`
+  refuses only for spells that need a target); check whether the aim overlay already warns, then refuse a blocked ray
+  free, as a refused blink is. [18 Dec 2026, AI playtest round 1]
 - About 350 SonarCloud blocker and critical issues are open on `main` (16 Dec), many of them cognitive-complexity
   (S3776) in `src/engine`, `src/content` and `src/ui`; `npm run sonar:issues -- --files <path>` lists them per file.
   A chunk takes on the findings in its own files. [1 Dec 2026, overnight Sonar sweep; recounted 16 Dec]

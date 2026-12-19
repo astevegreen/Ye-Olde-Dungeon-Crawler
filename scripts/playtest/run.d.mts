@@ -1,20 +1,20 @@
+export interface Job {
+  runner: string;
+  model: string;
+}
 export interface RoundOptions {
   models: string[];
   personas: string[];
+  runner: string;
   turns: number;
   concurrency: number;
   timeoutMin: number;
   probeOnly: boolean;
+  imgWidth: number;
+  keepScreenshots: number;
+  probeModel: string | null;
+  jobs: Job[];
 }
+export declare const RUNNERS: string[];
+export declare function parseModel(spec: string, defaultRunner?: string): Job;
 export declare function parseArgs(argv: string[]): RoundOptions;
-export declare function claudeArgs(opts: {
-  model: string;
-  systemPromptFile: string;
-  mcpConfigFile: string;
-  maxTurns: number;
-  resume?: string;
-  control?: boolean;
-  disabledPlugins?: string[];
-}): string[];
-export declare const DEFAULT_DISABLED_PLUGINS: string[];
-export declare function testerEnv(base?: Record<string, string | undefined>): Record<string, string | undefined>;

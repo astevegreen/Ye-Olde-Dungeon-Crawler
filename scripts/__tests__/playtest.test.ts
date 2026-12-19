@@ -1,14 +1,23 @@
 import { join, resolve } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import {
   ALLOWED_TOOLS,
+  GAME_TOOLS,
   checkInit,
   findLeaks,
   instructionFilesAbove,
+  testerEnv,
 } from '../playtest/isolation.mjs';
+import { modelViewport, scaleClick, VIEWPORT } from '../playtest/coords.mjs';
+import { pressPlan } from '../playtest/keys.mjs';
+import { createMcpClient } from '../playtest/mcpClient.mjs';
 import { handleMessage } from '../playtest/protocol.mjs';
-import { DEFAULT_DISABLED_PLUGINS, claudeArgs, parseArgs, testerEnv } from '../playtest/run.mjs';
-import { systemPrompt } from '../playtest/personas.mjs';
+import { parseArgs, parseModel } from '../playtest/run.mjs';
+import { DEFAULT_DISABLED_PLUGINS, claudeArgs } from '../playtest/runners/claudeCli.mjs';
+import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/apiRunner.mjs';
+import { PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
+import { parseDebrief } from '../playtest/session.mjs';
 
 const init = (over: Record<string, unknown> = {}) => ({
   type: 'system',
@@ -41,6 +50,14 @@ describe('checkInit', () => {
         'plugins loaded: cartograph',
       ]),
     );
+  });
+
+  it('expects the mouse tools beside the keyboard and notepad, and nothing else', () => {
+    for (const t of ['hover', 'scroll', 'drag', 'click', 'press', 'note', 'quit']) expect(GAME_TOOLS).toContain(t);
+    expect(checkInit(init({ tools: [...ALLOWED_TOOLS, 'mcp__game__eval'] }))).toEqual(['unexpected tool: mcp__game__eval']);
+    expect(checkInit(init({ tools: ALLOWED_TOOLS.filter((t) => !t.endsWith('__drag')) }))).toEqual([
+      'missing game tool: mcp__game__drag',
+    ]);
   });
 
   it('flags a game server that failed to connect, and a missing init event', () => {
@@ -124,9 +141,78 @@ describe('parseArgs and personas', () => {
     expect(() => parseArgs(['--bogus'])).toThrow(/Unknown argument/);
   });
 
+  it('reads the tester image width, 960 by default, and refuses one off the screen', () => {
+    expect(parseArgs([]).imgWidth).toBe(960);
+    expect(parseArgs(['--img-width', '1024']).imgWidth).toBe(1024);
+    expect(parseArgs(['--img-width', '1366']).imgWidth).toBe(1366);
+    for (const bad of ['0', '200', '1400', '800.5', 'wide']) {
+      expect(() => parseArgs(['--img-width', bad])).toThrow(/--img-width/);
+    }
+  });
+
+  it('reads runner, screenshot and probe options, and model prefixes', () => {
+    const o = parseArgs([
+      '--models', 'claude:haiku,anthropic:claude-sonnet-4-6,openai:gpt-5,gemini:gemini-2.5-pro,sonnet',
+      '--keep-screenshots', '4',
+      '--probe-model', 'haiku',
+    ]);
+    expect(o.jobs).toEqual([
+      { runner: 'claude-cli', model: 'haiku' },
+      { runner: 'anthropic-api', model: 'claude-sonnet-4-6' },
+      { runner: 'openai-api', model: 'gpt-5' },
+      { runner: 'gemini-api', model: 'gemini-2.5-pro' },
+      { runner: 'claude-cli', model: 'sonnet' },
+    ]);
+    expect(o).toMatchObject({ keepScreenshots: 4, probeModel: 'haiku', runner: 'claude-cli' });
+    expect(parseArgs([]).keepScreenshots).toBe(6);
+    expect(parseArgs(['--keep-screenshots', '0']).keepScreenshots).toBe(0);
+    expect(parseArgs(['--runner', 'openai-api', '--models', 'gpt-5']).jobs).toEqual([{ runner: 'openai-api', model: 'gpt-5' }]);
+    expect(() => parseArgs(['--runner', 'bard'])).toThrow(/Unknown runner/);
+  });
+
+  it('keeps a model name whose colon is not a runner prefix', () => {
+    expect(parseModel('meta-llama/llama-4:free', 'openai-api')).toEqual({ runner: 'openai-api', model: 'meta-llama/llama-4:free' });
+    expect(parseModel('opus')).toEqual({ runner: 'claude-cli', model: 'opus' });
+    expect(() => parseModel('gemini:')).toThrow(/No model/);
+  });
+
+  it('refuses a flag with no value, and counts that are not whole positive numbers', () => {
+    for (const flag of ['--models', '--turns', '--img-width', '--keep-screenshots', '--probe-model', '--runner']) {
+      expect(() => parseArgs([flag])).toThrow(/needs a value/);
+    }
+    expect(() => parseArgs(['--turns', '--probe-only'])).toThrow(/needs a value/);
+    for (const flag of ['--turns', '--concurrency', '--timeout-min']) {
+      for (const bad of ['0', '-3', '2.5', 'NaN', 'ten', '1e3']) expect(() => parseArgs([flag, bad])).toThrow(flag);
+    }
+    for (const bad of ['-1', '1.5', 'all']) expect(() => parseArgs(['--keep-screenshots', bad])).toThrow(/--keep-screenshots/);
+  });
+
+  it('tells the tester to note inline and not to quit merely satisfied', () => {
+    const tools = systemPrompt('veteran');
+    for (const t of ['hover', 'scroll', 'drag', 'optional note']) expect(tools).toContain(t);
+    expect(PLAY_PROMPT).not.toMatch(/satisfied/);
+    expect(PLAY_PROMPT).toMatch(/do not stop early/);
+  });
+
   it('never describes the game in the tester prompt', () => {
     const p = systemPrompt('newcomer').toLowerCase();
     for (const word of ['cotw', 'castle', 'winds', 'yodc', 'roguelike', 'dungeon crawler']) expect(p).not.toContain(word);
+  });
+});
+
+describe('modelViewport and scaleClick', () => {
+  it('keeps the 16:9 shape, and falls back to full size for a missing, bad or too-large width', () => {
+    expect(modelViewport('960')).toEqual({ width: 960, height: 540 });
+    expect(modelViewport(undefined)).toEqual({ width: 960, height: 540 });
+    for (const w of ['1366', '2000', '0', '-5', 'wide']) expect(modelViewport(w)).toEqual(VIEWPORT);
+  });
+
+  it('maps a click back to the game screen, unchanged at full size, kept on the screen', () => {
+    const small = { width: 960, height: 540 };
+    expect(scaleClick(100, 200, VIEWPORT, VIEWPORT)).toEqual({ x: 100, y: 200 });
+    expect(scaleClick(480, 270, small, VIEWPORT)).toEqual({ x: 683, y: 384 });
+    expect(scaleClick(960, 540, small, VIEWPORT)).toEqual({ x: 1365, y: 767 });
+    expect(scaleClick(-10, 9999, small, VIEWPORT)).toEqual({ x: 0, y: 767 });
   });
 });
 
@@ -173,5 +259,113 @@ describe('handleMessage', () => {
 
   it('ignores notifications', async () => {
     expect(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, server)).toBeNull();
+  });
+});
+
+describe('pressPlan', () => {
+  it('holds two ordinary keys together, and leaves single keys and modifier combinations as one press', () => {
+    expect(pressPlan('ArrowUp+ArrowRight')).toEqual({ held: ['ArrowUp', 'ArrowRight'] });
+    expect(pressPlan('Shift+ArrowUp+ArrowLeft')).toEqual({ held: ['Shift', 'ArrowUp', 'ArrowLeft'] });
+    for (const k of ['Numpad9', '9', 'Shift+G', 'Control+Shift+k', '+', 'Shift++']) expect(pressPlan(k)).toEqual({ key: k });
+  });
+});
+
+describe('parseDebrief', () => {
+  it('reads the JSON object out of an answer, or gives null', () => {
+    expect(parseDebrief('Sure! {"rating": 7, "keep_playing": "yes"} Thanks')).toEqual({ rating: 7, keep_playing: 'yes' });
+    expect(parseDebrief('no json here')).toBeNull();
+    expect(parseDebrief('{broken')).toBeNull();
+    expect(parseDebrief(null)).toBeNull();
+  });
+});
+
+describe('pruneOldScreenshots', () => {
+  const anthropicImage = (n: number) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: `a${n}` } });
+  const anthropicTurn = (n: number) => [
+    { role: 'assistant', content: [{ type: 'tool_use', id: `t${n}`, name: 'press', input: { keys: ['a'], note: `n${n}` } }] },
+    {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: `t${n}`, content: [{ type: 'text', text: `popup ${n}` }, anthropicImage(n)] }],
+    },
+  ];
+  const images = (messages: any[]): string[] =>
+    JSON.stringify(messages).match(/"[aog]\d+"/g)?.map((s) => s.replaceAll('"', '')) ?? [];
+
+  it('keeps the newest screenshots in Anthropic tool results, and every other block', () => {
+    const messages: any[] = [{ role: 'user', content: [{ type: 'text', text: 'play' }] }, ...[1, 2, 3, 4].flatMap(anthropicTurn)];
+    const before = JSON.stringify(messages);
+    const pruned = pruneOldScreenshots(messages, 2);
+    expect(images(pruned)).toEqual(['a3', 'a4']);
+    expect(JSON.stringify(messages)).toBe(before);
+    expect(pruned[2].content[0].content).toEqual([{ type: 'text', text: 'popup 1' }, { type: 'text', text: OMITTED_SCREENSHOT }]);
+    expect(pruned[1]).toBe(messages[1]); // untouched messages are the same objects
+    expect(pruned[1].content[0].input.note).toBe('n1');
+    expect(pruned.slice(5)).toEqual(messages.slice(5));
+  });
+
+  it('handles OpenAI image_url parts and Gemini inlineData parts', () => {
+    const openai = [1, 2, 3].map((n) => ({
+      role: 'user',
+      content: [{ type: 'text', text: 'The screen now:' }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,o${n}` } }],
+    }));
+    const prunedOpenai = pruneOldScreenshots(openai, 1);
+    expect(prunedOpenai[0].content[1]).toEqual({ type: 'text', text: OMITTED_SCREENSHOT });
+    expect(prunedOpenai[2]).toBe(openai[2]);
+
+    const gemini = [1, 2, 3].map((n) => ({
+      role: 'user',
+      parts: [{ functionResponse: { name: 'look', response: { result: 'ok' } } }, { inlineData: { mimeType: 'image/jpeg', data: `g${n}` } }],
+    }));
+    const prunedGemini = pruneOldScreenshots(gemini, 2);
+    expect(images(prunedGemini)).toEqual(['g2', 'g3']);
+    expect(prunedGemini[0].parts).toEqual([gemini[0].parts[0], { text: OMITTED_SCREENSHOT }]);
+  });
+
+  it('changes nothing when keeping all, or when there are no more images than kept', () => {
+    const messages = [1, 2].flatMap(anthropicTurn);
+    expect(pruneOldScreenshots(messages, 0)).toBe(messages);
+    expect(pruneOldScreenshots(messages, 2)).toBe(messages);
+    expect(pruneOldScreenshots(messages, 5)).toBe(messages);
+  });
+});
+
+describe('createMcpClient', () => {
+  it('initializes, lists and calls tools against the playtest server protocol', async () => {
+    const toServer = new PassThrough();
+    const fromServer = new PassThrough();
+    const seen: any[] = [];
+    const server = {
+      name: 'game',
+      version: '1',
+      tools: [
+        {
+          name: 'look',
+          description: 'Look.',
+          inputSchema: { type: 'object' },
+          run: async (args: any) => ({ content: [{ type: 'text', text: `saw ${args.note ?? 'nothing'}` }] }),
+        },
+      ],
+    };
+    let buf = '';
+    toServer.setEncoding('utf8');
+    toServer.on('data', async (chunk: string) => {
+      buf += chunk;
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const msg = JSON.parse(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+        seen.push(msg);
+        const res = await handleMessage(msg, server);
+        if (res) fromServer.write(JSON.stringify(res) + '\n');
+      }
+    });
+    const client = createMcpClient({ input: toServer, output: fromServer, onClose: () => 'closed' });
+
+    expect(await client.initialize()).toMatchObject({ serverInfo: { name: 'game' } });
+    expect((await client.listTools()).map((t) => t.name)).toEqual(['look']);
+    expect(await client.callTool('look', { note: 'a door' })).toEqual({ content: [{ type: 'text', text: 'saw a door' }] });
+    await expect(client.callTool('nope')).rejects.toThrow(/Unknown tool/);
+    expect(seen.map((m) => m.method)).toEqual(['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'tools/call']);
+    expect(await client.close()).toBe('closed');
   });
 });

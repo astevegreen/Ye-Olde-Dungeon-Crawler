@@ -85,7 +85,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
 - Open, from AI playtest round 2 ([`playtests/2026-12-19-round-2.md`](playtests/2026-12-19-round-2.md)):
   1. The raid countdown: four of six testers saw it but didn't know that a villager not freed in time is lost, or that
-     killing the warlocks doesn't stop it (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in
+     killing the warlocks doesn't stop it, and eight of twelve in round 3 (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in
      the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
      villager is lost. Rec: Option 3.
 
@@ -121,6 +121,18 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   free, as a refused blink is. [18 Dec 2026, AI playtest round 1] The same for a target past its range (Magic Arrow
   reaches 6): only blink and swap refuse "Too far" (`src/engine/magic/spellPipeline.ts:894-905`), and the aim card's
   range note is for bursts only (`src/rendering/targeting-overlay.ts:569-586`). [19 Dec 2026, AI playtest round 2]
+  Seven of twelve round 3 testers lost Seiðr to it, the most raised defect of that round. [19 Dec 2026, AI playtest
+  round 3]
+- A content pre-hook's refusal never reaches the player: during the prologue raid, Talk or a bump on Bjorn or Ranvild,
+  a barred door and a captor-guarded villager refuse with a line (`src/content/cotw/prologue.ts:419`, `:425`, `:430`,
+  `:499`), but the pipeline returns a short-circuited result unlogged (`src/engine/actions/actionPipeline.ts:111-116`,
+  §8.1) and the key and console callers drop it (`src/rendering/input-handler.ts:145`, `src/main.ts:663-671`). Five of
+  twelve round 3 testers found Talk dead, and one quit stuck behind Bjorn. Log a refused player action's message once,
+  as a wall bump does (`movement.ts:216-218`). [19 Dec 2026, AI playtest round 3]
+- Playtest signals count pressing 1 (the spell aim) as an input with no effect in all twelve round 3 runs: in the game,
+  the state key leaves out the screen hash (`scripts/playtest/signals.mjs:26`), so opening an overlay or the aim reads
+  as nothing. Count a changed screen hash as an effect, or skip inputs that only open an overlay. [19 Dec 2026, AI
+  playtest round 3]
 - The stairs line ("You stand upon stairs leading down…") is logged on every step that lands on stairs
   (`src/engine/actions/arrival.ts:25-28`, run by `movement.ts:266`), so a click-travel path that crosses stairs leaves a
   stale line and a following '>' fails: skip it mid-travel, or log it only where travel stops. [19 Dec 2026, AI

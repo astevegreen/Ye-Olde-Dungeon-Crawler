@@ -30,9 +30,10 @@ Mass rounds stay deferred until the rules and mechanics are locked (owner, 15 De
    - It groups the complaints, checks each group against the code and the logged state, and sorts each one: real problem, by design, or the tester could not see it.
    - It writes `findings.md`: ranked by how many runs hit it and whether the behaviour signals back it up.
    - The agent groups complaint ids and never counts: `triage.mjs` works out each group's runs and evidence from the ids.
-5. **Calibration with planted problems**
+5. **Calibration with planted problems** (built)
    - `--plant <id>` changes the built page at load time without touching `src/`: renames a button, hides a hint, swaps two keys in the help text.
    - A round with a planted problem measures how often testers catch a known issue.
+   - Built: five plants in `plants.mjs`; triage reports each one's recall (named in a finding, raised in the testers' own words, misread in the perception check).
 6. **Owner baseline**
    - `--runner human` opens the same instrumented game in a visible window. The owner plays, and the same signals are logged.
    - The owner's arc and stalls become the baseline that AI testers' results are compared against.

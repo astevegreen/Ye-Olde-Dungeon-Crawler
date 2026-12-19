@@ -19,6 +19,7 @@ import { jobName, parseArgs, parseModel } from '../playtest/run.mjs';
 import { DEFAULT_DISABLED_PLUGINS, claudeArgs } from '../playtest/runners/claudeCli.mjs';
 import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/apiRunner.mjs';
 import { DEBRIEF_PROMPT, PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
+import { PLANTS, getPlant, plantRecall, plantScript } from '../playtest/plants.mjs';
 import { gameServerVars, parseDebrief } from '../playtest/session.mjs';
 import { comparePerception, computeSignals, roundAgreement, roundArc, stateKey } from '../playtest/signals.mjs';
 import {
@@ -29,6 +30,7 @@ import {
   loadRound,
   normalizeFindings,
   parseTriageArgs,
+  roundPlants,
   triageAnswer,
   triageArgs,
   triagePrompt,
@@ -618,5 +620,61 @@ describe('triage', () => {
     expect(() => parseTriageArgs(['a', '--timeout-min', '0'])).toThrow(/above 0/);
     expect(parseArgs([]).triage).toBe(false);
     expect(parseArgs(['--triage', '--triage-model', 'sonnet'])).toMatchObject({ triage: true, triageModel: 'sonnet' });
+  });
+});
+
+describe('planted problems', () => {
+  const dossier = {
+    runs: 3,
+    arc: null,
+    agreement: null,
+    testers: [
+      { id: 't1', folder: 'a', perception: { fields: { hp: { said: 5, actual: 30, match: false } } }, complaints: [{ id: 't1.n2', kind: 'note', text: 'I cannot see my HP anywhere.' }] },
+      { id: 't2', folder: 'b', perception: { fields: { hp: { said: 30, actual: 30, match: true } } }, complaints: [{ id: 't2.n1', kind: 'note', text: 'Nice snow.' }] },
+      { id: 't3', folder: 'c', perception: null, complaints: [] },
+    ],
+  };
+  const finding = (id: string, title: string) => ({
+    id, title, verdict: 'real', runs: 1, of: 3, testers: ['a'], backedBySignals: false, signals: '', explanation: '', code: [], evidence: [],
+  });
+
+  it('rejects an unknown plant, and builds a page script for each (checked live in the built game, not here)', () => {
+    expect(() => getPlant('nope')).toThrow(/Unknown plant: nope \(have: hide-hp/);
+    for (const id of Object.keys(PLANTS)) {
+      const script = plantScript(id);
+      expect(script).toMatch(/^\(\(\) => \{[\s\S]*\}\)\(\);$/);
+      expect(script).toContain('__playtestPlanted');
+    }
+    expect(plantScript('mislabel-new-game')).toContain('"#btn-menu-new-game":"Load a saved game"');
+  });
+
+  it('measures recall from the testers’ words, the findings and the perception check', () => {
+    const r = plantRecall('hide-hp', dossier, [finding('F1', 'Health is invisible'), finding('F2', 'The map is dark')], { planted: 1 });
+    expect(r).toMatchObject({ id: 'hide-hp', planted: 1, raised: { runs: 1, of: 3, testers: ['a'] }, inFindings: ['F1'], found: true });
+    expect(r.misread).toEqual({ field: 'hp', wrong: 1, answered: 2 });
+    const missed = plantRecall('hide-objective', dossier, [finding('F2', 'The map is dark')]);
+    expect(missed).toMatchObject({ found: false, inFindings: [], raised: { runs: 0 }, misread: null });
+  });
+
+  it('records the plant on the round and passes it to the game server; triage reports it', () => {
+    expect(parseArgs([]).plant).toBeNull();
+    expect(parseArgs(['--plant', 'hide-hp']).plant).toBe('hide-hp');
+    expect(() => parseArgs(['--plant', 'nope'])).toThrow(/Unknown plant/);
+    expect(gameServerVars({ gameUrl: 'u', outDir: 'o', plant: 'hide-hp' }).PLAYTEST_PLANT).toBe('hide-hp');
+    expect(gameServerVars({ gameUrl: 'u', outDir: 'o' }).PLAYTEST_PLANT).toBeUndefined();
+    const testers = [
+      { name: 'a', summary: { plant: { id: 'hide-hp', planted: 0 } }, signals: null, actions: [] },
+      { name: 'b', summary: { plant: { id: 'hide-hp', planted: 2 } }, signals: null, actions: [] },
+      { name: 'c', summary: {}, signals: null, actions: [] },
+    ];
+    expect(roundPlants(testers)).toEqual([{ id: 'hide-hp', planted: 2 }]);
+    const md = findingsMarkdown({
+      runs: 3, findings: [], ungrouped: 0, warnings: [],
+      plants: [{ ...plantRecall('hide-hp', dossier, []), planted: 0 }],
+    });
+    expect(md).toContain('## Planted problems');
+    expect(md).toMatch(/\*\*hide-hp\*\*.*not found by triage; raised in 1 of 3 runs/);
+    expect(md).toContain('hp misread in 1 of 2 perception answers');
+    expect(md).toContain('planted: 0 changes');
   });
 });

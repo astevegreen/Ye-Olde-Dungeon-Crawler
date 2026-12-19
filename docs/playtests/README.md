@@ -39,6 +39,12 @@ record of what the testers saw and said.
   raised it, whether the signals back it, its evidence (tester, step, shot) and the code that settles it. The agent
   only groups complaint ids; the script counts the runs, so a count is never the model's guess. `dossier.json` is what
   it was given.
+- `--plant <id>` puts a known problem into the page before the game loads (`scripts/playtest/plants.mjs`; the game
+  server adds it, `src/` is untouched): `hide-hp`, `hide-objective`, `mislabel-new-game`, `embark-says-reroll`,
+  `swap-help-keys`. Neither the testers nor the triage agent are told. With `--triage`, `findings.md` ends with the
+  plant's recall: whether a finding's title names it, how many runs raised it in their own words, how often the perception
+  check misread the field it hides, and a warning when it never reached the page. Recall is read by pattern, so run the
+  same round without a plant to see how often its words come up anyway.
 - A round is a small playtest, not a soak (`CLAUDE.md`, Verification): a few testers, a couple of hundred turns at most.
 
 ## Reading the findings
@@ -48,7 +54,7 @@ record of what the testers saw and said.
   real, by design or a tester limit before filing it.
 - Opus costs most and goes furthest; Haiku costs cents and reports the first minutes well.
 
-The plan for the rest of the pipeline (planted problems, an owner baseline, before and after):
+The plan for the rest of the pipeline (an owner baseline, before and after):
 [pipeline-plan.md](pipeline-plan.md).
 
 ## Rounds

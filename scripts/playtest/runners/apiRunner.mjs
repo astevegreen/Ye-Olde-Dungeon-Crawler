@@ -399,7 +399,7 @@ export async function playApi({ runner, dir, gameUrl, model, system, opts }) {
   const s = {
     api,
     opts,
-    server: spawnGameServer({ ...testerEnv(), ...gameServerVars({ gameUrl, outDir: dir, imgWidth: opts.imgWidth, stallLimit: opts.stallLimit }) }),
+    server: spawnGameServer({ ...testerEnv(), ...gameServerVars({ gameUrl, outDir: dir, imgWidth: opts.imgWidth, stallLimit: opts.stallLimit, plant: opts.plant }) }),
     deadline: Date.now() + opts.timeoutMin * 60_000,
     messages: api.start(PLAY_PROMPT),
     tools: [],

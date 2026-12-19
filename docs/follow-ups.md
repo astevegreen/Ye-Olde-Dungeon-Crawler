@@ -84,11 +84,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      darker base or outline on blocking village props. Rec: Option 2.
   5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
-- Open, from AI playtest round 2 ([`playtests/2026-12-19-round-2.md`](playtests/2026-12-19-round-2.md)):
-  1. The raid countdown: four of six testers saw it but didn't know that a villager not freed in time is lost, or that
-     killing the warlocks doesn't stop it; eight of twelve in round 3, fourteen of twenty in round 4
-     (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
-     villager is lost. Rec: Option 3.
+- 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): the raid objective says
+  that any villager still held when the rite ends is dragged below (round 2's question 1, Option 3). The
+  objective says "dragged below", not "lost", because they come back as floor 22's captives. The loss line already
+  existed ("They drag Eir, the temple's acolyte, down into the dark."). [19 Dec 2026, AI playtest rounds 2-4]
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the

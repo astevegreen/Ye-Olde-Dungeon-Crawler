@@ -92,6 +92,15 @@ describe('MapPointer', () => {
     expect(navigatePlayerTo).toHaveBeenCalledWith(20, 20, expect.any(Object));
   });
 
+  it('a click that acts clears the hover card, whose tile the camera moves from under the pointer', () => {
+    const host = fakeHost({ navigationController: { navigatePlayerTo: vi.fn() } });
+    mount(host).fire('click', 20, 20);
+    expect(host.tacticalTargetOverlay.clearHover).toHaveBeenCalled();
+    const idle = fakeHost({ canAct: () => false, navigationController: { navigatePlayerTo: vi.fn() } });
+    mount(idle).fire('click', 20, 20);
+    expect(idle.tacticalTargetOverlay.clearHover).not.toHaveBeenCalled();
+  });
+
   it('a double-click underfoot picks up the top item', () => {
     const host = fakeHost();
     host.engine.map.getItemsAt = vi.fn(() => [{ id: 'a' }, { id: 'b' }] as never[]);

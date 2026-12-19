@@ -220,8 +220,11 @@ export class ShopDialog {
         this.moveSelection(key === 'ArrowDown' ? 1 : -1, engine);
         return true;
       }
+      // A number picks its row and Enter trades it: a number that traded at once bought the
+      // wrong ware once the rows renumbered after a sale (AI playtest round 1).
       if (/^[1-9]$/.test(key)) {
-        if (!this.holdsBack(event)) this.trade(engine, parseInt(key, 10) - 1);
+        const index = parseInt(key, 10) - 1;
+        if (index < this.rowsFor(engine).length) this.select(index);
         return true;
       }
       if (key === 'Enter' || key === ' ') {
@@ -675,7 +678,7 @@ export class ShopDialog {
       ? [
           { keys: ['↑', '↓'], label: 'choose' },
           { keys: ['Enter'], label: this.activeTab === 'forge' ? 'raise a step' : this.activeTab === 'buy' ? 'buy' : 'sell' },
-          { keys: ['1–9'], label: 'at once' },
+          { keys: ['1–9'], label: 'pick' },
           smith ? { keys: ['B', 'S', 'F'], label: 'buy, sell or forge' } : { keys: ['B', 'S'], label: 'buy or sell list' },
           ...(this.activeTab === 'forge' && smith && SmithService.masterworkAvailable(engine, smith)
             ? [{ keys: ['M'], label: SmithService.smithFor(engine, smith)!.masterwork!.name }]

@@ -15,7 +15,7 @@ const floorName = (engine: GameEngine, f: number): string => (f === 0 ? engine.m
  * objective calls them: a raid's held villagers until each is freed (AI playtest round 1; owner,
  * 19 Dec 2026). A creature gone from the floor is no longer marked.
  */
-function objectiveMarks(engine: GameEngine): { label: string; at: { x: number; y: number }[] } | undefined {
+export function objectiveMarks(engine: GameEngine): { label: string; at: { x: number; y: number }[] } | undefined {
   const pointTo = getCurrentObjective(engine)?.pointTo;
   if (!pointTo) return undefined;
   const at = pointTo.entityIds.flatMap((id) => {

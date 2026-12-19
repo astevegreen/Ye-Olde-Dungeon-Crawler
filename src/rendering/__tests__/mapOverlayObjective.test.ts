@@ -1,27 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
-import { MapOverlay } from '../map-overlay';
+import { MapOverlay, objectiveMarks } from '../map-overlay';
 import { resolveThemeTokens } from '../theme';
 import { GameEngine, GameMap, NPC, Player, TILES } from '../../engine';
-
-const ALLY = resolveThemeTokens(undefined).ally;
-
-/** The test page has no 2d context: this one counts the shapes filled in the ally color, the objective's marks. */
-function recordMarks(): { count: () => number } {
-  let marks = 0;
-  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
-    get(target, prop) {
-      if (prop === 'fill') return () => { if (target.fillStyle === ALLY) marks += 1; };
-      return prop in target ? target[prop] : () => undefined;
-    },
-    set(target, prop, value) {
-      target[prop] = value;
-      return true;
-    },
-  });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never);
-  return { count: () => marks };
-}
 
 function buildEngine(objectives: unknown[]): GameEngine {
   const map = new GameMap(20, 20, TILES.FLOOR);
@@ -31,68 +12,75 @@ function buildEngine(objectives: unknown[]): GameEngine {
   return engine;
 }
 
+const freeThem = (ids: string[]) => [{ id: 'free', text: 'Free them.', pointTo: { entityIds: ids, label: 'held villager' } }];
+const villager = (id: string, x: number, y: number) => new NPC({ id, name: id, role: 'villager', position: { x, y } });
+
 /**
- * Owner, 19 Dec 2026 (AI playtest round 1): the map viewer marks where the current objective's
+ * Owner, 19 Dec 2026 (AI playtest round 4): the map viewer marks where the current objective's
  * creatures stand, so a raid's held villagers can be found from the map.
  */
 describe('the map viewer marks the objective', () => {
-  let doc: Document;
-  let overlay: MapOverlay;
-  const legend = () => doc.querySelector('.mv-legend')?.textContent ?? '';
-
-  beforeEach(() => {
-    doc = installDom();
-    overlay = new MapOverlay();
+  it('marks each held villager still on the floor, under the objective\'s own label', () => {
+    const engine = buildEngine(freeThem(['far', 'near']));
+    engine.addEntity(villager('far', 2, 2));
+    engine.addEntity(villager('near', 15, 3));
+    expect(objectiveMarks(engine)).toEqual({ label: 'held villager', at: [{ x: 2, y: 2 }, { x: 15, y: 3 }] });
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    removeDom();
-  });
-
-  it('marks each held villager still on the floor, and names them in the legend', () => {
-    const engine = buildEngine([{ id: 'free', text: 'Free them.', pointTo: { entityIds: ['far', 'near'], label: 'held villager' } }]);
-    engine.addEntity(new NPC({ id: 'far', name: 'Far', role: 'villager', position: { x: 2, y: 2 } }));
-    engine.addEntity(new NPC({ id: 'near', name: 'Near', role: 'villager', position: { x: 15, y: 3 } }));
-
-    const marks = recordMarks();
-    overlay.open(engine);
-
-    expect(marks.count()).toBe(2);
-    expect(legend()).toContain('Held villager');
-  });
-
-  it('drops a villager once freed, and the legend entry once none is left', () => {
-    const engine = buildEngine([{ id: 'free', text: 'Free them.', pointTo: { entityIds: ['far'], label: 'held villager' } }]);
-    const far = new NPC({ id: 'far', name: 'Far', role: 'villager', position: { x: 2, y: 2 } });
+  it('drops a villager once freed, and marks nothing once none is left', () => {
+    const engine = buildEngine(freeThem(['far', 'near']));
+    const far = villager('far', 2, 2);
     engine.addEntity(far);
+    engine.addEntity(villager('near', 15, 3));
     engine.removeEntity(far);
-
-    const marks = recordMarks();
-    overlay.open(engine);
-
-    expect(marks.count()).toBe(0);
-    expect(legend()).not.toContain('Held villager');
-  });
-
-  it('marks nothing, and names no one, on another floor than the hero\'s', () => {
-    const engine = buildEngine([{ id: 'free', text: 'Free them.', pointTo: { entityIds: ['far'], label: 'held villager' } }]);
-    engine.addEntity(new NPC({ id: 'far', name: 'Far', role: 'villager', position: { x: 2, y: 2 } }));
-    overlay.open(engine);
-    expect(legend()).toContain('Held villager');
-
-    const marks = recordMarks();
-    overlay.prevFloor(engine);
-
-    expect(overlay.viewedFloor).not.toBe(engine.currentFloor);
-    expect(marks.count()).toBe(0);
-    expect(legend()).not.toContain('Held villager');
+    expect(objectiveMarks(engine)?.at).toEqual([{ x: 15, y: 3 }]);
+    engine.removeEntity(engine.map.getEntityById('near')!);
+    expect(objectiveMarks(engine)).toBeUndefined();
   });
 
   it('marks nothing without an objective that points at anyone', () => {
-    const engine = buildEngine([{ id: 'go', text: 'Go down.' }]);
-    const marks = recordMarks();
-    overlay.open(engine);
-    expect(marks.count()).toBe(0);
+    expect(objectiveMarks(buildEngine([{ id: 'go', text: 'Go down.' }]))).toBeUndefined();
+  });
+
+  it('draws each mark as a diamond in the ally color', async () => {
+    // The real drawer: other files mock it, and tests share modules here (isolate: false).
+    const { drawFloorMap } = await vi.importActual<typeof import('../floorMap')>('../floorMap');
+    const theme = resolveThemeTokens(undefined);
+    let allyFills = 0;
+    const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+      get(target, prop) {
+        if (prop === 'fill') return () => { if (target.fillStyle === theme.ally) allyFills += 1; };
+        return prop in target ? target[prop] : () => undefined;
+      },
+      set(target, prop, value) {
+        target[prop] = value;
+        return true;
+      },
+    });
+    const canvas = { width: 200, height: 200, getContext: () => ctx } as unknown as HTMLCanvasElement;
+    const engine = buildEngine([]);
+    drawFloorMap(canvas, engine.map, engine.fov, theme, { marks: [{ x: 2, y: 2 }, { x: 15, y: 3 }] });
+    expect(allyFills).toBe(2);
+  });
+
+  describe('in the legend', () => {
+    let doc: Document;
+    beforeEach(() => {
+      doc = installDom();
+    });
+    afterEach(() => removeDom());
+    const legend = () => doc.querySelector('.mv-legend')?.textContent ?? '';
+
+    it('names them on the hero\'s floor, and not on another', () => {
+      const engine = buildEngine(freeThem(['far']));
+      engine.addEntity(villager('far', 2, 2));
+      const overlay = new MapOverlay();
+      overlay.open(engine);
+      expect(legend()).toContain('Held villager');
+
+      overlay.prevFloor(engine);
+      expect(overlay.viewedFloor).not.toBe(engine.currentFloor);
+      expect(legend()).not.toContain('Held villager');
+    });
   });
 });

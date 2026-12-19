@@ -13,6 +13,7 @@
 //                                 [--repeat 1]            (plays of each model x persona; agreement needs 2 or more)
 //                                 [--triage] [--triage-model opus] (group and check the complaints after the round: triage.mjs)
 //                                 [--plant <id>]          (a known problem put into the page: plants.mjs; triage reports its recall)
+//                                 [--compare <roundDir>]  (an earlier round: compare.md sets this one beside it, compare.mjs)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -41,6 +42,7 @@ import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
 import { playHuman } from './runners/human.mjs';
 import { getPlant } from './plants.mjs';
 import { triageRound } from './triage.mjs';
+import { compareRoundDirs } from './compare.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -91,14 +93,16 @@ const VALUE_FLAGS = {
   '--probe-model': (o, v) => (o.probeModel = v),
   '--triage-model': (o, v) => (o.triageModel = v),
   '--plant': (o, v) => (o.plant = v),
+  '--compare': (o, v) => (o.compare = v),
 };
 
 function validate(opts) {
   if (!RUNNERS.includes(opts.runner)) throw new Error(`Unknown runner: ${opts.runner} (have: ${RUNNERS.join(', ')})`);
   if (!opts.models.length) throw new Error('--models needs at least one model');
+  if (opts.plant) getPlant(opts.plant);
+  if (opts.compare && !existsSync(join(opts.compare, 'round.json'))) throw new Error(`--compare: no round.json in ${opts.compare}`);
   if (opts.runner === 'human') return;
   for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
-  if (opts.plant) getPlant(opts.plant);
   if (opts.imgWidth < MIN_IMG_WIDTH || opts.imgWidth > VIEWPORT.width) {
     throw new Error(`--img-width must be a whole number from ${MIN_IMG_WIDTH} to ${VIEWPORT.width}`);
   }
@@ -121,6 +125,7 @@ export function parseArgs(argv) {
     triage: false,
     triageModel: 'opus',
     plant: null,
+    compare: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -286,11 +291,25 @@ async function main() {
   const agreement = roundAgreement(played);
   writeFileSync(join(roundDir, 'round.json'), JSON.stringify({ opts, arc, agreement, summaries }, null, 2));
   log(`round done: ${join(roundDir, 'round.json')}`);
+  await afterRound(roundDir, opts);
+}
+
+/** Triage the round, then set it beside an earlier one; either failing leaves the round as it is. */
+async function afterRound(roundDir, opts) {
   if (opts.triage) {
     await triageRound(roundDir, { model: opts.triageModel, timeoutMin: opts.timeoutMin }).catch((err) => {
       log(`triage failed: ${err?.message ?? err} (rerun: node scripts/playtest/triage.mjs ${roundDir})`);
       process.exitCode = 1;
     });
+  }
+  if (opts.compare) {
+    try {
+      compareRoundDirs(roundDir, resolve(opts.compare));
+      log(`compared with ${opts.compare}: ${join(roundDir, 'compare.md')}`);
+    } catch (err) {
+      log(`compare failed: ${err?.message ?? err} (rerun: node scripts/playtest/compare.mjs ${roundDir} ${opts.compare})`);
+      process.exitCode = 1;
+    }
   }
 }
 

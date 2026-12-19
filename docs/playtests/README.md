@@ -59,8 +59,12 @@ record of what the testers saw and said.
   real, by design or a tester limit before filing it.
 - Opus costs most and goes furthest; Haiku costs cents and reports the first minutes well.
 
-The plan for the rest of the pipeline (before and after):
-[pipeline-plan.md](pipeline-plan.md).
+- After a fix, play a new round with `--compare <earlier round folder>` (or run
+  `node scripts/playtest/compare.mjs <round> <earlier round>`): `compare.md` sets each milestone's reach, the shared
+  no-effect inputs and stalls, and the findings beside the earlier round's. A finding marked "gone" or a milestone
+  more testers reached is a lead; with two or three runs a side, one tester moves a rate by a third or a half.
+
+How the pipeline was planned and built: [pipeline-plan.md](pipeline-plan.md).
 
 ## Rounds
 - [2026-12-18, round 1](2026-12-18-round-1.md): three models by two personas, the first minutes and floor 1.

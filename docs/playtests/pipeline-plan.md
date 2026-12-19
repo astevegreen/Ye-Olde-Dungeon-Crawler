@@ -37,8 +37,9 @@ Mass rounds stay deferred until the rules and mechanics are locked (owner, 15 De
 6. **Owner baseline** (built)
    - `--runner human` opens the same instrumented game in a visible window. The owner plays, and the same signals are logged.
    - The owner's arc and stalls become the baseline that AI testers' results are compared against.
-7. **Before and after**
+7. **Before and after** (built)
    - `--compare <earlier round>` sets each finding's and each milestone's rate in this round beside the earlier one, so a fix shows up as a drop.
+   - Built: `compare.mjs` writes `compare.md`; findings from two triage runs are paired by their wording and the files they cite, with the score shown, since two runs never word a problem alike.
 
 ## Cost controls
 

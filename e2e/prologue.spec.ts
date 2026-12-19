@@ -51,6 +51,8 @@ test.describe('the opening', () => {
     // The controls note comes first and holds the keys until answered.
     await expect(page.locator('#controls-primer')).toBeVisible();
     expect(await stackIds(page)).toEqual(['controls-primer']);
+    // The diagonal letter keys come from the player's own bindings (Y and N by default).
+    await expect(page.locator('#controls-primer')).toContainText('and so do Y north-west and N south-east');
     const start = await heroAt(page);
     await page.keyboard.press('ArrowUp');
     expect(await heroAt(page)).toEqual(start);

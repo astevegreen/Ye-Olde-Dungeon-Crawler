@@ -92,7 +92,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the
      pool), which gives a caster a way back mid-fight. Rec: Option 1 until the rules settle; Option 2 changes balance
      everywhere, not just the raid. [19 Dec 2026]
-  7. U and B as diagonals: the approved card change assumed Y U B N all step diagonally, but U opens the Character tab
+  3b. U and B as diagonals (follows question 3; not the raid's held-back #7): the approved card change assumed Y U B N all step diagonally, but U opens the Character tab
      and B the Bestiary, so a player without a number pad has no letter key for north-east or south-west (only two
      arrows held together). Options: (1) keep, (2) make U and B diagonals (classic roguelike keys) and move the
      Character tab and Bestiary to other keys. Rec: Option 1: E already opens the Character tab and the two-arrow

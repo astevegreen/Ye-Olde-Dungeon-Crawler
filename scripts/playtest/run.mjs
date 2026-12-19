@@ -5,6 +5,7 @@
 //   npm run build
 //   node scripts/playtest/run.mjs [--models haiku,sonnet,opus] [--personas newcomer,veteran]
 //                                 [--turns 120] [--concurrency 3] [--timeout-min 60] [--probe-only]
+//                                 [--img-width 960]   (the tester's screenshot width; 1366 = full size)
 //
 // Runs on the owner's Claude subscription: ANTHROPIC_API_KEY is removed from
 // the testers' environment so the login is used. Output: .prompts/playtest/<stamp>/.
@@ -34,6 +35,7 @@ import {
   instructionFilesAbove,
 } from './isolation.mjs';
 import { DEBRIEF_PROMPT, PERSONAS, PLAY_PROMPT, systemPrompt } from './personas.mjs';
+import { DEFAULT_IMG_WIDTH, MIN_IMG_WIDTH, VIEWPORT } from './coords.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..');
@@ -48,6 +50,7 @@ export function parseArgs(argv) {
     concurrency: 3,
     timeoutMin: 60,
     probeOnly: false,
+    imgWidth: DEFAULT_IMG_WIDTH,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -58,9 +61,13 @@ export function parseArgs(argv) {
     else if (a === '--concurrency') opts.concurrency = Number(next());
     else if (a === '--timeout-min') opts.timeoutMin = Number(next());
     else if (a === '--probe-only') opts.probeOnly = true;
+    else if (a === '--img-width') opts.imgWidth = Number(next());
     else throw new Error(`Unknown argument: ${a}`);
   }
   for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
+  if (!Number.isInteger(opts.imgWidth) || opts.imgWidth < MIN_IMG_WIDTH || opts.imgWidth > VIEWPORT.width) {
+    throw new Error(`--img-width must be a whole number from ${MIN_IMG_WIDTH} to ${VIEWPORT.width}`);
+  }
   return opts;
 }
 
@@ -129,8 +136,9 @@ export function testerEnv(base = process.env) {
   return env;
 }
 
-function writeMcpConfig(file, { gameUrl, outDir, closed }) {
+function writeMcpConfig(file, { gameUrl, outDir, closed, imgWidth }) {
   const env = { PLAYTEST_GAME_URL: gameUrl, PLAYTEST_OUT_DIR: outDir };
+  if (imgWidth) env.PLAYTEST_IMG_WIDTH = String(imgWidth);
   if (closed) env.PLAYTEST_CLOSED = '1';
   writeFileSync(
     file,
@@ -319,7 +327,7 @@ async function playOne({ roundDir, gameUrl, model, persona, opts }) {
   const started = Date.now();
 
   const playMcp = join(dir, 'mcp-play.json');
-  writeMcpConfig(playMcp, { gameUrl, outDir: dir, closed: false });
+  writeMcpConfig(playMcp, { gameUrl, outDir: dir, closed: false, imgWidth: opts.imgWidth });
   log(`${name}: playing (up to ${opts.turns} turns)`);
   const play = await runClaude({
     args: claudeArgs({ model, systemPromptFile, mcpConfigFile: playMcp, maxTurns: opts.turns, disabledPlugins: opts.disabledPlugins }),
@@ -358,6 +366,7 @@ async function playOne({ roundDir, gameUrl, model, persona, opts }) {
   const summary = {
     model,
     persona,
+    imgWidth: opts.imgWidth,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
     ended: quitEntry ? 'quit' : play.killed ?? play.result?.subtype ?? `exit ${play.code}`,
     quitReason: quitEntry?.reason ?? null,

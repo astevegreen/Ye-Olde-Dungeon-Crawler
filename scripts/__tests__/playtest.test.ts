@@ -6,6 +6,7 @@ import {
   findLeaks,
   instructionFilesAbove,
 } from '../playtest/isolation.mjs';
+import { modelViewport, scaleClick, VIEWPORT } from '../playtest/coords.mjs';
 import { handleMessage } from '../playtest/protocol.mjs';
 import { DEFAULT_DISABLED_PLUGINS, claudeArgs, parseArgs, testerEnv } from '../playtest/run.mjs';
 import { systemPrompt } from '../playtest/personas.mjs';
@@ -124,9 +125,34 @@ describe('parseArgs and personas', () => {
     expect(() => parseArgs(['--bogus'])).toThrow(/Unknown argument/);
   });
 
+  it('reads the tester image width, 960 by default, and refuses one off the screen', () => {
+    expect(parseArgs([]).imgWidth).toBe(960);
+    expect(parseArgs(['--img-width', '1024']).imgWidth).toBe(1024);
+    expect(parseArgs(['--img-width', '1366']).imgWidth).toBe(1366);
+    for (const bad of ['0', '200', '1400', '800.5', 'wide']) {
+      expect(() => parseArgs(['--img-width', bad])).toThrow(/--img-width/);
+    }
+  });
+
   it('never describes the game in the tester prompt', () => {
     const p = systemPrompt('newcomer').toLowerCase();
     for (const word of ['cotw', 'castle', 'winds', 'yodc', 'roguelike', 'dungeon crawler']) expect(p).not.toContain(word);
+  });
+});
+
+describe('modelViewport and scaleClick', () => {
+  it('keeps the 16:9 shape, and falls back to full size for a missing, bad or too-large width', () => {
+    expect(modelViewport('960')).toEqual({ width: 960, height: 540 });
+    expect(modelViewport(undefined)).toEqual({ width: 960, height: 540 });
+    for (const w of ['1366', '2000', '0', '-5', 'wide']) expect(modelViewport(w)).toEqual(VIEWPORT);
+  });
+
+  it('maps a click back to the game screen, unchanged at full size, kept on the screen', () => {
+    const small = { width: 960, height: 540 };
+    expect(scaleClick(100, 200, VIEWPORT, VIEWPORT)).toEqual({ x: 100, y: 200 });
+    expect(scaleClick(480, 270, small, VIEWPORT)).toEqual({ x: 683, y: 384 });
+    expect(scaleClick(960, 540, small, VIEWPORT)).toEqual({ x: 1365, y: 767 });
+    expect(scaleClick(-10, 9999, small, VIEWPORT)).toEqual({ x: 0, y: 767 });
   });
 });
 

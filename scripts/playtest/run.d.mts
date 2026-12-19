@@ -5,6 +5,7 @@ export interface RoundOptions {
   concurrency: number;
   timeoutMin: number;
   probeOnly: boolean;
+  imgWidth: number;
 }
 export declare function parseArgs(argv: string[]): RoundOptions;
 export declare function claudeArgs(opts: {

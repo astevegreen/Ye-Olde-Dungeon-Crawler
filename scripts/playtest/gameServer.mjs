@@ -6,14 +6,20 @@
 //
 // Env: PLAYTEST_GAME_URL (file:// URL of the built game),
 //      PLAYTEST_OUT_DIR (where actions.jsonl and screenshots go),
-//      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed).
+//      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed),
+//      PLAYTEST_IMG_WIDTH (width of the image the tester sees; default 960, 1366 for full size).
+//
+// The game always lays out at 1366x768 and the shots on disk stay full size;
+// the tester sees a scaled copy, and its clicks are scaled back.
 
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { modelViewport, scaleClick, VIEWPORT } from './coords.mjs';
 import { serveStdio } from './protocol.mjs';
 
-const VIEWPORT = { width: 1366, height: 768 };
+const MODEL_VIEWPORT = modelViewport(process.env.PLAYTEST_IMG_WIDTH);
+const MODEL_JPEG_QUALITY = 0.72;
 const SETTLE_TRIES = 12; // let moves and effects play before the next look
 const MAX_KEYS = 20;
 const MAX_TEXT = 200;
@@ -28,6 +34,7 @@ if (!closedMode && (!gameUrl || !outDir)) {
 
 let browser = null;
 let page = null;
+let resizerPage = null; // a blank page of its own, never the game's
 let step = 0;
 let quit = null;
 const pending = { dialogs: [], pageErrors: [], blocked: [] };
@@ -50,6 +57,7 @@ async function ensurePage() {
     return route.abort();
   });
   page = await context.newPage();
+  if (MODEL_VIEWPORT.width < VIEWPORT.width) resizerPage = await browser.newPage();
   page.on('dialog', async (d) => {
     pending.dialogs.push(`${d.type()}: ${d.message()}`);
     await d.accept().catch(() => {});
@@ -102,11 +110,34 @@ async function truth() {
   }
 }
 
+/** The full-size shot, scaled to what the tester sees, as base64 JPEG. */
+async function forModel(buf) {
+  const b64 = buf.toString('base64');
+  if (!resizerPage) return b64;
+  const dataUrl = await resizerPage.evaluate(
+    async ({ b64, width, height, quality }) => {
+      const res = await fetch(`data:image/jpeg;base64,${b64}`);
+      const bmp = await createImageBitmap(await res.blob());
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, 0, 0, width, height);
+      bmp.close();
+      return canvas.toDataURL('image/jpeg', quality);
+    },
+    { b64, ...MODEL_VIEWPORT, quality: MODEL_JPEG_QUALITY },
+  );
+  return dataUrl.slice(dataUrl.indexOf(',') + 1);
+}
+
 async function screen() {
   const n = String(++step).padStart(4, '0');
   const file = join(outDir, 'shots', `${n}.jpg`);
   const buf = await page.screenshot({ type: 'jpeg', quality: 70, path: file });
-  return { image: { type: 'image', data: buf.toString('base64'), mimeType: 'image/jpeg' }, shot: `shots/${n}.jpg` };
+  return { image: { type: 'image', data: await forModel(buf), mimeType: 'image/jpeg' }, shot: `shots/${n}.jpg` };
 }
 
 function drain() {
@@ -184,21 +215,22 @@ const tools = [
   },
   {
     name: 'click',
-    description: `Click a point on the screen, in screenshot pixels (the screen is ${VIEWPORT.width}x${VIEWPORT.height}), then see the screen.`,
+    description: `Click a point on the screen, in screenshot pixels (the screen is ${MODEL_VIEWPORT.width}x${MODEL_VIEWPORT.height}), then see the screen.`,
     inputSchema: {
       type: 'object',
       properties: {
-        x: { type: 'number', minimum: 0, maximum: VIEWPORT.width },
-        y: { type: 'number', minimum: 0, maximum: VIEWPORT.height },
+        x: { type: 'number', minimum: 0, maximum: MODEL_VIEWPORT.width },
+        y: { type: 'number', minimum: 0, maximum: MODEL_VIEWPORT.height },
         button: { type: 'string', enum: ['left', 'right'] },
       },
       required: ['x', 'y'],
       additionalProperties: false,
     },
-    run: ({ x, y, button }) =>
-      act('click', { x, y, button: button ?? 'left' }, (p) =>
-        p.mouse.click(Number(x), Number(y), { button: button === 'right' ? 'right' : 'left' }),
-      ),
+    run: ({ x, y, button }) => {
+      const at = scaleClick(x, y, MODEL_VIEWPORT, VIEWPORT);
+      const b = button === 'right' ? 'right' : 'left';
+      return act('click', { x, y, viewportX: at.x, viewportY: at.y, button: b }, (p) => p.mouse.click(at.x, at.y, { button: b }));
+    },
   },
   {
     name: 'note',

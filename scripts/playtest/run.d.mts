@@ -14,5 +14,7 @@ export declare function claudeArgs(opts: {
   maxTurns: number;
   resume?: string;
   control?: boolean;
+  disabledPlugins?: string[];
 }): string[];
+export declare const DEFAULT_DISABLED_PLUGINS: string[];
 export declare function testerEnv(base?: Record<string, string | undefined>): Record<string, string | undefined>;

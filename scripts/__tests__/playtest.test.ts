@@ -7,7 +7,7 @@ import {
   instructionFilesAbove,
 } from '../playtest/isolation.mjs';
 import { handleMessage } from '../playtest/protocol.mjs';
-import { claudeArgs, parseArgs, testerEnv } from '../playtest/run.mjs';
+import { DEFAULT_DISABLED_PLUGINS, claudeArgs, parseArgs, testerEnv } from '../playtest/run.mjs';
 import { systemPrompt } from '../playtest/personas.mjs';
 
 const init = (over: Record<string, unknown> = {}) => ({
@@ -80,8 +80,14 @@ describe('claudeArgs', () => {
     expect(after('--setting-sources')).toBe('project,local');
     expect(after('--allowedTools')).toBe(ALLOWED_TOOLS.join(','));
     const settings = JSON.parse(after('--settings'));
-    expect(Object.values(settings.enabledPlugins).every((v) => v === false)).toBe(true);
+    expect(settings.enabledPlugins).toEqual(Object.fromEntries(DEFAULT_DISABLED_PLUGINS.map((p) => [p, false])));
+    expect(settings.autoMemoryEnabled).toBe(false);
     expect(args).not.toContain('--resume');
+  });
+
+  it('switches off the plugins it is given', () => {
+    const args = claudeArgs({ ...base, disabledPlugins: ['x@builtin'] });
+    expect(JSON.parse(args[args.indexOf('--settings') + 1]).enabledPlugins).toEqual({ 'x@builtin': false });
   });
 
   it('resumes for the debrief, and keeps user settings only for the control probe', () => {

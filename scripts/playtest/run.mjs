@@ -3,8 +3,8 @@
 // the built game through scripts/playtest/gameServer.mjs and nothing else.
 //
 //   npm run build
-//   npm run playtest -- [--models haiku,sonnet,opus] [--personas newcomer,veteran]
-//                       [--turns 120] [--concurrency 3] [--timeout-min 60] [--probe-only]
+//   node scripts/playtest/run.mjs [--models haiku,sonnet,opus] [--personas newcomer,veteran]
+//                                 [--turns 120] [--concurrency 3] [--timeout-min 60] [--probe-only]
 //
 // Runs on the owner's Claude subscription: ANTHROPIC_API_KEY is removed from
 // the testers' environment so the login is used. Output: .prompts/playtest/<stamp>/.
@@ -64,15 +64,27 @@ export function parseArgs(argv) {
   return opts;
 }
 
-// Claude Code's own built-in plugins load even with user settings skipped.
-const BUILTIN_PLUGINS = ['agents-md', 'telemetry', 'privacy', 'plugin-authoring', 'verbs'];
-const TESTER_SETTINGS = {
-  enabledPlugins: Object.fromEntries(BUILTIN_PLUGINS.map((p) => [`cc-plugin-${p}@builtin`, false])),
+// Claude Code's own built-in plugins load even with user settings skipped,
+// and the set changes between versions: the probe adds any it meets here.
+export const DEFAULT_DISABLED_PLUGINS = ['agents-md', 'telemetry', 'privacy', 'plugin-authoring', 'verbs', 'easel'].map(
+  (p) => `cc-plugin-${p}@builtin`,
+);
+
+const testerSettings = (disabledPlugins) => ({
+  enabledPlugins: Object.fromEntries(disabledPlugins.map((p) => [p, false])),
   autoMemoryEnabled: false,
-};
+});
 
 /** The `claude` arguments for one sandboxed call. The prompt goes on stdin. */
-export function claudeArgs({ model, systemPromptFile, mcpConfigFile, maxTurns, resume, control = false }) {
+export function claudeArgs({
+  model,
+  systemPromptFile,
+  mcpConfigFile,
+  maxTurns,
+  resume,
+  control = false,
+  disabledPlugins = DEFAULT_DISABLED_PLUGINS,
+}) {
   const args = ['-p'];
   if (resume) args.push('--resume', resume);
   args.push(
@@ -89,7 +101,7 @@ export function claudeArgs({ model, systemPromptFile, mcpConfigFile, maxTurns, r
     '--verbose',
   );
   // The control run keeps user settings, so the probe must find a leak there.
-  if (!control) args.push('--setting-sources', 'project,local', '--settings', JSON.stringify(TESTER_SETTINGS));
+  if (!control) args.push('--setting-sources', 'project,local', '--settings', JSON.stringify(testerSettings(disabledPlugins)));
   return args;
 }
 
@@ -145,6 +157,7 @@ function recordEvent(ev, out) {
   if (ev.type === 'system' && ev.subtype === 'init' && out.isolation === null) {
     out.isolation = checkInit(ev);
     out.apiKeySource = ev.apiKeySource;
+    out.plugins = (ev.plugins ?? []).map((p) => p?.source ?? p?.name).filter(Boolean);
     return out.isolation.length > 0;
   }
   return false;
@@ -161,7 +174,16 @@ function parseLine(line) {
 function runClaude({ args, prompt, cwd, transcript, timeoutMs, checkIsolation = true }) {
   return new Promise((resolveRun) => {
     const child = spawn(claudePath(), args, { cwd, env: testerEnv(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    const out = { sessionId: null, isolation: null, apiKeySource: null, result: null, lastText: '', stderr: '', killed: null };
+    const out = {
+      sessionId: null,
+      isolation: null,
+      apiKeySource: null,
+      plugins: [],
+      result: null,
+      lastText: '',
+      stderr: '',
+      killed: null,
+    };
     let buf = '';
     const kill = (why) => {
       if (!out.killed) out.killed = why;
@@ -255,8 +277,8 @@ function accountMarkers() {
  * `control`, run it inside the repo with user settings on: the probe must
  * then find a leak, or it proves nothing.
  */
-async function probe(roundDir, gameUrl, timeoutMs, control = false) {
-  const dir = join(roundDir, control ? 'probe-control' : 'probe');
+async function probe(roundDir, gameUrl, timeoutMs, { control = false, disabledPlugins, attempt = 1 } = {}) {
+  const dir = join(roundDir, control ? 'probe-control' : `probe-${attempt}`);
   mkdirSync(dir, { recursive: true });
   const cwd = control ? repo : testerFolder();
   const systemPromptFile = join(dir, 'system-prompt.txt');
@@ -264,7 +286,7 @@ async function probe(roundDir, gameUrl, timeoutMs, control = false) {
   writeFileSync(systemPromptFile, PROBE_SYSTEM_PROMPT);
   writeMcpConfig(mcpConfigFile, { gameUrl, outDir: dir, closed: true });
   const run = await runClaude({
-    args: claudeArgs({ model: 'sonnet', systemPromptFile, mcpConfigFile, maxTurns: 3, control }),
+    args: claudeArgs({ model: 'sonnet', systemPromptFile, mcpConfigFile, maxTurns: 3, control, disabledPlugins }),
     prompt: PROBE_PROMPT,
     cwd,
     transcript: join(dir, 'transcript.jsonl'),
@@ -276,6 +298,7 @@ async function probe(roundDir, gameUrl, timeoutMs, control = false) {
   const report = {
     isolation: run.isolation,
     apiKeySource: run.apiKeySource,
+    plugins: run.plugins,
     leaks,
     answer,
     killed: run.killed,
@@ -299,7 +322,7 @@ async function playOne({ roundDir, gameUrl, model, persona, opts }) {
   writeMcpConfig(playMcp, { gameUrl, outDir: dir, closed: false });
   log(`${name}: playing (up to ${opts.turns} turns)`);
   const play = await runClaude({
-    args: claudeArgs({ model, systemPromptFile, mcpConfigFile: playMcp, maxTurns: opts.turns }),
+    args: claudeArgs({ model, systemPromptFile, mcpConfigFile: playMcp, maxTurns: opts.turns, disabledPlugins: opts.disabledPlugins }),
     prompt: PLAY_PROMPT,
     cwd,
     transcript: join(dir, 'transcript.jsonl'),
@@ -313,7 +336,14 @@ async function playOne({ roundDir, gameUrl, model, persona, opts }) {
     const debriefMcp = join(dir, 'mcp-debrief.json');
     writeMcpConfig(debriefMcp, { gameUrl, outDir: dir, closed: true });
     debriefRun = await runClaude({
-      args: claudeArgs({ model, systemPromptFile, mcpConfigFile: debriefMcp, maxTurns: 3, resume: play.sessionId }),
+      args: claudeArgs({
+        model,
+        systemPromptFile,
+        mcpConfigFile: debriefMcp,
+        maxTurns: 3,
+        resume: play.sessionId,
+        disabledPlugins: opts.disabledPlugins,
+      }),
       prompt: DEBRIEF_PROMPT,
       cwd,
       transcript: join(dir, 'debrief-transcript.jsonl'),
@@ -364,6 +394,23 @@ async function pool(items, size, fn) {
   return results;
 }
 
+/**
+ * Probe the tester setup. When the only problem is a plugin that loaded
+ * anyway (Claude Code adds built-in ones between versions), switch it off
+ * and probe again; anything else stands.
+ */
+async function probeUntilPluginsOff(roundDir, gameUrl) {
+  const disabledPlugins = [...DEFAULT_DISABLED_PLUGINS];
+  for (let attempt = 1; ; attempt++) {
+    const report = await probe(roundDir, gameUrl, 10 * 60_000, { disabledPlugins, attempt });
+    const onlyPlugins = report.isolation?.length > 0 && report.isolation.every((s) => s.startsWith('plugins loaded:'));
+    const fresh = report.plugins.filter((p) => !disabledPlugins.includes(p));
+    if (!onlyPlugins || !fresh.length || attempt >= 3) return { report, disabledPlugins };
+    log(`probe: switching off plugins that still loaded: ${fresh.join(', ')}`);
+    disabledPlugins.push(...fresh);
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const html = join(repo, 'dist', 'index.html');
@@ -374,14 +421,15 @@ async function main() {
   mkdirSync(roundDir, { recursive: true });
   log(`round ${roundDir}`);
 
-  const c = await probe(roundDir, gameUrl, 10 * 60_000, true);
+  const c = await probe(roundDir, gameUrl, 10 * 60_000, { control: true });
   log(`probe control (user settings on, in the repo): leaks ${c.leaks.length ? c.leaks.join(', ') : 'none'}`);
   if (!c.leaks.length) {
     log('the probe found nothing even with user settings on, so it cannot vouch for isolation: no runs started');
     process.exitCode = 1;
     return;
   }
-  const p = await probe(roundDir, gameUrl, 10 * 60_000);
+  const { report: p, disabledPlugins } = await probeUntilPluginsOff(roundDir, gameUrl);
+  opts.disabledPlugins = disabledPlugins;
   // A subscription login always attaches the account's email to the context
   // (only API-key --bare mode drops it). It says nothing about the game, so it
   // is accepted and recorded; any instruction or repo marker stops the round.

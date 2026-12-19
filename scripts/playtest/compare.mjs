@@ -14,6 +14,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { cell } from './triage.mjs';
 
 const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
 
@@ -24,7 +25,7 @@ export function loadForCompare(roundDir) {
   return { name: basename(roundDir), round, findings: readJson(join(roundDir, 'findings.json')) };
 }
 
-const rate = (r) => (r && r.of ? r.testers / r.of : null);
+const rate = (r) => (r?.of ? r.testers / r.of : null);
 function reachCell(r) {
   if (!r) return '–';
   const at = r.medianStep === null ? '' : ' (step ' + r.medianStep + ')';
@@ -132,7 +133,6 @@ export function compareRounds(now, before) {
 }
 
 const runsOf = (f) => (f ? `${f.runs}/${f.of}` : '–');
-const cell = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 function arcLines(c) {
   const lines = ['## How far testers got', '', `| Milestone | ${c.before} | ${c.now} | Change |`, '|---|---|---|---|'];

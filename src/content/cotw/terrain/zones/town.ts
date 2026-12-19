@@ -307,6 +307,14 @@ function roadEdge(pen: Pen, side: 'N' | 'E' | 'S' | 'W'): void {
 function fountain(pen: Pen, state: 'frozen' | 'running' | 'sapped'): void {
   const frozen = state === 'frozen';
   cobbles(pen);
+  // A dark plinth over the whole 2x2 footprint: solid stone, not plaza (owner, 19 Dec 2026; see `blocker`).
+  pen.fillStyle = 'rgba(6,8,12,0.6)';
+  pen.beginPath();
+  pen.roundRect(1.5, 1.5, 61, 61, 12);
+  pen.fill();
+  pen.strokeStyle = 'rgba(0,0,0,0.85)';
+  pen.lineWidth = 1.6;
+  pen.stroke();
   pen.fillStyle = 'rgba(0,0,0,0.4)';
   ell(pen, 33, 36, 27, 21);
   pen.fill();
@@ -1028,6 +1036,22 @@ function prop(draw: (pen: Pen) => void): SpriteRecipe {
   };
 }
 
+/**
+ * A prop the hero can't walk through, on a dark footing with a crisp rim, so it reads as solid
+ * from a distance (owner, 19 Dec 2026: AI playtesters took statues and the fountain for walkable).
+ */
+function blocker(draw: (pen: Pen) => void): SpriteRecipe {
+  return prop((pen) => {
+    pen.fillStyle = 'rgba(6,8,12,0.55)';
+    ell(pen, 16, 27.5, 14, 4.5);
+    pen.fill();
+    pen.strokeStyle = 'rgba(0,0,0,0.8)';
+    pen.lineWidth = 1.2;
+    pen.stroke();
+    draw(pen);
+  });
+}
+
 /** Recipes for the town's pack tiles (tiles.ts): the lanes and fountain as areas, the rest as props. */
 export function townThingRecipes(): Record<string, SpriteRecipe> {
   const out: Record<string, SpriteRecipe> = {};
@@ -1044,30 +1068,30 @@ export function townThingRecipes(): Record<string, SpriteRecipe> {
     }
   }
   for (const side of ['N', 'E', 'S', 'W'] as const) out[`town_road~edge${side}`] = prop((pen) => roadEdge(pen, side));
-  out['town_pine~prop'] = prop(pine);
-  out['town_statue~prop'] = prop(statue);
-  out['town_hay_cart~prop'] = prop((pen) => cart(pen, hay));
-  out['town_goods_cart~prop'] = prop((pen) => cart(pen, goods));
-  out['town_barrels~prop'] = prop(barrels);
-  out['town_woodpile~prop'] = prop(woodpile);
-  out['town_market_stall~prop'] = prop(stall);
-  out['town_crates~prop'] = prop(crates);
-  out['town_anvil~prop'] = prop(anvil);
-  out['town_rune_stone~prop'] = prop(runeStone);
-  out['town_cauldron~prop'] = prop(cauldron);
-  out['town_shrine~prop'] = prop(shrine);
-  out['town_lectern~prop'] = prop(lectern);
-  out['town_strongbox~prop'] = prop(strongbox);
-  out['town_kennel~prop'] = prop(kennel);
-  out['town_stall_open~prop'] = prop(openStall);
-  out['town_toppled_cart~prop'] = prop(toppledCart);
-  out['town_world_roots~prop'] = prop(worldRoots);
-  out['town_laden_cart~prop'] = prop((pen) => cart(pen, ladenLoad));
-  out['town_ward_stone~prop'] = prop(wardStone);
-  out['town_weapon_rack~prop'] = prop(weaponRack);
-  out['town_memorial_stone~prop'] = prop(memorialStone);
-  out['town_sol_brazier~prop'] = prop(solBrazier);
-  out['town_thrym_shrine~prop'] = prop(thrymShrine);
+  out['town_pine~prop'] = blocker(pine);
+  out['town_statue~prop'] = blocker(statue);
+  out['town_hay_cart~prop'] = blocker((pen) => cart(pen, hay));
+  out['town_goods_cart~prop'] = blocker((pen) => cart(pen, goods));
+  out['town_barrels~prop'] = blocker(barrels);
+  out['town_woodpile~prop'] = blocker(woodpile);
+  out['town_market_stall~prop'] = blocker(stall);
+  out['town_crates~prop'] = blocker(crates);
+  out['town_anvil~prop'] = blocker(anvil);
+  out['town_rune_stone~prop'] = blocker(runeStone);
+  out['town_cauldron~prop'] = blocker(cauldron);
+  out['town_shrine~prop'] = blocker(shrine);
+  out['town_lectern~prop'] = blocker(lectern);
+  out['town_strongbox~prop'] = blocker(strongbox);
+  out['town_kennel~prop'] = blocker(kennel);
+  out['town_stall_open~prop'] = blocker(openStall);
+  out['town_toppled_cart~prop'] = blocker(toppledCart);
+  out['town_world_roots~prop'] = blocker(worldRoots);
+  out['town_laden_cart~prop'] = blocker((pen) => cart(pen, ladenLoad));
+  out['town_ward_stone~prop'] = blocker(wardStone);
+  out['town_weapon_rack~prop'] = blocker(weaponRack);
+  out['town_memorial_stone~prop'] = blocker(memorialStone);
+  out['town_sol_brazier~prop'] = blocker(solBrazier);
+  out['town_thrym_shrine~prop'] = blocker(thrymShrine);
   out['town_tremor_crack~prop'] = prop(tremorCrack);
   out['town_black_sap~prop'] = prop(blackSap);
   return out;

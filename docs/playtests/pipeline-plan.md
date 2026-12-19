@@ -34,7 +34,7 @@ Mass rounds stay deferred until the rules and mechanics are locked (owner, 15 De
    - `--plant <id>` changes the built page at load time without touching `src/`: renames a button, hides a hint, swaps two keys in the help text.
    - A round with a planted problem measures how often testers catch a known issue.
    - Built: five plants in `plants.mjs`; triage reports each one's recall (named in a finding, raised in the testers' own words, misread in the perception check).
-6. **Owner baseline**
+6. **Owner baseline** (built)
    - `--runner human` opens the same instrumented game in a visible window. The owner plays, and the same signals are logged.
    - The owner's arc and stalls become the baseline that AI testers' results are compared against.
 7. **Before and after**

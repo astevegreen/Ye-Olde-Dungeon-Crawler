@@ -886,6 +886,7 @@ window.addEventListener('DOMContentLoaded', () => {
       step('hints', () => {
         if (firstTimeHints.hasUnseen(engine)) firstTimeHints.offer(engine, hintsMetByState(engine));
         firstTimeHints.offerItems(engine, itemHintsMet(engine));
+        firstTimeHints.showHeld(engine);
       });
       step('autosave', () => runSaves.autosaveIfDue(engine));
     }

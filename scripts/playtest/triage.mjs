@@ -273,8 +273,8 @@ export function normalizeFindings(answer, dossier) {
 /** A table cell: backslashes first, so an escaped pipe can't be undone by the text before it. */
 export const cell = (s) =>
   String(s ?? '')
-    .replace(/\\/g, '\\\\')
-    .replace(/\|/g, '\\|')
+    .replaceAll('\\', String.raw`\\`)
+    .replaceAll('|', String.raw`\|`)
     .replace(/\r?\n/g, ' ');
 const verdictOf = (f) => f.verdict ?? '?';
 const codeRef = (c) => (c.line ? `${c.path}:${c.line}` : c.path);
@@ -354,7 +354,7 @@ export async function triageRound(roundDir, { model = 'opus', timeoutMin = 20 } 
   });
   const answer = triageAnswer(run);
   if (!answer) {
-    const why = run.killed ?? run.result?.subtype ?? 'exit ' + run.code;
+    const why = String(run.killed ?? run.result?.subtype ?? `exit ${run.code}`);
     throw new Error(`triage gave no JSON answer (${why}); see triage-transcript.jsonl`);
   }
   const result = { model, ...normalizeFindings(answer, dossier), costUsd: run.result?.total_cost_usd ?? null };

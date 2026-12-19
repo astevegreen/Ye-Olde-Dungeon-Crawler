@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ALLOWED_TOOLS,
@@ -59,7 +59,7 @@ describe('findLeaks', () => {
 
 describe('instructionFilesAbove', () => {
   it('finds instruction files in the folder and every parent', () => {
-    const root = join('C:', '\\', 'home');
+    const root = resolve('/fixture-home');
     const present = new Set([join(root, '.claude', 'CLAUDE.md'), join(root, 'a', 'AGENTS.md')]);
     const found = instructionFilesAbove(join(root, 'a', 'b'), (p: string) => present.has(p));
     expect(found.sort()).toEqual([...present].sort());

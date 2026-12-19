@@ -10,5 +10,5 @@ export declare function playApi(opts: {
   gameUrl: string;
   model: string;
   system: string;
-  opts: { turns: number; timeoutMin: number; imgWidth: number; keepScreenshots: number };
+  opts: { turns: number; timeoutMin: number; imgWidth: number; keepScreenshots: number; stallLimit?: number };
 }): Promise<PlaySessionResult>;

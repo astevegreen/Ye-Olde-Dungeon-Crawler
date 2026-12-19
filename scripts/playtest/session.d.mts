@@ -4,6 +4,7 @@ export declare function gameServerVars(opts: {
   outDir: string;
   closed?: boolean;
   imgWidth?: number;
+  stallLimit?: number;
 }): Record<string, string>;
 export declare function parseDebrief(text: string | null | undefined): Record<string, unknown> | null;
 export declare function log(msg: string): void;

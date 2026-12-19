@@ -8,14 +8,23 @@ record of what the testers saw and said.
 ## Running a round
 - `npm run build`, then `node scripts/playtest/run.mjs --models haiku,sonnet,opus --personas newcomer,veteran`.
   Flags: `--turns` (120), `--concurrency` (3), `--timeout-min` (60), `--img-width` (960; 1366 sends full-size shots),
-  `--probe-model` (the first Claude model), `--probe-only` (the isolation check alone).
+  `--probe-model` (the first Claude model), `--probe-only` (the isolation check alone), `--stall-limit` (25: a session
+  ends, as "stalled", after that many inputs in a row change nothing in the game or on screen; 0 never ends one).
 - A bare model (`haiku`) runs as `claude -p` on the owner's Claude subscription. A prefixed one runs on a provider's API
   with its key in the environment: `anthropic:<model>` (`ANTHROPIC_API_KEY`), `openai:<model>` (`OPENAI_API_KEY`;
   `OPENAI_BASE_URL` for OpenRouter or a local server), `gemini:<model>` (`GEMINI_API_KEY`). `--runner` sets the runner
   for bare models; `--keep-screenshots` (6; 0 keeps all) is how many recent screens an API tester keeps in context.
 - The output goes to `.prompts/playtest/<stamp>/` (gitignored): per tester, `summary.json` (debrief, notes, quit
-  reason, turns, cost or token usage), `actions.jsonl` (every action beside the game's real state), `shots/` and the
-  transcript.
+  reason, turns, cost or token usage), `signals.json`, `actions.jsonl` (every action beside the game's real state:
+  floor, position, health, gold, items, kills and the screen or dialog in front), `shots/` and the transcript.
+  `round.json` holds every summary and the round's arc.
+- `signals.json` (`scripts/playtest/signals.mjs`) is what the run shows without the tester's words:
+  - `arc`: the step at which each milestone of the run was first reached (in the game, first move, first damage,
+    kill, level-up, item, purchase, descent, back in town), the deepest floor and how the run ended.
+  - `stalls`: three or more inputs in a row that changed nothing; `noEffect`: the inputs that changed nothing, most
+    repeated first; `screens`: steps spent on each screen or dialog.
+  - `perception`: the debrief's `where_i_stopped` (floor, health, level, gold) against the logged state there, so a
+    complaint that comes from misreading the screen shows up as one.
 - Every round with a Claude subscription tester first proves its isolation (`scripts/playtest/isolation.mjs`): a
   control probe must find leaks, the tester probe must find none, and every run must start with only the game's tools.
   The account email is the one thing a subscription login always shows the tester; it says nothing about the game. An
@@ -24,10 +33,14 @@ record of what the testers saw and said.
 - A round is a small playtest, not a soak (`CLAUDE.md`, Verification): a few testers, a couple of hundred turns at most.
 
 ## Reading the findings
-- Weight what several testers raised, across models, above what one did.
+- Weight what several testers raised, across models, above what one did, and a complaint the signals back (a stall
+  on the same screen, an input repeated with no effect) above one they don't.
 - A tester's "nothing happened" can be a limit of what it can see. Check each finding against the code and mark it
   real, by design or a tester limit before filing it.
 - Opus costs most and goes furthest; Haiku costs cents and reports the first minutes well.
+
+The plan for the rest of the pipeline (repeats, a triage agent, planted problems, an owner baseline, before and after):
+[pipeline-plan.md](pipeline-plan.md).
 
 ## Rounds
 - [2026-12-18, round 1](2026-12-18-round-1.md): three models by two personas, the first minutes and floor 1.

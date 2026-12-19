@@ -7,7 +7,8 @@
 // Env: PLAYTEST_GAME_URL (file:// URL of the built game),
 //      PLAYTEST_OUT_DIR (where actions.jsonl and screenshots go),
 //      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed),
-//      PLAYTEST_IMG_WIDTH (width of the image the tester sees; default 960, 1366 for full size).
+//      PLAYTEST_IMG_WIDTH (width of the image the tester sees; default 960, 1366 for full size),
+//      PLAYTEST_STALL_LIMIT (end the session after this many inputs in a row change nothing; 0 = never).
 //
 // The game always lays out at 1366x768 and the shots on disk stay full size;
 // the tester sees a scaled copy, and its points are scaled back.
@@ -18,6 +19,7 @@ import { chromium } from 'playwright';
 import { modelViewport, scaleClick, VIEWPORT } from './coords.mjs';
 import { serveStdio } from './protocol.mjs';
 import { pressPlan } from './keys.mjs';
+import { stateKey } from './signals.mjs';
 
 const MODEL_VIEWPORT = modelViewport(process.env.PLAYTEST_IMG_WIDTH);
 const MODEL_JPEG_QUALITY = 0.72;
@@ -27,6 +29,8 @@ const CHORD_HOLD_MS = 50; // arrows held together, so the game reads one diagona
 const MAX_KEYS = 20;
 const MAX_TEXT = 200;
 const MAX_SCROLL = 2000;
+
+const STALL_LIMIT = Math.max(0, Number.parseInt(process.env.PLAYTEST_STALL_LIMIT ?? '0', 10) || 0);
 
 const closedMode = process.env.PLAYTEST_CLOSED === '1';
 const gameUrl = process.env.PLAYTEST_GAME_URL;
@@ -41,6 +45,9 @@ let page = null;
 let resizerPage = null; // a blank page of its own, never the game's
 let step = 0;
 let quit = null;
+let stalled = false; // the stall stop ended the session
+let lastKey = null;
+let unchanged = 0; // inputs in a row that changed nothing
 const pending = { dialogs: [], pageErrors: [], blocked: [] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -93,22 +100,59 @@ async function settle(p, ms = SETTLE_MS) {
   await sleep(ms);
 }
 
-// Harness-only: read the engine the way a debugger would. Never returned to the tester.
+// Harness-only: read the engine and the page the way a debugger would. Never
+// returned to the tester. `screen` names what is in front (the title screen, the
+// topmost dialog, or the game); `uiHash` changes whenever the page's text or a
+// field's value does, so an input that changed nothing on screen can be told
+// apart from one that did (scripts/playtest/signals.mjs).
 async function truth() {
   try {
     return await page.evaluate(() => {
+      const visible = (el) => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(visible);
+      const top = dialogs.at(-1);
+      const dialogName = top
+        ? (top.querySelector('.ui-dialog-title')?.textContent || top.getAttribute('aria-label') || top.querySelector('h1,h2,h3')?.textContent || 'dialog').trim().slice(0, 40)
+        : null;
+      const title = document.getElementById('title-screen');
       const e = window.__cotwEngine;
-      if (!e?.player) return { inGame: false };
+      let screen = 'game';
+      if (dialogName) screen = `dialog: ${dialogName}`;
+      else if (visible(title)) screen = 'title';
+      else if (!e?.player) screen = 'menu';
+      const values = [...document.querySelectorAll('input, textarea, select')].map((f) => f.value).join('|');
+      const raw = `${document.body?.innerText ?? ''}|${values}|${screen}`;
+      let h = 0;
+      for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + (raw.codePointAt(i) ?? 0)) | 0;
+      const uiHash = (h >>> 0).toString(16);
+      if (!e?.player) return { inGame: false, screen, uiHash };
       const gs = e.gameState ?? {};
+      const inv = e.player.inventory;
+      const COIN = { copper: 1, silver: 10, gold: 100 };
+      let gold = 0;
+      for (const c of [...(inv?.coinPurses ?? []).map((p) => p.container), inv?.primaryPack]) {
+        for (const it of c?.getItems?.() ?? []) {
+          if (it?.category === 'currency') gold += (COIN[it.denomination] ?? 0) * (it.count ?? 0);
+        }
+      }
+      let kills = 0;
+      for (const entry of e.compendium?.getAllEntries?.() ?? []) kills += entry?.kills ?? 0;
       return {
         inGame: true,
+        screen,
+        uiHash,
         floor: e.currentFloor,
         deepestFloor: gs.deepestFloor ?? e.currentFloor,
         turn: e.turnCount,
+        x: e.player.x,
+        y: e.player.y,
         hp: e.player.hp,
         maxHp: e.player.maxHp,
         level: e.player.level,
         xp: e.player.xp,
+        gold,
+        items: inv?.getAllCarriedItems?.().length ?? null,
+        kills,
         status: gs.runStatus ?? null,
         causeOfDeath: gs.causeOfDeath || null,
         killerName: gs.killerName || null,
@@ -162,6 +206,7 @@ function drain() {
 async function act(tool, args, note, doIt) {
   if (closedMode) return closed();
   if (quit) return text('You have already stopped playing.');
+  if (stalled) return closed();
   await ensurePage();
   if (doIt) {
     await doIt(page);
@@ -169,13 +214,33 @@ async function act(tool, args, note, doIt) {
   }
   const { image, shot } = await screen();
   const events = drain();
-  log({ step, tool, args, shot, truth: await truth(), ...events });
+  const t = await truth();
+  log({ step, tool, args, shot, truth: t, ...events });
   if (typeof note === 'string' && note.trim()) log({ step, tool: 'note', text: note.trim() });
+  const key = stateKey(t);
+  if (doIt) unchanged = key !== null && key === lastKey ? unchanged + 1 : 0;
+  lastKey = key;
+  if (STALL_LIMIT && unchanged >= STALL_LIMIT) return stallStop();
   const content = [];
   // A browser dialog is something a player would see, so say what it said.
   for (const d of events.dialogs) content.push({ type: 'text', text: `A browser pop-up said: "${d}". You pressed OK.` });
   content.push(image);
   return { content };
+}
+
+async function closeBrowser() {
+  await browser?.close().catch(() => {});
+  browser = null;
+  page = null;
+  resizerPage = null;
+}
+
+/** The tester's last inputs changed nothing for a while: end the session, as a friend would take the laptop back. */
+async function stallStop() {
+  stalled = true;
+  log({ step, tool: 'stall-stop', inputs: unchanged });
+  await closeBrowser();
+  return text('Your friend needs the computer back, so the session ends here. The game is closed; you can stop now.');
 }
 
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
@@ -314,13 +379,11 @@ const tools = [
     run: async ({ reason }) => {
       if (closedMode) return closed();
       if (quit) return text('You have already stopped playing.');
+      if (stalled) return closed();
       quit = String(reason ?? '');
       log({ step, tool: 'quit', reason: quit, truth: page ? await truth() : null });
       // Free Chromium before the debrief; the game is over for this tester.
-      await browser?.close().catch(() => {});
-      browser = null;
-      page = null;
-      resizerPage = null;
+      await closeBrowser();
       return text('You stopped playing. You can stop now.');
     },
   },

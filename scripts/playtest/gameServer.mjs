@@ -8,7 +8,8 @@
 //      PLAYTEST_OUT_DIR (where actions.jsonl and screenshots go),
 //      PLAYTEST_CLOSED=1 (debrief: no browser, every tool says the game is closed),
 //      PLAYTEST_IMG_WIDTH (width of the image the tester sees; default 960, 1366 for full size),
-//      PLAYTEST_STALL_LIMIT (end the session after this many inputs in a row change nothing; 0 = never).
+//      PLAYTEST_STALL_LIMIT (end the session after this many inputs in a row change nothing; 0 = never),
+//      PLAYTEST_PLANT (a planted problem from plants.mjs, put into the page before the game loads).
 //
 // The game always lays out at 1366x768 and the shots on disk stay full size;
 // the tester sees a scaled copy, and its points are scaled back.
@@ -19,6 +20,7 @@ import { chromium } from 'playwright';
 import { modelViewport, scaleClick, VIEWPORT } from './coords.mjs';
 import { serveStdio } from './protocol.mjs';
 import { pressPlan } from './keys.mjs';
+import { plantScript } from './plants.mjs';
 import { stateKey } from './signals.mjs';
 
 const MODEL_VIEWPORT = modelViewport(process.env.PLAYTEST_IMG_WIDTH);
@@ -33,6 +35,7 @@ const MAX_SCROLL = 2000;
 const STALL_LIMIT = Math.max(0, Number.parseInt(process.env.PLAYTEST_STALL_LIMIT ?? '0', 10) || 0);
 
 const closedMode = process.env.PLAYTEST_CLOSED === '1';
+const plant = process.env.PLAYTEST_PLANT || null;
 const gameUrl = process.env.PLAYTEST_GAME_URL;
 const outDir = process.env.PLAYTEST_OUT_DIR;
 if (!closedMode && (!gameUrl || !outDir)) {
@@ -68,6 +71,7 @@ async function ensurePage() {
     pending.blocked.push(url);
     return route.abort();
   });
+  if (plant) await context.addInitScript(plantScript(plant));
   page = await context.newPage();
   if (MODEL_VIEWPORT.width < VIEWPORT.width) resizerPage = await browser.newPage();
   page.on('dialog', async (d) => {
@@ -125,7 +129,9 @@ async function truth() {
       let h = 0;
       for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + (raw.codePointAt(i) ?? 0)) | 0;
       const uiHash = (h >>> 0).toString(16);
-      if (!e?.player) return { inGame: false, screen, uiHash };
+      // How many changes a planted problem made (plants.mjs); absent with no plant.
+      const planted = window.__playtestPlanted === undefined ? {} : { planted: window.__playtestPlanted };
+      if (!e?.player) return { inGame: false, screen, uiHash, ...planted };
       const gs = e.gameState ?? {};
       const inv = e.player.inventory;
       const COIN = { copper: 1, silver: 10, gold: 100 };
@@ -157,6 +163,7 @@ async function truth() {
         causeOfDeath: gs.causeOfDeath || null,
         killerName: gs.killerName || null,
         lastMessages: Array.isArray(e.messages) ? e.messages.slice(-4) : [],
+        ...planted,
       };
     });
   } catch (err) {

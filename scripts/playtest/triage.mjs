@@ -11,11 +11,13 @@
 // t2.stuck.0 for a debrief answer); the agent groups ids, and this file works
 // out how many runs each group came from, and its evidence (tester, step, shot).
 // Output, in the round folder: dossier.json (what the agent was given),
-// triage-transcript.jsonl, findings.json and findings.md.
+// triage-transcript.jsonl, findings.json and findings.md. A round played with
+// --plant gets the plant's recall too (plants.mjs); the agent is never told.
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { plantRecall } from './plants.mjs';
 import { log, parseDebrief } from './session.mjs';
 import { runClaude } from './runners/claudeCli.mjs';
 
@@ -271,8 +273,8 @@ export function normalizeFindings(answer, dossier) {
 /** A table cell: backslashes first, so an escaped pipe can't be undone by the text before it. */
 export const cell = (s) =>
   String(s ?? '')
-    .replace(/\\/g, '\\\\')
-    .replace(/\|/g, '\\|')
+    .replaceAll('\\', String.raw`\\`)
+    .replaceAll('|', String.raw`\|`)
     .replace(/\r?\n/g, ' ');
 const verdictOf = (f) => f.verdict ?? '?';
 const codeRef = (c) => (c.line ? `${c.path}:${c.line}` : c.path);
@@ -298,6 +300,14 @@ function findingLines(f) {
   return lines;
 }
 
+function plantLines(p) {
+  const found = p.found ? `found, in ${p.inFindings.join(', ')}` : 'not found by triage';
+  const lines = [`- **${p.id}** (${p.about}): ${found}; raised in ${p.raised.runs} of ${p.raised.of} runs' own words.`];
+  if (p.misread) lines.push(`  - ${p.misread.field} misread in ${p.misread.wrong} of ${p.misread.answered} perception answers.`);
+  if (p.planted === 0) lines.push('  - planted: 0 changes, so the plant never reached the page: check its target in plants.mjs.');
+  return lines;
+}
+
 /** findings.md: a ranked table, then each finding with its evidence and code. */
 export function findingsMarkdown(result, { round = '', model = '' } = {}) {
   const title = round ? `# Playtest findings: ${round}` : '# Playtest findings';
@@ -305,6 +315,7 @@ export function findingsMarkdown(result, { round = '', model = '' } = {}) {
   const lines = [title, '', `${result.findings.length} findings from ${result.runs} runs${by}; ${result.ungrouped} complaints in no group.`, ''];
   lines.push(...tableLines(result.findings));
   for (const f of result.findings) lines.push(...findingLines(f));
+  if (result.plants?.length) lines.push('## Planted problems', '', ...result.plants.flatMap(plantLines), '');
   if (result.warnings.length) lines.push('## Warnings', '', ...result.warnings.map((w) => `- ${w}`), '');
   return lines.join('\n');
 }
@@ -316,9 +327,20 @@ export function triageAnswer(run) {
   return parseDebrief(typeof r.result === 'string' && r.result ? r.result : run?.lastText);
 }
 
+/** The plants a round's testers played with, and the most changes each made on any page. */
+export function roundPlants(testers) {
+  const byId = new Map();
+  for (const t of testers) {
+    const p = t.summary?.plant;
+    if (p?.id) byId.set(p.id, Math.max(byId.get(p.id) ?? 0, p.planted ?? 0));
+  }
+  return [...byId].map(([id, planted]) => ({ id, planted }));
+}
+
 /** Triage a round folder; writes dossier.json, findings.json and findings.md there. */
 export async function triageRound(roundDir, { model = 'opus', timeoutMin = 20 } = {}) {
-  const dossier = buildDossier(loadRound(roundDir));
+  const loaded = loadRound(roundDir);
+  const dossier = buildDossier(loaded);
   writeFileSync(join(roundDir, 'dossier.json'), JSON.stringify(dossier, null, 2));
   const complaints = dossier.testers.reduce((n, t) => n + t.complaints.length, 0);
   log(`triage: ${complaints} complaints from ${dossier.runs} runs, ${model}`);
@@ -332,10 +354,11 @@ export async function triageRound(roundDir, { model = 'opus', timeoutMin = 20 } 
   });
   const answer = triageAnswer(run);
   if (!answer) {
-    const why = run.killed ?? run.result?.subtype ?? 'exit ' + run.code;
+    const why = String(run.killed ?? run.result?.subtype ?? `exit ${run.code}`);
     throw new Error(`triage gave no JSON answer (${why}); see triage-transcript.jsonl`);
   }
   const result = { model, ...normalizeFindings(answer, dossier), costUsd: run.result?.total_cost_usd ?? null };
+  result.plants = roundPlants(loaded.testers).map(({ id, planted }) => plantRecall(id, dossier, result.findings, { planted }));
   writeFileSync(join(roundDir, 'findings.json'), JSON.stringify(result, null, 2));
   writeFileSync(join(roundDir, 'findings.md'), findingsMarkdown(result, { round: basename(roundDir), model }));
   log(`triage done: ${result.findings.length} findings, ${result.warnings.length} warnings: ${join(roundDir, 'findings.md')}`);

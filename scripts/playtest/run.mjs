@@ -12,6 +12,7 @@
 //                                 [--stall-limit 25]      (end a session after this many inputs in a row change nothing; 0 = never)
 //                                 [--repeat 1]            (plays of each model x persona; agreement needs 2 or more)
 //                                 [--triage] [--triage-model opus] (group and check the complaints after the round: triage.mjs)
+//                                 [--plant <id>]          (a known problem put into the page: plants.mjs; triage reports its recall)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -34,6 +35,7 @@ import { log } from './session.mjs';
 import { comparePerception, computeSignals, roundAgreement, roundArc } from './signals.mjs';
 import { apiKeyEnv, playApi } from './runners/apiRunner.mjs';
 import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
+import { getPlant } from './plants.mjs';
 import { triageRound } from './triage.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -84,12 +86,14 @@ const VALUE_FLAGS = {
   '--runner': (o, v) => (o.runner = v),
   '--probe-model': (o, v) => (o.probeModel = v),
   '--triage-model': (o, v) => (o.triageModel = v),
+  '--plant': (o, v) => (o.plant = v),
 };
 
 function validate(opts) {
   if (!RUNNERS.includes(opts.runner)) throw new Error(`Unknown runner: ${opts.runner} (have: ${RUNNERS.join(', ')})`);
   if (!opts.models.length) throw new Error('--models needs at least one model');
   for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
+  if (opts.plant) getPlant(opts.plant);
   if (opts.imgWidth < MIN_IMG_WIDTH || opts.imgWidth > VIEWPORT.width) {
     throw new Error(`--img-width must be a whole number from ${MIN_IMG_WIDTH} to ${VIEWPORT.width}`);
   }
@@ -111,6 +115,7 @@ export function parseArgs(argv) {
     probeModel: null,
     triage: false,
     triageModel: 'opus',
+    plant: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -166,6 +171,7 @@ async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
   const quitEntry = actions.find((a) => a.tool === 'quit');
   const stalled = actions.some((a) => a.tool === 'stall-stop');
   const lastTruth = [...actions].reverse().find((a) => a.truth?.inGame !== undefined)?.truth ?? null;
+  const planted = Math.max(0, ...actions.map((a) => a.truth?.planted ?? 0));
   let ended = result.ended;
   if (quitEntry) ended = 'quit';
   else if (stalled) ended = 'stalled';
@@ -177,6 +183,7 @@ async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
     runner: job.runner,
     persona,
     play,
+    plant: opts.plant ? { id: opts.plant, planted } : undefined,
     imgWidth: opts.imgWidth,
     keepScreenshots: job.runner === 'claude-cli' ? undefined : opts.keepScreenshots,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
@@ -231,6 +238,7 @@ async function main() {
   const roundDir = join(repo, '.prompts', 'playtest', stamp);
   mkdirSync(roundDir, { recursive: true });
   log(`round ${roundDir}`);
+  if (opts.plant) log(`plant: ${opts.plant}: ${getPlant(opts.plant).about}`);
 
   if (cliJobs.length) {
     const probeModel = opts.probeModel ?? cliJobs[0].model;

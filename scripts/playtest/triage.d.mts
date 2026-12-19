@@ -47,6 +47,7 @@ export interface TriageResult {
   warnings: string[];
   model?: string;
   costUsd?: number | null;
+  plants?: import("./plants.mjs").PlantRecall[];
 }
 export declare const VERDICTS: string[];
 export declare function cell(s: unknown): string;
@@ -61,3 +62,4 @@ export declare function findingsMarkdown(result: TriageResult, meta?: { round?: 
 export declare function triageAnswer(run: { result?: Record<string, unknown> | null; lastText?: string } | null): Record<string, any> | null;
 export declare function triageRound(roundDir: string, opts?: { model?: string; timeoutMin?: number }): Promise<TriageResult>;
 export declare function parseTriageArgs(argv: string[]): { roundDir: string; model: string; timeoutMin: number };
+export declare function roundPlants(testers: TesterFolder[]): { id: string; planted: number }[];

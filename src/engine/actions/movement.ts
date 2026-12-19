@@ -127,11 +127,17 @@ export class MovementAction implements Action {
   public readonly entity: Entity;
   public readonly dx: number;
   public readonly dy: number;
+  /**
+   * A step in the middle of a click-to-travel: the stairs it crosses are not announced. Set only
+   * when true, so an ordinary step's bug-report trail line stays `MovementAction dx=1 dy=0`.
+   */
+  public readonly passingThrough?: true;
 
-  constructor(entity: Entity, dx: number, dy: number) {
+  constructor(entity: Entity, dx: number, dy: number, passingThrough = false) {
     this.entity = entity;
     this.dx = dx;
     this.dy = dy;
+    if (passingThrough) this.passingThrough = true;
   }
 
   public perform(engine: GameEngine): ActionResult {
@@ -263,7 +269,7 @@ export class MovementAction implements Action {
     if (entity.type === 'player') {
       const hero = entity as Player;
       senseSecretDoors(engine, hero, hero.position);
-      if (!flung) arrive(engine, hero, true);
+      if (!flung) arrive(engine, hero, true, this.passingThrough === true);
     }
     return { success: true, cost };
   }

@@ -90,9 +90,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      villager is lost. Rec: Option 3.
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`, `src/ui/console/consoleModel.ts`, `src/ui/shop/shopDialog.ts`, `src/rendering/mapPointer.ts`)
-- Click-to-walk stops on every step that any hostile is in view (`src/ui/navigation.ts:78-81`), even one already in view
-  when the walk began or the one clicked; five of six testers gave up on it. Interrupt only for a hostile that newly
-  comes into view, and say "No path" when nothing moves. [18 Dec 2026, AI playtest round 1]
+- A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
+  way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
 - The objective hint's bearing flips between NE and SE on one tile of sideways drift (`src/ui/console/consoleModel.ts:246`,
   raw sign of dx and dy): give it a dead-zone, so a target 11 south and 1 east reads S. [18 Dec 2026, AI playtest round 1]
 - The context key re-resolves on every press (`consoleModel.ts:71-125`), so a second F after a kill rests: hold Attack
@@ -101,9 +100,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   and buy on Enter, or keep numbers fixed while the dialog is open. [18 Dec 2026, AI playtest round 1]
 - The map hover card stays on its old tile after a click and the camera's recentre (`src/rendering/mapPointer.ts`, set
   on mouse move only): clear it on click. [18 Dec 2026, AI playtest round 1]
-- Click-travel into a villager's tile talks to them, the hero stays put, and travel says "you were carried off your
-  path" (`src/ui/navigation.ts:130`, a blink's message; the bump is `src/engine/actions/movement.ts:49-58`): stop the
-  walk quietly, or stop it one tile short of an NPC. [19 Dec 2026, AI playtest round 2]
 
 ## Chunk Q: AI playtest round 2, inventory (`src/ui/inventory/inventoryTab.ts`, `src/ui/styles/inventory.css`)
 - The Purse line shows coins held against capacity (`inventoryTab.ts:305`), not their worth, which only the character
@@ -129,10 +125,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   budget, Haiku in the prologue raid and Sonnet mostly "to give feedback", so two of twenty saw floor 1. Give
   `scripts/playtest/run.mjs` a dungeon start (a fresh hero on floor 1) and a play-prompt line asking the tester to play
   until stuck or dead (`scripts/playtest/personas.mjs`). [19 Dec 2026, AI playtest round 4]
-- The stairs line ("You stand upon stairs leading down…") is logged on every step that lands on stairs
-  (`src/engine/actions/arrival.ts:25-28`, run by `movement.ts:266`), so a click-travel path that crosses stairs leaves a
-  stale line and a following '>' fails: skip it mid-travel, or log it only where travel stops. [19 Dec 2026, AI
-  playtest round 2]
 - Shops have no name on the map: the hover card names only stairs and doors
   (`src/rendering/tacticalTargetOverlay.ts:141-153`), and the building names in `TOWN_BUILDINGS`
   (`src/content/cotw/townLayout.ts:58-63`) never reach it. Name a shop's door on hover. [19 Dec 2026, AI playtest round 2]

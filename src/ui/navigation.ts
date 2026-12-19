@@ -4,6 +4,9 @@ import { findAStarPath } from '../engine';
 import { MovementAction } from '../engine';
 import { OpenDoorAction } from '../engine';
 import { AutoRestManager } from '../engine';
+import { NPC } from '../engine';
+import { stairsLine } from '../engine';
+import type { Entity } from '../engine';
 
 export interface NavigationOptions {
   stepDelayMs?: number;
@@ -21,6 +24,8 @@ export class NavigationController {
   private timerId: number | null = null;
   /** The trip under way's callbacks: `cancel` reports to its `onCancel`, whatever stopped it. */
   private tripOptions?: NavigationOptions;
+  /** The trip's last step was one passing through: stairs it landed on went unannounced. */
+  private passedThrough = false;
   private readonly engine: GameEngine;
 
   constructor(engine: GameEngine) {
@@ -56,7 +61,19 @@ export class NavigationController {
     this.currentPath = [...path];
     this.isNavigating = true;
     this.tripOptions = options;
+    this.passedThrough = false;
     const stepDelay = options?.stepDelayMs ?? 55;
+    // Hostiles in sight when the trip began, or since: walking on past them was the click's intent.
+    let known = new Set(AutoRestManager.visibleHostiles(this.engine).map((h) => h.id));
+
+    const arrived = () => {
+      this.tellPassedStairs();
+      this.currentPath = [];
+      this.isNavigating = false;
+      this.timerId = null;
+      this.tripOptions = undefined;
+      if (options?.onComplete) options.onComplete();
+    };
 
     const step = () => {
       if (!this.isNavigating) return;
@@ -67,19 +84,17 @@ export class NavigationController {
       }
 
       if (this.currentPath.length === 0) {
-        this.isNavigating = false;
-        this.timerId = null;
-        this.tripOptions = undefined;
-        if (options?.onComplete) options.onComplete();
+        arrived();
         return;
       }
 
-      // Safety check 1: Visible hostile in FOV
-      const hostile = AutoRestManager.findVisibleHostile(this.engine);
-      if (hostile) {
-        this.cancel(`Path interrupted! A ${hostile.name} comes into view!`);
+      // Safety check 1: a hostile newly in sight, or one already seen that has come up beside the hero.
+      const threat = this.threatToTrip(known);
+      if (threat) {
+        this.cancel(threat);
         return;
       }
+      known = new Set(AutoRestManager.visibleHostiles(this.engine).map((h) => h.id));
 
       // Safety check 2: Player life
       if (!this.engine.player.isAlive()) {
@@ -111,9 +126,20 @@ export class NavigationController {
         this.timerId = window.setTimeout(step, stepDelay);
         return;
       } else {
-        // Step forward
+        // A step into a villager would talk to them and leave the hero where they are: stop
+        // beside them instead, quietly at the end of the trip, with a word in the middle of it.
+        const occupant = this.engine.map.getEntityAt(next.x, next.y);
+        if (occupant instanceof NPC && occupant.isAlive()) {
+          if (this.currentPath.length === 1) arrived();
+          else this.cancel(`${occupant.name} is in the way.`);
+          return;
+        }
+
+        // Step forward: stairs crossed before the last step are not announced.
         const hpBefore = this.engine.player.hp;
-        const moveResult = this.engine.handlePlayerAction(new MovementAction(this.engine.player, dx, dy));
+        const passingThrough = this.currentPath.length > 1;
+        const moveResult = this.engine.handlePlayerAction(new MovementAction(this.engine.player, dx, dy, passingThrough));
+        this.passedThrough = moveResult.success && passingThrough;
 
         if (!moveResult.success) {
           this.cancel(`Path blocked: ${moveResult.message}`);
@@ -154,6 +180,31 @@ export class NavigationController {
     return true;
   }
 
+  /** A trip that ends on stairs its last step only passed tells them now, as an arrival would have. */
+  private tellPassedStairs(): void {
+    if (!this.passedThrough) return;
+    this.passedThrough = false;
+    const hero = this.engine.player;
+    const stairs = stairsLine(this.engine, this.engine.map.getTile(hero.x, hero.y));
+    if (stairs) this.engine.log(stairs);
+  }
+
+  /**
+   * Why a trip under way should stop for a hostile, if it should: one not in sight at the last
+   * step (`known`), or a known one now beside the hero. Undefined when the way stays clear.
+   */
+  private threatToTrip(known: ReadonlySet<string>): string | undefined {
+    const hero = this.engine.player;
+    const beside = (h: Entity) => Math.max(Math.abs(h.x - hero.x), Math.abs(h.y - hero.y)) <= 1;
+    const hostiles = AutoRestManager.visibleHostiles(this.engine);
+    const article = (name: string) => (/^[aeiou]/i.test(name) ? 'an' : 'a');
+    const fresh = hostiles.find((h) => !known.has(h.id));
+    if (fresh) return `Path interrupted! ${article(fresh.name) === 'an' ? 'An' : 'A'} ${fresh.name} comes into view!`;
+    const close = hostiles.find(beside);
+    if (close) return `Path interrupted: ${article(close.name)} ${close.name} is beside you!`;
+    return undefined;
+  }
+
   /**
    * Immediately halts active path navigation and clears the breadcrumb path.
    */
@@ -168,6 +219,8 @@ export class NavigationController {
     if (reason) {
       this.engine.log(reason);
     }
+    // Stopped on stairs it was only passing: they are told now, after why the trip stopped.
+    this.tellPassedStairs();
     // Whatever stopped the trip (a hostile, a block, damage, a redirect), the HUD hears of it.
     const trip = this.tripOptions;
     this.tripOptions = undefined;

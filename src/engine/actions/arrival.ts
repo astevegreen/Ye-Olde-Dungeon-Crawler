@@ -2,7 +2,7 @@ import type { GameEngine } from '../engine';
 import type { Player } from '../entities/player';
 import { offerProgressChoices } from './progressOffer';
 import { choiceWindowOpen, meetTile, meetTileAfterHold } from './tileMeeting';
-import { enterClimbsStairs } from '../stairKeys';
+import { stairsLine } from '../stairKeys';
 
 /** The portal ends the run the way the fight did: whichever ending is eligible here. */
 function enterVictoryPortal(engine: GameEngine): void {
@@ -19,13 +19,20 @@ function enterVictoryPortal(engine: GameEngine): void {
  * Only a step enters the portal, a fling at its end included: any other landing comes in the
  * middle of a spell or a blow, which must not go on in town.
  */
-function meetTileUnder(engine: GameEngine, hero: Player, held: boolean, stepped: boolean, quiet: boolean): boolean {
+function meetTileUnder(
+  engine: GameEngine,
+  hero: Player,
+  held: boolean,
+  stepped: boolean,
+  quiet: boolean,
+  passingThrough: boolean
+): boolean {
   const tile = engine.map.getTile(hero.x, hero.y);
   const handlerId = tile?.interactionHandlerId ?? tile?.type;
-  if (handlerId === 'stairs_down' || tile?.isStairsDown) {
-    engine.log(`You stand upon stairs leading down. Press '>'${enterClimbsStairs(engine) ? ' or [Enter]' : ''} to descend.`);
-  } else if (handlerId === 'stairs_up' || tile?.isStairsUp) {
-    engine.log(`You stand upon stairs leading up. Press '>'${enterClimbsStairs(engine) ? ' or [Enter]' : ''} to ascend.`);
+  const stairs = stairsLine(engine, tile);
+  if (stairs) {
+    // Stairs crossed mid-travel are told only if the trip stops on them (`NavigationController`).
+    if (!passingThrough) engine.log(stairs);
   } else if (handlerId === 'quest_victory_portal') {
     if (stepped) enterVictoryPortal(engine);
   } else if (quiet) {
@@ -45,10 +52,10 @@ function meetTileUnder(engine: GameEngine, hero: Player, held: boolean, stepped:
  * already waits (a slip aside in the monsters' turn, a surge's throw after a blink), which a
  * second would replace.
  */
-export function arrive(engine: GameEngine, hero: Player, stepped: boolean): void {
+export function arrive(engine: GameEngine, hero: Player, stepped: boolean, passingThrough = false): void {
   const held = hero.statusManager.isHeld();
   const quiet = choiceWindowOpen(engine);
-  const choiceOpened = meetTileUnder(engine, hero, held, stepped, quiet);
+  const choiceOpened = meetTileUnder(engine, hero, held, stepped, quiet, passingThrough);
   // A held hero is offered progress choices on the next step.
   if (!held && !quiet) offerProgressChoices(engine, hero, choiceOpened);
 }

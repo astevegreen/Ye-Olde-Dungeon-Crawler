@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GameEngine, GameMap, TILES, Player, Monster, Item } from '../../engine';
+import { GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
 import type { ItemModifier } from '../../engine';
 import { NavigationController } from '../navigation';
 
@@ -119,5 +119,107 @@ describe('click-to-travel moves one tile a step', () => {
     const hops = seen.slice(1).map((p, i) => Math.max(Math.abs(p.x - seen[i].x), Math.abs(p.y - seen[i].y)));
     expect(Math.max(...hops)).toBeLessThanOrEqual(1);
     expect(seen).toContainEqual({ x: 6, y: 10 });
+  });
+});
+
+// AI playtest rounds 1-2: a click-to-travel stopped on every step any hostile was in view, even
+// one in view from the start; walking into a villager talked to them and said "carried off your
+// path"; and stairs crossed mid-trip left a stale "You stand upon stairs" line.
+describe('click-to-travel past what it already knew of', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const orc = (x: number, y: number) =>
+    new Monster({ id: 'orc', name: 'Orc', position: { x, y }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } });
+
+  it('walks on past a hostile already in sight when it began, and stops when it comes beside the hero', () => {
+    const engine = buildEngine();
+    const foe = orc(8, 16);
+    foe.aiState = 'sleeping' as typeof foe.aiState;
+    engine.map.addEntity(foe);
+    engine.fov.update(engine.map, engine.player.x, engine.player.y, 20);
+    const reasons: string[] = [];
+    const nav = new NavigationController(engine);
+    nav.navigatePlayerTo(12, 10, { stepDelayMs: 10, onCancel: (r) => reasons.push(r) });
+    vi.advanceTimersByTime(35);
+    expect(engine.player.x).toBeGreaterThan(3);
+    expect(reasons).toEqual([]);
+
+    foe.setPosition(engine.player.x + 1, engine.player.y + 1);
+    vi.advanceTimersByTime(500);
+    expect(reasons).toEqual(['Path interrupted: an Orc is beside you!']);
+  });
+
+  it('stops beside a villager at the end of the trip, without a word, and says one is in the way mid-trip', () => {
+    const engine = buildEngine();
+    engine.map.addEntity(new NPC({ id: 'smith', name: 'Smith', role: 'merchant', position: { x: 6, y: 10 } }));
+    const nav = new NavigationController(engine);
+    let done = 0;
+    const before = engine.messages.length;
+    nav.navigatePlayerTo(6, 10, { stepDelayMs: 10, onComplete: () => done++ });
+    vi.advanceTimersByTime(500);
+    expect(engine.player.position).toEqual({ x: 5, y: 10 });
+    expect(done).toBe(1);
+    expect(engine.messages.slice(before)).toEqual([]);
+
+    // One who walks into the route after it was planned.
+    engine.player.setPosition(2, 12);
+    const reasons: string[] = [];
+    nav.navigatePlayerTo(9, 12, { stepDelayMs: 10, onCancel: (r) => reasons.push(r) });
+    vi.advanceTimersByTime(15);
+    engine.map.addEntity(new NPC({ id: 'eir', name: 'Eir', role: 'villager', position: { x: 5, y: 12 } }));
+    vi.advanceTimersByTime(500);
+    expect(engine.player.position).toEqual({ x: 4, y: 12 });
+    expect(reasons).toEqual(['Eir is in the way.']);
+  });
+
+  it('announces stairs only where the trip stops', () => {
+    const engine = buildEngine();
+    engine.map.setTile(4, 10, TILES.STAIRS_DOWN);
+    engine.map.setTile(6, 10, TILES.STAIRS_UP);
+    engine.map.setTile(8, 10, TILES.STAIRS_DOWN);
+    const nav = new NavigationController(engine);
+    const before = engine.messages.length;
+    nav.navigatePlayerTo(8, 10, { stepDelayMs: 10 });
+    vi.advanceTimersByTime(500);
+    expect(engine.player.position).toEqual({ x: 8, y: 10 });
+    const stairs = engine.messages.slice(before).filter((m) => m.includes('You stand upon stairs'));
+    expect(stairs).toEqual([expect.stringContaining('stairs leading down')]);
+  });
+
+  it('announces stairs it was passing when the trip ends beside a villager on them', () => {
+    const engine = buildEngine();
+    engine.map.setTile(5, 10, TILES.STAIRS_DOWN);
+    engine.map.addEntity(new NPC({ id: 'smith', name: 'Smith', role: 'merchant', position: { x: 6, y: 10 } }));
+    const nav = new NavigationController(engine);
+    const before = engine.messages.length;
+    nav.navigatePlayerTo(6, 10, { stepDelayMs: 10 });
+    vi.advanceTimersByTime(500);
+    expect(engine.player.position).toEqual({ x: 5, y: 10 });
+    expect(engine.messages.slice(before)).toEqual([expect.stringContaining('You stand upon stairs leading down')]);
+  });
+
+  it('announces stairs it was passing when the trip stops on them, after why it stopped', () => {
+    const engine = buildEngine();
+    engine.map.setTile(4, 10, TILES.STAIRS_UP);
+    const nav = new NavigationController(engine);
+    const before = engine.messages.length;
+    nav.navigatePlayerTo(9, 10, { stepDelayMs: 10 });
+    vi.advanceTimersByTime(15);
+    expect(engine.player.position).toEqual({ x: 4, y: 10 });
+    engine.map.addEntity(orc(12, 14));
+    engine.fov.update(engine.map, engine.player.x, engine.player.y, 20);
+    vi.advanceTimersByTime(500);
+    expect(engine.player.position).toEqual({ x: 4, y: 10 });
+    expect(engine.messages.slice(before)).toEqual([
+      'Path interrupted! An Orc comes into view!',
+      expect.stringContaining('You stand upon stairs leading up'),
+    ]);
   });
 });

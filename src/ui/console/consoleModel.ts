@@ -232,6 +232,19 @@ export function getCompanionCard(engine: GameEngine): CompanionCard | undefined 
 
 // ── Objective line ──────────────────────────────────────────────────────────
 
+/** tan 22.5°: off the axis by less than this share of the distance along it, a bearing keeps to the axis. */
+const OFF_AXIS = Math.tan(Math.PI / 8);
+
+/**
+ * The eight-point bearing of an offset (y grows southward), by its angle: a target 11 south and
+ * 1 east reads S, so a step sideways doesn't flip it between SE and SW. Empty when it is here.
+ */
+export function bearingTo(dx: number, dy: number): string {
+  const ns = Math.abs(dy) > Math.abs(dx) * OFF_AXIS ? (dy < 0 ? 'N' : 'S') : '';
+  const ew = Math.abs(dx) > Math.abs(dy) * OFF_AXIS ? (dx > 0 ? 'E' : 'W') : '';
+  return ns + ew;
+}
+
 /**
  * The pack's current objective, plus a bearing: to the nearest entity the objective points
  * at (`pointTo`) while any is on the floor, else along the way to the floor's learning stone
@@ -243,7 +256,7 @@ export function getObjectiveLine(engine: GameEngine): { text: string; bearing?: 
   if (!objective) return undefined;
 
   const p = engine.player;
-  const compass = (x: number, y: number) => (y < p.y ? 'N' : y > p.y ? 'S' : '') + (x > p.x ? 'E' : x < p.x ? 'W' : '');
+  const compass = (x: number, y: number) => bearingTo(x - p.x, y - p.y);
   if (objective.pointTo) {
     let target: { d: number; x: number; y: number } | undefined;
     for (const id of objective.pointTo.entityIds) {

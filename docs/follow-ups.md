@@ -89,19 +89,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
      villager is lost. Rec: Option 3.
 
-## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`, `src/ui/console/consoleModel.ts`, `src/ui/shop/shopDialog.ts`, `src/rendering/mapPointer.ts`)
+## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
   way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
-- The objective hint's bearing flips between NE and SE on one tile of sideways drift (`src/ui/console/consoleModel.ts:246`,
-  raw sign of dx and dy): give it a dead-zone, so a target 11 south and 1 east reads S. [18 Dec 2026, AI playtest round 1]
-- The context key re-resolves on every press (`consoleModel.ts:71-125`), so a second F after a kill rests: hold Attack
-  for the press after a kill, or make Rest need its own key. [18 Dec 2026, AI playtest round 1]
-- Shop keys 1-9 buy at once and the rows renumber after a sale (`src/ui/shop/shopDialog.ts:223-225`): select on a digit
-  and buy on Enter, or keep numbers fixed while the dialog is open. [18 Dec 2026, AI playtest round 1]
-- The map hover card stays on its old tile after a click and the camera's recentre (`src/rendering/mapPointer.ts`, set
-  on mouse move only): clear it on click. [18 Dec 2026, AI playtest round 1]
 
 ## Unsorted
+- `bearingTo` (`src/ui/console/consoleModel.ts`) nests two ternaries (SonarCloud on PR #273); rewriting it with `if`s
+  must prune `eslint-suppressions.json`, a rail, so it waits for a second look that runs. [19 Dec 2026]
 - A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
   (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest

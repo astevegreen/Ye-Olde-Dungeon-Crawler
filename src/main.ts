@@ -129,6 +129,7 @@ import { hasFreeGrimoireSlot } from './ui/characterMenu/spellbookGrimoires';
 import { MessageLogModal } from './ui/messageLogModal';
 import { OverflowWarning } from './ui/overflowWarning';
 import type { ContextAction } from './ui/console/consoleModel';
+import { ContextKeyGuard } from './ui/console/contextKeyGuard';
 import { SettingsManager } from './ui/settings/settingsManager';
 import { KeybindModal } from './ui/settings/keybindModal';
 import { MainMenu } from './ui/menus/mainMenu';
@@ -659,13 +660,24 @@ window.addEventListener('DOMContentLoaded', () => {
     },
   });
 
+  const contextKeyGuard = new ContextKeyGuard();
+
   /** Runs the console's context action through the same engine actions its keys use. */
   function runContextAction(action: ContextAction): void {
     const engine = activeEngine;
     if (!engine) return;
     const p = engine.player;
+    const held = contextKeyGuard.hold(engine, action);
+    if (held) {
+      engine.log(held);
+      return;
+    }
     switch (action.kind) {
-      case 'attack':
+      case 'attack': {
+        const [dx, dy] = [action.dx ?? 0, action.dy ?? 0];
+        contextKeyGuard.attack(engine, dx, dy, () => engine.handlePlayerAction(new MovementAction(p, dx, dy)));
+        break;
+      }
       case 'talk':
       case 'open_door':
         engine.handlePlayerAction(new MovementAction(p, action.dx ?? 0, action.dy ?? 0));

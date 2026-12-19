@@ -380,12 +380,15 @@ describe('ShopDialog', () => {
         ware('rope', 'Rope'),
       ]);
 
-    it('buys the selected item by its id with Enter, and any of the first nine at once by number', () => {
+    it('buys the selected item by its id with Enter; a number picks its row and buys nothing until Enter', () => {
       const shop = new ShopDialog();
       shop.open(npc('merchant'), merchant(), engine);
       shop.handleKeyDown(key('ArrowDown'), engine);
       shop.handleKeyDown(key('Enter'), engine);
       shop.handleKeyDown(key('3'), engine);
+      expect(commandTypes()).toEqual(['buy_item']);
+      shop.handleKeyDown(key('9'), engine); // no ninth row: the pick stays
+      shop.handleKeyDown(key('Enter'), engine);
       const ids = dispatch.mock.calls.map((c) => (c[0] as unknown as { payload: { itemIndex: string } }).payload.itemIndex);
       expect(commandTypes()).toEqual(['buy_item', 'buy_item']);
       expect(ids).toEqual(['bread', 'rope']);
@@ -403,8 +406,10 @@ describe('ShopDialog', () => {
       const markup = html();
       expect(markup.match(/data-row=/g)).toHaveLength(2);
       expect(markup).toContain('×3');
-      shop.handleKeyDown(key('2'), engine);
-      shop.handleKeyDown(key('1'), engine);
+      for (const row of ['2', '1']) {
+        shop.handleKeyDown(key(row), engine);
+        shop.handleKeyDown(key('Enter'), engine);
+      }
       const ids = dispatch.mock.calls.map((c) => (c[0] as unknown as { payload: { itemIndex: string } }).payload.itemIndex);
       expect(ids).toEqual(['bread', 'torch-1']);
     });
@@ -569,7 +574,7 @@ describe('ShopDialog', () => {
         expect(selectedRow()).toBeUndefined();
       });
 
-      it('a number key or a click picks as usual, and a sell-out elsewhere keeps the selected ware', () => {
+      it('a number key or a click picks a row, and only Enter then buys it', () => {
         const shop = open();
         shop.handleKeyDown(key('ArrowDown'), engine);
         shop.handleKeyDown(key('Enter'), engine);
@@ -577,9 +582,11 @@ describe('ShopDialog', () => {
         (doc.querySelector('[data-row="2"]') as HTMLElement).click();
         expect(selectedRow()).toBe('2');
         expect(doc.getElementById('shop-trade')?.textContent).toContain('Buy for');
-        shop.handleKeyDown(key('1'), engine); // Alpha Cap sells out above the selected Delta Cap
+        shop.handleKeyDown(key('1'), engine);
+        expect(rowNames()).toEqual(['Alpha Cap', 'Charlie Cap', 'Delta Cap']);
+        expect(selectedRow()).toBe('0');
+        shop.handleKeyDown(key('Enter'), engine); // Alpha Cap sells out
         expect(rowNames()).toEqual(['Charlie Cap', 'Delta Cap']);
-        expect(selectedRow()).toBe('1');
       });
 
       it('handles the last row, an emptied list and a switch of lists', () => {
@@ -639,17 +646,16 @@ describe('ShopDialog', () => {
         expect(selectedRow()).toBe('0');
       });
 
-      it('lands Down on the ware that really follows the gap when a number key sold a row above it', () => {
+      it('picks by the number a row shows now, after a sell-out renumbered the list', () => {
         const merch = new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo'].map((n) => ware(n, `${n} Cap`)));
         const shop = open(merch);
         shop.handleKeyDown(key('ArrowDown'), engine);
         shop.handleKeyDown(key('ArrowDown'), engine);
         shop.handleKeyDown(key('Enter'), engine); // Charlie Cap sells out
-        shop.handleKeyDown(key('1'), engine); // so does Alpha Cap, above the gap
-        expect(rowNames()).toEqual(['Bravo Cap', 'Delta Cap', 'Echo Cap']);
-        expect(selectedRow()).toBeUndefined();
-        shop.handleKeyDown(key('ArrowDown'), engine);
-        expect(selectedRow()).toBe('1');
+        expect(rowNames()).toEqual(['Alpha Cap', 'Bravo Cap', 'Delta Cap', 'Echo Cap']);
+        shop.handleKeyDown(key('3'), engine);
+        expect(selectedRow()).toBe('2');
+        expect(doc.querySelector('.shop-detail')?.textContent).toContain('Delta Cap');
       });
 
       it("keeps Buy's gap when Sell sells out too, and J on a sold-out Sell list picks nothing", () => {
@@ -709,18 +715,21 @@ describe('ShopDialog', () => {
       const shop = new ShopDialog();
       shop.open(npc('merchant'), merchant(), engine);
       // The bump that opened the shop: the key's next press lands at once.
-      for (const k of ['6', 'Enter', ' ', 'j', 'm']) expect(shop.handleKeyDown(key(k), engine)).toBe(true);
+      for (const k of ['Enter', ' ', 'j', 'm']) expect(shop.handleKeyDown(key(k), engine)).toBe(true);
       now += 100;
-      shop.handleKeyDown(key('2'), engine);
+      shop.handleKeyDown(key('Enter'), engine);
       expect(dispatch).not.toHaveBeenCalled();
       // Past the moment, a held key's repeats still do nothing; a fresh press trades.
       now += 200;
-      for (const k of ['3', 'Enter', ' ', 'j', 'm']) shop.handleKeyDown(key(k, true), engine);
+      for (const k of ['Enter', ' ', 'j', 'm']) shop.handleKeyDown(key(k, true), engine);
       expect(dispatch).not.toHaveBeenCalled();
-      // Navigation is never held back.
+      // Navigation, a number's pick of a row included, is never held back, and trades nothing.
       shop.handleKeyDown(key('ArrowDown', true), engine);
       expect(shop.selectedBuyIndex).toBe(1);
-      shop.handleKeyDown(key('3'), engine);
+      shop.handleKeyDown(key('3', true), engine);
+      expect(shop.selectedBuyIndex).toBe(2);
+      expect(dispatch).not.toHaveBeenCalled();
+      shop.handleKeyDown(key('Enter'), engine);
       shop.handleKeyDown(key('j'), engine);
       expect(commandTypes()).toEqual(['buy_item', 'sell_junk']);
     });

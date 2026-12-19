@@ -1,12 +1,5 @@
-import type { Position } from '../engine';
-import type { GameEngine } from '../engine';
-import { findAStarPath } from '../engine';
-import { MovementAction } from '../engine';
-import { OpenDoorAction } from '../engine';
-import { AutoRestManager } from '../engine';
-import { NPC } from '../engine';
-import { stairsLine } from '../engine';
-import type { Entity } from '../engine';
+import { AutoRestManager, MovementAction, NPC, OpenDoorAction, findAStarPath, stairsLine } from '../engine';
+import type { Entity, GameEngine, Position } from '../engine';
 
 export interface NavigationOptions {
   stepDelayMs?: number;

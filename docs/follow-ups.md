@@ -71,7 +71,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
 - Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
   1. Early Seiðr: five of six testers ran dry after about three Magic Arrows (3 mana, pool `int*2+5`, rest regen 1 per
-     2 turns) while the rite countdown refuses Rest. Options: (1) keep as built, (2) a cheaper or free first arrow in
+     2 turns) while the rite countdown refuses Rest; 11 of 20 in round 4. Options: (1) keep as built, (2) a cheaper or free first arrow in
      the prologue, (3) say once, when Seiðr runs low, that melee and kills restore it. Rec: Option 3.
   2. Reading before play: the controls card and early tips (factions, grimoire, kill rites, pacts) felt like homework
      to five of six, and again to five of six in round 2. Options: (1) keep, (2) hold the tips until the prologue raid
@@ -85,8 +85,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
 - Open, from AI playtest round 2 ([`playtests/2026-12-19-round-2.md`](playtests/2026-12-19-round-2.md)):
   1. The raid countdown: four of six testers saw it but didn't know that a villager not freed in time is lost, or that
-     killing the warlocks doesn't stop it, and eight of twelve in round 3 (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in
-     the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
+     killing the warlocks doesn't stop it; eight of twelve in round 3, fourteen of twenty in round 4
+     (`src/content/cotw/prologue.ts:247`, `:278`). Options: (1) keep, (2) say in the objective that each villager still held when the rite ends is lost, (3) Option 2, plus a log line when a
      villager is lost. Rec: Option 3.
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`, `src/ui/console/consoleModel.ts`, `src/ui/shop/shopDialog.ts`, `src/rendering/mapPointer.ts`)
@@ -122,17 +122,27 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   reaches 6): only blink and swap refuse "Too far" (`src/engine/magic/spellPipeline.ts:894-905`), and the aim card's
   range note is for bursts only (`src/rendering/targeting-overlay.ts:569-586`). [19 Dec 2026, AI playtest round 2]
   Seven of twelve round 3 testers lost Seiðr to it, the most raised defect of that round. [19 Dec 2026, AI playtest
-  round 3]
+  round 3] A friendly in the ray's path gets no warning either: the aim card's "X is in the way" note is for bursts
+  only (`targeting-overlay.ts:569-575`), and a round 4 arrow aimed at a warlock hit Bjorn (`src/engine/magic/castReach.ts:184`).
+  Work the shortfall note out for rays too. [19 Dec 2026, AI playtest round 4]
 - A content pre-hook's refusal never reaches the player: during the prologue raid, Talk or a bump on Bjorn or Ranvild,
   a barred door and a captor-guarded villager refuse with a line (`src/content/cotw/prologue.ts:419`, `:425`, `:430`,
   `:499`), but the pipeline returns a short-circuited result unlogged (`src/engine/actions/actionPipeline.ts:111-116`,
   §8.1) and the key and console callers drop it (`src/rendering/input-handler.ts:145`, `src/main.ts:663-671`). Five of
-  twelve round 3 testers found Talk dead, and one quit stuck behind Bjorn. Log a refused player action's message once,
+  twelve round 3 testers found Talk dead, and one quit stuck behind Bjorn; nine of twenty in round 4. Log a refused player action's message once,
   as a wall bump does (`movement.ts:216-218`). [19 Dec 2026, AI playtest round 3]
 - Playtest signals count pressing 1 (the spell aim) as an input with no effect in all twelve round 3 runs: in the game,
   the state key leaves out the screen hash (`scripts/playtest/signals.mjs:26`), so opening an overlay or the aim reads
   as nothing. Count a changed screen hash as an effect, or skip inputs that only open an overlay. [19 Dec 2026, AI
   playtest round 3]
+- Character creation never says what STR, INT, CON and DEX do: the rows carry only "Raise/Lower STR" titles
+  (`index.html:181`), and the leftover-points dialog (`src/ui/title-screen.ts:387`) asks where points go before anything
+  explains them; 11 of 20 round 4 testers, and every newcomer embarked with points unspent. Give each stat a one-line
+  description of what it feeds. [19 Dec 2026, AI playtest round 4]
+- AI playtesters don't reach the dungeon: in round 4 all twenty quit on their own (20-111 actions) against a 400-turn
+  budget, Haiku in the prologue raid and Sonnet mostly "to give feedback", so two of twenty saw floor 1. Give
+  `scripts/playtest/run.mjs` a dungeon start (a fresh hero on floor 1) and a play-prompt line asking the tester to play
+  until stuck or dead (`scripts/playtest/personas.mjs`). [19 Dec 2026, AI playtest round 4]
 - The stairs line ("You stand upon stairs leading down…") is logged on every step that lands on stairs
   (`src/engine/actions/arrival.ts:25-28`, run by `movement.ts:266`), so a click-travel path that crosses stairs leaves a
   stale line and a following '>' fails: skip it mid-travel, or log it only where travel stops. [19 Dec 2026, AI

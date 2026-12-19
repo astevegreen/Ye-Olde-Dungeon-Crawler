@@ -70,3 +70,4 @@ How the pipeline was planned and built: [pipeline-plan.md](pipeline-plan.md).
 - [2026-12-18, round 1](2026-12-18-round-1.md): three models by two personas, the first minutes and floor 1.
 - [2026-12-19, round 2](2026-12-19-round-2.md): the same six with signals and triage, the first baseline to compare with.
 - [2026-12-19, round 3](2026-12-19-round-3.md): twelve testers (each pair played twice), with the round's usage measured.
+- [2026-12-19, round 4](2026-12-19-round-4.md): twenty Haiku and Sonnet testers with 400 turns; all quit, two reached the dungeon.

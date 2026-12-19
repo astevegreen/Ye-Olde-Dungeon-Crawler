@@ -20,7 +20,7 @@ import { BashDoorAction } from '../../../engine/actions/door';
 import { DeathResolver } from '../../../engine/combat/deathResolver';
 import { setCounter } from '../../../engine/state/worldState';
 import { cotwManifest } from '../index';
-import { COTW_PROLOGUE, GATEWARD_CHOICE, GATEWARD_HEARD_FLAG, PROLOGUE_VILLAGERS } from '../prologue';
+import { COTW_PROLOGUE, GATEWARD_CHOICE, GATEWARD_HEARD_FLAG, PROLOGUE_OBJECTIVES, PROLOGUE_VILLAGERS } from '../prologue';
 import { TOWN_BUILDINGS, TOWN_STAIRS_DOWN } from '../townLayout';
 import { SpellPipeline } from '../../../engine/magic/spellPipeline';
 
@@ -243,6 +243,11 @@ describe('cotw prologue: the night raid', () => {
     const bjorn = engine.map.getEntityById('npc-guard') as NPC;
     standBeside(engine, bjorn);
     expect(step(engine, 1, 0).message).toMatch(/Bjorn leans on his spear/);
+  });
+
+  it('says in its objective what the countdown costs: the held go down with the coven (AI playtests 2-4)', () => {
+    const raid = PROLOGUE_OBJECTIVES.find((o) => o.id === 'cotw_objective_prologue_raid');
+    expect(raid?.text).toMatch(/still held when the rite ends are dragged below/);
   });
 
   it('ends when the countdown runs out: the held are taken, dawn comes, Hallvard waits', () => {

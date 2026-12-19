@@ -17,6 +17,7 @@ import { defaultPlatformAdapter, getBrowserStorage } from './platform';
 import { floorTag, resolveBranding } from './branding';
 import { formatWeight } from './units';
 import { fillFirstStatRow } from './firstStatRow';
+import { STAT_ROWS, statHelp } from './statHelp';
 import type { AutosaveManager } from '../engine';
 
 export interface TitleScreenOptions {
@@ -126,6 +127,7 @@ export class TitleScreen {
 
     const manaLabel = document.getElementById('preview-mana-label');
     if (manaLabel) manaLabel.textContent = resolveBranding(this.profileManager.manifest).manaName;
+    this.fillStatHelp();
 
     this.rosterListEl = document.getElementById('roster-list');
     this.resumeBtn = document.getElementById('btn-resume') as HTMLButtonElement | null;
@@ -386,8 +388,8 @@ export class TitleScreen {
     showConfirmDialog({
       title: one ? 'A point left to place' : 'Points left to place',
       message: one
-        ? '1 point still to place. Place it, or embark without it?'
-        : `${left} points still to place. Place them, or embark without them?`,
+        ? '1 point still to place. It raises a stat above, and is lost if you embark now. Place it, or embark without it?'
+        : `${left} points still to place. Each raises a stat above, and any left are lost if you embark now. Place them, or embark without them?`,
       cancelLabel: one ? 'Place it' : 'Place them',
       confirmLabel: one ? 'Embark without it' : 'Embark without them',
       danger: false,
@@ -395,6 +397,16 @@ export class TitleScreen {
       onConfirm: () => this.embarkNewHero(),
       onCancel: () => this.focusFirstRaiseButton(),
     });
+  }
+
+  /** One line per attribute under the stat rows: what raising it does, before any point is placed. */
+  private fillStatHelp(): void {
+    const list = document.getElementById('stat-help');
+    if (!list) return;
+    const help = statHelp(this.profileManager.manifest);
+    list.innerHTML = STAT_ROWS.filter(([attr]) => help[attr])
+      .map(([attr, short]) => `<li><b>${short}</b> ${escapeHtml(help[attr])}</li>`)
+      .join('');
   }
 
   /** Back on the creation screen, focus where the points are placed: the first Raise that can still rise. */

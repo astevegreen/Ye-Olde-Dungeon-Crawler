@@ -125,10 +125,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   the state key leaves out the screen hash (`scripts/playtest/signals.mjs:26`), so opening an overlay or the aim reads
   as nothing. Count a changed screen hash as an effect, or skip inputs that only open an overlay. [19 Dec 2026, AI
   playtest round 3]
-- Character creation never says what STR, INT, CON and DEX do: the rows carry only "Raise/Lower STR" titles
-  (`index.html:181`), and the leftover-points dialog (`src/ui/title-screen.ts:387`) asks where points go before anything
-  explains them; 11 of 20 round 4 testers, and every newcomer embarked with points unspent. Give each stat a one-line
-  description of what it feeds. [19 Dec 2026, AI playtest round 4]
 - AI playtesters don't reach the dungeon: in round 4 all twenty quit on their own (20-111 actions) against a 400-turn
   budget, Haiku in the prologue raid and Sonnet mostly "to give feedback", so two of twenty saw floor 1. Give
   `scripts/playtest/run.mjs` a dungeon start (a fresh hero on floor 1) and a play-prompt line asking the tester to play

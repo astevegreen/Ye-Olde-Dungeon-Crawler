@@ -78,10 +78,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): reading before play (round
   1's question 2, Options 2 and 3). First-time hints wait, unshown, until the prologue raid ends, and the controls
   card keeps to moving, diagonals, the context key F and the spells. The potion keys, the mouse, the log and F3 went;
-  K still opens every key. [19 Dec 2026, AI playtest rounds 1-2]
+  Ctrl+K lists every key in play. [19 Dec 2026, AI playtest rounds 1-2]
+- 19 Dec, on AI playtest round 1 ("I approve all your recommendations except for #7"): diagonals (round 1's question
+  3, Option 2). The card names the letter keys bound to a diagonal, as the player bound them: Y north-west and N
+  south-east by default. U and B were not added: they open the Character tab and the Bestiary (`fixedKeys.ts`), and
+  only the number pad steps north-east and south-west (checked in the built game). The card's "every other key is one
+  press of K away" was wrong too, since K moves north in play; it now names Ctrl+K. [19 Dec 2026, AI playtest round 1]
 - Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
-  3. Diagonals: three testers missed that Y U B N move diagonally (`src/rendering/inputKeys.ts:16-19`). Options: (1)
-     keep, (2) show Y U B N on the controls card. Rec: Option 2.
   5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
   6. Kills and Seiðr: the approved early-Seiðr line (Option 3) assumed melee and kills restore Seiðr. They don't,
@@ -89,6 +92,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the
      pool), which gives a caster a way back mid-fight. Rec: Option 1 until the rules settle; Option 2 changes balance
      everywhere, not just the raid. [19 Dec 2026]
+  7. U and B as diagonals: the approved card change assumed Y U B N all step diagonally, but U opens the Character tab
+     and B the Bestiary, so a player without a number pad has no letter key for north-east or south-west (only two
+     arrows held together). Options: (1) keep, (2) make U and B diagonals (classic roguelike keys) and move the
+     Character tab and Bestiary to other keys. Rec: Option 1: E already opens the Character tab and the two-arrow
+     chord covers both, so Option 2 trades two familiar keys for little. [19 Dec 2026]
 - 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): the raid objective says
   that any villager still held when the rite ends is dragged below (round 2's question 1, Option 3). The
   objective says "dragged below", not "lost", because they come back as floor 22's captives. The loss line already

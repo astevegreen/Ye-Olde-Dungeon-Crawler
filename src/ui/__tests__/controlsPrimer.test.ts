@@ -62,4 +62,18 @@ describe('the controls primer names the hero’s magic', () => {
     expect(html).not.toContain('controls-primer-more');
     expect(document.querySelectorAll('#controls-primer .ui-fact')).toHaveLength(4);
   });
+
+  it('names the letter keys bound to a diagonal, and only those (owner, 19 Dec 2026)', () => {
+    const bound: Record<string, string[]> = { move_nw: ['Num 7', 'Y'], move_ne: ['Num 9'], move_sw: ['Num 1'], move_se: ['Num 3', 'N'] };
+    const html = render({ keysFor: (action) => bound[action] ?? [] });
+    expect(html).toContain('step diagonally, and so do <span class="ui-key">Y</span> north-west and <span class="ui-key">N</span> south-east.');
+    expect(html).not.toContain('north-east and');
+    expect(render({ keysFor: () => [] })).toContain('(7, 9, 1, 3) step diagonally. With no number pad');
+  });
+
+  it('sends the player to the command palette for every key, not to K, which moves north in play', () => {
+    const html = render();
+    expect(html).toContain('<span class="ui-key">Ctrl+K</span> lists every command and its key');
+    expect(html).not.toContain('one press of K');
+  });
 });

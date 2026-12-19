@@ -79,15 +79,15 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      the prologue, (3) say once, when Seiðr runs low, that melee and kills restore it. Rec: Option 3.
   3. Diagonals: three testers missed that Y U B N move diagonally (`src/rendering/inputKeys.ts:16-19`). Options: (1)
      keep, (2) show Y U B N on the controls card. Rec: Option 2.
-  4. Statues and frozen fountains in the village read as walkable to three testers, and to four of six in round 2,
-     who bumped the fountain under the raid countdown (its 2x2 footprint matches its sprite). Options: (1) keep, (2) a
-     darker base or outline on blocking village props. Rec: Option 2.
   5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
 - 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): the raid objective says
   that any villager still held when the rite ends is dragged below (round 2's question 1, Option 3). The
   objective says "dragged below", not "lost", because they come back as floor 22's captives. The loss line already
   existed ("They drag Eir, the temple's acolyte, down into the dark."). [19 Dec 2026, AI playtest rounds 2-4]
+- 19 Dec, on AI playtest round 1 ("I approve all your recommendations except for #7"): blocking village props stand on
+  a dark footing, and the plaza fountain on a dark plinth over its whole 2x2, so they read as solid (round 1's question
+  4, Option 2; `src/content/cotw/terrain/zones/town.ts`). [19 Dec 2026, AI playtest rounds 1-2]
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the

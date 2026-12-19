@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TacticalTargetOverlay, pileLabelHtml, targetCardHtml } from '../tacticalTargetOverlay';
+import { TacticalTargetOverlay, fixtureLabel, pileLabelHtml, targetCardHtml } from '../tacticalTargetOverlay';
 import { Camera } from '../camera';
 import { GameEngine, Item, Monster } from '../../engine';
 
@@ -134,4 +134,27 @@ describe('TacticalTargetOverlay', () => {
     expect(pileLabelHtml([stack])).toMatch(/Torch ×5$/);
   });
 
+
+  // AI playtest round 2: the map carries no shop signs.
+  it("names a town building on its door, and only its door, only in town", () => {
+    const tiles: Record<string, string> = { '12,11': 'door_closed', '28,26': 'door_open', '30,30': 'door_closed' };
+    const engine = (floor: number) =>
+      ({
+        currentFloor: floor,
+        map: { getTile: (x: number, y: number) => ({ type: tiles[`${x},${y}`] ?? 'floor' }) },
+        manifest: {
+          town: {
+            buildings: [
+              { name: "Olaf's Store", bounds: { x1: 6, y1: 5, x2: 17, y2: 11 }, door: { x: 12, y: 11 } },
+              { name: 'Temple', bounds: { x1: 23, y1: 26, x2: 33, y2: 33 }, door: { x: 28, y: 26, isOpen: true } },
+            ],
+          },
+        },
+      }) as unknown as GameEngine;
+    expect(fixtureLabel(engine(0), 12, 11)).toEqual({ icon: 'door', text: "Olaf's Store" });
+    expect(fixtureLabel(engine(0), 28, 26)).toEqual({ icon: 'door', text: 'Temple' });
+    expect(fixtureLabel(engine(0), 30, 30)).toEqual({ icon: 'door', text: 'Closed door' });
+    expect(fixtureLabel(engine(0), 12, 10)).toBeNull();
+    expect(fixtureLabel(engine(3), 12, 11)).toEqual({ icon: 'door', text: 'Closed door' });
+  });
 });

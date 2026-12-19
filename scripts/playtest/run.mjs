@@ -455,8 +455,10 @@ async function main() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main().catch((err) => {
+  try {
+    await main();
+  } catch (err) {
     process.stderr.write(`${err?.stack ?? err}\n`);
     process.exit(1);
-  });
+  }
 }

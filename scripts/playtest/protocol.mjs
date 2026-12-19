@@ -11,11 +11,11 @@ const FALLBACK_PROTOCOL = '2025-06-18';
  * @returns {Promise<object | null>} the response, or null for a notification
  */
 export async function handleMessage(msg, server) {
-  const isRequest = msg && msg.id !== undefined && msg.id !== null;
+  const isRequest = msg?.id !== undefined && msg.id !== null;
   const reply = (result) => ({ jsonrpc: '2.0', id: msg.id, result });
   const fail = (code, message) => ({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code, message } });
 
-  if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
+  if (msg?.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return isRequest ? fail(-32600, 'Invalid request') : null;
   }
   if (!isRequest) return null; // notifications (initialized, cancelled) need no answer
@@ -75,6 +75,6 @@ export function serveStdio(server, { onClose } = {}) {
     }
   });
   process.stdin.on('end', () => {
-    chain.then(() => onClose?.());
+    void chain.then(() => onClose?.());
   });
 }

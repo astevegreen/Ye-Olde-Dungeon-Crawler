@@ -123,7 +123,7 @@ export class AutoExplorer {
       const named = `${/^[aeiou]/i.test(foe.name) ? 'an' : 'a'} ${foe.name}`;
       return this.finish(this.legs === 0 ? `Not while ${named} is in sight.` : `You stop exploring: ${named} is in sight.`);
     }
-    if (++this.legs > MAX_LEGS) return this.finish();
+    if (++this.legs > MAX_LEGS) return this.finish('You stop exploring: press it again to go on.');
     const target = nearestFrontier(this.engine, this.reached);
     if (!target) return this.finish('Nothing you can reach is left unexplored here.');
     const started = this.nav.navigatePlayerTo(target.x, target.y, {

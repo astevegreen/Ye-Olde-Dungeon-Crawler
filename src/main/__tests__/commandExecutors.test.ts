@@ -257,6 +257,7 @@ describe('commandExecutors: each does its action on the engine it is handed', ()
     ['story', 'openMenuTab', ['story']],
     ['cast-quick-spell-1', 'triggerQuickSpell', [0]],
     ['rest', 'startRest', []],
+    ['explore', 'startExplore', []],
     ['diagnostics', 'toggleDiagnostics', []],
     ['message-log', 'openMessageLog', []],
     ['feedback', 'toggleFeedback', []],

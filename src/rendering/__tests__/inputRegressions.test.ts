@@ -155,6 +155,7 @@ function wiredHandler() {
   ih.inspectOverlay = look as never;
   ih.mapOverlay = { isOpen: false, toggle: vi.fn(() => { opened.push('map'); }), handleKeyDown: vi.fn() } as never;
   ih.autoRestRunner = { active: false, start: vi.fn(() => { opened.push('rest'); }), cancel: vi.fn() } as never;
+  ih.autoExplorer = { active: false, start: vi.fn(() => { opened.push('explore'); }), stop: vi.fn() } as never;
   return { engine, ih, opened, look };
 }
 
@@ -304,6 +305,17 @@ describe('R-rend-13 · Settings own the movement keys: a key the player unbinds 
 
     expect(expected.length).toBeGreaterThan(20);
     expect(got).toEqual(expected);
+  });
+});
+
+describe('auto-explore has its own chord: Shift+O explores, bare O stays Story (owner, 19 Dec 2026)', () => {
+  it('Shift+O starts exploring and opens nothing; O opens the Story tab', () => {
+    const { ih, opened } = wiredHandler();
+    ih.handleKeyDown({ ...ev('KeyO'), shiftKey: true } as KeyboardEvent);
+    ih.handleKeyDown(ev('KeyO'));
+    ih.destroy();
+
+    expect(opened).toEqual(['explore', 'tab:story']);
   });
 });
 

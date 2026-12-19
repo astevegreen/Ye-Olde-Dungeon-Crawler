@@ -86,6 +86,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      darker base or outline on blocking village props. Rec: Option 2.
   5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
+  6. Kills and Seiðr: the approved early-Seiðr line (Option 3) assumed melee and kills restore Seiðr. They don't,
+     unless the hero wears Spell-Thief gear or has Essence Siphon (`deathResolver.ts`), so the line built instead points
+     to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the
+     pool), which gives a caster a way back mid-fight. Rec: Option 1 until the rules settle; Option 2 changes balance
+     everywhere, not just the raid. [19 Dec 2026]
 - Open, from AI playtest round 2 ([`playtests/2026-12-19-round-2.md`](playtests/2026-12-19-round-2.md)):
   1. The raid countdown: four of six testers saw it but didn't know that a villager not freed in time is lost, or that
      killing the warlocks doesn't stop it; eight of twelve in round 3, fourteen of twenty in round 4

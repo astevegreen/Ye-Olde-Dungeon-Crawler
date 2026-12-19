@@ -514,7 +514,11 @@ function warnLowSeidr(ctx: EngineContext): void {
   const costs = COTW_SPELLS.filter((s) => p.spellsKnown.includes(s.id) && s.manaCost > 0).map((s) => effectiveManaCost(p, s));
   if (costs.length === 0 || p.mana >= Math.min(...costs)) return;
   setFlag(ctx.worldState, FLAG_TOLD_LOW_SEIDR, true);
-  ctx.log('Your Seiðr runs low, and while the coven’s rite lasts there is no resting to win it back. Fight on with your weapon, or drink a Seiðr draught.');
+  // The raid's one Seiðr draught is Sigrun's gift (her `freedMessage`), so the line says where it is.
+  const draught = prologueVillagerSaved(ctx, 'prologue-sigrun')
+    ? 'or drink the Seiðr draught Sigrun left you.'
+    : 'and Sigrun, held by Olaf’s store, carries a Seiðr draught.';
+  ctx.log(`Your Seiðr runs low, and while the coven’s rite lasts there is no resting to win it back. Fight on with your weapon, ${draught}`);
 }
 
 /** A door opened or bashed straight (a key, not a bump) is as barred as one walked into. */

@@ -294,7 +294,7 @@ export class ContextHelp {
             { key: 'Shift+1-4', label: 'Drink from the potion row' },
             { key: 'F', label: 'The action on the console button' },
             { key: 'X / L', label: 'Look at tiles and monster intents' },
-            { key: 'Esc', label: 'Menu: settings, save, exit' },
+            { key: 'Esc', label: 'Menu: settings (Interface size), save' },
           ],
           tip: 'Tip: The doors are barred and the townsfolk hidden until this is over. The line under your spells says where to go, and a glowing slot is the move the moment calls for.',
         };
@@ -372,7 +372,7 @@ export class ContextHelp {
             { key: 'R / S / C', label: 'Rest / Search for secrets / Close door' },
             { key: 'Shift+D', label: 'Disarm a trap you have found, underfoot or beside you' },
             { key: '> / Enter', label: 'Take the stairs you stand on, up or down' },
-            { key: 'Esc / Q', label: 'Menu: settings, save, exit' },
+            { key: 'Esc / Q', label: 'Menu: settings (Interface size), save' },
             { key: 'Mouse', label: 'Click a distant tile to walk there; point at anything to see it' },
             { key: 'F3', label: 'Report a bug or suggest an idea' },
           ],

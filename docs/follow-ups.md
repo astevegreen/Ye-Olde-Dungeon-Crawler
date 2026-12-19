@@ -94,6 +94,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
 
 ## Unsorted
+- The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
+  (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
 - `bearingTo` (`src/ui/console/consoleModel.ts`) nests two ternaries (SonarCloud on PR #273); rewriting it with `if`s
   must prune `eslint-suppressions.json`, a rail, so it waits for a second look that runs. [19 Dec 2026]
 - A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
@@ -101,12 +103,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
   foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
   warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
-- Shops have no name on the map: the hover card names only stairs and doors
-  (`src/rendering/tacticalTargetOverlay.ts:141-153`), and the building names in `TOWN_BUILDINGS`
-  (`src/content/cotw/townLayout.ts:58-63`) never reach it. Name a shop's door on hover. [19 Dec 2026, AI playtest round 2]
-- Two round 2 testers found the text too small; none found the Interface size setting
-  (`src/ui/settings/settingsManager.ts:131`). Check that it scales the message log and stat boxes, and point to it from
-  the controls card or help. [19 Dec 2026, AI playtest round 2]
 - The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
   only played against a scripted fake endpoint; once a key is set, run one short tester per provider
   (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]

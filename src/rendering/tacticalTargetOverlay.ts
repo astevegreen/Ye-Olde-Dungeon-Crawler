@@ -94,7 +94,7 @@ export class TacticalTargetOverlay {
     const items = engine.map.getItemsAt(t.x, t.y);
     if (items && items.length > 0) return { className: 'mc-pill is-loot', place, html: pileLabelHtml(items) };
 
-    const label = fixtureLabel(engine.map.getTile(t.x, t.y));
+    const label = fixtureLabel(engine, t.x, t.y);
     return label ? { className: 'mc-pill is-fixture', place, html: `${iconHtml(label.icon)} ${escapeHtml(label.text)}` } : null;
   }
 }
@@ -138,7 +138,15 @@ export function pileLabelHtml(items: readonly Item[]): string {
   return `${iconHtml('loot')} ${escapeHtml(stackLabel(first))}${more}`;
 }
 
-function fixtureLabel(tile: TileDefinition | null | undefined): { icon: UiIconName; text: string } | null {
+/**
+ * A fixture's label: stairs, or a door, which names its town building (the map carries no shop signs, so
+ * testers never found the shops by name, AI playtest round 2).
+ */
+export function fixtureLabel(engine: GameEngine, x: number, y: number): { icon: UiIconName; text: string } | null {
+  const tile: TileDefinition | null | undefined = engine.map.getTile(x, y);
+  const isDoor = tile?.type === 'door_closed' || tile?.type === 'door_open';
+  const building = isDoor && engine.currentFloor === 0 ? engine.manifest?.town?.buildings.find((b) => b.door.x === x && b.door.y === y) : undefined;
+  if (building) return { icon: 'door', text: building.name };
   switch (tile?.type) {
     case 'stairs_down':
       return { icon: 'stairs', text: 'Stairs down' };

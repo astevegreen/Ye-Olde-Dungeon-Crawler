@@ -20,6 +20,7 @@ import {
   MovementAction,
   NPC,
   concludePrologue,
+  effectiveManaCost,
   getCounter,
   getFlag,
   incrementCounter,
@@ -29,6 +30,7 @@ import {
   setFlag,
 } from '../../engine';
 import { makeLootItem } from './items/makeItem';
+import { COTW_SPELLS } from './spells';
 
 /**
  * The night the hearth went cold (`manifest.prologue`, docs/architecture/content-extensibility.md):
@@ -56,6 +58,8 @@ const FLAG_COVEN_FLED = 'cotw_prologue_coven_fled';
 const FLAG_COUNTDOWN_STOPPED = 'cotw_prologue_countdown_stopped';
 const FLAG_STRUCK_DOWN = 'cotw_prologue_struck_down';
 const FLAG_SAW_COVEN = 'cotw_prologue_saw_coven';
+/** The hero has been told, once, how Seiðr comes back while the rite bars rest. */
+const FLAG_TOLD_LOW_SEIDR = 'cotw_prologue_told_low_seidr';
 const FLAG_ALL_SAVED = 'cotw_prologue_all_saved';
 export const GATEWARD_HEARD_FLAG = 'cotw_prologue_gateward_heard';
 const COUNTER_SAVED = 'cotw_prologue_villagers_saved';
@@ -488,6 +492,7 @@ const PROLOGUE_RAID_HOOK: ActionHook = {
       return;
     }
     if (actor !== engine.player) return;
+    warnLowSeidr(engine);
     if (result && result.cost > 0) callOut(engine);
     if (getFlag(engine.worldState, FLAG_SAW_COVEN)) return;
     const p = engine.player;
@@ -497,6 +502,20 @@ const PROLOGUE_RAID_HOOK: ActionHook = {
     }
   },
 };
+
+/**
+ * Once, the first time the hero's Seiðr falls below their cheapest spell: how it comes back while
+ * the rite bars rest. Five of six round-1 AI playtesters ran dry after about three Magic Arrows,
+ * and 11 of 20 in round 4, not knowing the way back (owner decision, 19 Dec 2026).
+ */
+function warnLowSeidr(ctx: EngineContext): void {
+  if (getFlag(ctx.worldState, FLAG_TOLD_LOW_SEIDR)) return;
+  const p = ctx.player;
+  const costs = COTW_SPELLS.filter((s) => p.spellsKnown.includes(s.id) && s.manaCost > 0).map((s) => effectiveManaCost(p, s));
+  if (costs.length === 0 || p.mana >= Math.min(...costs)) return;
+  setFlag(ctx.worldState, FLAG_TOLD_LOW_SEIDR, true);
+  ctx.log('Your Seiðr runs low, and while the coven’s rite lasts there is no resting to win it back. Fight on with your weapon, or drink a Seiðr draught.');
+}
 
 /** A door opened or bashed straight (a key, not a bump) is as barred as one walked into. */
 const barredDoorHook = (actionType: 'OpenDoorAction' | 'BashDoorAction'): ActionHook => ({

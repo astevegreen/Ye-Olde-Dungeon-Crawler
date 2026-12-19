@@ -61,6 +61,28 @@ describe('cotw prologue: the night raid', () => {
     for (const v of PROLOGUE_VILLAGERS) expect({ x: villager(engine, v.id).x, y: villager(engine, v.id).y }).toEqual(v.position);
   });
 
+  it('says once, when Seiðr falls below the cheapest spell, how it comes back while the rite bars rest', () => {
+    const engine = newRun();
+    const told = () => engine.messages.filter((m) => m.startsWith('Your Seiðr runs low')).length;
+    engine.player.consumeMana(engine.player.mana - 3); // Magic Arrow's 3 left: not low yet
+    wait(engine);
+    expect(told()).toBe(0);
+    engine.player.consumeMana(1);
+    wait(engine);
+    expect(told()).toBe(1);
+    wait(engine);
+    wait(engine);
+    expect(told()).toBe(1);
+  });
+
+  it('says nothing of Seiðr once the raid is over', () => {
+    const engine = newRun();
+    engine.diagnostics.endPrologue?.();
+    engine.player.consumeMana(engine.player.mana);
+    wait(engine);
+    expect(engine.messages.some((m) => m.startsWith('Your Seiðr runs low'))).toBe(false);
+  });
+
   it('logs each raid refusal once, since the key and console callers drop the result', () => {
     const engine = newRun();
     const logged = (text: string) => engine.messages.filter((m) => m.includes(text)).length;

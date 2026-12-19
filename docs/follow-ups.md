@@ -69,10 +69,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - 18 Dec, on the follow-ups wrap-up ("proceed on recommendations"): kept as built per Y34 (owner, 1 Dec): a chain on a
   cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
   Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
+- 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): early Seiðr (round 1's
+  question 1, Option 3). The raid logs one line the first time the hero's Seiðr falls below their cheapest spell. The
+  recommendation said "melee and kills restore it", but they don't: kills restore Seiðr only with Spell-Thief gear or
+  the Slayer's Compendium's Essence Siphon (`deathResolver.ts`), and melee never does. So the line tells what is true: no resting while the rite
+  lasts, so fight on with the weapon or drink a Seiðr draught. Whether kills should restore Seiðr is a new rule, put
+  to the owner. [19 Dec 2026, AI playtest rounds 1 and 4]
 - Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
-  1. Early Seiðr: five of six testers ran dry after about three Magic Arrows (3 mana, pool `int*2+5`, rest regen 1 per
-     2 turns) while the rite countdown refuses Rest; 11 of 20 in round 4. Options: (1) keep as built, (2) a cheaper or free first arrow in
-     the prologue, (3) say once, when Seiðr runs low, that melee and kills restore it. Rec: Option 3.
   2. Reading before play: the controls card and early tips (factions, grimoire, kill rites, pacts) felt like homework
      to five of six, and again to five of six in round 2. Options: (1) keep, (2) hold the tips until the prologue raid
      ends, (3) shorten the controls card to movement, F and the spell keys. Rec: Options 2 and 3.

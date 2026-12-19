@@ -326,6 +326,37 @@ describe('markers on the map', () => {
     renderer.destroy();
   });
 
+  // AI playtest round 5: all four testers looked for the shops and found only the plaza's stalls.
+  it('signs each seen town door on its street side, steps aside for the pointer, and signs nothing below town', () => {
+    const buildings = [
+      { name: 'Store', buildingType: 'shop', bounds: { x1: 2, y1: 1, x2: 8, y2: 4 }, door: { x: 5, y: 4 } },
+      { name: 'Hall', buildingType: 'house', bounds: { x1: 2, y1: 7, x2: 8, y2: 11 }, door: { x: 5, y: 7 } },
+    ];
+    const open = (floor: number): CanvasRenderer => {
+      const map = new GameMap(20, 12, TILES.FLOOR);
+      const manifest = { id: 'test_pack', name: 'Test', town: { name: 'Town', buildings } } as never;
+      const engine = new GameEngine({ map, player: new Player({ id: 'hero', name: 'Hero', position: { x: 5, y: 5 } }), manifest, floor });
+      engine.updateFov();
+      const rec = recorder();
+      return new CanvasRenderer({ ...offscreen(), getContext: () => rec.ctx } as unknown as HTMLCanvasElement, engine);
+    };
+    type Sign = { html: string; place: { below?: boolean } };
+    const signs = (r: CanvasRenderer): Record<string, Sign> => (r as unknown as { signCards: () => Record<string, Sign> }).signCards();
+
+    const town = open(0);
+    expect(signs(town)).toEqual({
+      '5,4': expect.objectContaining({ html: 'Store', place: expect.objectContaining({ below: true }) }),
+      '5,7': expect.objectContaining({ html: 'Hall', place: expect.objectContaining({ below: false }) }),
+    });
+    town.pointAtTile(5, 4); // the pointer's own label names it
+    expect(Object.keys(signs(town))).toEqual(['5,7']);
+    town.destroy();
+
+    const below = open(1);
+    expect(signs(below)).toEqual({});
+    below.destroy();
+  });
+
   it('holds every marker still under Reduce motion, and moves them otherwise', () => {
     const trace = (motion: boolean, now: number): string => {
       const { renderer, calls } = setup((engine) => {

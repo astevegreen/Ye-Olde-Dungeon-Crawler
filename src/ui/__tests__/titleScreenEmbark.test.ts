@@ -71,13 +71,23 @@ describe('hero creation with points still to place', () => {
     removeDom();
   });
 
+  it('says under the stat rows what each attribute feeds, in the pack’s own words', () => {
+    const lines = [...h.doc.querySelectorAll('#stat-help li')].map((li) => li.textContent);
+    expect(lines).toEqual([
+      'STR melee damage and how much you can carry',
+      'INT your Seiðr pool and spell power',
+      'CON hit points and healing at each new level',
+      'DEX speed, defence, your chance to hit and dodging blows',
+    ]);
+  });
+
   it.each(ENTRY_PATHS)('$path with points left asks first and does not embark', ({ start }) => {
     leavePoints(h.screen, h.doc, 5);
     start(h.doc);
     expect(h.onNew).not.toHaveBeenCalled();
     expect(dialogOpen(h.doc)).toBe(true);
     expect(h.doc.getElementById('confirm-dialog')?.textContent).toContain(
-      '5 points still to place. Place them, or embark without them?'
+      '5 points still to place. Each raises a stat above, and any left are lost if you embark now. Place them, or embark without them?'
     );
   });
 
@@ -85,7 +95,7 @@ describe('hero creation with points still to place', () => {
     leavePoints(h.screen, h.doc, 1);
     start(h.doc);
     const text = h.doc.getElementById('confirm-dialog')?.textContent ?? '';
-    expect(text).toContain('1 point still to place. Place it, or embark without it?');
+    expect(text).toContain('1 point still to place. It raises a stat above, and is lost if you embark now. Place it, or embark without it?');
     expect(text).not.toContain('1 points');
   });
 
@@ -190,7 +200,7 @@ describe('hero creation with points still to place', () => {
     internals.attributes = { strength: 16, intelligence: 16, constitution: 15, dexterity: 14 };
     internals.poolPoints = 5;
     clickCreate(h.doc);
-    expect(h.doc.getElementById('confirm-dialog')?.textContent).toContain('3 points still to place. Place them, or embark without them?');
+    expect(h.doc.getElementById('confirm-dialog')?.textContent).toContain('3 points still to place. Each raises a stat above, and any left are lost if you embark now. Place them, or embark without them?');
   });
 
   it('a held Enter on the question presses nothing, and after it closes the held key is swallowed', () => {

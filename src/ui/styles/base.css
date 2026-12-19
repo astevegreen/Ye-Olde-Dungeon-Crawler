@@ -397,6 +397,19 @@
         color: var(--ui-text-muted);
         width: 30px;
       }
+      .stat-help {
+        list-style: none;
+        margin: 0 0 6px;
+        padding: 0;
+        font-size: var(--ui-text-xs);
+        color: var(--ui-text-muted);
+        line-height: 1.35;
+      }
+      .stat-help b {
+        display: inline-block;
+        width: 30px;
+        color: var(--ui-text);
+      }
       .stat-value {
         font: bold var(--ui-text-md) var(--ui-font-num);
         color: var(--ui-text);

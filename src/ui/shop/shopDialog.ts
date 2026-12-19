@@ -223,7 +223,7 @@ export class ShopDialog {
       // A number picks its row and Enter trades it: a number that traded at once bought the
       // wrong ware once the rows renumbered after a sale (AI playtest round 1).
       if (/^[1-9]$/.test(key)) {
-        const index = parseInt(key, 10) - 1;
+        const index = Number.parseInt(key, 10) - 1;
         if (index < this.rowsFor(engine).length) this.select(index);
         return true;
       }

@@ -104,6 +104,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   checked with `visual-check`. [19 Dec 2026, AI playtest round 2]
 
 ## Unsorted
+- `bearingTo` (`src/ui/console/consoleModel.ts`) nests two ternaries (SonarCloud on PR #273); rewriting it with `if`s
+  must prune `eslint-suppressions.json`, a rail, so it waits for a second look that runs. [19 Dec 2026]
 - A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
   (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest

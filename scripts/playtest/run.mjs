@@ -6,7 +6,7 @@
 //   node scripts/playtest/run.mjs [--models haiku,sonnet,opus] [--personas newcomer,veteran]
 //                                 [--turns 120] [--concurrency 3] [--timeout-min 60] [--probe-only]
 //                                 [--img-width 960]       (the tester's screenshot width; 1366 = full size)
-//                                 [--runner claude-cli]   (for models given without a prefix)
+//                                 [--runner claude-cli]   (for models given without a prefix; human: the owner plays, see below)
 //                                 [--keep-screenshots 6]  (API runners: screenshots kept in context; 0 = all)
 //                                 [--probe-model sonnet]  (the isolation probe's model)
 //                                 [--stall-limit 25]      (end a session after this many inputs in a row change nothing; 0 = never)
@@ -22,6 +22,9 @@
 //    provider's HTTP API with ANTHROPIC_API_KEY, OPENAI_API_KEY (OPENAI_BASE_URL
 //    for OpenRouter or a local server) or GEMINI_API_KEY; isolated by
 //    construction, so a round with no claude-cli job skips the probe.
+//  - human (runners/human.mjs): --runner human opens the game in a window for
+//    the owner to play; the same signals are logged, as a baseline. Models and
+//    personas don't apply; closing the window ends the run.
 // Output: .prompts/playtest/<stamp>/: per tester summary.json and signals.json
 // (scripts/playtest/signals.mjs), round.json with the round's arc and what the
 // runs agree on, and with --triage findings.md (scripts/playtest/triage.mjs).
@@ -35,12 +38,13 @@ import { log } from './session.mjs';
 import { comparePerception, computeSignals, roundAgreement, roundArc } from './signals.mjs';
 import { apiKeyEnv, playApi } from './runners/apiRunner.mjs';
 import { playClaudeCli, verifyIsolation } from './runners/claudeCli.mjs';
+import { playHuman } from './runners/human.mjs';
 import { getPlant } from './plants.mjs';
 import { triageRound } from './triage.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export const RUNNERS = ['claude-cli', 'anthropic-api', 'openai-api', 'gemini-api'];
+export const RUNNERS = ['claude-cli', 'anthropic-api', 'openai-api', 'gemini-api', 'human'];
 const PREFIXES = { claude: 'claude-cli', anthropic: 'anthropic-api', openai: 'openai-api', gemini: 'gemini-api' };
 for (const r of RUNNERS) PREFIXES[r] = r;
 
@@ -92,6 +96,7 @@ const VALUE_FLAGS = {
 function validate(opts) {
   if (!RUNNERS.includes(opts.runner)) throw new Error(`Unknown runner: ${opts.runner} (have: ${RUNNERS.join(', ')})`);
   if (!opts.models.length) throw new Error('--models needs at least one model');
+  if (opts.runner === 'human') return;
   for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
   if (opts.plant) getPlant(opts.plant);
   if (opts.imgWidth < MIN_IMG_WIDTH || opts.imgWidth > VIEWPORT.width) {
@@ -131,6 +136,11 @@ export function parseArgs(argv) {
     else VALUE_FLAGS[a](opts, String(v));
   }
   validate(opts);
+  if (opts.runner === 'human') {
+    // One player, the owner; a model or persona would mean nothing here.
+    Object.assign(opts, { models: ['owner'], personas: ['owner'], concurrency: 1, jobs: [{ runner: 'human', model: 'owner' }] });
+    return opts;
+  }
   opts.jobs = opts.models.map((m) => parseModel(m, opts.runner));
   return opts;
 }
@@ -141,7 +151,7 @@ export function parseArgs(argv) {
  */
 export function jobName({ runner, model }, persona, play = 1, repeat = 1) {
   const who = runner === 'claude-cli' ? model : `${runner.replace(/-api$/, '')}-${model}`;
-  const base = `${who.replace(/[^\w.-]+/g, '-')}-${persona}`;
+  const base = runner === 'human' ? 'owner' : `${who.replace(/[^\w.-]+/g, '-')}-${persona}`;
   return repeat > 1 ? `${base}-r${play}` : base;
 }
 
@@ -153,19 +163,27 @@ function readJsonl(file) {
     .map((l) => JSON.parse(l));
 }
 
+function playByHand({ name, dir, gameUrl, opts }) {
+  log(`${name}: the game is open in a window; play as you would, and close the window to stop (time limit ${opts.timeoutMin} min)`);
+  return playHuman({ dir, gameUrl, opts });
+}
+
+async function playModel({ name, dir, gameUrl, job, persona, opts }) {
+  const system = systemPrompt(persona);
+  const systemPromptFile = join(dir, 'system-prompt.txt');
+  writeFileSync(systemPromptFile, system);
+  log(`${name}: playing (up to ${opts.turns} turns, ${job.runner})`);
+  return job.runner === 'claude-cli'
+    ? playClaudeCli({ dir, gameUrl, model: job.model, systemPromptFile, opts })
+    : playApi({ runner: job.runner, dir, gameUrl, model: job.model, system, opts });
+}
+
 async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
   const name = jobName(job, persona, play, opts.repeat);
   const dir = join(roundDir, name);
   mkdirSync(dir, { recursive: true });
-  const system = systemPrompt(persona);
-  const systemPromptFile = join(dir, 'system-prompt.txt');
-  writeFileSync(systemPromptFile, system);
   const started = Date.now();
-  log(`${name}: playing (up to ${opts.turns} turns, ${job.runner})`);
-  const result =
-    job.runner === 'claude-cli'
-      ? await playClaudeCli({ dir, gameUrl, model: job.model, systemPromptFile, opts })
-      : await playApi({ runner: job.runner, dir, gameUrl, model: job.model, system, opts });
+  const result = job.runner === 'human' ? await playByHand({ name, dir, gameUrl, opts }) : await playModel({ name, dir, gameUrl, job, persona, opts });
 
   const actions = readJsonl(join(dir, 'actions.jsonl'));
   const quitEntry = actions.find((a) => a.tool === 'quit');
@@ -185,7 +203,7 @@ async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
     play,
     plant: opts.plant ? { id: opts.plant, planted } : undefined,
     imgWidth: opts.imgWidth,
-    keepScreenshots: job.runner === 'claude-cli' ? undefined : opts.keepScreenshots,
+    keepScreenshots: job.runner.endsWith('-api') ? opts.keepScreenshots : undefined,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
     ended,
     quitReason: quitEntry?.reason ?? null,
@@ -250,7 +268,7 @@ async function main() {
     opts.disabledPlugins = disabledPlugins;
     if (argv.includes('--keep-screenshots')) log('--keep-screenshots applies to API runners; claude -p manages its own context');
   } else {
-    log('probe: skipped (API-only run; isolated by construction)');
+    log('probe: skipped (no claude-cli tester; API testers are isolated by construction, and the owner needs no probe)');
   }
   if (opts.probeOnly) return;
 

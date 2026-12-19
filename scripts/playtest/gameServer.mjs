@@ -16,17 +16,14 @@
 
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import { modelViewport, scaleClick, VIEWPORT } from './coords.mjs';
 import { serveStdio } from './protocol.mjs';
 import { pressPlan } from './keys.mjs';
-import { plantScript } from './plants.mjs';
+import { nextFrames, openGame, readTruth, settle } from './page.mjs';
 import { stateKey } from './signals.mjs';
 
 const MODEL_VIEWPORT = modelViewport(process.env.PLAYTEST_IMG_WIDTH);
 const MODEL_JPEG_QUALITY = 0.72;
-const SETTLE_MS = 150; // after input, let a move or an effect play before the next look
-const FIRST_SETTLE_MS = 300; // after the page loads
 const CHORD_HOLD_MS = 50; // arrows held together, so the game reads one diagonal chord
 const MAX_KEYS = 20;
 const MAX_TEXT = 200;
@@ -62,114 +59,12 @@ function log(entry) {
 async function ensurePage() {
   if (page) return page;
   mkdirSync(join(outDir, 'shots'), { recursive: true });
-  browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: VIEWPORT });
-  // The built game is one offline file; anything else is a leak or a bug.
-  await context.route('**/*', (route) => {
-    const url = route.request().url();
-    if (/^(file|data|blob):/.test(url)) return route.continue();
-    pending.blocked.push(url);
-    return route.abort();
-  });
-  if (plant) await context.addInitScript(plantScript(plant));
-  page = await context.newPage();
+  ({ browser, page } = await openGame({ gameUrl, plant, pending }));
   if (MODEL_VIEWPORT.width < VIEWPORT.width) resizerPage = await browser.newPage();
-  page.on('dialog', async (d) => {
-    pending.dialogs.push(`${d.type()}: ${d.message()}`);
-    await d.accept().catch(() => {});
-  });
-  page.on('pageerror', (err) => pending.pageErrors.push(String(err?.message ?? err)));
-  await page.goto(gameUrl, { waitUntil: 'load' });
-  await settle(page, FIRST_SETTLE_MS);
   return page;
 }
 
-const nextFrames = (p, n = 2) =>
-  p.evaluate(
-    (count) =>
-      new Promise((done) => {
-        const tick = (left) => (left <= 0 ? done() : requestAnimationFrame(() => tick(left - 1)));
-        tick(count);
-      }),
-    n,
-  );
-
-/**
- * Let a move or an effect play out, as a player waits a moment before looking.
- * A fixed window, not a wait for a still screen: ambient animation (falling
- * snow) never stops, and comparing screenshots cost a dozen encodes a turn.
- */
-async function settle(p, ms = SETTLE_MS) {
-  await nextFrames(p, 3);
-  await sleep(ms);
-}
-
-// Harness-only: read the engine and the page the way a debugger would. Never
-// returned to the tester. `screen` names what is in front (the title screen, the
-// topmost dialog, or the game); `uiHash` changes whenever the page's text or a
-// field's value does, so an input that changed nothing on screen can be told
-// apart from one that did (scripts/playtest/signals.mjs).
-async function truth() {
-  try {
-    return await page.evaluate(() => {
-      const visible = (el) => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-      const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(visible);
-      const top = dialogs.at(-1);
-      const dialogName = top
-        ? (top.querySelector('.ui-dialog-title')?.textContent || top.getAttribute('aria-label') || top.querySelector('h1,h2,h3')?.textContent || 'dialog').trim().slice(0, 40)
-        : null;
-      const title = document.getElementById('title-screen');
-      const e = window.__cotwEngine;
-      let screen = 'game';
-      if (dialogName) screen = `dialog: ${dialogName}`;
-      else if (visible(title)) screen = 'title';
-      else if (!e?.player) screen = 'menu';
-      const values = [...document.querySelectorAll('input, textarea, select')].map((f) => f.value).join('|');
-      const raw = `${document.body?.innerText ?? ''}|${values}|${screen}`;
-      let h = 0;
-      for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + (raw.codePointAt(i) ?? 0)) | 0;
-      const uiHash = (h >>> 0).toString(16);
-      // How many changes a planted problem made (plants.mjs); absent with no plant.
-      const planted = window.__playtestPlanted === undefined ? {} : { planted: window.__playtestPlanted };
-      if (!e?.player) return { inGame: false, screen, uiHash, ...planted };
-      const gs = e.gameState ?? {};
-      const inv = e.player.inventory;
-      const COIN = { copper: 1, silver: 10, gold: 100 };
-      let gold = 0;
-      for (const c of [...(inv?.coinPurses ?? []).map((p) => p.container), inv?.primaryPack]) {
-        for (const it of c?.getItems?.() ?? []) {
-          if (it?.category === 'currency') gold += (COIN[it.denomination] ?? 0) * (it.count ?? 0);
-        }
-      }
-      let kills = 0;
-      for (const entry of e.compendium?.getAllEntries?.() ?? []) kills += entry?.kills ?? 0;
-      return {
-        inGame: true,
-        screen,
-        uiHash,
-        floor: e.currentFloor,
-        deepestFloor: gs.deepestFloor ?? e.currentFloor,
-        turn: e.turnCount,
-        x: e.player.x,
-        y: e.player.y,
-        hp: e.player.hp,
-        maxHp: e.player.maxHp,
-        level: e.player.level,
-        xp: e.player.xp,
-        gold,
-        items: inv?.getAllCarriedItems?.().length ?? null,
-        kills,
-        status: gs.runStatus ?? null,
-        causeOfDeath: gs.causeOfDeath || null,
-        killerName: gs.killerName || null,
-        lastMessages: Array.isArray(e.messages) ? e.messages.slice(-4) : [],
-        ...planted,
-      };
-    });
-  } catch (err) {
-    return { error: String(err?.message ?? err) };
-  }
-}
+const truth = () => readTruth(page);
 
 /** The full-size shot, scaled to what the tester sees, as base64 JPEG. */
 async function forModel(buf) {

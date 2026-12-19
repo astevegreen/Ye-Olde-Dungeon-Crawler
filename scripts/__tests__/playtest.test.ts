@@ -17,6 +17,7 @@ import { createMcpClient } from '../playtest/mcpClient.mjs';
 import { handleMessage } from '../playtest/protocol.mjs';
 import { jobName, parseArgs, parseModel } from '../playtest/run.mjs';
 import { DEFAULT_DISABLED_PLUGINS, claudeArgs } from '../playtest/runners/claudeCli.mjs';
+import { batchAction, collapseKeys } from '../playtest/runners/human.mjs';
 import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/apiRunner.mjs';
 import { DEBRIEF_PROMPT, PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
 import { PLANTS, getPlant, plantRecall, plantScript } from '../playtest/plants.mjs';
@@ -676,5 +677,28 @@ describe('planted problems', () => {
     expect(md).toMatch(/\*\*hide-hp\*\*.*not found by triage; raised in 1 of 3 runs/);
     expect(md).toContain('hp misread in 1 of 2 perception answers');
     expect(md).toContain('planted: 0 changes');
+  });
+});
+
+describe('human runner', () => {
+  it('logs a batch of inputs as one action, a held key once with its count', () => {
+    expect(collapseKeys(['ArrowUp', 'ArrowUp', 'g', 'ArrowUp'])).toEqual(['ArrowUp×2', 'g', 'ArrowUp']);
+    expect(batchAction([{ kind: 'key', key: 'ArrowUp' }, { kind: 'key', key: 'ArrowUp' }])).toEqual({ tool: 'press', args: { keys: ['ArrowUp×2'] } });
+    expect(batchAction([{ kind: 'click', x: 1, y: 2, button: 'left' }, { kind: 'click', x: 5, y: 6, button: 'right' }])).toEqual({
+      tool: 'click',
+      args: { viewportX: 5, viewportY: 6, button: 'right', clicks: 2 },
+    });
+    expect(batchAction([{ kind: 'scroll', deltaY: 100 }, { kind: 'scroll', deltaY: -40 }])).toEqual({ tool: 'scroll', args: { deltaY: 60 } });
+    const mixed = batchAction([{ kind: 'click', x: 1, y: 1, button: 'left' }, { kind: 'key', key: 'Enter' }]);
+    expect(mixed).toMatchObject({ tool: 'press', args: { keys: ['Enter'], viewportX: 1 } });
+  });
+
+  it('plays one owner session with no model, persona or probe', () => {
+    const o = parseArgs(['--runner', 'human', '--models', 'opus', '--concurrency', '3']);
+    expect(o.jobs).toEqual([{ runner: 'human', model: 'owner' }]);
+    expect(o).toMatchObject({ personas: ['owner'], concurrency: 1 });
+    expect(jobName(o.jobs[0], 'owner')).toBe('owner');
+    expect(jobName(o.jobs[0], 'owner', 2, 2)).toBe('owner-r2');
+    expect(parseArgs(['--runner', 'human', '--plant', 'hide-hp']).plant).toBe('hide-hp');
   });
 });

@@ -45,6 +45,11 @@ record of what the testers saw and said.
   plant's recall: whether a finding's title names it, how many runs raised it in their own words, how often the perception
   check misread the field it hides, and a warning when it never reached the page. Recall is read by pattern, so run the
   same round without a plant to see how often its words come up anyway.
+- `--runner human` is the owner's baseline: the same instrumented game opens in a window and you play it as you
+  would. Keys, clicks and wheel turns that come within a quarter second of each other are one action, logged with a
+  shot and the real game state like an AI tester's, so `signals.json` reads the same; closing the window ends the run
+  (`--timeout-min` caps it). There is no debrief or probe, and models and personas don't apply; `--plant` does.
+  The folder is `owner/`.
 - A round is a small playtest, not a soak (`CLAUDE.md`, Verification): a few testers, a couple of hundred turns at most.
 
 ## Reading the findings
@@ -54,7 +59,7 @@ record of what the testers saw and said.
   real, by design or a tester limit before filing it.
 - Opus costs most and goes furthest; Haiku costs cents and reports the first minutes well.
 
-The plan for the rest of the pipeline (an owner baseline, before and after):
+The plan for the rest of the pipeline (before and after):
 [pipeline-plan.md](pipeline-plan.md).
 
 ## Rounds

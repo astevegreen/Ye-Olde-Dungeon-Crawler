@@ -151,11 +151,11 @@ async function playOne({ roundDir, gameUrl, job, persona, opts }) {
 
   const actions = readJsonl(join(dir, 'actions.jsonl'));
   const quitEntry = actions.find((a) => a.tool === 'quit');
-  const stallStop = actions.find((a) => a.tool === 'stall-stop');
+  const stalled = actions.some((a) => a.tool === 'stall-stop');
   const lastTruth = [...actions].reverse().find((a) => a.truth?.inGame !== undefined)?.truth ?? null;
   let ended = result.ended;
   if (quitEntry) ended = 'quit';
-  else if (stallStop) ended = 'stalled';
+  else if (stalled) ended = 'stalled';
   const signals = computeSignals(actions, { ended });
   signals.perception = comparePerception(result.debrief?.where_i_stopped, lastTruth);
   writeFileSync(join(dir, 'signals.json'), JSON.stringify(signals, null, 2));

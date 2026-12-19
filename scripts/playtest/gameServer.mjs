@@ -123,7 +123,7 @@ async function truth() {
       const values = [...document.querySelectorAll('input, textarea, select')].map((f) => f.value).join('|');
       const raw = `${document.body?.innerText ?? ''}|${values}|${screen}`;
       let h = 0;
-      for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + raw.charCodeAt(i)) | 0;
+      for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + (raw.codePointAt(i) ?? 0)) | 0;
       const uiHash = (h >>> 0).toString(16);
       if (!e?.player) return { inGame: false, screen, uiHash };
       const gs = e.gameState ?? {};

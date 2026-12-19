@@ -577,6 +577,7 @@ export function aimCardHtml(engine: GameEngine, entry: SpellbookEntry, reticleX:
       : geo.ray?.hitWall
         ? 'a wall is in the way'
         : 'out of range';
+  const rayNote = geo.ray && !geo.burst && !geo.back ? rayShortfall(engine, geo.ray, reticleX, reticleY) : '';
   return `
     <div class="mc-head"><span class="mc-title">${iconHtml('cast')} <span>${escapeHtml(spell.name)}</span></span><span class="mc-tag ui-num">${escapeHtml(cost)}</span></div>
     <div class="mc-body">
@@ -584,10 +585,26 @@ export function aimCardHtml(engine: GameEngine, entry: SpellbookEntry, reticleX:
       <div class="mc-sub">Target</div>
       ${targetHtml}
       ${short ? `<div class="ui-note">Bursts short: ${short}</div>` : ''}
+      ${rayNote ? `<div class="ui-note">${rayNote}</div>` : ''}
       ${spell.reflects ? '<div class="ui-note">Bounces off walls</div>' : ''}
       ${geo.back ? '<div class="ui-note">Strikes all it passes, out and back</div>' : ''}
       ${spell.delay ? `<div class="ui-note">Strikes ${spell.delay === 1 ? 'next turn' : `in ${spell.delay} turns`}: foes may step out</div>` : ''}
     </div>`;
+}
+
+/**
+ * Why a ray that doesn't burst won't strike the creature under the reticle: another it meets
+ * first, a wall, or its range; empty when it will, or when the reticle is on open ground.
+ */
+function rayShortfall(engine: GameEngine, ray: NonNullable<ReturnType<typeof castGeometry>['ray']>, x: number, y: number): string {
+  if (ray.hitEntityId) {
+    const first = engine.map.getEntityById(ray.hitEntityId);
+    if (!first || (first.x === x && first.y === y) || !engine.fov.isVisible(first.x, first.y)) return '';
+    return `Hits ${escapeHtml(first.name)} first`;
+  }
+  const aimed = engine.map.getEntityAt(x, y);
+  if (!aimed?.isAlive() || aimed === engine.player) return '';
+  return ray.hitWall ? 'Falls short: a wall is in the way' : 'Falls short: out of range';
 }
 
 /** Where a burst lands when that isn't the tile aimed at; null when it lands there or doesn't burst. */

@@ -138,6 +138,28 @@ export function pileLabelHtml(items: readonly Item[]): string {
   return `${iconHtml('loot')} ${escapeHtml(stackLabel(first))}${more}`;
 }
 
+/** A town building's sign: its name at its door, on the street side (below a door in the building's south wall). */
+export interface TownSign {
+  x: number;
+  y: number;
+  name: string;
+  streetBelow: boolean;
+}
+
+/**
+ * The signs of the town's buildings whose doors the hero has seen, for the town (floor 0) only.
+ * A name on the hovered door alone wasn't enough: in AI playtest round 5 all four testers looked
+ * for the shops, and found only the plaza's market stalls, which are scenery.
+ */
+export function townSigns(engine: GameEngine, floor: number = engine.currentFloor): TownSign[] {
+  if (floor !== 0) return [];
+  const sight = engine.getFloorFov(0);
+  if (!sight) return [];
+  return (engine.manifest?.town?.buildings ?? [])
+    .filter((b) => sight.isExplored(b.door.x, b.door.y))
+    .map((b) => ({ x: b.door.x, y: b.door.y, name: b.name, streetBelow: b.door.y >= b.bounds.y2 }));
+}
+
 /**
  * A fixture's label: stairs, or a door, which names its town building (the map carries no shop signs, so
  * testers never found the shops by name, AI playtest round 2).

@@ -16,6 +16,8 @@ export interface FloorMapOptions {
   marks?: ReadonlyArray<{ x: number; y: number }>;
   /** The largest block per tile, in canvas pixels. */
   maxCell?: number;
+  /** Building names to write at their doors, on the street side (the map viewer's town). */
+  signs?: ReadonlyArray<{ x: number; y: number; name: string; streetBelow: boolean }>;
 }
 
 /**
@@ -90,5 +92,23 @@ export function drawFloorMap(
   if (opts.hero) {
     ctx.fillStyle = theme.info;
     ctx.fillRect(ox + opts.hero.x * cell - 2, oy + opts.hero.y * cell - 2, cell + 4, cell + 4);
+  }
+
+  if (opts.signs?.length) {
+    const size = Math.max(10, Math.round(cell * 0.9));
+    ctx.font = `bold ${size}px ${theme.fontBody}`;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(2, size / 4);
+    ctx.strokeStyle = theme.markerInk;
+    ctx.fillStyle = theme.title;
+    for (const s of opts.signs) {
+      const cx = ox + s.x * cell + cell / 2;
+      // Clear of the door on the street side: the text's top under it, or its baseline over it.
+      ctx.textBaseline = s.streetBelow ? 'top' : 'bottom';
+      const y = s.streetBelow ? oy + (s.y + 1) * cell + 2 : oy + s.y * cell - 2;
+      ctx.strokeText(s.name, cx, y);
+      ctx.fillText(s.name, cx, y);
+    }
   }
 }

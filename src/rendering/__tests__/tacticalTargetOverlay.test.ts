@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TacticalTargetOverlay, fixtureLabel, pileLabelHtml, targetCardHtml } from '../tacticalTargetOverlay';
+import { TacticalTargetOverlay, fixtureLabel, pileLabelHtml, targetCardHtml, townSigns } from '../tacticalTargetOverlay';
 import { Camera } from '../camera';
 import { GameEngine, Item, Monster } from '../../engine';
 
@@ -156,5 +156,31 @@ describe('TacticalTargetOverlay', () => {
     expect(fixtureLabel(engine(0), 30, 30)).toEqual({ icon: 'door', text: 'Closed door' });
     expect(fixtureLabel(engine(0), 12, 10)).toBeNull();
     expect(fixtureLabel(engine(3), 12, 11)).toEqual({ icon: 'door', text: 'Closed door' });
+  });
+
+  // AI playtest round 5: all four testers looked for the shops and found only the plaza's stalls.
+  it('signs each town building whose door the hero has seen, on the street side, in town only', () => {
+    const seen = new Set(['12,11', '28,26']);
+    const engine = (floor: number) =>
+      ({
+        currentFloor: floor,
+        getFloorFov: (f: number) => (f === 0 ? { isExplored: (x: number, y: number) => seen.has(`${x},${y}`) } : undefined),
+        manifest: {
+          town: {
+            buildings: [
+              { name: "Olaf's Store", bounds: { x1: 6, y1: 5, x2: 17, y2: 11 }, door: { x: 12, y: 11 } },
+              { name: 'Temple', bounds: { x1: 23, y1: 26, x2: 33, y2: 33 }, door: { x: 28, y: 26 } },
+              { name: 'Unseen Hall', bounds: { x1: 39, y1: 22, x2: 50, y2: 29 }, door: { x: 44, y: 22 } },
+            ],
+          },
+        },
+      }) as unknown as GameEngine;
+    expect(townSigns(engine(0))).toEqual([
+      { x: 12, y: 11, name: "Olaf's Store", streetBelow: true },
+      { x: 28, y: 26, name: 'Temple', streetBelow: false },
+    ]);
+    expect(townSigns(engine(2))).toEqual([]);
+    // The map viewer paging to the town from a dungeon floor still gets them.
+    expect(townSigns(engine(2), 0)).toHaveLength(2);
   });
 });

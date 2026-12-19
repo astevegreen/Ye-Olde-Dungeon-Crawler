@@ -85,6 +85,8 @@
 }
 .mc-pill.is-loot { border-color: var(--ui-accent); }
 .mc-pill.is-fixture { color: var(--ui-title); }
+/* A town building's standing sign at its door: quieter than a pointed-at label, so creatures beside it still read. */
+.mc-pill.is-sign { color: var(--ui-title); font-weight: normal; opacity: 0.85; }
 /* A portal's standing label, under the tile so the map tag above it shows: a way out of the run, never missed. */
 .mc-pill.is-portal { color: var(--ui-title); border-color: var(--ui-accent); box-shadow: 0 0 10px color-mix(in srgb, var(--ui-accent) 60%, transparent); }
 .mc-pill.is-portal span { font-weight: normal; color: var(--ui-text-soft); }

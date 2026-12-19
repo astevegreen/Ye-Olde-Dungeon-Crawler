@@ -111,6 +111,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - 19 Dec, on AI playtest round 1 ("I approve all your recommendations except for #7"): blocking village props stand on
   a dark footing, and the plaza fountain on a dark plinth over its whole 2x2, so they read as solid (round 1's question
   4, Option 2; `src/content/cotw/terrain/zones/town.ts`). [19 Dec 2026, AI playtest rounds 1-2]
+- 19 Dec, on AI playtest round 4's held-back #7 ("Keep as is"): kept as built, no change. Bumping Bjorn or Ranvild
+  during the prologue raid shows their line and never swaps places. The tester who quit stuck behind Bjorn in round 4
+  got no message; since #269 a bump gives one, and none of the 8 testers in rounds 5-6 got stuck. [19 Dec 2026, AI
+  playtest round 4]
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the

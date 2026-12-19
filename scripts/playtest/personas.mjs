@@ -38,6 +38,8 @@ export const PLAY_PROMPT = [
   'use the separate note tool only when you want to think without acting. Write as a player, not as a software tester.',
   'Only call quit if you would genuinely close the game right now (bored, frustrated, stuck, died, or finished);',
   'do not stop early just because you feel you have enough feedback to report.',
+  'Your friend learns most from a long session: keep playing until you are truly stuck, your character dies, or you',
+  'would really put the game down.',
   'When you do quit, give the reason and then stop. Quitting is useful to your friend, not a failure.',
 ].join('\n');
 

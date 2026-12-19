@@ -101,14 +101,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
   foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
   warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
-- Playtest signals count pressing 1 (the spell aim) as an input with no effect in all twelve round 3 runs: in the game,
-  the state key leaves out the screen hash (`scripts/playtest/signals.mjs:26`), so opening an overlay or the aim reads
-  as nothing. Count a changed screen hash as an effect, or skip inputs that only open an overlay. [19 Dec 2026, AI
-  playtest round 3]
-- AI playtesters don't reach the dungeon: in round 4 all twenty quit on their own (20-111 actions) against a 400-turn
-  budget, Haiku in the prologue raid and Sonnet mostly "to give feedback", so two of twenty saw floor 1. Give
-  `scripts/playtest/run.mjs` a dungeon start (a fresh hero on floor 1) and a play-prompt line asking the tester to play
-  until stuck or dead (`scripts/playtest/personas.mjs`). [19 Dec 2026, AI playtest round 4]
 - Shops have no name on the map: the hover card names only stairs and doors
   (`src/rendering/tacticalTargetOverlay.ts:141-153`), and the building names in `TOWN_BUILDINGS`
   (`src/content/cotw/townLayout.ts:58-63`) never reach it. Name a shop's door on hover. [19 Dec 2026, AI playtest round 2]

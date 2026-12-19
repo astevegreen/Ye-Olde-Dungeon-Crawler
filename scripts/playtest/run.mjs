@@ -14,6 +14,7 @@
 //                                 [--triage] [--triage-model opus] (group and check the complaints after the round: triage.mjs)
 //                                 [--plant <id>]          (a known problem put into the page: plants.mjs; triage reports its recall)
 //                                 [--compare <roundDir>]  (an earlier round: compare.md sets this one beside it, compare.mjs)
+//                                 [--start dungeon]       (a fresh hero on floor 1, past the prologue: page.mjs startInDungeon; default title)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -47,6 +48,8 @@ import { compareRoundDirs } from './compare.mjs';
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export const RUNNERS = ['claude-cli', 'anthropic-api', 'openai-api', 'gemini-api', 'human'];
+/** Where a tester begins: the title screen, or a fresh hero on floor 1 (page.mjs startInDungeon). */
+export const STARTS = ['title', 'dungeon'];
 const PREFIXES = { claude: 'claude-cli', anthropic: 'anthropic-api', openai: 'openai-api', gemini: 'gemini-api' };
 for (const r of RUNNERS) PREFIXES[r] = r;
 
@@ -93,6 +96,7 @@ const VALUE_FLAGS = {
   '--probe-model': (o, v) => (o.probeModel = v),
   '--triage-model': (o, v) => (o.triageModel = v),
   '--plant': (o, v) => (o.plant = v),
+  '--start': (o, v) => (o.start = v),
   '--compare': (o, v) => (o.compare = v),
 };
 
@@ -100,6 +104,7 @@ function validate(opts) {
   if (!RUNNERS.includes(opts.runner)) throw new Error(`Unknown runner: ${opts.runner} (have: ${RUNNERS.join(', ')})`);
   if (!opts.models.length) throw new Error('--models needs at least one model');
   if (opts.plant) getPlant(opts.plant);
+  if (!STARTS.includes(opts.start)) throw new Error(`Unknown start: ${opts.start} (have: ${STARTS.join(', ')})`);
   if (opts.compare && !existsSync(join(opts.compare, 'round.json'))) throw new Error(`--compare: no round.json in ${opts.compare}`);
   if (opts.runner === 'human') return;
   for (const p of opts.personas) if (!PERSONAS[p]) throw new Error(`Unknown persona: ${p}`);
@@ -126,6 +131,7 @@ export function parseArgs(argv) {
     triageModel: 'opus',
     plant: null,
     compare: null,
+    start: 'title',
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -207,6 +213,7 @@ async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
     persona,
     play,
     plant: opts.plant ? { id: opts.plant, planted } : undefined,
+    start: opts.start === 'title' ? undefined : opts.start,
     imgWidth: opts.imgWidth,
     keepScreenshots: job.runner.endsWith('-api') ? opts.keepScreenshots : undefined,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
@@ -262,6 +269,7 @@ async function main() {
   mkdirSync(roundDir, { recursive: true });
   log(`round ${roundDir}`);
   if (opts.plant) log(`plant: ${opts.plant}: ${getPlant(opts.plant).about}`);
+  if (opts.start !== 'title') log(`start: ${opts.start}`);
 
   if (cliJobs.length) {
     const probeModel = opts.probeModel ?? cliJobs[0].model;

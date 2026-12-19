@@ -115,8 +115,28 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
   way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
+- A click on a tile the hero can't stand on (a wall, a stall, a figure) says only "No clear path to that location"
+  (`src/ui/navigation.ts:50`): the pathfinder refuses a target it can't walk on (`src/engine/pathfinding/astar.ts:136`).
+  Say why, or walk to the nearest open tile beside it. [19 Dec 2026, AI playtest round 5]
 
 ## Unsorted
+- With the objective's figure on another floor, its bearing falls back to the stairs down (`getObjectiveLine`,
+  `src/ui/console/consoleModel.ts:263`): a hero below town who hasn't met Hallvard is pointed deeper. Point to the
+  stairs toward the figure's floor instead. [19 Dec 2026, AI playtest round 6]
+- The opening tips come before they mean anything: the grimoire tip (`src/content/cotw/hints.ts:44`) explains slots,
+  axes and lending before the hero has a second spell, and the kill-rite and renown tips read as walls of text; all
+  four round 6 testers skipped them. [19 Dec 2026, AI playtest round 6]
+- "Megin", the pack's name for experience (`xpName`, `src/content/cotw/index.ts:102`), is logged on every kill and
+  glossed nowhere. [19 Dec 2026, AI playtest round 6]
+- The "gear up in the shops" objective (`src/content/cotw/objectives.ts:27`) has no `pointTo`, so it gives no bearing
+  to a shop. [19 Dec 2026, AI playtest round 6]
+- G on a chest too heavy to lift takes only its first item, a turn a press, and doesn't say more remain
+  (`src/engine/actions/inventory-actions.ts:112`). [19 Dec 2026, AI playtest round 6]
+- The playtest dungeon start (`--start dungeon`, `scripts/playtest/page.mjs` `startInDungeon`) leaves the story at
+  "find Hallvard", who stands in town, so every round 6 tester hunted floor 1 for him: start past that objective.
+  [19 Dec 2026, AI playtest round 6]
+- The renderer's `cards.setGroup('sign', …)` (`src/rendering/canvas-renderer.ts`) has no test: the shop-sign test
+  calls `signCards()` directly. [19 Dec 2026, reviewer on PR #284]
 - Held first-time hints show after the prologue raid through `firstTimeHints.showHeld`, called from `main.ts`'s
   per-turn hints step; only the class is tested. An e2e that triggers an event hint during the raid (an altar, a
   kill rite) and sees it once the raid ends would cover the wiring. [19 Dec 2026, review of the raid hint hold]

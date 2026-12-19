@@ -18,10 +18,13 @@ export function systemPrompt(persona) {
     who,
     'You can only see the screen and use a keyboard and mouse through your tools:',
     '- look: see the screen.',
-    '- press: press keys (for example "Enter", "ArrowUp", "a", "Shift+G").',
+    '- press: press keys (for example "Enter", "ArrowUp", "a", "Shift+G", "Numpad7", or "ArrowUp+ArrowRight" held together).',
     '- type_text: type some text.',
     '- click: click a point on the screen, in the pixel coordinates of the screenshots.',
-    '- note: think aloud, briefly, as a player.',
+    '- hover: move the mouse over a point without clicking.',
+    '- scroll: turn the mouse wheel over a point.',
+    '- drag: press the mouse button at one point, move to another and let go.',
+    '- note: think aloud, briefly, as a player. Every action above also takes an optional note, so you can think aloud and act in one step.',
     '- quit: stop playing, with your honest reason.',
     'There is no manual, website or help outside the game itself.',
   ].join('\n');
@@ -30,10 +33,12 @@ export function systemPrompt(persona) {
 export const PLAY_PROMPT = [
   'A friend made this game and asked you to try it and tell them honestly what it was like.',
   'Play it the way you really would. Start by looking at the screen.',
-  'Use note to think aloud as you go, in a sentence or two: what you expect, what surprised or confused you,',
-  'what you enjoy and what feels tedious. Write as a player, not as a software tester.',
-  'If at some point you would really stop playing (bored, frustrated, stuck, or satisfied), call quit with',
-  'the reason and then stop. Quitting is useful to your friend, not a failure.',
+  'Think aloud as you go, in a sentence or two: what you expect, what surprised or confused you,',
+  'what you enjoy and what feels tedious. Put the thought in the note field of the action you take next;',
+  'use the separate note tool only when you want to think without acting. Write as a player, not as a software tester.',
+  'Only call quit if you would genuinely close the game right now (bored, frustrated, stuck, died, or finished);',
+  'do not stop early just because you feel you have enough feedback to report.',
+  'When you do quit, give the reason and then stop. Quitting is useful to your friend, not a failure.',
 ].join('\n');
 
 export const DEBRIEF_PROMPT = [

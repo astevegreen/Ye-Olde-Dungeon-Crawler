@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 export const GAME_SERVER = 'game';
-export const GAME_TOOLS = ['look', 'press', 'type_text', 'click', 'note', 'quit'];
+export const GAME_TOOLS = ['look', 'press', 'type_text', 'click', 'hover', 'scroll', 'drag', 'note', 'quit'];
 export const ALLOWED_TOOLS = GAME_TOOLS.map((t) => `mcp__${GAME_SERVER}__${t}`);
 
 // Tools Claude Code may keep even with every built-in off; none reach outside
@@ -103,4 +103,29 @@ export function instructionFilesAbove(dir, exists = existsSync) {
     if (up === d) return found;
     d = up;
   }
+}
+
+// OS basics only. A session started from the desktop app carries plugin
+// paths, the account's email, session ids and a messaging socket in its
+// environment; a blocklist would miss the next one, so nothing else passes.
+// No API keys either: claude -p then uses the subscription login, and the
+// game server never holds a provider's key.
+const ENV_ALLOW = new Set(
+  [
+    'PATH', 'PATHEXT', 'SystemRoot', 'SystemDrive', 'windir', 'ComSpec', 'OS',
+    'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME',
+    'APPDATA', 'LOCALAPPDATA', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432',
+    'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'LANG', 'TZ', 'PLAYWRIGHT_BROWSERS_PATH',
+  ].map((k) => k.toLowerCase()),
+);
+
+/** The testers' environment: an allowlist of OS variables, auto memory and claude.ai connectors off. */
+export function testerEnv(base = process.env) {
+  const env = {};
+  for (const [k, v] of Object.entries(base)) {
+    if (ENV_ALLOW.has(k.toLowerCase())) env[k] = v;
+  }
+  env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1';
+  env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false';
+  return env;
 }

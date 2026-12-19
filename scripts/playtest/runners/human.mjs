@@ -111,6 +111,7 @@ export async function playHuman({ dir, gameUrl, opts, drive }) {
   const game = await openGame({
     gameUrl,
     plant: opts.plant ?? null,
+    start: opts.start ?? 'title',
     headless: opts.headless ?? false,
     pending,
     beforeLoad: async (context) => {

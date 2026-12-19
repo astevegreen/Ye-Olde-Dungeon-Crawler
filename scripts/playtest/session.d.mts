@@ -6,6 +6,7 @@ export declare function gameServerVars(opts: {
   imgWidth?: number;
   stallLimit?: number;
   plant?: string | null;
+  start?: string;
 }): Record<string, string>;
 export declare function parseDebrief(text: string | null | undefined): Record<string, unknown> | null;
 export declare function log(msg: string): void;

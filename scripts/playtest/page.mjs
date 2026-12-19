@@ -38,7 +38,7 @@ export async function settle(p, ms = SETTLE_MS) {
  * page doesn't show in its DOM: browser dialogs (accepted), page errors and
  * blocked requests. `headless: false` opens a window a person plays in.
  */
-export async function openGame({ gameUrl, plant = null, headless = true, pending, beforeLoad }) {
+export async function openGame({ gameUrl, plant = null, start = 'title', headless = true, pending, beforeLoad }) {
   const browser = await chromium.launch({ headless });
   const context = await browser.newContext({ viewport: VIEWPORT });
   // The built game is one offline file; anything else is a leak or a bug.
@@ -58,14 +58,45 @@ export async function openGame({ gameUrl, plant = null, headless = true, pending
   page.on('pageerror', (err) => pending.pageErrors.push(String(err?.message ?? err)));
   await page.goto(gameUrl, { waitUntil: 'load' });
   await settle(page, FIRST_SETTLE_MS);
+  if (start === 'dungeon') await startInDungeon(page);
   return { browser, context, page };
+}
+
+/**
+ * The dungeon start (`--start dungeon`): a fresh hero with the rolled stats, past the controls note and the
+ * prologue's raid, on floor 1, so a round reaches the dungeon at all; in round 4 two of twenty testers saw it.
+ * The harness clicks as a player would, then ends the prologue and takes the stairs through the F2 diagnostics.
+ */
+export async function startInDungeon(page) {
+  const button = (name) => page.getByRole('button', { name });
+  await button(/new game/i).click();
+  await button(/create & embark/i).click();
+  const embarkWithout = page.locator('#confirm-dialog #btn-confirm-ok');
+  if (await embarkWithout.isVisible()) await embarkWithout.click();
+  await page.waitForFunction(() => !!window.__cotwEngine?.player);
+  const begin = page.locator('#controls-primer-begin');
+  if (await begin.isVisible()) await begin.click();
+  await page.evaluate(() => {
+    const e = window.__cotwEngine;
+    e.diagnostics.endPrologue?.();
+    e.diagnostics.jumpToFloor(1);
+    e.updateFov();
+    window.__cotwRenderer?.render();
+  });
+  // The DOM HUD redraws after a player action: one wait brings it to the new floor.
+  await page.keyboard.press('Space');
+  await settle(page, FIRST_SETTLE_MS);
+  const floor = await page.evaluate(() => window.__cotwEngine?.currentFloor);
+  if (floor !== 1) throw new Error(`dungeon start: the hero is on floor ${floor}, not 1`);
 }
 
 // Harness-only: read the engine and the page the way a debugger would. Never
 // shown to a tester. `screen` names what is in front (the title screen, the
 // topmost dialog, or the game); `uiHash` changes whenever the page's text or a
 // field's value does, so an input that changed nothing on screen can be told
-// apart from one that did (scripts/playtest/signals.mjs).
+// apart from one that did (scripts/playtest/signals.mjs). `hudHash` is the same
+// without the message log, which scrolls on every bump: in the game it tells an
+// overlay or the spell aim opening from nothing.
 export async function readTruth(page) {
   try {
     return await page.evaluate(() => {
@@ -82,10 +113,15 @@ export async function readTruth(page) {
       else if (visible(title)) screen = 'title';
       else if (!e?.player) screen = 'menu';
       const values = [...document.querySelectorAll('input, textarea, select')].map((f) => f.value).join('|');
-      const raw = `${document.body?.innerText ?? ''}|${values}|${screen}`;
-      let h = 0;
-      for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + (raw.codePointAt(i) ?? 0)) | 0;
-      const uiHash = (h >>> 0).toString(16);
+      const text = document.body?.innerText ?? '';
+      const hash = (raw) => {
+        let h = 0;
+        for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + (raw.codePointAt(i) ?? 0)) | 0;
+        return (h >>> 0).toString(16);
+      };
+      const uiHash = hash(`${text}|${values}|${screen}`);
+      const logText = document.getElementById('game-full-width-log')?.innerText ?? '';
+      const hudHash = hash(`${logText ? text.replace(logText, '') : text}|${values}|${screen}`);
       // How many changes a planted problem made (plants.mjs); absent with no plant.
       const planted = window.__playtestPlanted === undefined ? {} : { planted: window.__playtestPlanted };
       if (!e?.player) return { inGame: false, screen, uiHash, ...planted };
@@ -104,6 +140,7 @@ export async function readTruth(page) {
         inGame: true,
         screen,
         uiHash,
+        hudHash,
         floor: e.currentFloor,
         deepestFloor: gs.deepestFloor ?? e.currentFloor,
         turn: e.turnCount,

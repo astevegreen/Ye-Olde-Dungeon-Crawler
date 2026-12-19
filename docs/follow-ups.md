@@ -69,21 +69,26 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - 18 Dec, on the follow-ups wrap-up ("proceed on recommendations"): kept as built per Y34 (owner, 1 Dec): a chain on a
   cast that dealt no damage still leaps for the spell's `basePower`, or 16 (`SpellPipeline.executeChainEffect`), so a
   Grið forged with lightning still arcs to another foe. [18 Dec 2026, follow-ups wrap-up]
+- 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): early Seiðr (round 1's
+  question 1, Option 3). The raid logs one line the first time the hero's Seiðr falls below their cheapest spell. The
+  recommendation said "melee and kills restore it", but they don't: kills restore Seiðr only with Spell-Thief gear or
+  the Slayer's Compendium's Essence Siphon (`deathResolver.ts`), and melee never does. So the line tells what is true: no resting while the rite
+  lasts, so fight on with the weapon or drink a Seiðr draught. Whether kills should restore Seiðr is a new rule, put
+  to the owner. [19 Dec 2026, AI playtest rounds 1 and 4]
 - 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): reading before play (round
   1's question 2, Options 2 and 3). First-time hints wait, unshown, until the prologue raid ends, and the controls
   card keeps to moving, diagonals, the context key F and the spells. The potion keys, the mouse, the log and F3 went;
   K still opens every key. [19 Dec 2026, AI playtest rounds 1-2]
 - Open, from AI playtest round 1 ([`playtests/2026-12-18-round-1.md`](playtests/2026-12-18-round-1.md)):
-  1. Early Seiðr: five of six testers ran dry after about three Magic Arrows (3 mana, pool `int*2+5`, rest regen 1 per
-     2 turns) while the rite countdown refuses Rest; 11 of 20 in round 4. Options: (1) keep as built, (2) a cheaper or free first arrow in
-     the prologue, (3) say once, when Seiðr runs low, that melee and kills restore it. Rec: Option 3.
   3. Diagonals: three testers missed that Y U B N move diagonally (`src/rendering/inputKeys.ts:16-19`). Options: (1)
      keep, (2) show Y U B N on the controls card. Rec: Option 2.
-  4. Statues and frozen fountains in the village read as walkable to three testers, and to four of six in round 2,
-     who bumped the fountain under the raid countdown (its 2x2 footprint matches its sprite). Options: (1) keep, (2) a
-     darker base or outline on blocking village props. Rec: Option 2.
   5. Auto-explore: both Opus testers wanted it on floor 1, where exploring felt slow. Options: (1) none, (2) a key that
      walks to the nearest unexplored tile and stops on sight of a monster. Rec: Option 2.
+  6. Kills and Seiðr: the approved early-Seiðr line (Option 3) assumed melee and kills restore Seiðr. They don't,
+     unless the hero wears Spell-Thief gear or has Essence Siphon (`deathResolver.ts`), so the line built instead points
+     to Sigrun's draught. Options: (1) keep as built, (2) every kill restores a little Seiðr (say 1, or 10% of the
+     pool), which gives a caster a way back mid-fight. Rec: Option 1 until the rules settle; Option 2 changes balance
+     everywhere, not just the raid. [19 Dec 2026]
 - 19 Dec, on AI playtest rounds 1-4 ("I approve all your recommendations except for #7"): the raid objective says
   that any villager still held when the rite ends is dragged below (round 2's question 1, Option 3). The
   objective says "dragged below", not "lost", because they come back as floor 22's captives. The loss line already
@@ -92,6 +97,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   the current objective's creatures stand (`pointTo`), so the raid's held villagers show as diamonds until each is
   freed, explored or not, with a legend entry in the objective's own words (round 4's finding 4;
   `src/rendering/map-overlay.ts`). [19 Dec 2026, AI playtest round 4]
+- 19 Dec, on AI playtest round 1 ("I approve all your recommendations except for #7"): blocking village props stand on
+  a dark footing, and the plaza fountain on a dark plinth over its whole 2x2, so they read as solid (round 1's question
+  4, Option 2; `src/content/cotw/terrain/zones/town.ts`). [19 Dec 2026, AI playtest rounds 1-2]
 
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the

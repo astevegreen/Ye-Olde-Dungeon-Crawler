@@ -172,6 +172,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   the game instead. [20 Dec 2026, AI playtest round 7]
 - The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
   by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
+- The HUD's Rest, Search, Wait and Stairs buttons and the health orb (`src/main.ts:1210-1239`) check only
+  `playerCanAct()` and never stop a running auto-explore, so it can keep walking beside a rest or after the stairs;
+  starting auto-explore doesn't stop a running rest either (`:1197`). Read from the code, not reproduced. [20 Dec 2026,
+  owed second look on #283]
+- Auto-explore's frontier search is unbounded, but the walk to it uses `findAStarPath` with its default cap of 1500
+  steps (`src/ui/navigation.ts:47`, `src/engine/pathfinding/astar.ts:59`): on a large, winding floor a far frontier
+  gives "No clear path" and stops it, and Shift+O picks the same target again. Not reproduced. [20 Dec 2026, owed
+  second look on #283]
 - Auto-explore (`src/ui/autoExplore.ts`) walks past coins and items it uncovers; testers expected it to stop for or
   gather them. [20 Dec 2026, AI playtest round 7]
 - The full map (`src/rendering/map-overlay.ts:216`) can't send the hero anywhere: clicking the stairs or a shop does

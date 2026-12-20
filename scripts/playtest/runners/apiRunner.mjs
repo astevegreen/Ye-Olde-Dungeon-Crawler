@@ -14,7 +14,7 @@ import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GAME_TOOLS, testerEnv } from '../isolation.mjs';
 import { spawnGameServer } from '../mcpClient.mjs';
-import { DEBRIEF_PROMPT, PLAY_PROMPT } from '../personas.mjs';
+import { DEBRIEF_PROMPT, playPrompt } from '../personas.mjs';
 import { gameServerVars, parseDebrief } from '../session.mjs';
 
 export const OMITTED_SCREENSHOT = '[Earlier screenshot omitted to save context]';
@@ -401,7 +401,7 @@ export async function playApi({ runner, dir, gameUrl, model, system, opts }) {
     opts,
     server: spawnGameServer({ ...testerEnv(), ...gameServerVars({ gameUrl, outDir: dir, imgWidth: opts.imgWidth, stallLimit: opts.stallLimit, plant: opts.plant, start: opts.start }) }),
     deadline: Date.now() + opts.timeoutMin * 60_000,
-    messages: api.start(PLAY_PROMPT),
+    messages: api.start(playPrompt(opts.goal)),
     tools: [],
     turns: 0,
     record: (ev) => appendFileSync(transcript, JSON.stringify({ t: new Date().toISOString(), ...ev }, transcriptReplacer) + '\n'),
@@ -411,7 +411,7 @@ export async function playApi({ runner, dir, gameUrl, model, system, opts }) {
       return reply;
     },
   };
-  s.record({ role: 'user', content: PLAY_PROMPT });
+  s.record({ role: 'user', content: playPrompt(opts.goal) });
 
   let ended;
   let stderr;

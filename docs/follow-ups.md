@@ -116,6 +116,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   got no message; since #269 a bump gives one, and none of the 8 testers in rounds 5-6 got stuck. [19 Dec 2026, AI
   playtest round 4]
 
+- Open, from AI playtest rounds 9-10 ([round 9](playtests/2026-12-20-round-9.md), [round 10](playtests/2026-12-20-round-10.md)):
+  the early dungeon's pace. All 15 Sonnet testers quit on their own, none dead; 13 named floors 1-4 as a loop of
+  explore, wait, one hit, rest with no danger, and the four who reached floor 4 got there at level 4, near full health.
+  Options: (1) keep as built until the rules are locked, (2) make floors 1-4 push back sooner (more and harder foes,
+  or foes that act differently), (3) give floor 1 a near goal like the raid's (a captive, a named foe, the stairs
+  shown once most of it is explored). Rec: Option 3, which keeps the curve and answers the most common quit reason;
+  Option 2 is a balance change everywhere below. [20 Dec 2026]
+
 ## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
   way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
@@ -164,6 +172,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   the game instead. [20 Dec 2026, AI playtest round 7]
 - The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
   by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
+- The HUD's Rest, Search, Wait and Stairs buttons and the health orb (`src/main.ts:1210-1239`) check only
+  `playerCanAct()` and never stop a running auto-explore, so it can keep walking beside a rest or after the stairs;
+  starting auto-explore doesn't stop a running rest either (`:1197`). Read from the code, not reproduced. [20 Dec 2026,
+  owed second look on #283]
+- Auto-explore's frontier search is unbounded, but the walk to it uses `findAStarPath` with its default cap of 1500
+  steps (`src/ui/navigation.ts:47`, `src/engine/pathfinding/astar.ts:59`): on a large, winding floor a far frontier
+  gives "No clear path" and stops it, and Shift+O picks the same target again. Not reproduced. [20 Dec 2026, owed
+  second look on #283]
 - Auto-explore (`src/ui/autoExplore.ts`) walks past coins and items it uncovers; testers expected it to stop for or
   gather them. [20 Dec 2026, AI playtest round 7]
 - The full map (`src/rendering/map-overlay.ts:216`) can't send the hero anywhere: clicking the stairs or a shop does
@@ -184,7 +200,25 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   playtest round 8, 2 testers]
 - A chest underfoot makes F "Pick up", not "Open" (`src/ui/console/consoleModel.ts:83`; "Open" is only in the
   inventory menu, `src/ui/inventory/inventoryMenus.ts:80`), and on an emptied chest F tries to lift it and fails on
-  capacity. [20 Dec 2026, AI playtest round 8, 3 testers]
+  capacity. [20 Dec 2026, AI playtest round 8, 3 testers] A chest's panel also says it goes on the Waist, Pack, Purse
+  and Rune-Pouch, the slots that hold containers (`src/content/cotw/slots.ts:12`, listed by
+  `src/ui/inventory/itemInspector.ts:215`). [20 Dec 2026, AI playtest rounds 9-10, 8 testers]
+- The Character tab shows the carry limit rounded (`formatKg(loadLimit / 2)`, `src/ui/characterMenu/characterTab.ts:438`)
+  while Burdened is the exact ratio (`src/engine/inventory/encumbrance.ts:28`), so a hero can be Burdened "under" the
+  shown limit. [20 Dec 2026, AI playtest round 10]
+- The one Blessed description is a weapon's, "consecrated steel, +15% melee damage" (`src/content/cotw/itemFamilies.ts:44`),
+  and shows on blessed boots too. [20 Dec 2026, AI playtest round 10]
+- Click-to-walk rebuilds its known foes from those in sight each step (`src/ui/navigation.ts:60`, `:90`), so a foe that
+  steps out of view and back stops the walk again as one that "comes into view" (`:194`). [20 Dec 2026, AI playtest
+  round 10, 2 testers]
+- T (Take) on a purse inside a chest opens the purse instead of taking it: `takeFromColumn3` opens any container before
+  the chest-source branch (`src/ui/inventory/inventoryController.ts:309`). [20 Dec 2026, AI playtest round 10]
+- An enchanted armour's comparison reads "No difference": `getEquipmentComparison` diffs attack, defense, speed,
+  strength and weight only, not enchantment or modifiers (`src/ui/inventory/itemInspector.ts:271`). [20 Dec 2026, AI
+  playtest round 9]
+- Every message-log line but the two newest is `--ui-text-faint` (`src/ui/styles/layout.css:628`, cotw `#64748b`), so
+  testers missed the lines that say why a click or auto-explore stopped. [20 Dec 2026, AI playtest rounds 9-10, 3
+  testers]
 - The low-Seiðr tip (`src/content/cotw/prologue.ts:519`) offers Sigrun's draught once she is saved, even after the hero
   has drunk it. [20 Dec 2026, AI playtest round 7]
 - A town door during the prologue says only "The door is barred from within." (`src/content/cotw/prologue.ts:444`,

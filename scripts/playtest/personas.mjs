@@ -43,6 +43,11 @@ export const PLAY_PROMPT = [
   'When you do quit, give the reason and then stop. Quitting is useful to your friend, not a failure.',
 ].join('\n');
 
+// The play prompt with an optional goal from the friend (--goal), such as how far to get.
+export function playPrompt(goal) {
+  return goal ? `${PLAY_PROMPT}\nYour friend also asked you to try for this: ${goal}` : PLAY_PROMPT;
+}
+
 export const DEBRIEF_PROMPT = [
   'Your play session is over now; the game is closed. Your friend asks how it went.',
   'Answer as the player, only from what you actually experienced. Reply with JSON only, in this shape:',

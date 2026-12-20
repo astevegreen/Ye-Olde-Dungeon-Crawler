@@ -11,6 +11,8 @@ record of what the testers saw and said.
   `--probe-model` (the first Claude model), `--probe-only` (the isolation check alone), `--stall-limit` (25: a session
   ends, as "stalled", after that many inputs in a row change nothing in the game or on screen; 0 never ends one),
   `--repeat` (1: plays of each model and persona; folders get `-r1`, `-r2` and so on when it is above 1).
+- `--goal "<text>"` adds the friend's ask to the play prompt ("Your friend also asked you to try for this: …"), for
+  a round that should reach deeper, such as `--goal "get to at least dungeon level 4"`. It is kept in each `summary.json`.
 - A bare model (`haiku`) runs as `claude -p` on the owner's Claude subscription. A prefixed one runs on a provider's API
   with its key in the environment: `anthropic:<model>` (`ANTHROPIC_API_KEY`), `openai:<model>` (`OPENAI_API_KEY`;
   `OPENAI_BASE_URL` for OpenRouter or a local server), `gemini:<model>` (`GEMINI_API_KEY`). `--runner` sets the runner
@@ -73,3 +75,6 @@ How the pipeline was planned and built: [pipeline-plan.md](pipeline-plan.md).
 - [2026-12-19, round 4](2026-12-19-round-4.md): twenty Haiku and Sonnet testers with 400 turns; all quit, two reached the dungeon.
 - [2026-12-19, round 5](2026-12-19-round-5.md): the confirming round after the prologue fixes; all four got through the raid, two reached floor 1.
 - [2026-12-19, round 6](2026-12-19-round-6.md): the first dungeon start; all four played the caves, two reached floor 2.
+- Rounds 7 and 8 (20 Dec) were filed straight to `follow-ups.md`, with no page here.
+- [2026-12-20, round 9](2026-12-20-round-9.md): ten Sonnet testers; all quit on their own, eight on floor 1, bored.
+- [2026-12-20, round 10](2026-12-20-round-10.md): five Sonnet testers given floor 4 as a goal; four reached it, never in danger.

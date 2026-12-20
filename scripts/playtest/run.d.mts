@@ -20,6 +20,7 @@ export interface RoundOptions {
   plant: string | null;
   compare: string | null;
   start: string;
+  goal: string | null;
   jobs: Job[];
 }
 export declare const RUNNERS: string[];

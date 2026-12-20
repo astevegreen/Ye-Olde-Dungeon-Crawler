@@ -15,6 +15,7 @@
 //                                 [--plant <id>]          (a known problem put into the page: plants.mjs; triage reports its recall)
 //                                 [--compare <roundDir>]  (an earlier round: compare.md sets this one beside it, compare.mjs)
 //                                 [--start dungeon]       (a fresh hero on floor 1, past the prologue: page.mjs startInDungeon; default title)
+//                                 [--goal "<text>"]       (added to the play prompt as the friend's ask, e.g. how deep to get)
 //
 // A model is run by claude-cli unless prefixed: claude:haiku, anthropic:<model>,
 // openai:<model>, gemini:<model>.
@@ -97,6 +98,7 @@ const VALUE_FLAGS = {
   '--triage-model': (o, v) => (o.triageModel = v),
   '--plant': (o, v) => (o.plant = v),
   '--start': (o, v) => (o.start = v),
+  '--goal': (o, v) => (o.goal = v),
   '--compare': (o, v) => (o.compare = v),
 };
 
@@ -132,6 +134,7 @@ export function parseArgs(argv) {
     plant: null,
     compare: null,
     start: 'title',
+    goal: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -214,6 +217,7 @@ async function playOne({ roundDir, gameUrl, job, persona, play, opts }) {
     play,
     plant: opts.plant ? { id: opts.plant, planted } : undefined,
     start: opts.start === 'title' ? undefined : opts.start,
+    goal: opts.goal ?? undefined,
     imgWidth: opts.imgWidth,
     keepScreenshots: job.runner.endsWith('-api') ? opts.keepScreenshots : undefined,
     minutes: Math.round((Date.now() - started) / 6000) / 10,
@@ -270,6 +274,7 @@ async function main() {
   log(`round ${roundDir}`);
   if (opts.plant) log(`plant: ${opts.plant}: ${getPlant(opts.plant).about}`);
   if (opts.start !== 'title') log(`start: ${opts.start}`);
+  if (opts.goal) log(`goal: ${opts.goal}`);
 
   if (cliJobs.length) {
     const probeModel = opts.probeModel ?? cliJobs[0].model;

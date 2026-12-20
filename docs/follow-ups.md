@@ -153,6 +153,52 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
   foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
   warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
+- The spell reticle starts on the nearest visible foe (`src/rendering/targeting-overlay.ts:94`) and `visibleFoes`
+  (`:535`) checks sight, not the line of fire, so Enter sends the arrow into a fountain or corner in front of it.
+  Start on the nearest foe the bolt reaches. [20 Dec 2026, AI playtest rounds 7-8, 4 testers]
+- Gameplay keys pressed while a tactical effect plays are dropped without a sign (`src/rendering/input-handler.ts:422`,
+  the hold of ARCHITECTURE §4), so a stray Enter afterwards reaches the stairs ("There are no stairs here to climb.",
+  `src/engine/actions/stairs.ts:108`). Show the hold, or keep the last key for when it ends. [20 Dec 2026, AI playtest
+  rounds 7-8, 7 testers]
+- The first-time hint panel (`src/ui/hints/firstTimeHints.ts:104`) takes no keys: Enter, pressed to close it, reaches
+  the game instead. [20 Dec 2026, AI playtest round 7]
+- The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
+  by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
+- Auto-explore (`src/ui/autoExplore.ts`) walks past coins and items it uncovers; testers expected it to stop for or
+  gather them. [20 Dec 2026, AI playtest round 7]
+- The full map (`src/rendering/map-overlay.ts:216`) can't send the hero anywhere: clicking the stairs or a shop does
+  nothing, and no command walks to the stairs down, so testers walked 30 squares back by hand, stopped at each foe.
+  [20 Dec 2026, AI playtest rounds 7-8, 3 testers]
+- An objective's bearing reads "6 NW" (`src/ui/console/consoleModel.ts:268`, printed by `consoleExtras.ts:219`) with
+  no unit, and testers read the changing number as the target drifting: say "6 steps NW". [20 Dec 2026, AI playtest
+  rounds 7-8]
+- Character creation asks for "First spell stat" (Power, Thrift, Range, Area) and explains it only in a tooltip
+  (`src/ui/firstStatRow.ts:21`); the stat points go unexplained until the level-up sheet. [20 Dec 2026, AI playtest
+  rounds 7-8, 5 testers]
+- No tester reached the coven before it fled: the raid objective says to strike it before the rite ends
+  (`src/content/cotw/prologue.ts:241`), but nothing says where it stands, and the raid ends early only with every
+  villager saved and the coven slain (`:491`). [20 Dec 2026, AI playtest round 7]
+- With a hurt hero and nothing in reach, F starts a multi-turn rest (`src/ui/console/consoleModel.ts:112`,
+  `src/main.ts:702`): during the raid one press spent 11 turns of the rite clock and lost a captive; another, meant
+  for coins, said "Rest interrupted!". Rest from F one turn at a time, or not while a countdown runs. [20 Dec 2026, AI
+  playtest round 8, 2 testers]
+- A chest underfoot makes F "Pick up", not "Open" (`src/ui/console/consoleModel.ts:83`; "Open" is only in the
+  inventory menu, `src/ui/inventory/inventoryMenus.ts:80`), and on an emptied chest F tries to lift it and fails on
+  capacity. [20 Dec 2026, AI playtest round 8, 3 testers]
+- The low-Seiðr tip (`src/content/cotw/prologue.ts:519`) offers Sigrun's draught once she is saved, even after the hero
+  has drunk it. [20 Dec 2026, AI playtest round 7]
+- A town door during the prologue says only "The door is barred from within." (`src/content/cotw/prologue.ts:444`,
+  `:532`), not that the doors open once the rite ends. [20 Dec 2026, AI playtest round 8]
+- In the night raid three Haiku testers lost track of their own hero and couldn't tell villagers from thralls; one
+  chased figures for 25 turns. Not traced to the code. [20 Dec 2026, AI playtest round 8]
+- Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
+  F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8]
+- Money shows as CP while the purse counts coins, and nothing the player sees relates the two
+  (`src/ui/help/contextHelp.ts:240`); two of four veterans misread their gold. [20 Dec 2026, AI playtest round 7]
+- Unconfirmed, one tester each: the blessed boots' +2 attack (`src/content/cotw/itemFamilies.ts:41`) missing from the
+  shop comparison; Heal showing "Piercing" from its grimoire slot (`src/content/cotw/grimoires.ts:82`); an empty purse
+  with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone); shop signs (#284) drawn over
+  the hero (`src/rendering/canvas-renderer.ts:1255`). [20 Dec 2026, AI playtest rounds 7-8]
 - The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
   only played against a scripted fake endpoint; once a key is set, run one short tester per provider
   (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]

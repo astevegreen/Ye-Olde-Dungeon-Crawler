@@ -75,3 +75,6 @@ How the pipeline was planned and built: [pipeline-plan.md](pipeline-plan.md).
 - [2026-12-19, round 4](2026-12-19-round-4.md): twenty Haiku and Sonnet testers with 400 turns; all quit, two reached the dungeon.
 - [2026-12-19, round 5](2026-12-19-round-5.md): the confirming round after the prologue fixes; all four got through the raid, two reached floor 1.
 - [2026-12-19, round 6](2026-12-19-round-6.md): the first dungeon start; all four played the caves, two reached floor 2.
+- Rounds 7 and 8 (20 Dec) were filed straight to `follow-ups.md`, with no page here.
+- [2026-12-20, round 9](2026-12-20-round-9.md): ten Sonnet testers; all quit on their own, eight on floor 1, bored.
+- [2026-12-20, round 10](2026-12-20-round-10.md): five Sonnet testers given floor 4 as a goal; four reached it, never in danger.

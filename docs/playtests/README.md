@@ -11,6 +11,8 @@ record of what the testers saw and said.
   `--probe-model` (the first Claude model), `--probe-only` (the isolation check alone), `--stall-limit` (25: a session
   ends, as "stalled", after that many inputs in a row change nothing in the game or on screen; 0 never ends one),
   `--repeat` (1: plays of each model and persona; folders get `-r1`, `-r2` and so on when it is above 1).
+- `--goal "<text>"` adds the friend's ask to the play prompt ("Your friend also asked you to try for this: …"), for
+  a round that should reach deeper, such as `--goal "get to at least dungeon level 4"`. It is kept in each `summary.json`.
 - A bare model (`haiku`) runs as `claude -p` on the owner's Claude subscription. A prefixed one runs on a provider's API
   with its key in the environment: `anthropic:<model>` (`ANTHROPIC_API_KEY`), `openai:<model>` (`OPENAI_API_KEY`;
   `OPENAI_BASE_URL` for OpenRouter or a local server), `gemini:<model>` (`GEMINI_API_KEY`). `--runner` sets the runner

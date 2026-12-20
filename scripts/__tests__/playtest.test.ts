@@ -19,7 +19,7 @@ import { jobName, parseArgs, parseModel } from '../playtest/run.mjs';
 import { DEFAULT_DISABLED_PLUGINS, claudeArgs } from '../playtest/runners/claudeCli.mjs';
 import { batchAction, collapseKeys } from '../playtest/runners/human.mjs';
 import { OMITTED_SCREENSHOT, pruneOldScreenshots } from '../playtest/runners/apiRunner.mjs';
-import { DEBRIEF_PROMPT, PLAY_PROMPT, systemPrompt } from '../playtest/personas.mjs';
+import { DEBRIEF_PROMPT, PLAY_PROMPT, playPrompt, systemPrompt } from '../playtest/personas.mjs';
 import { PLANTS, getPlant, plantRecall, plantScript } from '../playtest/plants.mjs';
 import { gameServerVars, parseDebrief } from '../playtest/session.mjs';
 import { comparePerception, computeSignals, roundAgreement, roundArc, stateKey } from '../playtest/signals.mjs';
@@ -213,6 +213,14 @@ describe('parseArgs and personas', () => {
     expect(PLAY_PROMPT).toMatch(/do not stop early/);
     // Round 4: all twenty quit on their own, most within 111 actions.
     expect(PLAY_PROMPT).toMatch(/keep playing until you are truly stuck, your character dies/);
+  });
+
+  it('adds a --goal to the play prompt, and leaves it unchanged without one', () => {
+    const o = parseArgs(['--goal', 'reach floor 4']);
+    expect(o.goal).toBe('reach floor 4');
+    expect(parseArgs([]).goal).toBeNull();
+    expect(playPrompt(null)).toBe(PLAY_PROMPT);
+    expect(playPrompt('reach floor 4')).toBe(`${PLAY_PROMPT}\nYour friend also asked you to try for this: reach floor 4`);
   });
 
   it('never describes the game in the tester prompt', () => {

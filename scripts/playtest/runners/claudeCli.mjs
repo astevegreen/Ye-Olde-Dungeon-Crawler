@@ -27,7 +27,7 @@ import {
   instructionFilesAbove,
   testerEnv,
 } from '../isolation.mjs';
-import { DEBRIEF_PROMPT, PLAY_PROMPT } from '../personas.mjs';
+import { DEBRIEF_PROMPT, playPrompt } from '../personas.mjs';
 import { GAME_SERVER_SCRIPT, findOnPath, gameServerVars, log, parseDebrief } from '../session.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -295,7 +295,7 @@ export async function playClaudeCli({ dir, gameUrl, model, systemPromptFile, opt
     writeMcpConfig(playMcp, { gameUrl, outDir: dir, imgWidth: opts.imgWidth, stallLimit: opts.stallLimit, plant: opts.plant, start: opts.start });
     const play = await runClaude({
       args: claudeArgs({ model, systemPromptFile, mcpConfigFile: playMcp, maxTurns: opts.turns, disabledPlugins: opts.disabledPlugins }),
-      prompt: PLAY_PROMPT,
+      prompt: playPrompt(opts.goal),
       cwd,
       transcript: join(dir, 'transcript.jsonl'),
       timeoutMs: opts.timeoutMin * 60_000,

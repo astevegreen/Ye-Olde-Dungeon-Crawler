@@ -137,29 +137,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   is how it is built since #272. Not built yet: chunk P's first two items. The full walk stays while no awake foe is in sight.
   [21 Dec 2026]
 
-## Chunk U: chests, the F key and the objective line (`src/ui/console/`, `src/ui/inventory/`, `src/engine/actions/inventory-actions.ts`, `src/content/cotw/slots.ts`, `src/main.ts`)
-- With a hurt hero and nothing in reach, F starts a multi-turn rest (`src/ui/console/consoleModel.ts:112`,
-  `src/main.ts:702`): during the raid one press spent 11 turns of the rite clock and lost a captive; another, meant
-  for coins, said "Rest interrupted!". Rest from F one turn at a time, or not while a countdown runs. [20 Dec 2026, AI
-  playtest round 8, 2 testers]
-- A chest underfoot makes F "Pick up", not "Open" (`src/ui/console/consoleModel.ts:83`; "Open" is only in the
-  inventory menu, `src/ui/inventory/inventoryMenus.ts:80`), and on an emptied chest F tries to lift it and fails on
-  capacity. [20 Dec 2026, AI playtest round 8, 3 testers] A chest's panel also says it goes on the Waist, Pack, Purse
-  and Rune-Pouch, the slots that hold containers (`src/content/cotw/slots.ts:12`, listed by
-  `src/ui/inventory/itemInspector.ts:215`). [20 Dec 2026, AI playtest rounds 9-10, 8 testers]
-- G on a chest too heavy to lift takes only its first item, a turn a press, and doesn't say more remain
-  (`src/engine/actions/inventory-actions.ts:112`). [19 Dec 2026, AI playtest round 6]
-- T (Take) on a purse inside a chest opens the purse instead of taking it: `takeFromColumn3` opens any container before
-  the chest-source branch (`src/ui/inventory/inventoryController.ts:309`). [20 Dec 2026, AI playtest round 10]
-- An enchanted armour's comparison reads "No difference": `getEquipmentComparison` diffs attack, defense, speed,
-  strength and weight only, not enchantment or modifiers (`src/ui/inventory/itemInspector.ts:271`). [20 Dec 2026, AI
-  playtest round 9]
-- With the objective's figure on another floor, its bearing falls back to the stairs down (`getObjectiveLine`,
-  `src/ui/console/consoleModel.ts:263`): a hero below town who hasn't met Hallvard is pointed deeper. Point to the
-  stairs toward the figure's floor instead. [19 Dec 2026, AI playtest round 6]
-- An objective's bearing reads "6 NW" (`src/ui/console/consoleModel.ts:268`, printed by `consoleExtras.ts:219`) with
-  no unit, and testers read the changing number as the target drifting: say "6 steps NW". [20 Dec 2026, AI playtest
-  rounds 7-8]
 
 ## Chunk V: the pack's words (`src/content/cotw/`: `hints.ts`, `index.ts`, `objectives.ts`, `prologue.ts`, `itemFamilies.ts`)
 - The opening tips come before they mean anything: the grimoire tip (`src/content/cotw/hints.ts:44`) explains slots,
@@ -270,10 +247,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   chased figures for 25 turns. Not traced to the code. [20 Dec 2026, AI playtest round 8]
 - Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
   F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8]
-- Unconfirmed, one tester each: the blessed boots' +2 attack (`src/content/cotw/itemFamilies.ts:41`) missing from the
-  shop comparison; Heal showing "Piercing" from its grimoire slot (`src/content/cotw/grimoires.ts:82`); an empty purse
-  with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone); shop signs (#284) drawn over
-  the hero (`src/rendering/canvas-renderer.ts:1255`). [20 Dec 2026, AI playtest rounds 7-8]
+- Unconfirmed, one tester each: Heal showing "Piercing" from its grimoire slot (`src/content/cotw/grimoires.ts:82`);
+  an empty purse with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone); shop
+  signs (#284) drawn over the hero (`src/rendering/canvas-renderer.ts:1255`). [20 Dec 2026, AI playtest rounds 7-8]
 - The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
   only played against a scripted fake endpoint; once a key is set, run one short tester per provider
   (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]
@@ -287,6 +263,13 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   reviewer on the follow-ups wrap-up]
 - `src/main.ts`'s `damage_dealt` and `spell_hit` routing to `CombatTextTracker`, and the `firstKeyLabel` call sites,
   have no test: `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I and the follow-ups wrap-up]
+- An item's own Attack, Defense, Speed and Strength lines leave out what its modifiers add (the blessed boots' +2
+  attack), though the comparison under them counts it: read `effectiveStats` in the detail panel
+  (`src/ui/inventory/itemInspector.ts:262`) and the hover card (`src/ui/inventory/inventoryTab.ts:680`). [21 Dec 2026,
+  second look on chunk U]
+- Enter on a container in the companion's pack opens it as if it lay on the ground, and the next redraw closes it
+  (`handleKeyDown`, `src/ui/inventory/inventoryController.ts:675`); Enter takes any other item there. Take it, as T
+  does. Read from the code, not played. [21 Dec 2026, second look on chunk U]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

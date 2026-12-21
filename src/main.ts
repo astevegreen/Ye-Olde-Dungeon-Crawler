@@ -21,6 +21,7 @@ import {
   ProfileManager,
   QuickLootAction,
   AutoRestManager,
+  Container,
   SearchAction,
   WaitAction,
   BulkArchive,
@@ -687,8 +688,16 @@ window.addEventListener('DOMContentLoaded', () => {
         engine.handlePlayerAction(new QuickLootAction(p));
         break;
       case 'pickup':
-        engine.handlePlayerAction(new PickUpAction(p));
+        engine.handlePlayerAction(new PickUpAction(p, action.itemId));
         break;
+      case 'open_container': {
+        // The container opens in the inventory, as a double-click on the map opens it.
+        const container = engine.map.getItemsAt(p.x, p.y).find((i) => i.id === action.itemId);
+        if (!(container instanceof Container)) return;
+        openMenuTab('inventory');
+        inventoryTab.showContainer(container);
+        return;
+      }
       case 'descend':
       case 'ascend':
         runAndExplain(engine, new ClimbStairsAction(p));

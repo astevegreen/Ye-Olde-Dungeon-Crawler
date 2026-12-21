@@ -1,14 +1,17 @@
 import {
   AutoRestManager,
   Companion,
+  Container,
   Monster,
   NPC,
   RUNE_OF_RETURN_STATUS,
   findRuneOfReturn,
   getCurrentObjective,
   getOverflowConfig,
+  isSpentChest,
   learningStoneTarget,
   type GameEngine,
+  type Item,
 } from '../../engine';
 import type { UiIconName } from '../icons';
 import { stackLabel } from '../stackLabel';
@@ -26,6 +29,7 @@ export type ContextActionKind =
   | 'attack'
   | 'take_all'
   | 'pickup'
+  | 'open_container'
   | 'descend'
   | 'ascend'
   | 'talk'
@@ -48,6 +52,8 @@ export interface ContextAction {
   /** The step a bump-style action takes (attack, talk, open a door). */
   dx?: number;
   dy?: number;
+  /** The item underfoot that a pickup takes or an open looks into. */
+  itemId?: string;
   /** The tile a door action works on. */
   x?: number;
   y?: number;
@@ -61,9 +67,30 @@ const NEIGHBOURS: Array<[number, number]> = [
 type KeyFor = (actionId: string) => string | undefined;
 const NO_KEYS: KeyFor = () => undefined;
 
+/** Something underfoot to look into rather than lift: a container holding anything, or a chest not yet opened. */
+function opensUnderfoot(item: Item): boolean {
+  return item instanceof Container && (item.itemCount > 0 || (item.containerType === 'chest' && !item.wasOpened));
+}
+
+/**
+ * What to do with the items underfoot: open the one container, take the one item, or take all of
+ * several (what a chest among them holds too). An emptied chest is nothing to act on.
+ */
+function resolveUnderfoot(items: readonly Item[], keyFor: KeyFor): ContextAction | null {
+  const lying = items.filter((i) => !isSpentChest(i));
+  if (lying.length === 0) return null;
+  if (lying.length > 1) {
+    const target = lying.some(opensUnderfoot) ? 'everything here' : `${lying.length} items`;
+    return { kind: 'take_all', verb: 'Take all', target, icon: 'loot', nativeKey: keyFor('quick_loot') };
+  }
+  const [item] = lying;
+  if (opensUnderfoot(item)) return { kind: 'open_container', verb: 'Open', target: stackLabel(item), icon: 'loot', itemId: item.id };
+  return { kind: 'pickup', verb: 'Pick up', target: stackLabel(item), icon: 'loot', nativeKey: keyFor('pickup'), itemId: item.id };
+}
+
 /**
  * The most useful single thing to do right here, in priority order: fight an
- * adjacent monster (the weakest), take what's underfoot, use the stairs, talk to
+ * adjacent monster (the weakest), take or open what's underfoot, use the stairs, talk to
  * someone beside you, open a door, disarm a known trap, rest when a rest can start
  * with nothing in sight, close a door behind you. `none` when nothing applies. `keyFor` names the
  * keys the player has bound (a literal went stale after a rebind, R-ui-16).
@@ -76,13 +103,8 @@ export function resolveContextAction(engine: GameEngine, keyFor: KeyFor = NO_KEY
     return { kind: 'attack', verb: 'Attack', target: target.name, icon: 'attack', nativeKey: 'move into it', dx: target.x - p.x, dy: target.y - p.y };
   }
 
-  const items = engine.map.getItemsAt(p.x, p.y) ?? [];
-  if (items.length > 1) {
-    return { kind: 'take_all', verb: 'Take all', target: `${items.length} items`, icon: 'loot', nativeKey: keyFor('quick_loot') };
-  }
-  if (items.length === 1) {
-    return { kind: 'pickup', verb: 'Pick up', target: stackLabel(items[0]), icon: 'loot', nativeKey: keyFor('pickup') };
-  }
+  const underfoot = resolveUnderfoot(engine.map.getItemsAt(p.x, p.y) ?? [], keyFor);
+  if (underfoot) return underfoot;
 
   const here = engine.map.getTile(p.x, p.y);
   // '>' climbs either way whatever is bound (InputHandler answers it before the bindings).
@@ -108,7 +130,8 @@ export function resolveContextAction(engine: GameEngine, keyFor: KeyFor = NO_KEY
     }
   }
 
-  // The engine says whether a rest can start (hurt, or debt to settle; no refusal, no hostile).
+  // The engine says whether a rest can start (hurt, or debt to settle; no refusal, such as a
+  // countdown running; no hostile).
   if (getNearbyThreats(engine).length === 0 && AutoRestManager.startRefusal(engine) === null) {
     return { kind: 'rest', verb: 'Rest', target: 'until recovered', icon: 'rest', nativeKey: keyFor('rest') };
   }
@@ -245,45 +268,61 @@ export function bearingTo(dx: number, dy: number): string {
   return ns + ew;
 }
 
+/** A bearing as the objective line prints it: "stairs down 12 steps NE", "held villager 1 step N", "shard here". */
+function bearingLabel(engine: GameEngine, label: string, at: { x: number; y: number }): string {
+  const [dx, dy] = [at.x - engine.player.x, at.y - engine.player.y];
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  if (steps === 0) return `${label} here`;
+  return `${label} ${steps} step${steps === 1 ? '' : 's'} ${bearingTo(dx, dy)}`;
+}
+
+/** The one of `spots` fewest steps from the hero. */
+function nearest<T extends { x: number; y: number }>(engine: GameEngine, spots: readonly T[]): T | undefined {
+  const { x, y } = engine.player;
+  const steps = (s: T) => Math.max(Math.abs(s.x - x), Math.abs(s.y - y));
+  return spots.reduce<T | undefined>((best, s) => (!best || steps(s) < steps(best) ? s : best), undefined);
+}
+
+/** The bearing to the nearest stairs of this kind the hero has seen on this floor. */
+function stairsBearing(engine: GameEngine, type: 'stairs_down' | 'stairs_up'): string | undefined {
+  const seen: Array<{ x: number; y: number }> = [];
+  for (let y = 0; y < engine.map.height; y++) {
+    for (let x = 0; x < engine.map.width; x++) {
+      if (engine.map.getTile(x, y)?.type === type && engine.fov.isExplored(x, y)) seen.push({ x, y });
+    }
+  }
+  const stairs = nearest(engine, seen);
+  return stairs && bearingLabel(engine, type === 'stairs_up' ? 'stairs up' : 'stairs down', stairs);
+}
+
+/** The nearest other floor the hero has been on where one of these entities stands. */
+function floorOf(engine: GameEngine, entityIds: readonly string[]): number | undefined {
+  const here = engine.currentFloor;
+  return engine
+    .getVisitedFloors()
+    .filter((floor) => floor !== here && entityIds.some((id) => engine.getFloorMap(floor)?.getEntityById(id)))
+    .sort((a, b) => Math.abs(a - here) - Math.abs(b - here))[0];
+}
+
 /**
  * The pack's current objective, plus a bearing: to the nearest entity the objective points
- * at (`pointTo`) while any is on the floor, else along the way to the floor's learning stone
- * (`pointToLearningStone`) while it still teaches, else to the nearest stairs down the hero has seen
- * on this floor, e.g. "stairs down 12 NE".
+ * at (`pointTo`) while any is on the floor, else to the stairs toward the floor one stands on;
+ * else along the way to the floor's learning stone (`pointToLearningStone`) while it still
+ * teaches, else to the nearest stairs down. Stairs are the nearest the hero has seen on this
+ * floor, e.g. "stairs down 12 steps NE"; with none seen there is no bearing.
  */
 export function getObjectiveLine(engine: GameEngine): { text: string; bearing?: string } | undefined {
   const objective = getCurrentObjective(engine);
   if (!objective) return undefined;
+  const { text, pointTo, pointToLearningStone: stoneLabels } = objective;
 
-  const p = engine.player;
-  const compass = (x: number, y: number) => bearingTo(x - p.x, y - p.y);
-  if (objective.pointTo) {
-    let target: { d: number; x: number; y: number } | undefined;
-    for (const id of objective.pointTo.entityIds) {
-      const e = engine.map.getEntityById(id);
-      if (!e) continue;
-      const d = Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y));
-      if (!target || d < target.d) target = { d, x: e.x, y: e.y };
-    }
-    if (target) return { text: objective.text, bearing: `${objective.pointTo.label} ${target.d} ${compass(target.x, target.y)}`.trimEnd() };
+  if (pointTo) {
+    const figure = nearest(engine, pointTo.entityIds.flatMap((id) => engine.map.getEntityById(id) ?? []));
+    if (figure) return { text, bearing: bearingLabel(engine, pointTo.label, figure) };
+    const floor = floorOf(engine, pointTo.entityIds);
+    if (floor !== undefined) return { text, bearing: stairsBearing(engine, floor < engine.currentFloor ? 'stairs_up' : 'stairs_down') };
   }
-  const stoneLabels = objective.pointToLearningStone;
   const stone = stoneLabels && learningStoneTarget(engine);
-  if (stoneLabels && stone) {
-    const d = Math.max(Math.abs(stone.x - p.x), Math.abs(stone.y - p.y));
-    return { text: objective.text, bearing: `${stoneLabels[stone.kind]} ${d} ${compass(stone.x, stone.y)}`.trimEnd() };
-  }
-
-  let best: { d: number; x: number; y: number } | undefined;
-  for (let y = 0; y < engine.map.height; y++) {
-    for (let x = 0; x < engine.map.width; x++) {
-      if (engine.map.getTile(x, y)?.type !== 'stairs_down' || !engine.fov.isExplored(x, y)) continue;
-      const d = Math.max(Math.abs(x - p.x), Math.abs(y - p.y));
-      if (!best || d < best.d) best = { d, x, y };
-    }
-  }
-  let bearing: string | undefined;
-  if (best && best.d > 0) bearing = `stairs down ${best.d} ${compass(best.x, best.y)}`;
-  else if (best) bearing = 'stairs down here';
-  return { text: objective.text, bearing };
+  if (stoneLabels && stone) return { text, bearing: bearingLabel(engine, stoneLabels[stone.kind], stone) };
+  return { text, bearing: stairsBearing(engine, 'stairs_down') };
 }

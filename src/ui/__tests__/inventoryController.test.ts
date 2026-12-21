@@ -88,6 +88,35 @@ describe('InventoryController', () => {
       expect(sent()).toContain('loot_container');
     });
 
+    it('takes a purse lying in a chest with T, and opens it with Enter (AI playtest round 10)', () => {
+      const chest = new Container({ id: 'chest', name: 'Chest', category: 'container', containerType: 'chest', weight: 1000, bulk: 500, maxWeightCapacity: 9000, maxBulkCapacity: 9000 });
+      const purse = new Container({ id: 'purse', name: 'Purse', category: 'container', containerType: 'purse', slot: 'purse', weight: 10, bulk: 10, maxWeightCapacity: 900, maxBulkCapacity: 900 });
+      chest.addItem(purse);
+      engine.map.addItemAt(5, 5, chest);
+      c.pushContainer(chest, 'ground');
+      c.selectCell('ground', 0);
+      c.handleKeyDown(key('Enter'));
+      expect(c.activeContainer?.id).toBe('purse');
+      c.handleKeyDown(key('Escape'));
+      c.activateCell('ground', 0);
+      expect(c.activeContainer?.id, 'a double-click opens it too').toBe('purse');
+      c.handleKeyDown(key('Escape'));
+      expect(c.activeContainer?.id).toBe('chest');
+      c.selectCell('ground', 0);
+      c.handleKeyDown(key('KeyT'));
+      expect(c.activeContainer?.id, 'the chest stays open').toBe('chest');
+      expect(dispatch).toHaveBeenCalledWith({ type: 'loot_container', payload: { container: chest, item: purse } });
+    });
+
+    it('picks up a purse lying on the ground with T, as its button says', () => {
+      const purse = new Container({ id: 'purse', name: 'Purse', category: 'container', containerType: 'purse', slot: 'purse', weight: 10, bulk: 10, maxWeightCapacity: 900, maxBulkCapacity: 900 });
+      engine.map.addItemAt(5, 5, purse);
+      c.selectCell('ground', 0);
+      c.handleKeyDown(key('KeyT'));
+      expect(sent()).toEqual(['pickup_item']);
+      expect(engine.map.getItemsAt(5, 5)).toEqual([]);
+    });
+
     it('lets E and P fall through to the menu (they switch tabs) when there is nothing to act on', () => {
       expect(c.handleKeyDown(key('KeyE'))).toBe(false);
       expect(c.handleKeyDown(key('KeyP'))).toBe(false);

@@ -1980,7 +1980,7 @@
   },
   "src/ui/console/consoleModel.ts": {
     "sonarjs/cognitive-complexity": {
-      "count": 3
+      "count": 2
     },
     "sonarjs/no-nested-conditional": {
       "count": 2

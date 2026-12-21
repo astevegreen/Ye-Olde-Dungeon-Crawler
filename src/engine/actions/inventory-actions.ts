@@ -10,6 +10,14 @@ import { CombatLogger } from '../logging/combatLogger';
 import { notePickedUp } from '../magic/learningStones';
 
 /**
+ * A chest the hero has opened and emptied: nothing in it to take, and no use to carry. Picking
+ * up and looting pass over it while anything else lies there.
+ */
+export function isSpentChest(item: Item): boolean {
+  return item instanceof Container && item.containerType === 'chest' && item.itemCount === 0 && item.wasOpened;
+}
+
+/**
  * Takes one item out of `container` and stores it on the hero, never in `except`. One the hero
  * has no room for goes back in its old place, whatever the container's limits say: a pack can
  * hold more than its limit (the coins of a dropped purse), and nothing is lost for it. Null
@@ -66,7 +74,7 @@ export class PickUpAction implements Action {
 
     const itemToPick = this.itemId
       ? groundItems.find((i) => i.id === this.itemId)
-      : groundItems.at(-1); // Pick top item
+      : (groundItems.filter((i) => !isSpentChest(i)).at(-1) ?? groundItems.at(-1)); // Pick top item
 
     if (!itemToPick) {
       return { success: false, cost: 0, message: 'Specified item was not found on the ground.' };
@@ -104,8 +112,9 @@ export class PickUpAction implements Action {
   }
 
   /**
-   * Opens a container too heavy to carry and takes its first item instead. Returns null when
-   * that item couldn't be removed, so the caller reports the container itself as unliftable.
+   * Opens a container too heavy to carry and takes its first item instead, a turn an item,
+   * saying how many are left. Returns null when that item couldn't be removed, so the caller
+   * reports the container itself as unliftable.
    */
   private lootFromContainer(engine: GameEngine, container: Container): ActionResult | null {
     container.markOpened();
@@ -118,7 +127,10 @@ export class PickUpAction implements Action {
     }
     const cost = this.player.getActionCost(BASE_ACTION_COST);
     this.player.consumeEnergy(cost);
-    const msg = `Took ${taken.name} from ${container.displayName} (stored in ${taken.destination}).`;
+    const left = container.itemCount;
+    const noun = left === 1 ? 'item' : 'items';
+    const more = left > 0 ? ` ${left} more ${noun} inside.` : '';
+    const msg = `Took ${taken.name} from ${container.displayName} (stored in ${taken.destination}).${more}`;
     engine.log(msg);
     return { success: true, cost, message: msg };
   }
@@ -268,9 +280,12 @@ export class QuickLootAction implements Action {
     // Names, taken before storing: coins the purse can't all hold are split with the pack.
     const lootedItems: string[] = [];
     let failureReason: string | undefined;
+    // Why a chest stayed where it was: told only when nothing at all was taken.
+    let leftChest: string | undefined;
+    const unspent = groundItems.filter((i) => !isSpentChest(i));
 
-    for (const item of groundItems) {
-      if (item instanceof Container && item.getItems().length > 0) {
+    for (const item of unspent.length > 0 ? unspent : groundItems) {
+      if (item instanceof Container && (item.containerType === 'chest' || item.itemCount > 0)) {
         // If the ground item is a container with nested items, loot its contents directly
         item.markOpened();
         const containedItems = [...item.getItems()];
@@ -294,8 +309,10 @@ export class QuickLootAction implements Action {
         engine.map.removeItemAt(this.player.x, this.player.y, item.id);
         lootedItems.push(itemName);
       } else {
-        // If it was a container whose contents were looted, leaving the heavy empty container on the floor is expected
-        if (item instanceof Container && lootedItems.length > 0) {
+        // A container whose contents were looted, or a chest empty already, stays on the floor as
+        // expected; what lies beside it is still taken
+        if (item instanceof Container && (item.containerType === 'chest' || lootedItems.length > 0)) {
+          leftChest = storeResult.reason;
           continue;
         }
         failureReason = storeResult.reason;
@@ -305,7 +322,7 @@ export class QuickLootAction implements Action {
     }
 
     if (lootedItems.length === 0) {
-      const msg = `Could not quick-loot items: ${failureReason ?? 'Inventory is full.'}`;
+      const msg = `Could not quick-loot items: ${failureReason ?? leftChest ?? 'Inventory is full.'}`;
       engine.log(msg);
       return { success: false, cost: 0, message: msg };
     }

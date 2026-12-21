@@ -61,7 +61,9 @@ export function itemDetailHtml(engine: GameEngine, item: Item, inspector: ItemIn
       compare = `
         <div class="inv-compare">
           <div class="ui-note">Against your ${escapeHtml(cmp.slotName.toLowerCase())}: <span class="${itemToneClass(cmp.equippedItem).trim()}">${escapeHtml(stackLabel(cmp.equippedItem))}</span></div>
-          ${rows ? `<dl class="ui-kv">${rows}</dl>` : '<div class="ui-note">No difference.</div>'}
+          ${rows ? `<dl class="ui-kv">${rows}</dl>` : '<div class="ui-note">Same stats.</div>'}
+          ${cmp.gains.length > 0 ? `<div class="ui-note">Adds: ${escapeHtml(cmp.gains.join(', '))}</div>` : ''}
+          ${cmp.loses.map((text) => `<div class="ui-note">Gives up: ${escapeHtml(text)}</div>`).join('')}
         </div>`;
     }
   }

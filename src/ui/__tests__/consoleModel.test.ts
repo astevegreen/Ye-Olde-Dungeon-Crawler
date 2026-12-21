@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
+import { Container, GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
 import { COTW_PACTS } from '../../content/cotw/pacts';
 import { getObjectiveLine, getTrayChips, getCompanionCard, resolveContextAction, bearingTo } from '../console/consoleModel';
 
@@ -30,6 +30,53 @@ describe('resolveContextAction', () => {
     expect(resolveContextAction(engine)).toMatchObject({ kind: 'pickup', target: 'Ruby' });
     engine.map.addItemAt(10, 10, item('rope', 'Rope'));
     expect(resolveContextAction(engine)).toMatchObject({ kind: 'take_all', target: '2 items' });
+  });
+
+  describe('a container underfoot (AI playtest round 8)', () => {
+    const container = (containerType: 'chest' | 'purse', holds: string[] = [], id: string = containerType) => {
+      const c = new Container({ id, name: `Old ${containerType}`, category: 'container', containerType, weight: 1, bulk: 1, maxWeightCapacity: 90_000, maxBulkCapacity: 90_000 });
+      for (const name of holds) c.addItem(item(name, name));
+      return c;
+    };
+    const standingOn = (...items: Item[]) => {
+      const engine = buildEngine();
+      for (const i of items) engine.map.addItemAt(10, 10, i);
+      return engine;
+    };
+
+    it('opens one that holds anything, light or heavy, and lifts a light empty one', () => {
+      expect(resolveContextAction(standingOn(container('chest', ['gem'])))).toMatchObject({ kind: 'open_container', verb: 'Open', target: 'Old chest', itemId: 'chest' });
+      expect(resolveContextAction(standingOn(container('purse', ['gem'])))).toMatchObject({ kind: 'open_container', itemId: 'purse' });
+      expect(resolveContextAction(standingOn(container('purse')))).toMatchObject({ kind: 'pickup', itemId: 'purse' });
+    });
+
+    it('passes over a chest once it is opened and empty, for whatever else is here', () => {
+      const chest = container('chest');
+      const engine = standingOn(chest);
+      expect(resolveContextAction(engine).kind, 'not yet opened: the hero cannot know').toBe('open_container');
+      chest.markOpened();
+      expect(resolveContextAction(engine).kind).toBe('none');
+      engine.map.setTile(10, 10, TILES.STAIRS_DOWN);
+      expect(resolveContextAction(engine).kind).toBe('descend');
+      engine.map.addItemAt(10, 10, item('gem', 'Ruby'));
+      expect(resolveContextAction(engine)).toMatchObject({ kind: 'pickup', target: 'Ruby', itemId: 'gem' });
+    });
+
+    it('takes all of a pile, saying so when a chest in it holds more', () => {
+      expect(resolveContextAction(standingOn(container('chest', ['a', 'b']), item('gem', 'Ruby')))).toMatchObject({ kind: 'take_all', target: 'everything here' });
+      const spent = container('chest');
+      spent.markOpened();
+      expect(resolveContextAction(standingOn(spent, item('gem', 'Ruby'), item('rope', 'Rope')))).toMatchObject({ kind: 'take_all', target: '2 items' });
+    });
+  });
+
+  it('never offers a rest while a countdown runs, so F spends none of its turns', () => {
+    const rite = { id: 'rite', label: 'Rite', startFlag: 'begun', turnLimit: 50, resolvedFlag: 'over', expireConsequences: [] };
+    const engine = buildEngine({ id: 'test_pack', name: 'Test', timedEvents: [rite] });
+    engine.player.hp = 4;
+    expect(resolveContextAction(engine).kind).toBe('rest');
+    engine.setWorldFlag('begun', true);
+    expect(resolveContextAction(engine).kind).toBe('none');
   });
 
   it('R-rend-2 · offers to disarm a trap the hero has found beside them, and not one still hidden', () => {
@@ -188,7 +235,7 @@ describe('getObjectiveLine', () => {
     const engine = buildEngine({ id: 'test_pack', name: 'Test', objectives: [{ id: 'go', text: 'Go down.' }] });
     engine.map.setTile(13, 7, TILES.STAIRS_DOWN);
     engine.fov.update(engine.map, 10, 10, 8);
-    expect(getObjectiveLine(engine)).toEqual({ text: 'Go down.', bearing: 'stairs down 3 NE' });
+    expect(getObjectiveLine(engine)).toEqual({ text: 'Go down.', bearing: 'stairs down 3 steps NE' });
   });
 
   it('points at the nearest entity the objective names, while one is on the floor', () => {
@@ -202,11 +249,43 @@ describe('getObjectiveLine', () => {
     const near = new NPC({ id: 'near', name: 'Near', role: 'villager', position: { x: 6, y: 12 } });
     engine.addEntity(new NPC({ id: 'far', name: 'Far', role: 'villager', position: { x: 2, y: 2 } }));
     engine.addEntity(near);
-    expect(getObjectiveLine(engine)?.bearing).toBe('held villager 4 SW');
+    expect(getObjectiveLine(engine)?.bearing).toBe('held villager 4 steps SW');
 
     engine.removeEntity(near);
     engine.removeEntity(engine.map.getEntityById('far')!);
-    expect(getObjectiveLine(engine)?.bearing).toBe('stairs down 3 NE');
+    expect(getObjectiveLine(engine)?.bearing).toBe('stairs down 3 steps NE');
+  });
+
+  it('counts one step as a step', () => {
+    const engine = buildEngine({ id: 'test_pack', name: 'Test', objectives: [{ id: 'go', text: 'Go down.' }] });
+    engine.map.setTile(10, 9, TILES.STAIRS_DOWN);
+    engine.fov.update(engine.map, 10, 10, 8);
+    expect(getObjectiveLine(engine)?.bearing).toBe('stairs down 1 step N');
+    engine.map.setTile(10, 10, TILES.STAIRS_DOWN);
+    expect(getObjectiveLine(engine)?.bearing).toBe('stairs down here');
+  });
+
+  describe('when the figure stands on another floor (AI playtest round 6)', () => {
+    /** The hero on floor 5 with both stairs in sight, and the figure on `figureFloor`, visited before. */
+    const apart = (figureFloor: number, upSeen = true) => {
+      const engine = buildEngine({ id: 'test_pack', name: 'Test', objectives: [{ id: 'meet', text: 'Go to her.', pointTo: { entityIds: ['sage'], label: 'the sage' } }] }, 5);
+      engine.map.setTile(13, 7, TILES.STAIRS_DOWN);
+      if (upSeen) engine.map.setTile(10, 14, TILES.STAIRS_UP);
+      engine.fov.update(engine.map, 10, 10, 8);
+      const other = new GameMap(20, 20, TILES.FLOOR);
+      other.addEntity(new NPC({ id: 'sage', name: 'Sage', role: 'villager', position: { x: 3, y: 3 } }));
+      engine.storedFloors.set(figureFloor, other);
+      return engine;
+    };
+
+    it('leads to the stairs toward it: up from below, down from above', () => {
+      expect(getObjectiveLine(apart(0))?.bearing).toBe('stairs up 4 steps S');
+      expect(getObjectiveLine(apart(7))?.bearing).toBe('stairs down 3 steps NE');
+    });
+
+    it('gives no bearing, rather than the wrong stairs, while the right ones are unseen', () => {
+      expect(getObjectiveLine(apart(0, false))).toEqual({ text: 'Go to her.', bearing: undefined });
+    });
   });
 
   describe('on the way to a learning stone', () => {
@@ -235,23 +314,23 @@ describe('getObjectiveLine', () => {
       const engine = stonePack(4);
       const m = bearer();
       engine.addEntity(m);
-      expect(getObjectiveLine(engine)).toEqual({ text: 'Learn a spell.', bearing: 'bearer 5 S' });
+      expect(getObjectiveLine(engine)).toEqual({ text: 'Learn a spell.', bearing: 'bearer 5 steps S' });
 
       const dropped = m.getItems()[0];
       m.removeItem(dropped);
       engine.removeEntity(m);
       engine.map.addItemAt(10, 2, dropped);
-      expect(getObjectiveLine(engine)?.bearing).toBe('fragment 8 N');
+      expect(getObjectiveLine(engine)?.bearing).toBe('fragment 8 steps N');
 
       engine.map.removeItemAt(10, 2, dropped.id);
       engine.player.addItem(dropped);
-      expect(getObjectiveLine(engine)?.bearing).toBe('old stone 6 W');
+      expect(getObjectiveLine(engine)?.bearing).toBe('old stone 6 steps W');
     });
 
     it('falls back to the stairs down on a floor without a stone', () => {
       const engine = stonePack(5);
       engine.addEntity(bearer());
-      expect(getObjectiveLine(engine)?.bearing).toBe('stairs down 3 NE');
+      expect(getObjectiveLine(engine)?.bearing).toBe('stairs down 3 steps NE');
     });
   });
 

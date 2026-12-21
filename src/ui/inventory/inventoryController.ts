@@ -222,10 +222,7 @@ export class InventoryController {
   /** The paperdoll slots an item would go in; highlighted while it is selected or dragged. */
   public slotsFor(item: Item | null | undefined): string[] {
     if (!item || !this.engine) return [];
-    return this.engine.player.inventory.paperdoll
-      .getSlotDefinitions()
-      .filter((def) => def.acceptedCategories.includes(item.category) || (item.slot && def.id === item.slot))
-      .map((def) => def.id);
+    return ItemInspector.wearableSlots(item, this.engine.player.inventory.paperdoll).map((def) => def.id);
   }
 
   private inspectorSourceFor(panel: 'backpack' | 'ground'): InspectorSource {
@@ -301,14 +298,11 @@ export class InventoryController {
     this.inspector.clearSelection();
   }
 
-  /** Takes an item from wherever the third column shows, or opens it if it's a container. */
+  /** Takes an item, a container too, from wherever the third column shows. */
   private takeFromColumn3(item: Item): void {
     const source = this.column3Source();
     if (source === 'companion') {
       this.dispatch({ type: 'transfer_from_companion', payload: { itemId: item.id } });
-    } else if (item instanceof Container) {
-      this.pushContainer(item, 'ground');
-      return;
     } else if (source === 'container' && this.activeContainer) {
       this.dispatch({ type: 'loot_container', payload: { container: this.activeContainer, item } });
     } else {
@@ -317,11 +311,12 @@ export class InventoryController {
     this.inspector.clearSelection();
   }
 
-  /** A double-click: the item's one primary action. */
+  /** A double-click: the item's one primary action. A container opens, unless a companion carries it. */
   public activateCell(panel: 'backpack' | 'ground', index: number): void {
     const group = this.groups(panel)[index];
     if (!group) return;
     if (panel === 'backpack') this.useOrEquip(group.leadItem);
+    else if (group.leadItem instanceof Container && this.column3Source() !== 'companion') this.pushContainer(group.leadItem, 'ground');
     else this.takeFromColumn3(group.leadItem);
     this.changed();
   }

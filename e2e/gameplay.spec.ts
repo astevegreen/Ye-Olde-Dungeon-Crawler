@@ -99,6 +99,35 @@ test('a full spell belt keeps clear of the context button and the tray', async (
   expect(clashes).toEqual([]);
 });
 
+// The bearing ends the objective line, so a line too long for its clamp cuts the bearing first.
+test('every objective shows its bearing whole, at 1280, 1366 and 1920 wide', async ({ page }) => {
+  await embarkNewHero(page);
+  for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const cut = await page.evaluate(() => {
+      const line = document.querySelector<HTMLElement>('#console-objective')!;
+      const text = document.createElement('span');
+      const bearing = document.createElement('span');
+      bearing.className = 'objective-bearing';
+      line.hidden = false;
+      line.replaceChildren(text, bearing);
+      const console_ = line.closest('.console-center-cluster')!.parentElement!;
+      return (window.__cotwEngine!.manifest.objectives ?? []).flatMap((o) => {
+        text.textContent = o.text;
+        const labels = [o.pointTo?.label ?? 'stairs down', ...Object.values(o.pointToLearningStone ?? {})];
+        return labels.flatMap((label) => {
+          bearing.textContent = ` · ${label} 28 steps NW`;
+          const box = line.getBoundingClientRect();
+          const whole = bearing.getBoundingClientRect().bottom <= box.bottom + 1 && box.bottom <= console_.getBoundingClientRect().bottom;
+          return whole ? [] : [`${o.id}: ${label}`];
+        });
+      });
+    });
+    expect(cut, `cut off at ${width} wide`).toEqual([]);
+  }
+});
+
 // Each belt slot holds its key, rune, cost and name (tracker 4.6): with short names in one
 // row a slot stayed at its minimum while "1 5 Seiðr" above the name needed more, and ran
 // into the next slot (the crowding 0.18 left).

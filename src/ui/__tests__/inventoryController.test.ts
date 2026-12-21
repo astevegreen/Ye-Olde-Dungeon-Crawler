@@ -108,6 +108,15 @@ describe('InventoryController', () => {
       expect(dispatch).toHaveBeenCalledWith({ type: 'loot_container', payload: { container: chest, item: purse } });
     });
 
+    it('picks up a purse lying on the ground with T, as its button says', () => {
+      const purse = new Container({ id: 'purse', name: 'Purse', category: 'container', containerType: 'purse', slot: 'purse', weight: 10, bulk: 10, maxWeightCapacity: 900, maxBulkCapacity: 900 });
+      engine.map.addItemAt(5, 5, purse);
+      c.selectCell('ground', 0);
+      c.handleKeyDown(key('KeyT'));
+      expect(sent()).toEqual(['pickup_item']);
+      expect(engine.map.getItemsAt(5, 5)).toEqual([]);
+    });
+
     it('lets E and P fall through to the menu (they switch tabs) when there is nothing to act on', () => {
       expect(c.handleKeyDown(key('KeyE'))).toBe(false);
       expect(c.handleKeyDown(key('KeyP'))).toBe(false);

@@ -214,5 +214,14 @@ describe('Ground Container Nested Looting & Modal Pause', () => {
       expect(chest.wasOpened).toBe(true);
       expect(new QuickLootAction(player).perform(engine)).toMatchObject({ success: false, cost: 0 });
     });
+
+    it('once emptied, is left by a quick-loot even when it would fit the pack', () => {
+      const { engine, map, player } = setup();
+      const box = new Container({ id: 'box', name: 'Box', category: 'container', containerType: 'chest', weight: 10, bulk: 10, maxWeightCapacity: 50, maxBulkCapacity: 50 });
+      box.markOpened();
+      for (const lying of [box, thing('gem')]) map.addItemAt(3, 3, lying);
+      expect(new QuickLootAction(player).perform(engine).message).toBe('Quick-looted 1 item: gem.');
+      expect(map.getItemsAt(3, 3)).toEqual([box]);
+    });
   });
 });

@@ -282,8 +282,9 @@ export class QuickLootAction implements Action {
     let failureReason: string | undefined;
     // Why a chest stayed where it was: told only when nothing at all was taken.
     let leftChest: string | undefined;
+    const unspent = groundItems.filter((i) => !isSpentChest(i));
 
-    for (const item of groundItems) {
+    for (const item of unspent.length > 0 ? unspent : groundItems) {
       if (item instanceof Container && (item.containerType === 'chest' || item.itemCount > 0)) {
         // If the ground item is a container with nested items, loot its contents directly
         item.markOpened();

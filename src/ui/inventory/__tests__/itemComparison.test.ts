@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { Container, Item, Player, type ItemModifier } from '../../../engine';
+import { Container, GameEngine, GameMap, Item, Player, type ItemModifier } from '../../../engine';
 import { ItemInspector } from '../itemInspector';
+import { itemDetailHtml } from '../itemDetail';
 
 const inspector = new ItemInspector();
 const hero = () => new Player({ id: 'hero', name: 'Hero', position: { x: 1, y: 1 }, stats: { hp: 10, maxHp: 10, attack: 1, defense: 1 } });
@@ -25,6 +26,16 @@ describe('comparing an item with what is worn', () => {
     const woven = armour('new', { modifiers: [family('Enchanted', { spellDamageMultiplier: 1.2 })], elementalAffix: { name: 'of Frost', element: 'frost', bonusDamage: 3 } });
     expect(against(woven, armour('old'))).toMatchObject({ attackDelta: 0, defenseDelta: 0, gains: ['Enchanted', 'of Frost (+3 frost)'] });
     expect(against(woven, armour('old', { modifiers: [family('Enchanted', {})] }))?.gains).toEqual(['of Frost (+3 frost)']);
+  });
+
+  it('writes the effects out in the detail panel', () => {
+    const player = hero();
+    player.inventory.paperdoll.equip(armour('old', { modifiers: [family('Blessed', {})] }));
+    const engine = new GameEngine({ player, map: new GameMap(5, 5) });
+    const html = itemDetailHtml(engine, armour('new', { modifiers: [family('Enchanted', {})] }), inspector, { source: 'ground', iconHtml: '', compare: true, showValue: false });
+    expect(html).toContain('Same stats.');
+    expect(html).toContain('Adds: Enchanted');
+    expect(html).toContain('Gives up: Blessed: does something.');
   });
 
   it('says nothing while either item is unidentified', () => {

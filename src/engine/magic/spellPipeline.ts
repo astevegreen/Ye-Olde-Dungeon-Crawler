@@ -35,7 +35,7 @@ import { StairsReach } from '../dungeon/spawnSites';
 import { setDown } from '../dungeon/landing';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
 import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
-import { geometryOf, othersOn, reachOf, spellColorOf, spellFxOf, type DelayedOrigin, type TargetedCast } from './castReach';
+import { geometryOf, othersOn, rayRefusal, reachOf, spellColorOf, spellFxOf, type DelayedOrigin, type TargetedCast } from './castReach';
 import type { LendDelivery } from './neighbourLending';
 import { dispatchDamageHooks } from '../hooks/damageHooks';
 import { breakCurses } from '../items/breakCurses';
@@ -886,7 +886,7 @@ export class SpellPipeline {
   public static readonly NO_GROUND = 'There is no open ground there for it to take hold on.';
 
   /**
-   * Why the hero's aimed blink or swap would come to nothing or maroon them, or null when it
+   * Why the hero's aimed blink, swap or ray would come to nothing or maroon them, or null when it
    * would work. Asked before any cost is paid, so the answer is free: ground out of the hero's
    * sight (`fov`) gets the same one whatever is there, or aiming would feel out the dark. A
    * shaped spell is refused, too, where all it covers is ground the hero knows holds nothing (`coversNoGround`).
@@ -901,7 +901,7 @@ export class SpellPipeline {
       if (refusal) return refusal;
       if (StairsReach.forHero(engine).strands(hero, aim)) return SpellPipeline.WOULD_STRAND;
     }
-    return null;
+    return rayRefusal(engine, hero, spell, aim);
   }
 
   /**

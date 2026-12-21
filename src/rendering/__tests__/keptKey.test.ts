@@ -1,0 +1,220 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { InputHandler } from '../input-handler';
+import { GameEngine, GameMap, MemoryStorage, MovementAction, Player, TILES, WaitAction } from '../../engine';
+import { SettingsManager } from '../../ui/settings/settingsManager';
+
+/**
+ * A gameplay key pressed while tactical effects held input vanished without a sign (AI playtest
+ * rounds 7-8, seven testers). The last one is kept and played when they end (ARCHITECTURE §4).
+ */
+const ev = (code: string, extra: Partial<KeyboardEvent> = {}): KeyboardEvent =>
+  ({ code, key: code, repeat: false, preventDefault() {}, stopPropagation() {}, target: null, ...extra }) as unknown as KeyboardEvent;
+
+function setup() {
+  const map = new GameMap(20, 20);
+  for (let y = 1; y < 19; y++) for (let x = 1; x < 19; x++) map.setTile(x, y, TILES.FLOOR);
+  const engine = new GameEngine({ map, player: new Player({ position: { x: 10, y: 10 } }) });
+  const acted: string[] = [];
+  const orig = engine.handlePlayerAction.bind(engine);
+  engine.handlePlayerAction = ((a: never) => {
+    acted.push((a as unknown) instanceof MovementAction ? `${(a as MovementAction).dx},${(a as MovementAction).dy}` : (a as object).constructor.name);
+    return orig(a);
+  }) as typeof engine.handlePlayerAction;
+  const ih = new InputHandler(engine, () => {}, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, new SettingsManager(new MemoryStorage()));
+  const spells: number[] = [];
+  ih.onTriggerQuickSpell = (slot) => spells.push(slot);
+  const down = (code: string, extra?: Partial<KeyboardEvent>) => ih.handleKeyDown(ev(code, extra));
+  const up = (code: string) => ih.handleKeyUp(ev(code));
+  const tap = (code: string, extra?: Partial<KeyboardEvent>) => { down(code, extra); up(code); };
+  return { engine, map, ih, acted, spells, down, up, tap };
+}
+
+describe('the key kept while effects play', () => {
+  let s: ReturnType<typeof setup>;
+  let release: () => void;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    s = setup();
+    release = s.ih.holdInput();
+  });
+  afterEach(() => {
+    s.ih.destroy();
+    vi.useRealTimers();
+  });
+  const end = () => { release(); vi.advanceTimersByTime(200); };
+
+  it('acts once, when they end and not before', () => {
+    s.tap('Space');
+    vi.advanceTimersByTime(500);
+    expect(s.acted).toEqual([]);
+    end();
+    expect(s.acted).toEqual([WaitAction.name]);
+  });
+
+  it('is the last pressed alone, never a queue', () => {
+    s.tap('ArrowLeft');
+    s.tap('ArrowLeft');
+    s.tap('ArrowUp');
+    end();
+    expect(s.acted).toEqual(['0,-1']);
+  });
+
+  it('waits for the last of overlapping effects', () => {
+    const second = s.ih.holdInput();
+    s.tap('Space');
+    release();
+    expect(s.acted).toEqual([]);
+    second();
+    expect(s.acted).toEqual([WaitAction.name]);
+  });
+
+  it('is never an auto-repeat, so a held key does not run the hero on', () => {
+    for (let i = 0; i < 5; i++) s.down('ArrowRight', { repeat: true });
+    end();
+    expect(s.acted).toEqual([]);
+  });
+
+  it('leaves no arrow held in the chord buffer once let go', () => {
+    s.tap('ArrowUp');
+    end();
+    s.tap('ArrowRight');
+    vi.advanceTimersByTime(200);
+    expect(s.acted).toEqual(['0,-1', '1,0']);
+  });
+
+  it('is one diagonal for two arrows down together, and the last for two taps', () => {
+    s.down('ArrowUp');
+    s.down('ArrowRight');
+    s.up('ArrowUp');
+    s.up('ArrowRight');
+    end();
+    expect(s.acted).toEqual(['1,-1']);
+    release = s.ih.holdInput();
+    s.tap('ArrowDown');
+    s.tap('ArrowLeft');
+    end();
+    expect(s.acted).toEqual(['1,-1', '-1,0']);
+  });
+
+  it.each(['Space', 'Enter', 'KeyF', 'ArrowUp'])("keeps a quick spell through the %s meant for its aim", (code) => {
+    s.tap('Digit1');
+    s.tap(code);
+    end();
+    expect(s.spells).toEqual([0]);
+    expect(s.acted).toEqual([]);
+  });
+
+  it('is taken back by Escape, which opens nothing', () => {
+    const menu = vi.fn();
+    s.ih.onSaveAndExit = menu;
+    s.tap('Space');
+    s.tap('Escape');
+    end();
+    expect(s.acted).toEqual([]);
+    expect(menu).not.toHaveBeenCalled();
+  });
+
+  it('is not an Enter away from the stairs, which said "There are no stairs here"', () => {
+    s.tap('Enter');
+    end();
+    expect(s.engine.messages.join()).not.toContain('no stairs');
+  });
+
+  it('is an Enter on them', () => {
+    s.map.setTile(10, 10, TILES.STAIRS_DOWN);
+    s.tap('Enter');
+    end();
+    expect(s.acted).toEqual(['ClimbStairsAction']);
+  });
+
+  it.each<[string, () => void]>([
+    ['a window opened, even if it closed again', () => {
+      s.ih.modalStack.push({ id: 'w', isOpen: true, handleKeyDown: () => true, close() {} });
+      s.ih.modalStack.remove('w');
+    }],
+    ['the hero died', () => { s.engine.player.hp = 0; }],
+    ['a blow landed since', () => { s.engine.player.hp -= 1; }],
+    ['a turn passed since', () => { s.engine.turnCount += 1; }],
+    ['Look opened', () => { s.ih.inspectOverlay = { isOpen: true } as never; }],
+    ['input went off', () => { s.ih.enabled = false; }],
+    ['a new run began', () => { s.ih.reset(); }],
+  ])('is dropped when %s', (_, happen) => {
+    s.tap('Space');
+    happen();
+    end();
+    expect(s.acted).toEqual([]);
+  });
+
+  it('stops a click-travel, which would walk on past it', () => {
+    const cancel = vi.fn();
+    s.ih.navigationController = { isNavigating: true, cancel } as never;
+    s.tap('Space');
+    expect(cancel).toHaveBeenCalledWith('Navigation halted by keypress.');
+  });
+
+  it('is no companion wheel once its key is let go', () => {
+    const open = vi.fn();
+    s.ih.radialMenuOverlay = { isOpen: false, open } as never;
+    s.tap('KeyV');
+    end();
+    expect(open).not.toHaveBeenCalled();
+    expect(s.engine.messages.join()).not.toContain('no companion');
+  });
+});
+
+describe('Enter and the first-time hint', () => {
+  function withHint() {
+    const s = setup();
+    s.map.setTile(10, 10, TILES.STAIRS_DOWN);
+    const hint = { isShown: true, dismiss: vi.fn(() => { hint.isShown = false; }) };
+    s.ih.firstTimeHints = hint;
+    return { ...s, hint };
+  }
+
+  it.each(['Enter', 'NumpadEnter'])('%s closes it and does not reach the game, held down or not', (code) => {
+    const { ih, acted, hint, down, up } = withHint();
+    down(code);
+    down(code, { repeat: true });
+    expect(hint.dismiss).toHaveBeenCalledTimes(1);
+    expect(acted).toEqual([]);
+    up(code);
+    if (code === 'Enter') {
+      down(code);
+      expect(acted, 'the next press is the game’s').toEqual(['ClimbStairsAction']);
+    }
+    ih.destroy();
+  });
+
+  it('closes it while effects play, and keeps nothing', () => {
+    const { ih, acted, hint, tap } = withHint();
+    const release = ih.holdInput();
+    tap('Enter');
+    expect(hint.dismiss).toHaveBeenCalledTimes(1);
+    release();
+    expect(acted).toEqual([]);
+    ih.destroy();
+  });
+
+  it('other keys play on around it', () => {
+    const { ih, acted, hint, tap } = withHint();
+    tap('Space');
+    expect(acted).toEqual([WaitAction.name]);
+    expect(hint.dismiss).not.toHaveBeenCalled();
+    ih.destroy();
+  });
+
+  it('leaves Enter to an open window and to the aim', () => {
+    const { ih, hint, tap } = withHint();
+    const handleKeyDown = vi.fn(() => true);
+    ih.modalStack.push({ id: 'w', isOpen: true, handleKeyDown, close() {} });
+    tap('Enter');
+    expect(handleKeyDown).toHaveBeenCalledTimes(1);
+    ih.modalStack.remove('w');
+    const aim = { isOpen: true, handleKeyDown: vi.fn(() => true) };
+    ih.targetingOverlay = aim as never;
+    tap('Enter');
+    expect(aim.handleKeyDown).toHaveBeenCalledTimes(1);
+    expect(hint.dismiss).not.toHaveBeenCalled();
+    ih.destroy();
+  });
+});

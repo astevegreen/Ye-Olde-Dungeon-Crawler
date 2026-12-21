@@ -30,11 +30,22 @@ import type { RuneOfReturnDiscoveryModal } from '../ui/runeOfReturnDiscoveryModa
 import type { CharacterMenuModal } from '../ui/characterMenu/characterMenuModal';
 import { ModalStackManager } from '../ui/modalStack';
 import { SettingsManager } from '../ui/settings/settingsManager';
-import { isConditionalKey, isFixedKey } from '../ui/settings/fixedKeys';
+import { isConditionalKey, isFixedKey, type FixedKeyId } from '../ui/settings/fixedKeys';
 import { companionWheelSlots, type CompanionWheelAction } from '../ui/companionWheel';
 import { ChordBuffer } from '../ui/input/chordBuffer';
 import type { RadialMenuOverlay } from './radialMenu';
-import { ARROW_MOVES, LOOK_CURSOR_STEPS, MOVE_STEPS, MOVEMENT_KEYS, isTextEntryTarget, resolveRadialDirection } from './inputKeys';
+import { KeptKey } from './keptKey';
+import { ARROW_MOVES, LOOK_CURSOR_STEPS, MOVE_STEPS, MOVEMENT_KEYS, isModifierKey, isTextEntryTarget, resolveRadialDirection } from './inputKeys';
+
+/** Fixed keys, and the actions bound to others, that open the aim, Look, the map or a menu (`KeptPress.opens`). */
+const OPENING_KEYS: readonly FixedKeyId[] = [
+  'quickSpell', 'look', 'map', 'inventory', 'spellbook', 'character', 'levelPoints', 'bestiary', 'pacts', 'menu', 'quit', 'help',
+];
+const OPENING_ACTIONS: ReadonlySet<string> = new Set([
+  'inspect', 'map', 'message_log', 'inventory', 'cast_spell', 'character_menu', 'compendium', 'pact', 'story', 'rune_of_return_tree',
+]);
+
+const isEnter = (code: string) => code === 'Enter' || code === 'NumpadEnter';
 
 export class InputHandler {
   private engine: GameEngine;
@@ -81,9 +92,13 @@ export class InputHandler {
   public enabled = true;
   /** Effect batches holding input (`holdInput`); gameplay keys wait while any does. */
   private inputHolds = 0;
+  /** The key pressed while they do, played when the last lets go. */
+  private readonly keptKey = new KeptKey();
+  /** The first-time hint card, which Enter closes; wired from main.ts. */
+  public firstTimeHints?: { readonly isShown: boolean; dismiss(): void };
   public pendingCloseDoorDirection = false;
 
-  /** While effects play, gameplay keys are ignored (§4). True while any batch holds input. */
+  /** While effects play, no gameplay key acts (§4): the last is kept for when they end. True while any batch holds input. */
   public get isInputLocked(): boolean {
     return this.inputHolds > 0;
   }
@@ -91,12 +106,14 @@ export class InputHandler {
   /** `false` releases every hold (a new run, the diagnostics' "clear lock"); `true` takes one. */
   public set isInputLocked(locked: boolean) {
     this.inputHolds = locked ? Math.max(1, this.inputHolds) : 0;
+    if (!locked) this.keptKey.drop();
   }
 
   /**
    * Holds input for one batch of effects and returns its release, which frees only that
    * hold: overlapping batches (a rest step's volley while the last one still flies) no
    * longer unlock each other early (R-rend-9). Calling the release twice does nothing.
+   * The last release plays the key kept meanwhile.
    */
   public holdInput(): () => void {
     this.inputHolds++;
@@ -104,8 +121,69 @@ export class InputHandler {
     return () => {
       if (!held) return;
       held = false;
-      this.inputHolds = Math.max(0, this.inputHolds - 1);
+      if (this.inputHolds === 0) return;
+      this.inputHolds--;
+      if (this.inputHolds === 0) this.playKeptKey();
     };
+  }
+
+  /** The game as the player sees it: a kept key plays only while none of this has changed since its press. */
+  private get scene(): string {
+    const { turnCount, currentFloor, player } = this.engine;
+    return [turnCount, currentFloor, player.x, player.y, player.hp, !!this.inspectOverlay?.isOpen, !!this.mapOverlay?.isOpen, this.pendingCloseDoorDirection].join('|');
+  }
+
+  /** The action a key is bound to: its Shift chord first, then the bare key. */
+  private boundAction(e: KeyboardEvent): string | undefined {
+    return (e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${e.code}`) : undefined) ?? this.settingsManager.getActionForCode(e.code);
+  }
+
+  /** Whether the key is an Enter with nothing to do but climb, wherever the hero stands. */
+  private isStairsEnter(e: KeyboardEvent): boolean {
+    return isConditionalKey('stairs', e.code) && (this.boundAction(e) ?? 'stairs') === 'stairs';
+  }
+
+  private get heroOnStairs(): boolean {
+    const { player, map } = this.engine;
+    const tile = map.getTile(player.x, player.y);
+    return !!(tile?.isStairsDown || tile?.isStairsUp || tile?.type === 'stairs_down' || tile?.type === 'stairs_up');
+  }
+
+  /** Keeps a gameplay key pressed while effects hold input, to play when they end (`KeptKey`). */
+  private keepKey(e: KeyboardEvent): void {
+    if (e.repeat || isModifierKey(e.code)) return;
+    // Escape takes back the key waiting.
+    if (isFixedKey('menu', e) && !this.keptKey.isEmpty) {
+      this.keptKey.drop();
+      return;
+    }
+    // Enter for an aim that is no longer up: away from the stairs it does nothing, now or later.
+    if (this.isStairsEnter(e) && !this.heroOnStairs) return;
+    const action = this.boundAction(e);
+    const opens = OPENING_KEYS.some((id) => isFixedKey(id, e)) || (action !== undefined && (OPENING_ACTIONS.has(action) || action.startsWith('quick_spell_')));
+    this.keptKey.keep(e, { opens, hold: action === 'radial_menu', scene: this.scene }, this.settingsManager.getSettings().arrowChordingEnabled);
+  }
+
+  /** Plays the kept key as if pressed now, unless a window, a death or a turn came in between. */
+  private playKeptKey(): void {
+    const kept = this.keptKey.take(this.scene);
+    if (!kept || !this.enabled || !this.modalStack.isEmpty() || !this.engine.player.isAlive()) return;
+    for (const press of kept.presses) this.handleKeyDown(press);
+    // An arrow let go while it waited must not stay held in the chord buffer.
+    for (const code of kept.released) this.chordBuffer.handleKeyUp(code);
+  }
+
+  /**
+   * Enter closes the first-time hint in play and goes no further; a dialog, the aim, Look, the
+   * map and a prompt keep their own Enter. Held down, it closes one hint and does nothing more.
+   */
+  private closesHint(e: KeyboardEvent): boolean {
+    if (!isEnter(e.code) || !this.firstTimeHints?.isShown) return false;
+    if (!this.modalStack.isEmpty() || this.targetingOverlay?.isOpen || this.inspectOverlay?.isOpen || this.mapOverlay?.isOpen || this.pendingCloseDoorDirection) return false;
+    if (e.repeat) return true;
+    this.modalStack.markHeldPress(e);
+    this.firstTimeHints.dismiss();
+    return true;
   }
   public autoRestRunner?: AutoRestRunner;
   public navigationController?: NavigationController;
@@ -134,6 +212,7 @@ export class InputHandler {
     this.onActionProcessed = onActionProcessed;
     this.radialMenuOverlay = radialMenuOverlay;
     this.modalStack = new ModalStackManager((paused) => {
+      if (paused) this.keptKey.drop();
       this.engine.setPaused(paused);
     });
     this.settingsManager = settingsManager ?? new SettingsManager();
@@ -169,6 +248,7 @@ export class InputHandler {
 
   public setEngine(engine: GameEngine): void {
     this.engine = engine;
+    this.keptKey.drop();
     this.tellStairHints();
   }
 
@@ -214,6 +294,7 @@ export class InputHandler {
     // A released key is released even while input is off (the game-over screen came up
     // with the finger still down), or it stays "held" into the next run's chords.
     this.chordBuffer.handleKeyUp(e.code);
+    this.keptKey.release(e.code);
     this.radialHeldKeys.delete(e.code);
     if (!this.enabled) return;
     // Radial menu confirms on release of the same key that opened it (hold-to-open).
@@ -233,6 +314,7 @@ export class InputHandler {
     };
     this.boundBlurHandler = () => {
       this.chordBuffer.clearAllKeys();
+      this.keptKey.drop();
       this.radialHeldKeys.clear();
       if (this.radialMenuOverlay?.isOpen) {
         this.radialMenuOverlay.close();
@@ -250,6 +332,7 @@ export class InputHandler {
 
   public destroy(): void {
     this.enabled = false;
+    this.keptKey.drop();
     this.radialHeldKeys.clear();
     this.chordBuffer.destroy();
     if (typeof window !== 'undefined') {
@@ -418,7 +501,7 @@ export class InputHandler {
     // A key still held after it pressed a dialog's button does nothing more until it is let go.
     if (this.modalStack.isHeldPress(e)) return true;
 
-    // During active visual effect playback, lock player turn actions while preserving modal responsiveness
+    // While tactical effects play, a dialog keeps its keys and the last gameplay key waits (§4)
     if (this.isInputLocked) {
       if (!this.modalStack.isEmpty()) {
         return this.modalStack.handleKeyDown(e);
@@ -430,7 +513,13 @@ export class InputHandler {
         this.onActionProcessed();
         return true;
       }
-      return false;
+      // As it stops click-travel in play: a trip walking on would leave the kept key behind.
+      if (this.navigationController?.isNavigating) {
+        this.navigationController.cancel('Navigation halted by keypress.');
+        this.onActionProcessed();
+      }
+      if (!this.closesHint(e)) this.keepKey(e);
+      return true;
     }
 
     // The companion wheel (docs/architecture/simulation-and-input.md): while open, directional
@@ -464,6 +553,8 @@ export class InputHandler {
       this.navigationController.cancel('Navigation halted by keypress.');
       this.onActionProcessed();
     }
+
+    if (this.closesHint(e)) return true;
 
     // Command palette: Ctrl+K / Cmd+K or Shift+/ ("?"), as the Help card and the header
     // button advertise. It opens only over the map (or closes itself when on top).
@@ -707,11 +798,7 @@ export class InputHandler {
     // Climb Stairs: '>' (Shift+Period), or Enter while standing on stairs, unless the player
     // gave Enter another action (then that action runs, as bound). Not '<': Settings gives
     // Shift+Comma to Quick-Loot, which this branch used to take first.
-    const standingTile = this.engine.map.getTile(p.x, p.y);
-    const onStairs = standingTile?.isStairsDown || standingTile?.isStairsUp || standingTile?.type === 'stairs_down' || standingTile?.type === 'stairs_up';
-    const enterBound = (e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${code}`) : undefined) ?? this.settingsManager.getActionForCode(code);
-    const enterClimbs = isConditionalKey('stairs', code) && onStairs && (enterBound === undefined || enterBound === 'stairs');
-    if (isFixedKey('stairs', e) || enterClimbs) {
+    if (isFixedKey('stairs', e) || (this.isStairsEnter(e) && this.heroOnStairs)) {
       runAndExplain(this.engine, new ClimbStairsAction(p));
       this.onActionProcessed();
       return true;

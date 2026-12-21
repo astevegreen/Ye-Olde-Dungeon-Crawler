@@ -137,29 +137,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   is how it is built since #272. Not built yet: chunk P's first two items. The full walk stays while no awake foe is in sight.
   [21 Dec 2026]
 
-## Chunk S: early hits count (`src/content/cotw/monsters/legacy.ts`, `rimeHollows.ts`)
-- All 222 monster hits sampled from the logs of rounds 2-3 and 6-10 on floors 1-4 did 1 damage, the minimum: a blow is
-  attack less defence (`src/engine/combat/meleeBlow.ts:84`), a new hero has 6 (2, jerkin 3, wrappings 1), and the rat
-  attacks for 5, the kobold 4, the Skraeling 5. Aim for about 2-4 a hit on floors 1-4 on Medium, still gentle for a first
-  run. Check it against a hero who has shopped too: the Brigandine (+6) and Hauberk (+9) in place of the jerkin put the
-  same monsters back at 1. The same monsters also appear below floor 4 (`floorEncounters`, `quest.ts`). Confirm with a
-  few seeded games or a small playtest, not a balance run. [21 Dec 2026, AI playtest rounds 2-10; owner]
-
-## Chunk T: casting and dropped keys (`src/engine/magic/`, `src/rendering/targeting-overlay.ts`, `input-handler.ts`, `src/engine/actions/stairs.ts`, `src/ui/hints/firstTimeHints.ts`)
-- A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
-  (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
-  refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
-  foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
-  warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
-- The spell reticle starts on the nearest visible foe (`src/rendering/targeting-overlay.ts:94`) and `visibleFoes`
-  (`:535`) checks sight, not the line of fire, so Enter sends the arrow into a fountain or corner in front of it.
-  Start on the nearest foe the bolt reaches. [20 Dec 2026, AI playtest rounds 7-8, 4 testers]
-- Gameplay keys pressed while a tactical effect plays are dropped without a sign (`src/rendering/input-handler.ts:422`,
-  the hold of ARCHITECTURE §4), so a stray Enter afterwards reaches the stairs ("There are no stairs here to climb.",
-  `src/engine/actions/stairs.ts:108`). Show the hold, or keep the last key for when it ends. [20 Dec 2026, AI playtest
-  rounds 7-8, 7 testers]
-- The first-time hint panel (`src/ui/hints/firstTimeHints.ts:104`) takes no keys: Enter, pressed to close it, reaches
-  the game instead. [20 Dec 2026, AI playtest round 7]
 
 ## Chunk V: the pack's words (`src/content/cotw/`: `hints.ts`, `index.ts`, `objectives.ts`, `prologue.ts`, `itemFamilies.ts`)
 - The opening tips come before they mean anything: the grimoire tip (`src/content/cotw/hints.ts:44`) explains slots,
@@ -234,8 +211,28 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   What testers praised most points the way: the raid's countdown and rescues, the Altar of Tyr's choice with a lasting
   cost, the Brim-Howler's slow, the shard-carrier hunt. Not designed yet: bring the owner a short list of ideas before
   building any. [21 Dec 2026, owner]
+- The natives of floors 5-9 attack for less than floor 1's rat (13) since the early hits were raised: skeleton 7, wolf 8,
+  nisse 6, Glacier-Borer 9, winter hag 4 (`src/content/cotw/monsters/`). From a defense of 11 up both deal 2, but a
+  lightly armored hero is hit harder by a rat. Raise them with that floor's content. The orc also wanders floors 10-19
+  (`floorEncounters`, `quest.ts`), where its attack on Medium went from 12 to 19 (17 to 26 on floors 18-19), above the
+  draugr's 15 (20): a hero of defense 14 on floor 10 takes 5 a blow, not 1. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- A hero who comes back to floors 1-4 after a long stay in town is hit harder than the 2-4 meant there: a floor left for
+  250 turns raises its monsters' attack by up to 1.25 (`simulateCatchUp`, `src/engine/world/floorManager.ts`), so at a
+  defense of 10 a rat or goblin deals 6 and an orc 8. Before chunk S they stayed at the minimum. A pack setting for that
+  rise, or none on the first floors, would keep them gentle; a balance choice for the owner. [21 Dec 2026, chunk S]
+- The dearest armor is no help on floors 1-4: from a defense of 12 every ordinary blow there deals the minimum 2, and the
+  Hauberk, Helm and Buckler (23) burden a Strength 14 hero, who acts 25% slower and is hit more often (112 and 142 damage
+  over the four floors in two seeded games, against 94 and 109 unarmored on the same seeds). The Brigandine and Buckler
+  (15) did help: 128 and 96 against 138 and 136. A balance choice for the owner. [21 Dec 2026, chunk S]
+- Easy plays the same as Medium for monster attack and HP on floors 1-9: `scaleMonsterStats`
+  (`src/engine/dungeon/spawner.ts`) never goes below a monster's base stats, so Easy's 0.75 does nothing there. It
+  matters more now that early hits deal 2-4, and newcomers pick Easy. A balance choice for the owner. [21 Dec 2026, chunk S]
+- Kept key (`opensSomething`, `src/rendering/input-handler.ts`): with `C` unbound from Smart Close Door in Settings,
+  `C` still asks which door, but `C` then a direction pressed while effects play steps the hero instead: also test
+  `isFixedKey('closeDoor', e)`. And no test holds the companion wheel's key through the direction pressed for it
+  (`radial_menu` in `OPENING_ACTIONS`). [21 Dec 2026, reviewer on chunk T]
 - The playtest dungeon start (`--start dungeon`, `scripts/playtest/page.mjs` `startInDungeon`) leaves the story at
   "find Hallvard", who stands in town, so every round 6 tester hunted floor 1 for him: start past that objective.
   [19 Dec 2026, AI playtest round 6]

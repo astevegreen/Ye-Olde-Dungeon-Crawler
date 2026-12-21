@@ -1,0 +1,67 @@
+import { ChordBuffer } from '../ui/input/chordBuffer';
+
+/** What a press means to the keeper, as the player's bindings read it. */
+export interface KeptPress {
+  /** It opens the aim, Look, the map or a menu: the keys pressed after it are meant for that. */
+  readonly opens: boolean;
+  /** It acts only while held down (the companion wheel): let go, it means nothing. */
+  readonly hold: boolean;
+  /** The game as the player saw it at the press: it plays only into the same one. */
+  readonly scene: string;
+}
+
+/**
+ * The one key pressed while tactical effects hold gameplay input (ARCHITECTURE.md §4), kept to
+ * be played when they end instead of vanishing without a sign. One press, never a queue: the
+ * last one counts, except that
+ * - a key that opens something stays through the keys meant for what it opens (a spell's key,
+ *   then Enter for its aim, must not become a wait or a step);
+ * - two arrows down together are one diagonal step, as in play;
+ * - an auto-repeat is never kept, so a held key does not run the hero on.
+ */
+export class KeptKey {
+  private presses: KeyboardEvent[] = [];
+  private meaning: KeptPress | null = null;
+  private readonly released = new Set<string>();
+
+  /** Keeps a fresh press in place of the last one. */
+  public keep(e: KeyboardEvent, meaning: KeptPress, chords: boolean): void {
+    if (this.meaning?.opens && !meaning.opens) return;
+    const first = this.presses[0];
+    const together = chords && this.presses.length === 1 && !this.released.has(first.code) && perpendicular(first.code, e.code);
+    this.drop();
+    this.presses = together ? [first, e] : [e];
+    this.meaning = meaning;
+  }
+
+  /** The kept key went up before it was played. */
+  public release(code: string): void {
+    if (!this.presses.some((p) => p.code === code)) return;
+    if (this.meaning?.hold) this.drop();
+    else this.released.add(code);
+  }
+
+  public get isEmpty(): boolean {
+    return this.presses.length === 0;
+  }
+
+  public drop(): void {
+    this.presses = [];
+    this.meaning = null;
+    this.released.clear();
+  }
+
+  /** Hands over the kept press and the keys of it already let go, or nothing when the game is no longer the one it was pressed in. */
+  public take(scene: string): { presses: KeyboardEvent[]; released: string[] } | null {
+    const taken = this.meaning?.scene === scene ? { presses: this.presses, released: [...this.released] } : null;
+    this.drop();
+    return taken;
+  }
+}
+
+const isVertical = (code: string) => code === 'ArrowUp' || code === 'ArrowDown';
+
+/** Two arrows that make a diagonal together. */
+function perpendicular(a: string, b: string): boolean {
+  return ChordBuffer.isArrowKey(a) && ChordBuffer.isArrowKey(b) && isVertical(a) !== isVertical(b);
+}

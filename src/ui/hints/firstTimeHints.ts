@@ -12,7 +12,8 @@ export interface FirstTimeHintsOptions {
 /**
  * First-time hints: the pack's short note on a system (`manifest.firstTimeHints`) the first
  * time this hero meets it, shown as a card at the foot of the combat sidebar. Never modal:
- * play goes on around it, and it stays until dismissed. Several at once queue behind it.
+ * play goes on around it, and it stays until dismissed, by its buttons or by Enter
+ * (`InputHandler`, which owns the keys). Several at once queue behind it.
  * A hint is recorded as shown (`Player.tutorialFlags`, saved with the hero) when it comes
  * on screen: the one offered with nothing queued at once, as before, and each one queued
  * behind it when its turn comes. Flagged when queued, the ones still waiting were lost
@@ -98,6 +99,11 @@ export class FirstTimeHints {
     if (this.queue.length === 0 || !this.element.hidden) return;
     this.engine = engine;
     this.render();
+  }
+
+  /** Whether a hint is on screen now. */
+  public get isShown(): boolean {
+    return !this.element.hidden;
   }
 
   /** Closes the shown hint; the next queued one, if any, takes its place. */

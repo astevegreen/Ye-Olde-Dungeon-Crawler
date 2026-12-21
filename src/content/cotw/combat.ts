@@ -10,8 +10,13 @@ import type { CombatConfig } from '../../engine';
  * a Dexterity of 20 never misses and one of 8 lands 76%; monsters carry no Dexterity and stay
  * at 80. Measured over 30 ten-monster gauntlets a floor on floors 5, 12, 25 and 40; commit
  * ea22b71 records the numbers.
+ *
+ * A blow that lands deals at least 2 past any defense (owner, 21 Dec 2026: "make early
+ * hits count"). It reaches every melee blow on every floor, the hero's, companions' and summons'
+ * as well as the monsters'; spells and wind-ups have their own floors.
  */
 export const COTW_COMBAT: CombatConfig = {
+  minDamage: 2,
   attributeScaling: {
     baseline: 10,
     meleeDamagePerStrength: 1,

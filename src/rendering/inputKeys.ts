@@ -109,6 +109,11 @@ export const MOVEMENT_KEYS: ReadonlySet<string> = new Set([
   'Numpad5',
 ]);
 
+/** Shift, Ctrl, Alt, Meta and Caps Lock do nothing by themselves. */
+export function isModifierKey(code: string): boolean {
+  return /^(?:Shift|Control|Alt|Meta)(?:Left|Right)$|^CapsLock$/.test(code);
+}
+
 /** Typing in a text field belongs to that field (the bug-report form, the save-code box). */
 export function isTextEntryTarget(target: EventTarget | null): boolean {
   const el = target as { tagName?: string; isContentEditable?: boolean } | null;

@@ -1481,6 +1481,7 @@ window.addEventListener('DOMContentLoaded', () => {
       renderer.radialMenuOverlay
     );
     inputHandler.characterMenuModal = characterMenuModal;
+    inputHandler.firstTimeHints = firstTimeHints;
     inputHandler.onBeforeInput = (code) => {
       if (activeEngine) sessionGuard.noteInput(activeEngine, code);
     };

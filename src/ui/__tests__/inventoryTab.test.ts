@@ -39,6 +39,23 @@ describe('InventoryTab', () => {
     expect(html).toContain('Coil of Rope');
   });
 
+  it('compares effects as well as stats on the hover card (AI playtest round 9)', () => {
+    const helm = (id: string, effect: string) =>
+      new Item({
+        id, name: id, category: 'helmet', slot: 'head', weight: 1500, bulk: 400, identified: true,
+        modifiers: [{ id: effect, name: effect, alignment: 'positive', category: 'enchanted', description: `${effect}: does something.` }],
+      });
+    player.inventory.paperdoll.unequip('head');
+    player.inventory.paperdoll.equip(helm('worn', 'Blessed'), 'head');
+    player.inventory.primaryPack.addItem(helm('found', 'Enchanted'));
+    tab.onActivate(state());
+    el.querySelectorAll('[data-panel="backpack"] [data-cell]').forEach((cell) => cell.dispatchEvent(new Event('mouseenter')));
+    const card = el.querySelector('.inv-hover')!.textContent;
+    expect(card).toContain('same stats');
+    expect(card).toContain('Adds: Enchanted');
+    expect(card).toContain('Gives up: Blessed: does something.');
+  });
+
   it("shows the companion's portrait above its pack only when the pack paints one", () => {
     engine.attachCompanion(
       new Companion({

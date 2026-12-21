@@ -265,8 +265,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   have no test: `main.ts` is not unit-testable. [18 Dec 2026, reviewer on chunk I and the follow-ups wrap-up]
 - An item's own Attack, Defense, Speed and Strength lines leave out what its modifiers add (the blessed boots' +2
   attack), though the comparison under them counts it: read `effectiveStats` in the detail panel
-  (`src/ui/inventory/itemInspector.ts:262`) and the hover card (`src/ui/inventory/inventoryTab.ts:680`), whose "Adds"
-  and "Gives up" lines also have no test. [21 Dec 2026, second look and reviewer on chunk U]
+  (`src/ui/inventory/itemInspector.ts:262`) and the hover card (`src/ui/inventory/inventoryTab.ts:680`). [21 Dec 2026,
+  second look on chunk U]
+- Enter on a container in the companion's pack opens it as if it lay on the ground, and the next redraw closes it
+  (`handleKeyDown`, `src/ui/inventory/inventoryController.ts:675`); Enter takes any other item there. Take it, as T
+  does. Read from the code, not played. [21 Dec 2026, second look on chunk U]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

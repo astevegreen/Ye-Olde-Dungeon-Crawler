@@ -26,7 +26,7 @@ The playtest chunks (21 Dec), none started, waiting for the owner's go-ahead:
 - Side by side: R, S, T, U, V and W. Two items may reach another chunk's files: V's shop bearing (`consoleModel.ts`, U)
   and W's Look cursor (`input-handler.ts`, T); if one does, it lands after that chunk.
 - S is judged with R merged, since both change how armour and early fights feel.
-- P waits for the owner's movement answer, then for U (both touch `src/main.ts`).
+- P waits for U (both touch `src/main.ts`).
 - Last, one small playtest round to compare with round 9.
 
 ## Owner decisions (1 Dec 2026)
@@ -131,14 +131,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   sold." Every shop's own stock is identified on the shelf (chunk R). [21 Dec 2026]
 - 21 Dec, on the other problems of rounds 1-10 (casting, dropped keys, chests, unexplained terms, wrong or faint
   information): "The other problems I agree with." They are chunks T to W. [21 Dec 2026]
-- Open, moving with a foe in sight (holds chunk P). The owner on 21 Dec: "it might be mechanically too difficult to allow
-  players to click to move once an enemy is spotted because that would activate and lock players into multiple turns when
-  perhaps they would want to move differently once engaged in a fight." As built since #272, a click made with a foe
-  already in sight walks the whole path, and stops only for a new foe, a known one beside the hero, damage, a trap, a key
-  or another click (`threatToTrip`, `src/ui/navigation.ts`). Before #272 the walk stopped at once while any foe was in
-  sight, and 5 of 6 round 1 testers complained. Options: (1) one click, one step while an awake foe is in sight, the full
-  walk otherwise, sleeping foes included; (2) keep as built; (3) no click-to-move at all while a foe is in sight. Rec:
-  Option 1. Travel from the map and to known stairs would refuse to start with an awake foe in sight. [21 Dec 2026]
+- 21 Dec, on moving with a foe in sight: "Click on the player icon and drag, and one click, one step. Each space moved is
+  treated the same as one tap of an arrow/movement key." and "Sleeping enemies don't count". The concern was a click that
+  would "lock players into multiple turns when perhaps they would want to move differently once engaged in a fight", which
+  is how it is built since #272. Not built yet: chunk P's first two items. The full walk stays while no awake foe is in sight.
+  [21 Dec 2026]
 
 ## Chunk R: shops sell identified stock (`src/content/cotw/items/makeItem.ts`, `town.ts`)
 - `makeShopItem` (`makeItem.ts:69`) copies each definition's `identified: false`, so the shelves warn of curses their
@@ -230,8 +227,17 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
   (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
 
-## Chunk P: getting around, waiting on the owner (`src/ui/navigation.ts`, `autoExplore.ts`, `src/rendering/map-overlay.ts`, `src/main.ts`)
-Not to be started until the open movement question under Owner decisions is answered.
+## Chunk P: getting around (`src/ui/navigation.ts`, `src/rendering/mapPointer.ts`, `autoExplore.ts`, `src/rendering/map-overlay.ts`, `src/main.ts`)
+- One click, one step while an awake foe is in sight: `navigatePlayerTo` (`src/ui/navigation.ts`) takes the path's first
+  step and ends. A walk under way stops when an awake foe comes into view or a sleeper in view wakes. Sleepers
+  (`aiState === 'sleeping'`) don't count, though `AutoRestManager.visibleHostiles` lists them; auto-explore and rest use
+  that list too, so filter for the walk alone. [21 Dec 2026, owner]
+- Drag the hero: press on the hero and drag, and each space the pointer crosses is one step, the same as one tap of a
+  movement key (it strikes a foe in the way, bumps a wall free, and is held while an effect plays). None exists:
+  `src/rendering/mapPointer.ts` has only click, move and double-click. The camera recentres after each step, so count the
+  pointer's own travel in cells: a pointer held still must never step. The release must not also fire a click, and
+  double-click on the hero still picks up. It works with or without a foe in sight. [21 Dec 2026, owner]
+- Travel from the full map or to known stairs (below) refuses to start with an awake foe in sight. [21 Dec 2026]
 - A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
   way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
 - A click on a tile the hero can't stand on (a wall, a stall, a figure) says only "No clear path to that location"

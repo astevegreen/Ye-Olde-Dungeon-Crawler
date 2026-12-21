@@ -198,6 +198,44 @@ test('a healing potion on its key raises HP, spends one bottle and one turn', as
   await expect(page.locator('#log-messages-stream')).toContainText('HP');
 });
 
+test('F opens a chest underfoot, and once it is emptied leaves it alone', async ({ page }) => {
+  const context = page.locator('#context-action');
+  await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    const Bag = (e.player.inventory.primaryPack as any).constructor;
+    const Thing = Object.getPrototypeOf(Bag);
+    const chest = new Bag({
+      id: 'e2e-chest', name: 'Old Chest', category: 'container', weight: 8000, bulk: 12000, identified: true,
+      containerType: 'chest', maxWeightCapacity: 50000, maxBulkCapacity: 35000,
+    });
+    chest.addItem(new Thing({ id: 'e2e-gem', name: 'Ruby', category: 'misc', weight: 1, bulk: 1 }));
+    e.map.addItemAt(e.player.x, e.player.y, chest);
+  });
+  await passATurn(page); // the HUD redraws
+  await expect(context).toContainText('Open');
+  await expect(context).toContainText('Old Chest');
+
+  // Opening it spends no turn and shows what it holds.
+  const before = await turnOf(page);
+  await page.keyboard.press('KeyF');
+  await expect.poll(() => stackIds(page)).toEqual(['character-menu']);
+  await expect(page.locator('.inv-crumbs, [data-crumb]').first(), "the chest's own view is open").toBeVisible();
+  expect(await turnOf(page)).toBe(before);
+
+  // T takes the gem, and the menu closes back to the map.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('KeyT');
+  await expect.poll(() => page.evaluate(() => window.__cotwEngine!.player.inventory.primaryPack.hasItem('e2e-gem'))).toBe(true);
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    expect(await stackIds(page)).toEqual([]);
+  }).toPass({ timeout: 10_000 });
+
+  // The empty chest is no longer what F is about: it neither opens nor tries to lift it.
+  await passATurn(page);
+  await expect(context).not.toContainText('Old Chest');
+});
+
 test('R rests a wounded hero to full HP and stops there', async ({ page }) => {
   const missing = 12;
   const before = await page.evaluate((missing) => {

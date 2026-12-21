@@ -83,7 +83,7 @@ describe('"Find a learning stone…" in the HUD objective', () => {
     engine.worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 4;
     const line = getObjectiveLine(engine);
     expect(line?.text).toBe('Find a learning stone on floor 4 and learn a new spell.');
-    expect(line?.bearing).toMatch(/^shard-carrier \d+ [NSEW]+$/);
+    expect(line?.bearing).toMatch(/^shard-carrier \d+ steps? [NSEW]+$/);
   });
 
   it.each([1, 2, 3])('still points toward a stone on a generated floor 6, past floor 4 (seed %i)', (seed) => {
@@ -94,7 +94,7 @@ describe('"Find a learning stone…" in the HUD objective', () => {
     engine.worldState.counters[COTW_DEEPEST_FLOOR_COUNTER] = 6;
     const line = getObjectiveLine(engine);
     expect(line?.text).toBe('Find a learning stone and learn a new spell.');
-    expect(line?.bearing).toMatch(/^(shard-carrier|shard|broken stone) \d+ [NSEW]+$/);
+    expect(line?.bearing).toMatch(/^(shard-carrier|shard|broken stone) \d+ steps? [NSEW]+$/);
   });
 });
 

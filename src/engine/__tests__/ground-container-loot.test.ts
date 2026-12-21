@@ -176,4 +176,43 @@ describe('Ground Container Nested Looting & Modal Pause', () => {
     // heavyPlate could not fit, so it was safely placed back into chest
     expect(chest.hasItem('plate-1')).toBe(true);
   });
+
+  describe('a chest too heavy to lift', () => {
+    const thing = (id: string) => new Item({ id, name: id, category: 'misc', weight: 10, bulk: 10 });
+    const heavy = (...holds: string[]) => {
+      const chest = new Container({ id: 'chest', name: 'Chest', category: 'container', containerType: 'chest', weight: 8000, bulk: 12000, maxWeightCapacity: 50000, maxBulkCapacity: 35000 });
+      for (const id of holds) chest.addItem(thing(id));
+      return chest;
+    };
+
+    it('gives up one item a pickup, saying how many are left inside', () => {
+      const { engine, map, player } = setup();
+      const chest = heavy('gem', 'rope', 'bone');
+      map.addItemAt(3, 3, chest);
+      expect(new PickUpAction(player).perform(engine).message).toMatch(/Took gem .* 2 more items inside\.$/);
+      expect(new PickUpAction(player).perform(engine).message).toMatch(/Took rope .* 1 more item inside\.$/);
+      expect(new PickUpAction(player).perform(engine).message).toMatch(/Took bone .*\(stored in pack\)\.$/);
+      expect(chest.itemCount).toBe(0);
+    });
+
+    it('once emptied, is passed over for what lies under it', () => {
+      const { engine, map, player } = setup();
+      const chest = heavy();
+      chest.markOpened();
+      for (const lying of [thing('gem'), chest]) map.addItemAt(3, 3, lying);
+      expect(new PickUpAction(player).perform(engine).success).toBe(true);
+      expect(player.inventory.primaryPack.hasItem('gem')).toBe(true);
+    });
+
+    it('empty, does not stop a quick-loot from taking what lies beside it', () => {
+      const { engine, map, player } = setup();
+      const chest = heavy();
+      for (const lying of [chest, thing('gem'), thing('rope')]) map.addItemAt(3, 3, lying);
+      const result = new QuickLootAction(player).perform(engine);
+      expect(result.message).toBe('Quick-looted 2 items: gem, rope.');
+      expect(map.getItemsAt(3, 3)).toEqual([chest]);
+      expect(chest.wasOpened).toBe(true);
+      expect(new QuickLootAction(player).perform(engine)).toMatchObject({ success: false, cost: 0 });
+    });
+  });
 });

@@ -699,7 +699,9 @@ export class InventoryTab implements MenuTab {
             .filter(([, d]) => d !== 0)
             .map(([k, d]) => `<span class="${d > 0 ? 'ui-up' : 'ui-down'}">${k} ${signed(d)}</span>`)
             .join(' ');
-          lines.push(`<div class="ui-note">Against your ${escapeHtml(stackLabel(cmp.equippedItem))}: ${deltas || 'no difference'}</div>`);
+          lines.push(`<div class="ui-note">Against your ${escapeHtml(stackLabel(cmp.equippedItem))}: ${deltas || 'same stats'}</div>`);
+          if (cmp.gains.length > 0) lines.push(`<div class="ui-note">Adds: ${escapeHtml(cmp.gains.join(', '))}</div>`);
+          for (const text of cmp.loses) lines.push(`<div class="ui-note">Gives up: ${escapeHtml(text)}</div>`);
         }
       }
       const value = item.identified && item.value > 0 ? ` · ${formatCurrency(item.value * item.quantity)}` : '';

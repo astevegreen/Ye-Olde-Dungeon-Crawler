@@ -6,7 +6,7 @@ import { Container } from '../../engine';
 import { PotionItem, ScrollItem, WandItem } from '../../engine';
 import { RuneOfReturnItem, ChannelRuneOfReturnAction } from '../../engine';
 import { getSpell, getOverflowConfig, effectiveManaCost } from '../../engine';
-import type { Paperdoll } from '../../engine';
+import type { EquipmentSlotDefinition, Paperdoll } from '../../engine';
 import { resolveBranding } from '../branding';
 
 type Command = Parameters<GameEngine['commandBus']['dispatch']>[0];
@@ -26,6 +26,10 @@ export interface EquipmentComparison {
   speedDelta: number;
   strengthDelta: number;
   weightDelta: number;
+  /** Effects beyond the stats (a family, an elemental affix) this item has and the worn one lacks, by name. */
+  gains: string[];
+  /** Effects the worn item has and this one lacks, described: its own panel isn't on screen. */
+  loses: string[];
 }
 
 export interface ItemInspectorActionButton {
@@ -69,6 +73,17 @@ export interface ItemBreakdown {
   isContainer?: boolean;
 }
 
+/** What an identified item does beyond its stats, name to description: its modifiers and elemental affix. */
+function effectsOf(item: Item): Map<string, string> {
+  const effects = new Map(item.modifiers.map((m) => [m.name, m.description ?? m.name]));
+  const affix = item.elementalAffix;
+  if (affix) {
+    const text = `${affix.name} (+${affix.bonusDamage} ${affix.element})`;
+    effects.set(text, text);
+  }
+  return effects;
+}
+
 export class ItemInspector {
   public selectedItem: Item | null = null;
   public selectedSource: InspectorSource = 'none';
@@ -86,6 +101,17 @@ export class ItemInspector {
 
   /** The paperdoll slot the player last selected, until something is equipped: where a ring goes. */
   public aimedSlot?: string;
+
+  /**
+   * The slots an item can be worn in. A container goes only on the slot it names (a belt on the
+   * waist): one that names none, like a chest, is furniture, whatever slots take containers.
+   */
+  public static wearableSlots(item: Item, doll: Paperdoll): EquipmentSlotDefinition[] {
+    const byCategory = !(item instanceof Container);
+    return doll
+      .getSlotDefinitions()
+      .filter((def) => (byCategory && def.acceptedCategories.includes(item.category)) || (item.slot !== undefined && def.id === item.slot));
+  }
 
   /** The slots a player may choose between for an item: either finger for a ring, else its own. */
   private static slotChoices(item: Item, doll: Paperdoll): EquipmentSlot[] {
@@ -215,11 +241,7 @@ export class ItemInspector {
     if (ownSlot) {
       compatibleSlots.push(ownSlot.name);
     } else if (doll) {
-      for (const slotDef of doll.getSlotDefinitions()) {
-        if (slotDef.acceptedCategories.includes(item.category)) {
-          compatibleSlots.push(slotDef.name);
-        }
-      }
+      compatibleSlots.push(...ItemInspector.wearableSlots(item, doll).map((def) => def.name));
     } else if (item.slot) {
       compatibleSlots.push(item.slot);
     }
@@ -267,23 +289,30 @@ export class ItemInspector {
   /**
    * Compares an item against what equipping it would replace: nothing, when its slot is free.
    * One that can't be equipped compares with the first thing worn in a slot of its kind.
+   * Enchantment is in the stats already; modifiers add theirs (`effectiveStats`) and their other
+   * effects. Null when either item is unidentified: its hidden stats would show in the difference.
    */
   public getEquipmentComparison(item: Item, player: Player): EquipmentComparison | null {
     if (!item.identified) return null;
     const doll = player.inventory.paperdoll;
     const { slot } = doll.canEquip(item, this.slotFor(item, doll));
-    for (const slotDef of doll.getSlotDefinitions()) {
-      if (slot ? slotDef.id === slot : slotDef.acceptedCategories.includes(item.category) || slotDef.id === item.slot) {
+    for (const slotDef of ItemInspector.wearableSlots(item, doll)) {
+      if (!slot || slotDef.id === slot) {
         const equipped = doll.getItem(slotDef.id);
         if (equipped && equipped.id !== item.id) {
-          const itemAtk = item.stats.attackBonus ?? 0;
-          const eqAtk = equipped.stats.attackBonus ?? 0;
-          const itemDef = item.stats.defenseBonus ?? 0;
-          const eqDef = equipped.stats.defenseBonus ?? 0;
-          const itemSpd = item.stats.speedBonus ?? 0;
-          const eqSpd = equipped.stats.speedBonus ?? 0;
-          const itemStr = item.stats.strengthBonus ?? 0;
-          const eqStr = equipped.stats.strengthBonus ?? 0;
+          if (!equipped.identified) return null;
+          const stats = item.effectiveStats;
+          const worn = equipped.effectiveStats;
+          const own = effectsOf(item);
+          const others = effectsOf(equipped);
+          const itemAtk = stats.attackBonus ?? 0;
+          const eqAtk = worn.attackBonus ?? 0;
+          const itemDef = stats.defenseBonus ?? 0;
+          const eqDef = worn.defenseBonus ?? 0;
+          const itemSpd = stats.speedBonus ?? 0;
+          const eqSpd = worn.speedBonus ?? 0;
+          const itemStr = stats.strengthBonus ?? 0;
+          const eqStr = worn.strengthBonus ?? 0;
           const itemWt = item.weight;
           const eqWt = equipped.weight;
 
@@ -295,6 +324,8 @@ export class ItemInspector {
             speedDelta: itemSpd - eqSpd,
             strengthDelta: itemStr - eqStr,
             weightDelta: itemWt - eqWt,
+            gains: [...own.keys()].filter((name) => !others.has(name)),
+            loses: [...others].filter(([name]) => !own.has(name)).map(([, text]) => text),
           };
         }
       }
@@ -484,9 +515,7 @@ export class ItemInspector {
       // Offer Equip for anything some slot accepts (disabled, with the reason, when it
       // can't go on right now); never for a scroll or a potion.
       const canEquipResult = player.inventory.paperdoll.canEquip(item, this.slotFor(item, player.inventory.paperdoll));
-      const isEquippable = player.inventory.paperdoll
-        .getSlotDefinitions()
-        .some((def) => def.acceptedCategories.includes(item.category) || (item.slot !== undefined && def.id === item.slot));
+      const isEquippable = ItemInspector.wearableSlots(item, player.inventory.paperdoll).length > 0;
       if (isEquippable) {
         actions.push({
           id: 'equip',

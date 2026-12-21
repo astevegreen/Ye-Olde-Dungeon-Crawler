@@ -228,7 +228,6 @@ describe('Merchant Economy & Trading Engine', () => {
       const cfg = astridConfig();
       const astrid = new Merchant(cfg.id, cfg.name, cfg.name, 'general', cfg.greeting, [], cfg);
       const tonic = cfg.initialInventory().find((i) => i.id === 'astrid-tonic-1')!;
-      tonic.identified = true;
       player.inventory.primaryPack.addItem(tonic);
       const offered = astrid.sellPrice(tonic);
       expect(offered).toBe(Math.floor(tonic.value * 0.45));

@@ -137,13 +137,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   is how it is built since #272. Not built yet: chunk P's first two items. The full walk stays while no awake foe is in sight.
   [21 Dec 2026]
 
-## Chunk R: shops sell identified stock (`src/content/cotw/items/makeItem.ts`, `town.ts`)
-- `makeShopItem` (`makeItem.ts:69`) copies each definition's `identified: false`, so the shelves warn of curses their
-  stock can't have: it is built with no item families. Identify it there; goods the hero sells already are
-  (`src/engine/economy/merchant.ts:318`). Check resale: an identified item sells for four times an unidentified one
-  (`unitSellPrice`), so bought gear will fetch more than it does now. [21 Dec 2026, AI playtest rounds 5-10, all 15 of
-  rounds 9-10; owner]
-
 ## Chunk S: early hits count (`src/content/cotw/monsters/legacy.ts`, `rimeHollows.ts`)
 - All 222 monster hits sampled from the logs of rounds 2-3 and 6-10 on floors 1-4 did 1 damage, the minimum: a blow is
   attack less defence (`src/engine/combat/meleeBlow.ts:84`), a new hero has 6 (2, jerkin 3, wrappings 1), and the rat

@@ -137,22 +137,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   is how it is built since #272. Not built yet: chunk P's first two items. The full walk stays while no awake foe is in sight.
   [21 Dec 2026]
 
-## Chunk T: casting and dropped keys (`src/engine/magic/`, `src/rendering/targeting-overlay.ts`, `input-handler.ts`, `src/engine/actions/stairs.ts`, `src/ui/hints/firstTimeHints.ts`)
-- A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
-  (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
-  refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
-  foe, wall or not, so it must step that foe beside the hero as it already does for one out of range. The aim card's
-  warning shipped first. [19 Dec 2026, AI playtest rounds 1-4]
-- The spell reticle starts on the nearest visible foe (`src/rendering/targeting-overlay.ts:94`) and `visibleFoes`
-  (`:535`) checks sight, not the line of fire, so Enter sends the arrow into a fountain or corner in front of it.
-  Start on the nearest foe the bolt reaches. [20 Dec 2026, AI playtest rounds 7-8, 4 testers]
-- Gameplay keys pressed while a tactical effect plays are dropped without a sign (`src/rendering/input-handler.ts:422`,
-  the hold of ARCHITECTURE §4), so a stray Enter afterwards reaches the stairs ("There are no stairs here to climb.",
-  `src/engine/actions/stairs.ts:108`). Show the hold, or keep the last key for when it ends. [20 Dec 2026, AI playtest
-  rounds 7-8, 7 testers]
-- The first-time hint panel (`src/ui/hints/firstTimeHints.ts:104`) takes no keys: Enter, pressed to close it, reaches
-  the game instead. [20 Dec 2026, AI playtest round 7]
-
 ## Chunk U: chests, the F key and the objective line (`src/ui/console/`, `src/ui/inventory/`, `src/engine/actions/inventory-actions.ts`, `src/content/cotw/slots.ts`, `src/main.ts`)
 - With a hurt hero and nothing in reach, F starts a multi-turn rest (`src/ui/console/consoleModel.ts:112`,
   `src/main.ts:702`): during the raid one press spent 11 turns of the rite clock and lost a captive; another, meant
@@ -268,6 +252,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Easy plays the same as Medium for monster attack and HP on floors 1-9: `scaleMonsterStats`
   (`src/engine/dungeon/spawner.ts`) never goes below a monster's base stats, so Easy's 0.75 does nothing there. It
   matters more now that early hits deal 2-4, and newcomers pick Easy. A balance choice for the owner. [21 Dec 2026, chunk S]
+- Kept key (`opensSomething`, `src/rendering/input-handler.ts`): with `C` unbound from Smart Close Door in Settings,
+  `C` still asks which door, but `C` then a direction pressed while effects play steps the hero instead: also test
+  `isFixedKey('closeDoor', e)`. And no test holds the companion wheel's key through the direction pressed for it
+  (`radial_menu` in `OPENING_ACTIONS`). [21 Dec 2026, reviewer on chunk T]
 - The playtest dungeon start (`--start dungeon`, `scripts/playtest/page.mjs` `startInDungeon`) leaves the story at
   "find Hallvard", who stands in town, so every round 6 tester hunted floor 1 for him: start past that objective.
   [19 Dec 2026, AI playtest round 6]

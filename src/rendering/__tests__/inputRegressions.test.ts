@@ -125,16 +125,22 @@ describe('R-rend-10 · a key pressed while effects lock input never presses the 
     ih.handleKeyDown({ ...ev(code), preventDefault: prevented } as KeyboardEvent);
     ih.handleKeyUp(ev(code));
     vi.advanceTimersByTime(1000);
+    if (locked) expect(acted, 'nothing acts while they play').not.toHaveBeenCalled();
     release();
     vi.advanceTimersByTime(1000);
     ih.destroy();
     return { acted, prevented };
   };
 
-  it.each(['Space', 'Enter', 'ArrowUp', 'Numpad5'])('%s is dropped and preventDefaulted while locked', (code) => {
+  it.each([
+    ['Space', 1],
+    ['Enter', 0], // away from the stairs it means nothing, now or later
+    ['ArrowUp', 1],
+    ['Numpad5', 1],
+  ])('%s is preventDefaulted while locked, and acts %i time(s) once the effects end', (code, times) => {
     const { acted, prevented } = press(code, true);
 
-    expect(acted).not.toHaveBeenCalled();
+    expect(acted).toHaveBeenCalledTimes(times);
     expect(prevented).toHaveBeenCalled();
   });
 

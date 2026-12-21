@@ -18,8 +18,8 @@ const OWN_LITERALS: Readonly<Record<string, { count: number; why: string }>> = {
   KeyK: { count: 1, why: 'Ctrl/Cmd+K, a modifier chord, which Settings cannot bind' },
   Slash: { count: 3, why: 'Shift+Slash is the palette; the bare Help key judges both' },
   Space: { count: 2, why: 'dialog and map-viewer button presses; a window owns it while one is open' },
-  Enter: { count: 2, why: 'the same; as the stairs it is the table\'s conditional key, read through isConditionalKey' },
-  NumpadEnter: { count: 2, why: 'the same as Enter' },
+  Enter: { count: 3, why: 'the same, and the first-time hint, which it closes while one shows; as the stairs it is the table\'s conditional key, read through isConditionalKey' },
+  NumpadEnter: { count: 3, why: 'the same as Enter' },
   '.has(code)': { count: 2, why: 'MOVEMENT_KEYS: the keys that must not scroll the page' },
 };
 

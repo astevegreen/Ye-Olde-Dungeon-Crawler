@@ -5,6 +5,7 @@ import {
   type ActionResult,
   type SpellDefinition,
   castGeometry,
+  castReaches,
   getAreaOfEffectTiles,
   type ElementType,
   WandItem,
@@ -90,12 +91,14 @@ export class TargetingOverlay implements UIModal {
       return;
     }
 
-    // Initialize reticle in front of player or at nearest enemy
-    const enemies = visibleFoes(engine);
+    // The reticle opens on the nearest foe the cast reaches. With none, the nearest in sight,
+    // where the card says why it falls short; with no foe at all, beside the hero.
+    const foes = visibleFoes(engine);
+    const foe = foes.find((f) => castReaches(engine, entry.spellDef, engine.player, f)) ?? foes[0];
 
-    if (enemies.length > 0) {
-      this.reticleX = enemies[0].x;
-      this.reticleY = enemies[0].y;
+    if (foe) {
+      this.reticleX = foe.x;
+      this.reticleY = foe.y;
     } else {
       this.reticleX = engine.player.x + 1;
       this.reticleY = engine.player.y;

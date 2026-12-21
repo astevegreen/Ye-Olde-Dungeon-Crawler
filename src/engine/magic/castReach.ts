@@ -2,8 +2,9 @@ import type { Position, VisualEffectDescriptor } from '../types';
 import type { GameEngine } from '../engine';
 import type { Entity } from '../entities/entity';
 import type { ProjectilePathResult, SpellDefinition } from './types';
-import { castGeometry, targetingModeOf, type CastGeometry } from './castTrace';
+import { castGeometry, castReaches, targetingModeOf, type CastGeometry } from './castTrace';
 import { getAreaOfEffectTiles } from './targeting';
+import { sensesThroughWalls } from '../fov/sensing';
 
 /** Where a delayed blast was cast from (`delayedBlast.ts`): its shape and burst cover what they marked then. */
 export interface DelayedOrigin {
@@ -132,6 +133,28 @@ export function geometryOf({ engine, spell, caster, from, aim, delayed }: Target
   return { reflects: false, burst: { epicenter: { x: aim.x, y: aim.y }, radius: geo.burst.radius } };
 }
 
+/**
+ * Why the hero's ray aimed at a creature would be wasted, or null when it is worth its cost: it
+ * reaches that creature, or strikes something else on its way (another creature, a temporary
+ * wall, water a lightning bolt shocks). A tile with no creature the hero knows of is never
+ * refused, or aiming would feel out the dark; nor is a burst, whose ground is struck wherever it
+ * lands, nor a delayed ray, whose mark a creature may yet walk into.
+ */
+export function rayRefusal(engine: GameEngine, hero: Entity, spell: SpellDefinition, aim: Position): string | null {
+  const target = engine.map.getEntityAt(aim.x, aim.y);
+  if (!target?.isAlive() || target === hero || spell.delay) return null;
+  if (!engine.fov.isVisible(aim.x, aim.y) && !sensesThroughWalls(engine, target)) return null;
+  const { ray, burst, back } = castGeometry(engine, spell, hero, aim);
+  if (!ray || burst || castReaches(engine, spell, hero, aim)) return null;
+  const strikesAnother = othersOn({ engine, caster: hero }, ray.path).length > 0;
+  const strikesWall = ray.wallTile !== undefined && engine.map.tempWalls.has(ray.wallTile.x, ray.wallTile.y);
+  const shocksWater = !back && spell.element === 'lightning' && waterAlong(engine, ray) !== undefined;
+  if (strikesAnother || strikesWall || shocksWater) return null;
+  return ray.hitWall || ray.reflectionsCount > 0
+    ? `No clear line to ${target.name}: something solid is in the way.`
+    : `Too far: ${target.name} is out of range.`;
+}
+
 /** Resolves what `cast` reaches along `geo`, logging it as it goes; its spell's effects have yet to run. */
 export function reachOf(cast: TargetedCast, geo: CastGeometry): CastReach {
   const mode = targetingModeOf(cast.spell);
@@ -217,6 +240,11 @@ function reachTile({ engine, spell, caster, aim }: TargetedCast): CastReach {
   return { targets: [], tiles, description, effects: [] };
 }
 
+/** The first water a ray crosses: laid or shallow, as the pool's own flood-fill counts it. */
+function waterAlong(engine: GameEngine, ray: ProjectilePathResult): Position | undefined {
+  return ray.path.find((p) => engine.surfaces?.terrainAt(engine, p.x, p.y) === 'shallow_water');
+}
+
 /** Lightning that crosses water shocks the pool it crossed. */
 function shockWaterAlong(engine: GameEngine, spell: SpellDefinition, ray: ProjectilePathResult): void {
   if (!engine.surfaces) return;
@@ -233,8 +261,7 @@ function shockWaterAlong(engine: GameEngine, spell: SpellDefinition, ray: Projec
     if (cell?.surface?.type === 'water' || tile?.type === 'shallow_water') return;
   }
 
-  // Laid water or shallow water, as the guard above and the pool's own flood-fill count it.
-  const waterSeed = ray.path.find((p) => engine.surfaces.terrainAt(engine, p.x, p.y) === 'shallow_water');
+  const waterSeed = waterAlong(engine, ray);
   if (!waterSeed) return;
   engine.surfaces.triggerElementalReaction(waterSeed.x, waterSeed.y, spell.element || 'lightning', spell.basePower || 16, engine);
 }

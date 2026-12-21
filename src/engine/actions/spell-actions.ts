@@ -160,7 +160,7 @@ export class CastSpellAction implements Action {
       return { success: false, cost: 0, message: SpellPipeline.NO_INVENTORY_TARGET };
     }
 
-    // As is a hero's blink or swap aimed where it can't work, or where it would maroon them.
+    // As is a hero's blink, swap or ray aimed where it can't work, or a blink that would maroon them.
     const refusal = player && SpellPipeline.aimRefusal(engine, player, spell, { x: this.targetX, y: this.targetY });
     if (refusal) return refuseAim(refusal);
 

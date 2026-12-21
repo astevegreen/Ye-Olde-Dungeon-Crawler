@@ -1014,7 +1014,10 @@ function restoreMerchantStock(
   const byId = new Map(authored.map((item) => [item.id, item]));
   return saved.map((node) => {
     const item = deserializeItem(node, definitions);
-    const predicate = byId.get(node.id)?.predicate;
+    const ware = byId.get(node.id);
+    // A save from before the pack's shop knew its wares holds them unidentified.
+    if (ware?.identified) item.identified = true;
+    const predicate = ware?.predicate;
     if (predicate) (item as { predicate?: Item['predicate'] }).predicate = predicate;
     return item;
   });

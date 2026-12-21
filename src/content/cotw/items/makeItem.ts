@@ -65,9 +65,9 @@ function definitionFor(itemId: string): ItemDefinition {
   return def;
 }
 
-/** Merchant stock: floor-1 stats at a fixed mid roll, no family, optionally gated by a predicate. */
+/** Merchant stock: identified (the shop knows its wares), floor-1 stats at a fixed mid roll, no family, optionally gated by a predicate. */
 export function makeShopItem(itemId: string, instanceId: string, predicate?: Predicate): Item {
-  const def = definitionFor(itemId);
+  const def: ItemDefinition = { ...definitionFor(itemId), identified: true };
   return createScaledItem(predicate ? { ...def, predicate } : def, instanceId, 1, () => 0.5);
 }
 

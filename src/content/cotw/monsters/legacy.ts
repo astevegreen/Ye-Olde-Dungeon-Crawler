@@ -8,13 +8,16 @@ import { coinDrop } from '../coinage';
  * beside its first Norse ones (draugr, troll-wife warlocks, root-wraiths). It is live content:
  * these monsters lead `COTW_MONSTERS`, the pack's spawn catalog, and every wandering band in the
  * quest's `floorEncounters` (`quest.ts`) is drawn from them. The name is historical.
+ *
+ * The attacks of floors 1-4 are set against a new hero's defense there, 10-12 with giant
+ * blood (`giantBlood.ts`), so a blow deals about 2-4 on Medium (`__tests__/earlyHits.test.ts`).
  */
 export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
   giant_rat: {
     id: 'giant_rat',
     name: 'Giant Rat',
     minFloor: 1,
-    stats: { hp: 12, maxHp: 12, attack: 5, defense: 1 },
+    stats: { hp: 12, maxHp: 12, attack: 13, defense: 1 },
     speed: 120,
     aiType: 'melee',
     resistances: { fire: 'weak', lightning: 'weak' },
@@ -38,7 +41,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     id: 'kobold',
     name: 'Kobold',
     minFloor: 1,
-    stats: { hp: 14, maxHp: 14, attack: 4, defense: 1 },
+    stats: { hp: 14, maxHp: 14, attack: 11, defense: 1 },
     speed: 110,
     aiType: 'coward',
     resistances: { cold: 'weak' },
@@ -56,7 +59,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     id: 'goblin',
     name: 'Goblin',
     minFloor: 2,
-    stats: { hp: 21, maxHp: 21, attack: 6, defense: 2 },
+    stats: { hp: 21, maxHp: 21, attack: 13, defense: 2 },
     speed: 105,
     aiType: 'melee',
     resistances: { fire: 'neutral' },
@@ -533,7 +536,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     id: 'orc',
     name: 'Orc Warrior',
     minFloor: 3,
-    stats: { hp: 34, maxHp: 34, attack: 9, defense: 3 },
+    stats: { hp: 34, maxHp: 34, attack: 14, defense: 3 },
     speed: 85,
     aiType: 'melee',
     resistances: { lightning: 'neutral' },

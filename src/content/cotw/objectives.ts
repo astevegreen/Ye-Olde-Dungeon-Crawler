@@ -1,8 +1,28 @@
-import type { ObjectiveDefinition } from '../../engine';
+import type { ActionHook, ObjectiveDefinition } from '../../engine';
+import { MovementAction, NPC, isPrologueRunning, setFlag } from '../../engine';
+import { COTW_TOWN } from './town';
 import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
 import { HEARTH_TEAR_AWAY_FLAG, HEARTH_TEAR_FALLEN_FLAG, HEARTH_TEAR_LEFT_FLAG, HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
-import { PROLOGUE_ENDED_FLAG, PROLOGUE_OBJECTIVES } from './prologue';
+import { COTW_PROLOGUE, PROLOGUE_ENDED_FLAG, PROLOGUE_OBJECTIVES } from './prologue';
 import { FIRST_STONE_READ_FLAG } from './firstSpell';
+
+const SHOP_VISITED_FLAG = 'cotw_shop_visited';
+const SHOPKEEPER_IDS = COTW_TOWN.npcs.filter((npc) => npc.role === 'merchant').map((npc) => npc.id);
+const DESCEND_TEXT = "Gear up in Bjarnarhaven's shops, then take the stairs down.";
+
+/** Walking up to a shopkeeper turns the first errand's bearing from the shops to the stairs. */
+export const SHOP_VISIT_HOOK: ActionHook = {
+  id: 'cotw-shop-visit',
+  phase: 'pre',
+  actionType: 'MovementAction',
+  execute: ({ action, actor, engine }) => {
+    if (actor !== engine.player || !(action instanceof MovementAction)) return;
+    // The raid's folk have no time for trade.
+    if (isPrologueRunning(engine.worldState, COTW_PROLOGUE)) return;
+    const target = engine.map.getEntityAt(actor.x + action.dx, actor.y + action.dy, actor.planeId);
+    if (target instanceof NPC && SHOPKEEPER_IDS.includes(target.id)) setFlag(engine.worldState, SHOP_VISITED_FLAG, true);
+  },
+};
 
 /**
  * The running objective the HUD shows under the spell belt (`manifest.objectives`),
@@ -25,8 +45,16 @@ export const COTW_OBJECTIVES: ObjectiveDefinition[] = [
   // The night raid and its aftermath, ahead of the run's first errand.
   ...PROLOGUE_OBJECTIVES,
   {
+    // Until a shop is visited, the bearing leads to the nearest one.
+    id: 'cotw_objective_shops',
+    text: DESCEND_TEXT,
+    doneWhenAnyFlag: [SHOP_VISITED_FLAG],
+    doneWhenCounterAtLeast: { counter: COTW_DEEPEST_FLOOR_COUNTER, value: 1 },
+    pointTo: { entityIds: SHOPKEEPER_IDS, label: 'shop' },
+  },
+  {
     id: 'cotw_objective_descend',
-    text: "Gear up in Bjarnarhaven's shops, then take the stairs down.",
+    text: DESCEND_TEXT,
     doneWhenCounterAtLeast: { counter: COTW_DEEPEST_FLOOR_COUNTER, value: 1 },
   },
   {

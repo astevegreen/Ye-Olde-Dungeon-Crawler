@@ -252,6 +252,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Easy plays the same as Medium for monster attack and HP on floors 1-9: `scaleMonsterStats`
   (`src/engine/dungeon/spawner.ts`) never goes below a monster's base stats, so Easy's 0.75 does nothing there. It
   matters more now that early hits deal 2-4, and newcomers pick Easy. A balance choice for the owner. [21 Dec 2026, chunk S]
+- Kept key (`opensSomething`, `src/rendering/input-handler.ts`): with `C` unbound from Smart Close Door in Settings,
+  `C` still asks which door, but `C` then a direction pressed while effects play steps the hero instead: also test
+  `isFixedKey('closeDoor', e)`. And no test holds the companion wheel's key through the direction pressed for it
+  (`radial_menu` in `OPENING_ACTIONS`). [21 Dec 2026, reviewer on chunk T]
 - The playtest dungeon start (`--start dungeon`, `scripts/playtest/page.mjs` `startInDungeon`) leaves the story at
   "find Hallvard", who stands in town, so every round 6 tester hunted floor 1 for him: start past that objective.
   [19 Dec 2026, AI playtest round 6]

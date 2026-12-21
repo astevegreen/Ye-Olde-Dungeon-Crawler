@@ -22,6 +22,13 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
+The playtest chunks (21 Dec), none started, waiting for the owner's go-ahead:
+- Side by side: R, S, T, U, V and W. Two items may reach another chunk's files: V's shop bearing (`consoleModel.ts`, U)
+  and W's Look cursor (`input-handler.ts`, T); if one does, it lands after that chunk.
+- S is judged with R merged, since both change how armour and early fights feel.
+- P waits for the owner's movement answer, then for U (both touch `src/main.ts`).
+- Last, one small playtest round to compare with round 9.
+
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 `2026-12-02-0006-lane1-overnight-questions.md`): "I approve all the recommendations from the decisions for owner."
@@ -116,46 +123,39 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   got no message; since #269 a bump gives one, and none of the 8 testers in rounds 5-6 got stuck. [19 Dec 2026, AI
   playtest round 4]
 
-- Open, from AI playtest rounds 9-10 ([round 9](playtests/2026-12-20-round-9.md), [round 10](playtests/2026-12-20-round-10.md)):
-  the early dungeon's pace. All 15 Sonnet testers quit on their own, none dead; 13 named floors 1-4 as a loop of
-  explore, wait, one hit, rest with no danger, and the four who reached floor 4 got there at level 4, near full health.
-  Options: (1) keep as built until the rules are locked, (2) make floors 1-4 push back sooner (more and harder foes,
-  or foes that act differently), (3) give floor 1 a near goal like the raid's (a captive, a named foe, the stairs
-  shown once most of it is explored). Rec: Option 3, which keeps the curve and answers the most common quit reason;
-  Option 2 is a balance change everywhere below. [20 Dec 2026]
+- 21 Dec, on AI playtest rounds 9-10 (the early dungeon's pace): "Let's make early hits count, and ensure we work in more
+  engaging content later in the game (note this in follow-ups or somewhere)--the first four floors should primarily be to
+  make new players familiarized with the game mechanics." So floors 1-4 teach, gently, with hits that register (chunk S);
+  the engagement comes after them (Later content, below). No floor-1 goal is planned. [21 Dec 2026]
+- 21 Dec, on the shops' unidentified gear, which rounds 5-10 had marked by design: "Shop items should be identified when
+  sold." Every shop's own stock is identified on the shelf (chunk R). [21 Dec 2026]
+- 21 Dec, on the other problems of rounds 1-10 (casting, dropped keys, chests, unexplained terms, wrong or faint
+  information): "The other problems I agree with." They are chunks T to W. [21 Dec 2026]
+- Open, moving with a foe in sight (holds chunk P). The owner on 21 Dec: "it might be mechanically too difficult to allow
+  players to click to move once an enemy is spotted because that would activate and lock players into multiple turns when
+  perhaps they would want to move differently once engaged in a fight." As built since #272, a click made with a foe
+  already in sight walks the whole path, and stops only for a new foe, a known one beside the hero, damage, a trap, a key
+  or another click (`threatToTrip`, `src/ui/navigation.ts`). Before #272 the walk stopped at once while any foe was in
+  sight, and 5 of 6 round 1 testers complained. Options: (1) one click, one step while an awake foe is in sight, the full
+  walk otherwise, sleeping foes included; (2) keep as built; (3) no click-to-move at all while a foe is in sight. Rec:
+  Option 1. Travel from the map and to known stairs would refuse to start with an awake foe in sight. [21 Dec 2026]
 
-## Chunk P: AI playtest round 1, presentation (`src/ui/navigation.ts`)
-- A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
-  way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
-- A click on a tile the hero can't stand on (a wall, a stall, a figure) says only "No clear path to that location"
-  (`src/ui/navigation.ts:50`): the pathfinder refuses a target it can't walk on (`src/engine/pathfinding/astar.ts:136`).
-  Say why, or walk to the nearest open tile beside it. [19 Dec 2026, AI playtest round 5]
+## Chunk R: shops sell identified stock (`src/content/cotw/items/makeItem.ts`, `town.ts`)
+- `makeShopItem` (`makeItem.ts:69`) copies each definition's `identified: false`, so the shelves warn of curses their
+  stock can't have: it is built with no item families. Identify it there; goods the hero sells already are
+  (`src/engine/economy/merchant.ts:318`). Check resale: an identified item sells for four times an unidentified one
+  (`unitSellPrice`), so bought gear will fetch more than it does now. [21 Dec 2026, AI playtest rounds 5-10, all 15 of
+  rounds 9-10; owner]
 
-## Unsorted
-- With the objective's figure on another floor, its bearing falls back to the stairs down (`getObjectiveLine`,
-  `src/ui/console/consoleModel.ts:263`): a hero below town who hasn't met Hallvard is pointed deeper. Point to the
-  stairs toward the figure's floor instead. [19 Dec 2026, AI playtest round 6]
-- The opening tips come before they mean anything: the grimoire tip (`src/content/cotw/hints.ts:44`) explains slots,
-  axes and lending before the hero has a second spell, and the kill-rite and renown tips read as walls of text; all
-  four round 6 testers skipped them. [19 Dec 2026, AI playtest round 6]
-- "Megin", the pack's name for experience (`xpName`, `src/content/cotw/index.ts:102`), is logged on every kill and
-  glossed nowhere. [19 Dec 2026, AI playtest round 6]
-- The "gear up in the shops" objective (`src/content/cotw/objectives.ts:27`) has no `pointTo`, so it gives no bearing
-  to a shop. [19 Dec 2026, AI playtest round 6]
-- G on a chest too heavy to lift takes only its first item, a turn a press, and doesn't say more remain
-  (`src/engine/actions/inventory-actions.ts:112`). [19 Dec 2026, AI playtest round 6]
-- The playtest dungeon start (`--start dungeon`, `scripts/playtest/page.mjs` `startInDungeon`) leaves the story at
-  "find Hallvard", who stands in town, so every round 6 tester hunted floor 1 for him: start past that objective.
-  [19 Dec 2026, AI playtest round 6]
-- The renderer's `cards.setGroup('sign', …)` (`src/rendering/canvas-renderer.ts`) has no test: the shop-sign test
-  calls `signCards()` directly. [19 Dec 2026, reviewer on PR #284]
-- Held first-time hints show after the prologue raid through `firstTimeHints.showHeld`, called from `main.ts`'s
-  per-turn hints step; only the class is tested. An e2e that triggers an event hint during the raid (an altar, a
-  kill rite) and sees it once the raid ends would cover the wiring. [19 Dec 2026, review of the raid hint hold]
-- The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
-  (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
-- `bearingTo` (`src/ui/console/consoleModel.ts`) nests two ternaries (SonarCloud on PR #273); rewriting it with `if`s
-  must prune `eslint-suppressions.json`, a rail, so it waits for a second look that runs. [19 Dec 2026]
+## Chunk S: early hits count (`src/content/cotw/monsters/legacy.ts`, `rimeHollows.ts`)
+- All 222 monster hits sampled from the logs of rounds 2-3 and 6-10 on floors 1-4 did 1 damage, the minimum: a blow is
+  attack less defence (`src/engine/combat/meleeBlow.ts:84`), a new hero has 6 (2, jerkin 3, wrappings 1), and the rat
+  attacks for 5, the kobold 4, the Skraeling 5. Aim for about 2-4 a hit on floors 1-4 on Medium, still gentle for a first
+  run. Check it against a hero who has shopped too: the Brigandine (+6) and Hauberk (+9) in place of the jerkin put the
+  same monsters back at 1. The same monsters also appear below floor 4 (`floorEncounters`, `quest.ts`). Confirm with a
+  few seeded games or a small playtest, not a balance run. [21 Dec 2026, AI playtest rounds 2-10; owner]
+
+## Chunk T: casting and dropped keys (`src/engine/magic/`, `src/rendering/targeting-overlay.ts`, `input-handler.ts`, `src/engine/actions/stairs.ts`, `src/ui/hints/firstTimeHints.ts`)
 - A ray aimed at a creature it won't reach (a wall first, or past its range) still flies and spends its cost
   (`src/engine/magic/castReach.ts:177-182`); refuse it free with the aim kept open, as `SpellPipeline.aimRefusal`
   refuses a blink. The `mixed casts` workload in `scripts/headless-sim.ts` (a rail) aims every spell at the nearest
@@ -170,30 +170,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   rounds 7-8, 7 testers]
 - The first-time hint panel (`src/ui/hints/firstTimeHints.ts:104`) takes no keys: Enter, pressed to close it, reaches
   the game instead. [20 Dec 2026, AI playtest round 7]
-- The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
-  by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
-- The HUD's Rest, Search, Wait and Stairs buttons and the health orb (`src/main.ts:1210-1239`) check only
-  `playerCanAct()` and never stop a running auto-explore, so it can keep walking beside a rest or after the stairs;
-  starting auto-explore doesn't stop a running rest either (`:1197`). Read from the code, not reproduced. [20 Dec 2026,
-  owed second look on #283]
-- Auto-explore's frontier search is unbounded, but the walk to it uses `findAStarPath` with its default cap of 1500
-  steps (`src/ui/navigation.ts:47`, `src/engine/pathfinding/astar.ts:59`): on a large, winding floor a far frontier
-  gives "No clear path" and stops it, and Shift+O picks the same target again. Not reproduced. [20 Dec 2026, owed
-  second look on #283]
-- Auto-explore (`src/ui/autoExplore.ts`) walks past coins and items it uncovers; testers expected it to stop for or
-  gather them. [20 Dec 2026, AI playtest round 7]
-- The full map (`src/rendering/map-overlay.ts:216`) can't send the hero anywhere: clicking the stairs or a shop does
-  nothing, and no command walks to the stairs down, so testers walked 30 squares back by hand, stopped at each foe.
-  [20 Dec 2026, AI playtest rounds 7-8, 3 testers]
-- An objective's bearing reads "6 NW" (`src/ui/console/consoleModel.ts:268`, printed by `consoleExtras.ts:219`) with
-  no unit, and testers read the changing number as the target drifting: say "6 steps NW". [20 Dec 2026, AI playtest
-  rounds 7-8]
-- Character creation asks for "First spell stat" (Power, Thrift, Range, Area) and explains it only in a tooltip
-  (`src/ui/firstStatRow.ts:21`); the stat points go unexplained until the level-up sheet. [20 Dec 2026, AI playtest
-  rounds 7-8, 5 testers]
-- No tester reached the coven before it fled: the raid objective says to strike it before the rite ends
-  (`src/content/cotw/prologue.ts:241`), but nothing says where it stands, and the raid ends early only with every
-  villager saved and the coven slain (`:491`). [20 Dec 2026, AI playtest round 7]
+
+## Chunk U: chests, the F key and the objective line (`src/ui/console/`, `src/ui/inventory/`, `src/engine/actions/inventory-actions.ts`, `src/content/cotw/slots.ts`, `src/main.ts`)
 - With a hurt hero and nothing in reach, F starts a multi-turn rest (`src/ui/console/consoleModel.ts:112`,
   `src/main.ts:702`): during the raid one press spent 11 turns of the rite clock and lost a captive; another, meant
   for coins, said "Rest interrupted!". Rest from F one turn at a time, or not while a countdown runs. [20 Dec 2026, AI
@@ -203,32 +181,100 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   capacity. [20 Dec 2026, AI playtest round 8, 3 testers] A chest's panel also says it goes on the Waist, Pack, Purse
   and Rune-Pouch, the slots that hold containers (`src/content/cotw/slots.ts:12`, listed by
   `src/ui/inventory/itemInspector.ts:215`). [20 Dec 2026, AI playtest rounds 9-10, 8 testers]
-- The Character tab shows the carry limit rounded (`formatKg(loadLimit / 2)`, `src/ui/characterMenu/characterTab.ts:438`)
-  while Burdened is the exact ratio (`src/engine/inventory/encumbrance.ts:28`), so a hero can be Burdened "under" the
-  shown limit. [20 Dec 2026, AI playtest round 10]
-- The one Blessed description is a weapon's, "consecrated steel, +15% melee damage" (`src/content/cotw/itemFamilies.ts:44`),
-  and shows on blessed boots too. [20 Dec 2026, AI playtest round 10]
-- Click-to-walk rebuilds its known foes from those in sight each step (`src/ui/navigation.ts:60`, `:90`), so a foe that
-  steps out of view and back stops the walk again as one that "comes into view" (`:194`). [20 Dec 2026, AI playtest
-  round 10, 2 testers]
+- G on a chest too heavy to lift takes only its first item, a turn a press, and doesn't say more remain
+  (`src/engine/actions/inventory-actions.ts:112`). [19 Dec 2026, AI playtest round 6]
 - T (Take) on a purse inside a chest opens the purse instead of taking it: `takeFromColumn3` opens any container before
   the chest-source branch (`src/ui/inventory/inventoryController.ts:309`). [20 Dec 2026, AI playtest round 10]
 - An enchanted armour's comparison reads "No difference": `getEquipmentComparison` diffs attack, defense, speed,
   strength and weight only, not enchantment or modifiers (`src/ui/inventory/itemInspector.ts:271`). [20 Dec 2026, AI
   playtest round 9]
-- Every message-log line but the two newest is `--ui-text-faint` (`src/ui/styles/layout.css:628`, cotw `#64748b`), so
-  testers missed the lines that say why a click or auto-explore stopped. [20 Dec 2026, AI playtest rounds 9-10, 3
-  testers]
+- With the objective's figure on another floor, its bearing falls back to the stairs down (`getObjectiveLine`,
+  `src/ui/console/consoleModel.ts:263`): a hero below town who hasn't met Hallvard is pointed deeper. Point to the
+  stairs toward the figure's floor instead. [19 Dec 2026, AI playtest round 6]
+- An objective's bearing reads "6 NW" (`src/ui/console/consoleModel.ts:268`, printed by `consoleExtras.ts:219`) with
+  no unit, and testers read the changing number as the target drifting: say "6 steps NW". [20 Dec 2026, AI playtest
+  rounds 7-8]
+
+## Chunk V: the pack's words (`src/content/cotw/`: `hints.ts`, `index.ts`, `objectives.ts`, `prologue.ts`, `itemFamilies.ts`)
+- The opening tips come before they mean anything: the grimoire tip (`src/content/cotw/hints.ts:44`) explains slots,
+  axes and lending before the hero has a second spell, and the kill-rite and renown tips read as walls of text; all
+  four round 6 testers skipped them. [19 Dec 2026, AI playtest round 6]
+- "Megin", the pack's name for experience (`xpName`, `src/content/cotw/index.ts:102`), is logged on every kill and
+  glossed nowhere. [19 Dec 2026, AI playtest round 6]
+- The "gear up in the shops" objective (`src/content/cotw/objectives.ts:27`) has no `pointTo`, so it gives no bearing
+  to a shop. [19 Dec 2026, AI playtest round 6]
 - The low-Seiðr tip (`src/content/cotw/prologue.ts:519`) offers Sigrun's draught once she is saved, even after the hero
   has drunk it. [20 Dec 2026, AI playtest round 7]
 - A town door during the prologue says only "The door is barred from within." (`src/content/cotw/prologue.ts:444`,
   `:532`), not that the doors open once the rite ends. [20 Dec 2026, AI playtest round 8]
+- No tester reached the coven before it fled: the raid objective says to strike it before the rite ends
+  (`src/content/cotw/prologue.ts:241`), but nothing says where it stands, and the raid ends early only with every
+  villager saved and the coven slain (`:491`). [20 Dec 2026, AI playtest round 7]
+- The one Blessed description is a weapon's, "consecrated steel, +15% melee damage" (`src/content/cotw/itemFamilies.ts:44`),
+  and shows on blessed boots too. [20 Dec 2026, AI playtest round 10]
+
+## Chunk W: what the screens show (`src/ui/controlsPrimer.ts`, `firstStatRow.ts`, `characterMenu/`, `help/`, `styles/layout.css`, `src/rendering/` Look cursor)
+- The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
+  by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
+- Character creation asks for "First spell stat" (Power, Thrift, Range, Area) and explains it only in a tooltip
+  (`src/ui/firstStatRow.ts:21`); the stat points go unexplained until the level-up sheet. [20 Dec 2026, AI playtest
+  rounds 7-8, 5 testers]
+- The Character tab shows the carry limit rounded (`formatKg(loadLimit / 2)`, `src/ui/characterMenu/characterTab.ts:438`)
+  while Burdened is the exact ratio (`src/engine/inventory/encumbrance.ts:28`), so a hero can be Burdened "under" the
+  shown limit. [20 Dec 2026, AI playtest round 10]
+- Every message-log line but the two newest is `--ui-text-faint` (`src/ui/styles/layout.css:628`, cotw `#64748b`), so
+  testers missed the lines that say why a click or auto-explore stopped. [20 Dec 2026, AI playtest rounds 9-10, 3
+  testers]
+- Money shows as CP while the purse counts coins, and nothing the player sees relates the two
+  (`src/ui/help/contextHelp.ts:240`); two of four veterans misread their gold. [20 Dec 2026, AI playtest round 7]
+- The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
+  (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
+
+## Chunk P: getting around, waiting on the owner (`src/ui/navigation.ts`, `autoExplore.ts`, `src/rendering/map-overlay.ts`, `src/main.ts`)
+Not to be started until the open movement question under Owner decisions is answered.
+- A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
+  way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
+- A click on a tile the hero can't stand on (a wall, a stall, a figure) says only "No clear path to that location"
+  (`src/ui/navigation.ts:50`): the pathfinder refuses a target it can't walk on (`src/engine/pathfinding/astar.ts:136`).
+  Say why, or walk to the nearest open tile beside it. [19 Dec 2026, AI playtest round 5]
+- Click-to-walk rebuilds its known foes from those in sight each step (`src/ui/navigation.ts:60`, `:90`), so a foe that
+  steps out of view and back stops the walk again as one that "comes into view" (`:194`). [20 Dec 2026, AI playtest
+  round 10, 2 testers]
+- The full map (`src/rendering/map-overlay.ts:216`) can't send the hero anywhere: clicking the stairs or a shop does
+  nothing, and no command walks to the stairs down, so testers walked 30 squares back by hand, stopped at each foe.
+  [20 Dec 2026, AI playtest rounds 7-8, 3 testers]
+- Auto-explore (`src/ui/autoExplore.ts`) walks past coins and items it uncovers; testers expected it to stop for or
+  gather them. [20 Dec 2026, AI playtest round 7]
+- Auto-explore's frontier search is unbounded, but the walk to it uses `findAStarPath` with its default cap of 1500
+  steps (`src/ui/navigation.ts:47`, `src/engine/pathfinding/astar.ts:59`): on a large, winding floor a far frontier
+  gives "No clear path" and stops it, and Shift+O picks the same target again. Not reproduced. [20 Dec 2026, owed
+  second look on #283]
+- The HUD's Rest, Search, Wait and Stairs buttons and the health orb (`src/main.ts:1210-1239`) check only
+  `playerCanAct()` and never stop a running auto-explore, so it can keep walking beside a rest or after the stairs;
+  starting auto-explore doesn't stop a running rest either (`:1197`). Read from the code, not reproduced. [20 Dec 2026,
+  owed second look on #283]
+
+## Later content
+- More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).
+  What testers praised most points the way: the raid's countdown and rescues, the Altar of Tyr's choice with a lasting
+  cost, the Brim-Howler's slow, the shard-carrier hunt. Not designed yet: bring the owner a short list of ideas before
+  building any. [21 Dec 2026, owner]
+
+## Unsorted
+- The playtest dungeon start (`--start dungeon`, `scripts/playtest/page.mjs` `startInDungeon`) leaves the story at
+  "find Hallvard", who stands in town, so every round 6 tester hunted floor 1 for him: start past that objective.
+  [19 Dec 2026, AI playtest round 6]
+- The renderer's `cards.setGroup('sign', …)` (`src/rendering/canvas-renderer.ts`) has no test: the shop-sign test
+  calls `signCards()` directly. [19 Dec 2026, reviewer on PR #284]
+- Held first-time hints show after the prologue raid through `firstTimeHints.showHeld`, called from `main.ts`'s
+  per-turn hints step; only the class is tested. An e2e that triggers an event hint during the raid (an altar, a
+  kill rite) and sees it once the raid ends would cover the wiring. [19 Dec 2026, review of the raid hint hold]
+- `bearingTo` (`src/ui/console/consoleModel.ts`) nests two ternaries (SonarCloud on PR #273); rewriting it with `if`s
+  must prune `eslint-suppressions.json`, a rail, so it waits for a second look that runs. [19 Dec 2026]
 - In the night raid three Haiku testers lost track of their own hero and couldn't tell villagers from thralls; one
   chased figures for 25 turns. Not traced to the code. [20 Dec 2026, AI playtest round 8]
 - Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
   F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8]
-- Money shows as CP while the purse counts coins, and nothing the player sees relates the two
-  (`src/ui/help/contextHelp.ts:240`); two of four veterans misread their gold. [20 Dec 2026, AI playtest round 7]
 - Unconfirmed, one tester each: the blessed boots' +2 attack (`src/content/cotw/itemFamilies.ts:41`) missing from the
   shop comparison; Heal showing "Piercing" from its grimoire slot (`src/content/cotw/grimoires.ts:82`); an empty purse
   with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone); shop signs (#284) drawn over

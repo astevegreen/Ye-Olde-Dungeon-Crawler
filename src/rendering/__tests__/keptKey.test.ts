@@ -104,6 +104,48 @@ describe('the key kept while effects play', () => {
     expect(s.acted).toEqual([]);
   });
 
+  it('is not a potion once another key follows: Shift+1 drinks, it opens no aim', () => {
+    const drink = vi.fn();
+    s.ih.onDrinkPotionSlot = drink;
+    s.tap('Digit1', { shiftKey: true });
+    s.tap('ArrowLeft');
+    end();
+    expect(drink).not.toHaveBeenCalled();
+    expect(s.acted).toEqual(['-1,0']);
+    release = s.ih.holdInput();
+    s.tap('ArrowLeft');
+    s.tap('Digit1', { shiftKey: true });
+    end();
+    expect(drink).toHaveBeenCalledExactlyOnceWith(0);
+    expect(s.acted).toEqual(['-1,0']);
+  });
+
+  it('keeps the palette through the letters typed for it', () => {
+    const palette = vi.fn();
+    s.ih.onToggleCommandPalette = palette;
+    s.tap('KeyK', { ctrlKey: true });
+    s.tap('KeyR');
+    end();
+    expect(palette).toHaveBeenCalledTimes(1);
+    expect(s.acted).toEqual([]);
+  });
+
+  it('keeps C through the direction when it will ask which door, and not when it just closes one', () => {
+    s.map.setTile(9, 10, TILES.DOOR_OPEN);
+    s.tap('KeyC');
+    s.tap('ArrowUp');
+    end();
+    expect(s.acted).toEqual(['0,-1']);
+    s.map.setTile(9, 9, TILES.DOOR_OPEN);
+    s.map.setTile(11, 9, TILES.DOOR_OPEN);
+    release = s.ih.holdInput();
+    s.tap('KeyC');
+    s.tap('ArrowLeft');
+    end();
+    expect(s.ih.pendingCloseDoorDirection).toBe(true);
+    expect(s.acted).toEqual(['0,-1']);
+  });
+
   it('is taken back by Escape, which opens nothing', () => {
     const menu = vi.fn();
     s.ih.onSaveAndExit = menu;
@@ -138,6 +180,8 @@ describe('the key kept while effects play', () => {
     ['Look opened', () => { s.ih.inspectOverlay = { isOpen: true } as never; }],
     ['input went off', () => { s.ih.enabled = false; }],
     ['a new run began', () => { s.ih.reset(); }],
+    ['another engine took over', () => { s.ih.setEngine(s.engine); }],
+    ['the window lost focus', () => { (s.ih as unknown as { boundBlurHandler(): void }).boundBlurHandler(); }],
   ])('is dropped when %s', (_, happen) => {
     s.tap('Space');
     happen();
@@ -215,6 +259,19 @@ describe('Enter and the first-time hint', () => {
     tap('Enter');
     expect(aim.handleKeyDown).toHaveBeenCalledTimes(1);
     expect(hint.dismiss).not.toHaveBeenCalled();
+    ih.destroy();
+  });
+
+  it.each<[string, (ih: InputHandler) => void]>([
+    ['Look', (ih) => { ih.inspectOverlay = { isOpen: true } as never; }],
+    ['the map', (ih) => { ih.mapOverlay = { isOpen: true, handleKeyDown: () => true } as never; }],
+    ['the door prompt', (ih) => { ih.pendingCloseDoorDirection = true; }],
+  ])('leaves Enter to %s', (_, open) => {
+    const { ih, acted, hint, tap } = withHint();
+    open(ih);
+    tap('Enter');
+    expect(hint.dismiss).not.toHaveBeenCalled();
+    expect(acted).toEqual([]);
     ih.destroy();
   });
 });

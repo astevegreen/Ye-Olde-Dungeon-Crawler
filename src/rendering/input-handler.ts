@@ -42,7 +42,7 @@ const OPENING_KEYS: readonly FixedKeyId[] = [
   'quickSpell', 'look', 'map', 'inventory', 'spellbook', 'character', 'levelPoints', 'bestiary', 'pacts', 'menu', 'quit', 'help',
 ];
 const OPENING_ACTIONS: ReadonlySet<string> = new Set([
-  'inspect', 'map', 'message_log', 'inventory', 'cast_spell', 'character_menu', 'compendium', 'pact', 'story', 'rune_of_return_tree',
+  'inspect', 'map', 'message_log', 'inventory', 'cast_spell', 'character_menu', 'compendium', 'pact', 'story', 'rune_of_return_tree', 'radial_menu',
 ]);
 
 const isEnter = (code: string) => code === 'Enter' || code === 'NumpadEnter';
@@ -159,9 +159,20 @@ export class InputHandler {
     }
     // Enter for an aim that is no longer up: away from the stairs it does nothing, now or later.
     if (this.isStairsEnter(e) && !this.heroOnStairs) return;
-    const action = this.boundAction(e);
-    const opens = OPENING_KEYS.some((id) => isFixedKey(id, e)) || (action !== undefined && (OPENING_ACTIONS.has(action) || action.startsWith('quick_spell_')));
-    this.keptKey.keep(e, { opens, hold: action === 'radial_menu', scene: this.scene }, this.settingsManager.getSettings().arrowChordingEnabled);
+    const meaning = { opens: this.opensSomething(e), hold: this.boundAction(e) === 'radial_menu', scene: this.scene };
+    this.keptKey.keep(e, meaning, this.settingsManager.getSettings().arrowChordingEnabled);
+  }
+
+  /** Whether the key opens the aim, Look, the map, a menu or a prompt, which the keys after it are meant for. */
+  private opensSomething(e: KeyboardEvent): boolean {
+    // The one Ctrl or Cmd chord that comes this far is the command palette's.
+    if (e.ctrlKey || e.metaKey) return true;
+    // A Shift chord of its own comes before the bare key's fixed meaning: Shift+1 drinks, 1 aims.
+    const chord = e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${e.code}`) : undefined;
+    if (!chord && OPENING_KEYS.some((id) => isFixedKey(id, e))) return true;
+    const action = chord ?? this.boundAction(e);
+    if (action === 'close_door') return getAdjacentOpenDoors(this.engine.map, this.engine.player.x, this.engine.player.y).length > 1;
+    return action !== undefined && (OPENING_ACTIONS.has(action) || action.startsWith('quick_spell_'));
   }
 
   /** Plays the kept key as if pressed now, unless a window, a death or a turn came in between. */

@@ -254,6 +254,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`handleKeyDown`, `src/ui/inventory/inventoryController.ts:675`); Enter takes any other item there. Take it, as T
   does. Read from the code, not played. [21 Dec 2026, second look on chunk U]
 
+- The Character tab's and the shop's Money lines show CP with no coin rate beside them (`coinRates`, `src/ui/units.ts`,
+  is on the inventory, the banker and the shop and inventory help). [21 Dec 2026, review of chunk W]
+
 ## Parked and deferred
 Not for a chunk until the owner says so.
 - Monster spell damage neither scales with the floor (`scaleMonsterStats`, `src/engine/dungeon/spawner.ts:109`, raises

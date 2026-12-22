@@ -5,7 +5,9 @@ import { cotwManifest } from '../../content/cotw';
 import { resolveThemeTokens } from '../../rendering/theme';
 import { lookCardHtml } from '../../rendering/inspect-overlay';
 import { TileInspector } from '../../engine';
+import { CharacterTab } from '../characterMenu/characterTab';
 import { ControlsPrimer } from '../controlsPrimer';
+import { ContextHelp } from '../help/contextHelp';
 import { fillFirstStatRow } from '../firstStatRow';
 import { formatGroundStatus } from '../sidebar/sidebarModel';
 import { carryLimitsText, coinRates, formatPlayerLoad } from '../units';
@@ -120,6 +122,11 @@ describe('a shop’s door under Look and underfoot', () => {
     expect(status.standingText).toBe('');
   });
 
+  it('names the shop at its open door too', () => {
+    const status = formatGroundStatus(town(shop.door.x, shop.door.y, TILES.DOOR_OPEN), shop.door.x, shop.door.y);
+    expect(status.promptText).toBe(`${shop.name} — Press [C] to close`);
+  });
+
   it('leaves any other door as it was', () => {
     const engine = town(2, 2, TILES.DOOR_CLOSED);
     expect(formatGroundStatus(engine, 2, 2).promptText).toBe('Closed Door — Bump or press [C] to open');
@@ -157,5 +164,36 @@ describe('the message log', () => {
     for (const tone of [mix(token('accent'), 0.55, token('text')), mix(token('accent'), 0.8, token('bad'))]) {
       expect(contrast(mix(tone, share, older), background)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('where the screens say it', () => {
+  afterEach(() => removeDom());
+
+  it('puts the coin rates on the shop and inventory help cards', () => {
+    for (const card of ['shop', 'inventory'] as const) {
+      expect(new ContextHelp().getHelpContent(card, cotwManifest).bullets.map((b) => b.label)).toContain(coinRates());
+    }
+  });
+
+  it('puts the carry lines, to the gram, on the Character tab', () => {
+    installDom().body.innerHTML = '<div id="app"></div>';
+    const engine = new GameEngine({ map: new GameMap(10, 10), player: new Player({ position: { x: 5, y: 5 } }), manifest: cotwManifest });
+    engine.player.strength = 11;
+    const tab = new CharacterTab();
+    const container = document.createElement('div');
+    tab.mount(container);
+    tab.onActivate({
+      engine,
+      worldState: engine.worldState,
+      player: engine.player,
+      map: engine.map,
+      currentFloor: engine.currentFloor,
+      turnCount: engine.turnCount,
+      manifest: engine.manifest,
+      pacts: engine.pacts,
+    });
+    const limit = getMaxCarryWeight(engine.player.carryStrength);
+    expect(container.textContent).toContain(carryLimitsText(limit));
   });
 });

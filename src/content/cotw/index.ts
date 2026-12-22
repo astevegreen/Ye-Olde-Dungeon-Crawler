@@ -38,7 +38,7 @@ import { COTW_CHOICES } from './choices';
 import { COTW_SPELL_FX } from './fx';
 import { COTW_PACTS } from './pacts';
 import { COTW_RENOWN_MILESTONES, COTW_RENOWN_TITLES } from './renown';
-import { COTW_OBJECTIVES } from './objectives';
+import { COTW_OBJECTIVES, SHOP_VISIT_HOOK } from './objectives';
 import { COTW_COMPANIONS } from './companions';
 import { GIANT_BLOOD_STATUS, giantBloodHandler, GIANT_BLOOD_BOOTSTRAP_HOOK } from './giantBlood';
 import { FLOOR21, FLOOR21_PYLON_VAULT_ID, ZEALOT_LEADER_TRIGGER } from './siphonPylon';
@@ -66,7 +66,7 @@ import { COTW_FLOOR_HAZARDS, COTW_ROOM_DECORATION } from './floorBands';
 import { COTW_FLOOR_LAYOUTS, COTW_FLOOR_SIZE } from './floorLayouts';
 import { COTW_MONSTER_CATEGORIES } from './monsterCategories';
 import { COTW_FACTIONS, COTW_MERCHANT_PRICING, COTW_TEMPLE_MET_HOOK } from './factions';
-import { COTW_FIRST_TIME_HINTS } from './hints';
+import { COTW_FIRST_TIME_HINTS, MEGIN_GLOSS_HOOK } from './hints';
 import { COTW_RELIC_HOOK } from './relic';
 import {
   COTW_FIRST_ALTAR_RITE_HOOK,
@@ -211,7 +211,9 @@ export const cotwManifest: GameContentManifest = {
   actionHooks: [
     GIANT_BLOOD_BOOTSTRAP_HOOK,
     COTW_DARKNESS_HOOK,
+    MEGIN_GLOSS_HOOK,
     ...PROLOGUE_HOOKS,
+    SHOP_VISIT_HOOK,
     ...SIPHON_RITUAL_HOOKS,
     COTW_HOMECOMING_HOOK,
     DEEPEST_FLOOR_HOOK,

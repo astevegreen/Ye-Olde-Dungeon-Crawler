@@ -35,7 +35,8 @@ describe('"Find a learning stone…" in the HUD objective', () => {
 
   it('follows Hallvard and the stairs, and stands until a stone is read', () => {
     expect(objectiveAt(0, [PROLOGUE_ENDED_FLAG])).toBe('cotw_objective_prologue_gateward');
-    expect(objectiveAt(0, afterRaid)).toBe('cotw_objective_descend');
+    expect(objectiveAt(0, afterRaid)).toBe('cotw_objective_shops');
+    expect(objectiveAt(0, [...afterRaid, 'cotw_shop_visited'])).toBe('cotw_objective_descend');
     expect(objectiveAt(1, afterRaid)).toBe('cotw_objective_first_spell');
     expect(objectiveAt(4, afterRaid)).toBe('cotw_objective_first_spell');
     expect(objectiveAt(5, afterRaid)).toBe('cotw_objective_first_spell_later');

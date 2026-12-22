@@ -3,6 +3,7 @@ import { GameEngine, GameMap, TILES, Player, Item, Container, Monster, ProfileMa
 import { hintFlag, hintsMetByEvent, hintsMetByState, itemHintFlag, itemHintsMet, resolveHintText, unseenHints } from '../hints/hintModel';
 import { FirstTimeHints } from '../hints/firstTimeHints';
 import { cotwManifest } from '../../content/cotw';
+import { fixtureManifest } from '../../../tests/fixtures/fixture-pack';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { ACTION_METADATA } from '../settings/settingsManager';
 
@@ -126,15 +127,45 @@ describe('first-time hints', () => {
     expect(hintsMetByState(engine)).toContain('story');
   });
 
-  it('meets the grimoire hint in the dungeon once the hero knows two spells, not in town', () => {
-    const engine = buildEngine({ magic: { grimoires: { layouts: [], stats: [] } as never } });
-    engine.player.learnSpell('a');
-    engine.player.learnSpell('b');
+  const newHero = (manifest: typeof cotwManifest) =>
+    new ProfileManager(new MemoryStorage(), manifest).createCharacter('Hild', { manifest }).engine;
+
+  // Both starter kits name their spells; cotw's names two, the fixture pack's one.
+  it.each([
+    ['cotw', cotwManifest],
+    ['the fixture pack', fixtureManifest],
+  ])('meets the grimoire hint in %s once the hero learns a spell past the starting kit, not in town', (_name, manifest) => {
+    const engine = newHero(manifest);
+    engine.currentFloor = 1;
+    expect(hintsMetByState(engine)).not.toContain('grimoire');
+
+    const starting = new Set(manifest.starterKit.spellsKnown);
+    expect(engine.player.learnSpell(manifest.spells!.find((spell) => !starting.has(spell.id))!.id)).toBe(true);
+    expect(hintsMetByState(engine)).toContain('grimoire');
     engine.currentFloor = 0;
     expect(hintsMetByState(engine)).not.toContain('grimoire');
+  });
+
+  it('never meets the grimoire hint in a pack without grimoires', () => {
+    const engine = buildEngine();
+    engine.player.learnSpell('a_learned_spell');
     engine.currentFloor = 1;
+    expect(hintsMetByState(engine)).not.toContain('grimoire');
+  });
+
+  it('counts a new spell even after a starting one is gone', () => {
+    const engine = newHero(cotwManifest);
+    engine.currentFloor = 1;
+    engine.player.spellsKnown = ['magic_arrow', 'a_learned_spell'];
     expect(hintsMetByState(engine)).toContain('grimoire');
-    expect(hintsMetByState(buildEngine())).not.toContain('grimoire');
+  });
+
+  it('does not show the grimoire hint again to a hero an old save already showed it', () => {
+    const engine = newHero(cotwManifest);
+    engine.currentFloor = 1;
+    engine.player.markTutorialSeen(hintFlag('grimoire'));
+    engine.player.spellsKnown = [...engine.player.spellsKnown, 'a_learned_spell'];
+    expect(unseenHints(engine, hintsMetByState(engine))).not.toContain('grimoire');
   });
 
   it('meets the unidentified hint once the hero carries something that can be identified and is not', () => {

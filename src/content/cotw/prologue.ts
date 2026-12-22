@@ -73,6 +73,8 @@ const STANDING_PER_VILLAGER = 4;
 const RAID_TURNS = 72;
 const FOUNTAIN = { x: 28, y: 18 };
 const FOUNTAIN_NOTICE_RADIUS = 7;
+/** A town door during the raid, bumped, opened or bashed. */
+const BARRED_DOOR_LINE = 'The door is barred from within until the coven’s rite ends.';
 
 interface Villager extends PrologueNpc {
   /** Who they are, for the line logged when they are taken ("Eir, the temple’s acolyte"). */
@@ -281,7 +283,7 @@ function freeVillager(ctx: EngineContext, npc: NPC): void {
     setFlag(ctx.worldState, FLAG_ALL_SAVED, true);
     // A rescue short-circuits the move, so the raid hook won't see this turn: end it here.
     if (covenSlain(ctx)) endRaid(ctx);
-    else ctx.log('Every villager the thralls held is free. At the fountain the coven works on.');
+    else ctx.log(`Every villager the thralls held is free. At the fountain, to the ${bearing(ctx.player, FOUNTAIN)}, the coven works on.`);
   }
 }
 
@@ -324,7 +326,7 @@ function callOut(ctx: EngineContext): void {
   const p = ctx.player;
   if (turn === 1) {
     const where = held.map(({ villager, npc }) => `${villager.shortName} ${villager.where}, to the ${bearing(p, npc)}`);
-    ctx.log(`Screams carry through the dark: ${where.join('; ')}.`);
+    ctx.log(`Screams carry through the dark: ${where.join('; ')}. The coven chants at the plaza fountain, to the ${bearing(p, FOUNTAIN)}.`);
     return;
   }
   if (turn % CRY_EVERY !== 0) return;
@@ -441,7 +443,7 @@ const PROLOGUE_MOVE_HOOK: ActionHook = {
 
     const tile = engine.map.getTile(x, y);
     if (engine.currentFloor === 0 && (tile?.isClosedDoor || tile?.isOpenDoor)) {
-      return refuse(engine, 'The door is barred from within.');
+      return refuse(engine, BARRED_DOOR_LINE);
     }
   },
 };
@@ -515,11 +517,17 @@ function warnLowSeidr(ctx: EngineContext): void {
   const costs = COTW_SPELLS.filter((s) => p.spellsKnown.includes(s.id) && s.manaCost > 0).map((s) => effectiveManaCost(p, s));
   if (costs.length === 0 || p.mana >= Math.min(...costs)) return;
   setFlag(ctx.worldState, FLAG_TOLD_LOW_SEIDR, true);
-  // The raid's one Seiðr draught is Sigrun's gift (her `freedMessage`), so the line says where it is.
-  const draught = prologueVillagerSaved(ctx, 'prologue-sigrun')
-    ? 'or drink the Seiðr draught Sigrun left you.'
-    : 'and Sigrun, held by Olaf’s store, carries a Seiðr draught.';
-  ctx.log(`Your Seiðr runs low, and while the coven’s rite lasts there is no resting to win it back. Fight on with your weapon, ${draught}`);
+  ctx.log(`Your Seiðr runs low, and while the coven’s rite lasts there is no resting to win it back. Fight on with your weapon${draughtClause(ctx)}.`);
+}
+
+/** The raid's one Seiðr draught is Sigrun's gift: where it is now, or nothing once it is drunk. */
+function draughtClause(ctx: EngineContext): string {
+  if (!prologueVillagerSaved(ctx, 'prologue-sigrun')) return ', and Sigrun, held by Olaf’s store, carries a Seiðr draught';
+  const sigrun = villagerFor('prologue-sigrun')!;
+  const isDraught = (item: { definitionId?: string }) => item.definitionId === sigrun.gift.itemId;
+  if (ctx.player.inventory.getAllCarriedItems().some(isDraught)) return ', or drink the Seiðr draught Sigrun left you';
+  const { x, y } = sigrun.position;
+  return ctx.map.getItemsAt(x, y).some(isDraught) ? ', or fetch the Seiðr draught Sigrun dropped' : '';
 }
 
 /** A door opened or bashed straight (a key, not a bump) is as barred as one walked into. */
@@ -529,7 +537,7 @@ const barredDoorHook = (actionType: 'OpenDoorAction' | 'BashDoorAction'): Action
   actionType,
   execute: ({ actor, engine }) => {
     if (actor !== engine.player || engine.currentFloor !== 0 || !isPrologueRunning(engine.worldState, COTW_PROLOGUE)) return;
-    return refuse(engine, 'The door is barred from within.');
+    return refuse(engine, BARRED_DOOR_LINE);
   },
 });
 

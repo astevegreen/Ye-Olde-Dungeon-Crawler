@@ -20,6 +20,15 @@ export function hintFlag(id: string): string {
 }
 
 /**
+ * Whether the hero knows a spell they did not start with, however it was learned. A pack whose
+ * starter kit names none starts its hero with every spell (`ProfileManager.createCharacter`).
+ */
+function hasLearnedSpell(engine: GameEngine): boolean {
+  const starting = new Set(engine.manifest.starterKit?.spellsKnown ?? engine.manifest.spells?.map((spell) => spell.id));
+  return engine.player.spellsKnown.some((id) => !starting.has(id));
+}
+
+/**
  * The systems the hero has come upon, judged from the game's state after a turn: a
  * companion at their side, renown earned, a Rune of Return carried, a faction standing
  * moved from where it began, a saga deed done, a creature with a kill rite in sight, an
@@ -42,7 +51,7 @@ export function hintsMetByState(engine: GameEngine): BuiltInFirstTimeHintId[] {
   if (p.inventory?.getAllCarriedItems().some((item) => !item.identified && item.canBeIdentified())) met.push('unidentified');
 
   // The grimoires matter once there is something to arrange, and a fight to arrange it for.
-  if (engine.manifest.magic?.grimoires && engine.currentFloor >= 1 && p.spellsKnown.length >= 2) met.push('grimoire');
+  if (engine.manifest.magic?.grimoires && engine.currentFloor >= 1 && hasLearnedSpell(engine)) met.push('grimoire');
 
   // Not in the prologue's fight, whose cues say what to do; the hint waits for the dungeon.
   if (getKillRiteConfig(engine) && !isPrologueRunning(engine.worldState, engine.manifest.prologue)) {

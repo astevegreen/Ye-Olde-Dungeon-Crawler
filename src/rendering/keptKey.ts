@@ -22,6 +22,8 @@ export interface KeptPress {
 export class KeptKey {
   private presses: KeyboardEvent[] = [];
   private meaning: KeptPress | null = null;
+  /** A mouse drag's step kept in place of a key: the same one press, under the same rules. */
+  private step: readonly [number, number] | null = null;
   private readonly released = new Set<string>();
 
   /** Keeps a fresh press in place of the last one. */
@@ -34,6 +36,14 @@ export class KeptKey {
     this.meaning = meaning;
   }
 
+  /** Keeps a mouse drag's step in place of the last press, as a movement key's. */
+  public keepStep(dx: number, dy: number, scene: string): void {
+    if (this.meaning?.opens) return;
+    this.drop();
+    this.step = [dx, dy];
+    this.meaning = { opens: false, hold: false, scene };
+  }
+
   /** The kept key went up before it was played. */
   public release(code: string): void {
     if (!this.presses.some((p) => p.code === code)) return;
@@ -42,18 +52,19 @@ export class KeptKey {
   }
 
   public get isEmpty(): boolean {
-    return this.presses.length === 0;
+    return this.presses.length === 0 && !this.step;
   }
 
   public drop(): void {
     this.presses = [];
+    this.step = null;
     this.meaning = null;
     this.released.clear();
   }
 
-  /** Hands over the kept press and the keys of it already let go, or nothing when the game is no longer the one it was pressed in. */
-  public take(scene: string): { presses: KeyboardEvent[]; released: string[] } | null {
-    const taken = this.meaning?.scene === scene ? { presses: this.presses, released: [...this.released] } : null;
+  /** Hands over the kept press (or drag step) and the keys of it already let go, or nothing when the game is no longer the one it was pressed in. */
+  public take(scene: string): { presses: KeyboardEvent[]; released: string[]; step: readonly [number, number] | null } | null {
+    const taken = this.meaning?.scene === scene ? { presses: this.presses, released: [...this.released], step: this.step } : null;
     this.drop();
     return taken;
   }

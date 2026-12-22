@@ -40,6 +40,8 @@ export interface CommandExecutorDeps {
   startRest: () => void;
   /** Auto-explore, as its key starts it. */
   startExplore: () => void;
+  /** The walk to the known stairs down, as its key starts it. */
+  startTravelToStairs: () => void;
   toggleDiagnostics: () => void;
   openMessageLog: () => void;
   toggleFeedback: () => void;
@@ -119,6 +121,7 @@ export function createCommandExecutors(deps: CommandExecutorDeps): CommandExecut
     },
     rest: () => deps.startRest(),
     explore: () => deps.startExplore(),
+    'travel-stairs': () => deps.startTravelToStairs(),
     search: (eng) => {
       const act = new SearchAction(eng.player, eng.rng);
       eng.handlePlayerAction(act);

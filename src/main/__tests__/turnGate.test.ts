@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { canPlayerAct, closeRunOverlays, createHudLookHandler, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from '../turnGate';
+import { canPlayerAct, claimTurn, closeRunOverlays, createHudLookHandler, createPipelineErrorReporter, gateTurnCommand, openLookMode, playEffectBatch } from '../turnGate';
 import { COMMAND_CATALOG, type CommandMetadata } from '../commandCatalog';
 import type { ActionResult, VisualEffectDescriptor } from '../../engine';
 
@@ -53,7 +53,7 @@ describe('gateTurnCommand: palette commands that spend a turn pass the one gate'
   it('the catalog marks exactly these commands as turn-spending', () => {
     const turns = (COMMAND_CATALOG as readonly CommandMetadata[]).filter((c) => c.spendsTurn).map((c) => c.id).sort();
     expect(turns).toEqual(
-      ['cast-quick-spell-1', 'channel_rune_of_return', 'explore', 'quick-loot', 'rest', 'search', 'stairs', 'use_companion_skill', 'wait'].sort()
+      ['cast-quick-spell-1', 'channel_rune_of_return', 'explore', 'quick-loot', 'rest', 'search', 'stairs', 'travel-stairs', 'use_companion_skill', 'wait'].sort()
     );
   });
 });
@@ -197,5 +197,27 @@ describe('playEffectBatch: only tactical effects hold input (ARCHITECTURE.md §4
     const play = vi.fn(async () => {});
     await playEffectBatch([], play, () => () => {});
     expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe('claimTurn: a HUD button takes the turn as a key does', () => {
+  const motion = (resting: boolean) => ({
+    autoRestRunner: { active: resting, cancel: vi.fn() },
+    navigationController: { cancel: vi.fn() },
+    autoExplorer: { stop: vi.fn() },
+  });
+
+  it('ends a rest and does no more', () => {
+    const m = motion(true);
+    expect(claimTurn(m)).toBe(false);
+    expect(m.autoRestRunner.cancel).toHaveBeenCalled();
+  });
+
+  it('ends a walk and auto-explore, then acts', () => {
+    const m = motion(false);
+    expect(claimTurn(m)).toBe(true);
+    expect(m.navigationController.cancel).toHaveBeenCalled();
+    expect(m.autoExplorer.stop).toHaveBeenCalled();
+    expect(claimTurn(null)).toBe(true);
   });
 });

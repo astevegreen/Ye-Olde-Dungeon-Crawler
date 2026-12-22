@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GameEngine, GameMap, TILES, Player, Monster } from '../../engine';
+import { GameEngine, GameMap, TILES, Player, Monster, Item } from '../../engine';
 import { NavigationController } from '../navigation';
 import { AutoExplorer, nearestFrontier } from '../autoExplore';
 
@@ -101,5 +101,76 @@ describe('AutoExplorer', () => {
     expect(explorer.active).toBe(false);
     expect(nav.isNavigating).toBe(false);
     expect(engine.player.x).toBe(at);
+  });
+
+  const thing = (id: string, category: 'currency' | 'armor', extra: { junk?: boolean; weight?: number } = {}): Item => {
+    const item = new Item({ id, name: id, category, weight: extra.weight ?? 10, bulk: 10, identified: true } as ConstructorParameters<typeof Item>[0]);
+    if (extra.junk) item.junk = true;
+    return item;
+  };
+
+  /** A hall sixteen wide and nine deep, so an item can lie off the way through it. */
+  function hall(items: [Item, number, number][], sight = 5): { engine: GameEngine; explorer: AutoExplorer; steps: () => [number, number][] } {
+    const map = new GameMap(18, 11, TILES.WALL);
+    for (let x = 1; x <= 16; x++) for (let y = 1; y <= 9; y++) map.setTile(x, y, TILES.FLOOR);
+    const player = new Player({ id: 'hero', name: 'Hero', position: { x: 1, y: 5 }, stats: { hp: 50, maxHp: 50, attack: 1, defense: 1 } });
+    const engine = new GameEngine({ map, player, fovRadius: sight });
+    for (const [item, x, y] of items) map.addItemAt(x, y, item);
+    engine.fov.update(map, player.x, player.y, sight);
+    const trail: [number, number][] = [];
+    const act = engine.handlePlayerAction.bind(engine);
+    const explorer = new AutoExplorer(engine, new NavigationController(engine));
+    engine.handlePlayerAction = (action) => {
+      const result = act(action);
+      engine.fov.update(map, player.x, player.y, sight);
+      trail.push([player.x, player.y]);
+      return result;
+    };
+    return { engine, explorer, steps: () => trail };
+  }
+
+  it('goes to the coins it uncovers', () => {
+    const { engine, explorer, steps } = hall([[thing('Gold', 'currency'), 12, 9]], 8);
+    explorer.start();
+    walk(engine, 8000, 8);
+    expect(steps()).toContainEqual([12, 9]);
+    expect(explorer.active).toBe(false);
+  });
+
+  it('stops once at the first sight of an item the hero must decide about, and then goes on', () => {
+    const { engine, explorer, steps } = hall([[thing('Boots', 'armor'), 12, 5]]);
+    explorer.start();
+    walk(engine, 8000, 5);
+    expect(explorer.active).toBe(false);
+    expect(engine.messages.at(-1)).toBe('You stop exploring: something lies in sight (Boots).');
+    const stopped = steps().length;
+    explorer.start();
+    walk(engine, 8000, 5);
+    expect(steps().length).toBeGreaterThan(stopped);
+    expect(engine.messages.at(-1)).toBe('Nothing you can reach is left unexplored here.');
+  });
+
+  it('passes by junk, and coins the hero stood on and left', () => {
+    const { engine, explorer } = hall([[thing('Rags', 'armor', { junk: true }), 12, 5], [thing('Gold', 'currency'), 1, 5]]);
+    explorer.start();
+    walk(engine, 8000, 5);
+    expect(engine.messages.at(-1)).toBe('Nothing you can reach is left unexplored here.');
+    explorer.start();
+    walk(engine, 1000, 5);
+    expect(explorer.active).toBe(false);
+  });
+
+  it('never walks back to what the hero dropped', () => {
+    const { engine, explorer, steps } = hall([]);
+    explorer.start();
+    walk(engine, 100, 5);
+    explorer.stop();
+    const { x, y } = engine.player;
+    engine.map.addItemAt(x, y, thing('Dropped', 'currency'));
+    explorer.look();
+    const from = steps().length;
+    explorer.start();
+    walk(engine, 8000, 5);
+    expect(steps().slice(from)).not.toContainEqual([x, y]);
   });
 });

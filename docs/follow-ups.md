@@ -134,43 +134,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - 21 Dec, on moving with a foe in sight: "Click on the player icon and drag, and one click, one step. Each space moved is
   treated the same as one tap of an arrow/movement key." and "Sleeping enemies don't count". The concern was a click that
   would "lock players into multiple turns when perhaps they would want to move differently once engaged in a fight", which
-  is how it is built since #272. Not built yet: chunk P's first two items. The full walk stays while no awake foe is in sight.
+  is how it is built since #272. The full walk stays while no awake foe is in sight.
   [21 Dec 2026]
 
 
-
-## Chunk P: getting around (`src/ui/navigation.ts`, `src/rendering/mapPointer.ts`, `autoExplore.ts`, `src/rendering/map-overlay.ts`, `src/main.ts`)
-- One click, one step while an awake foe is in sight: `navigatePlayerTo` (`src/ui/navigation.ts`) takes the path's first
-  step and ends. A walk under way stops when an awake foe comes into view or a sleeper in view wakes. Sleepers
-  (`aiState === 'sleeping'`) don't count, though `AutoRestManager.visibleHostiles` lists them; auto-explore and rest use
-  that list too, so filter for the walk alone. [21 Dec 2026, owner]
-- Drag the hero: press on the hero and drag, and each space the pointer crosses is one step, the same as one tap of a
-  movement key (it strikes a foe in the way, bumps a wall free, and is held while an effect plays). None exists:
-  `src/rendering/mapPointer.ts` has only click, move and double-click. The camera recentres after each step, so count the
-  pointer's own travel in cells: a pointer held still must never step. The release must not also fire a click, and
-  double-click on the hero still picks up. It works with or without a foe in sight. [21 Dec 2026, owner]
-- Travel from the full map or to known stairs (below) refuses to start with an awake foe in sight. [21 Dec 2026]
-- A click-to-walk that stops before the hero moves names its reason (a hostile beside the hero, a villager in the
-  way) but not that the click went nowhere: say "No path" then. [18 Dec 2026, AI playtest round 1]
-- A click on a tile the hero can't stand on (a wall, a stall, a figure) says only "No clear path to that location"
-  (`src/ui/navigation.ts:50`): the pathfinder refuses a target it can't walk on (`src/engine/pathfinding/astar.ts:136`).
-  Say why, or walk to the nearest open tile beside it. [19 Dec 2026, AI playtest round 5]
-- Click-to-walk rebuilds its known foes from those in sight each step (`src/ui/navigation.ts:60`, `:90`), so a foe that
-  steps out of view and back stops the walk again as one that "comes into view" (`:194`). [20 Dec 2026, AI playtest
-  round 10, 2 testers]
-- The full map (`src/rendering/map-overlay.ts:216`) can't send the hero anywhere: clicking the stairs or a shop does
-  nothing, and no command walks to the stairs down, so testers walked 30 squares back by hand, stopped at each foe.
-  [20 Dec 2026, AI playtest rounds 7-8, 3 testers]
-- Auto-explore (`src/ui/autoExplore.ts`) walks past coins and items it uncovers; testers expected it to stop for or
-  gather them. [20 Dec 2026, AI playtest round 7]
-- Auto-explore's frontier search is unbounded, but the walk to it uses `findAStarPath` with its default cap of 1500
-  steps (`src/ui/navigation.ts:47`, `src/engine/pathfinding/astar.ts:59`): on a large, winding floor a far frontier
-  gives "No clear path" and stops it, and Shift+O picks the same target again. Not reproduced. [20 Dec 2026, owed
-  second look on #283]
-- The HUD's Rest, Search, Wait and Stairs buttons and the health orb (`src/main.ts:1210-1239`) check only
-  `playerCanAct()` and never stop a running auto-explore, so it can keep walking beside a rest or after the stairs;
-  starting auto-explore doesn't stop a running rest either (`:1197`). Read from the code, not reproduced. [20 Dec 2026,
-  owed second look on #283]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).

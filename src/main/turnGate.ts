@@ -23,6 +23,28 @@ export function canPlayerAct(
   return !!engine && !!input && !lookOrMapOpen && input.enabled && !input.isInputLocked && input.modalStack.size === 0 && !engine.isPaused;
 }
 
+/** The hero's movements that run on their own, a turn at a time. */
+export interface HeroMotion {
+  autoRestRunner?: { readonly active: boolean; cancel(reason?: string): void };
+  navigationController?: { cancel(reason?: string): void };
+  autoExplorer?: { stop(): void };
+}
+
+/**
+ * Takes the turn for a HUD button, as a key press does: a rest under way ends and the press does
+ * no more (false); a walk or auto-explore ends and the button acts (true). Without it the walk
+ * went on beside the rest or the wait it was given.
+ */
+export function claimTurn(motion: HeroMotion | null | undefined): boolean {
+  if (motion?.autoRestRunner?.active) {
+    motion.autoRestRunner.cancel('Rest interrupted.');
+    return false;
+  }
+  motion?.navigationController?.cancel('Travel halted.');
+  motion?.autoExplorer?.stop();
+  return true;
+}
+
 /**
  * One gate for every palette command that spends a turn (`spendsTurn` in the catalog, so
  * tsc makes each new command choose). Look mode and the map viewer sit outside the stack

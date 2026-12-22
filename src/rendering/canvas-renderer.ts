@@ -141,6 +141,8 @@ export class CanvasRenderer {
   public onActionProcessed?: () => void;
   /** Whether the hero may act now, the keys' own gate (no dialog up, input unlocked). */
   public canAct?: () => boolean;
+  /** One space of a drag from the hero, taken as a movement key's tap (wired in main.ts). */
+  public onDragStep?: MapPointerHost['onDragStep'];
 
   private afterAction(): void {
     if (this.onActionProcessed) this.onActionProcessed();
@@ -235,6 +237,9 @@ export class CanvasRenderer {
       get canAct() {
         return r.canAct;
       },
+      get onDragStep() {
+        return r.onDragStep;
+      },
       get onAimFire() {
         return r.onAimFire;
       },
@@ -258,7 +263,13 @@ export class CanvasRenderer {
     };
   }
 
+  /** Ends a drag of the hero under way: a window opened over the map. */
+  public endHeroDrag(): void {
+    this.pointer.endDrag();
+  }
+
   public setEngine(engine: GameEngine): void {
+    this.pointer.endDrag();
     this.engine = engine;
     this.hookEngineEvents();
     this.render();
@@ -480,6 +491,7 @@ export class CanvasRenderer {
 
     this.notifyFocusEntity();
     this.syncCards(virtualW);
+    this.pointer?.afterRender();
     if (this.idleShown) this.idleTicker.request(this.drawNow);
   }
 

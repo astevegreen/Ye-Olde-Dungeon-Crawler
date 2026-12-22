@@ -40,7 +40,7 @@ describe('click-to-travel reports to the post-action refresh', () => {
     const nav = new NavigationController(engine);
     nav.navigatePlayerTo(17, 10, { stepDelayMs: 10, onCancel: (r) => reasons.push(r) });
     vi.advanceTimersByTime(25);
-    engine.map.addEntity(new Monster({ id: 'orc', name: 'Orc', position: { x: 10, y: 12 }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } }));
+    engine.map.addEntity(new Monster({ id: 'orc', name: 'Orc', position: { x: 10, y: 12 }, aiState: 'hunting', stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } }));
     engine.fov.update(engine.map, engine.player.x, engine.player.y, 20);
     vi.advanceTimersByTime(500);
 
@@ -136,25 +136,7 @@ describe('click-to-travel past what it already knew of', () => {
   });
 
   const orc = (x: number, y: number) =>
-    new Monster({ id: 'orc', name: 'Orc', position: { x, y }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } });
-
-  it('walks on past a hostile already in sight when it began, and stops when it comes beside the hero', () => {
-    const engine = buildEngine();
-    const foe = orc(8, 16);
-    foe.aiState = 'sleeping' as typeof foe.aiState;
-    engine.map.addEntity(foe);
-    engine.fov.update(engine.map, engine.player.x, engine.player.y, 20);
-    const reasons: string[] = [];
-    const nav = new NavigationController(engine);
-    nav.navigatePlayerTo(12, 10, { stepDelayMs: 10, onCancel: (r) => reasons.push(r) });
-    vi.advanceTimersByTime(35);
-    expect(engine.player.x).toBeGreaterThan(3);
-    expect(reasons).toEqual([]);
-
-    foe.setPosition(engine.player.x + 1, engine.player.y + 1);
-    vi.advanceTimersByTime(500);
-    expect(reasons).toEqual(['Path interrupted: an Orc is beside you!']);
-  });
+    new Monster({ id: 'orc', name: 'Orc', position: { x, y }, aiState: 'hunting', stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } });
 
   it('stops beside a villager at the end of the trip, without a word, and says one is in the way mid-trip', () => {
     const engine = buildEngine();

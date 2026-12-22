@@ -57,14 +57,14 @@ import { InputHandler } from './rendering/input-handler';
 import { TitleScreen } from './ui/title-screen';
 import { DiagnosticModal } from './ui/diagnostic-modal';
 import { paletteCommands } from './main/paletteCommands';
-import { canPlayerAct, closeRunOverlays, createHudLookHandler, createPipelineErrorReporter, playEffectBatch } from './main/turnGate';
+import { canPlayerAct, claimTurn, closeRunOverlays, createHudLookHandler, createPipelineErrorReporter, playEffectBatch } from './main/turnGate';
 import { toUIModal, type LegacyModal } from './main/modalAdapter';
 import { runAndExplain } from './ui/actionFeedback';
 import { FeedbackModal } from './ui/feedbackModal';
 import { SagaShareModal } from './ui/sagaShareModal';
 import { GameOverDialog } from './ui/gameOverDialog';
 import { recentMessagesHtml } from './ui/recentMessages';
-import { autoPickupTargets } from './ui/autoPickup';
+import { autoPickupTakes, autoPickupTargets } from './ui/autoPickup';
 import { EndingDialog } from './ui/endingDialog';
 import { epitaphHtml } from './ui/epitaph';
 import { ContextHelp } from './ui/help/contextHelp';
@@ -79,7 +79,7 @@ import { MasteryChoiceModal } from './ui/masteryChoiceModal';
 import { RuneOfReturnDiscoveryModal } from './ui/runeOfReturnDiscoveryModal';
 import { AutoRestRunner } from './ui/autoRestRunner';
 import { AutoExplorer } from './ui/autoExplore';
-import { NavigationController } from './ui/navigation';
+import { NavigationController, type NavigationOptions } from './ui/navigation';
 import { cotwManifest } from './content/cotw';
 import { initStoragePersistence } from './ui/persistenceInit';
 import { SaveCodeModal } from './ui/saveCodeModal';
@@ -498,7 +498,7 @@ window.addEventListener('DOMContentLoaded', () => {
   potionRow = new PotionRow({
     // Clicks wait for dialogs, as HUD Wait does; the keys pass the input handler's own gate.
     onDrinkSlot: (slotIdx) => {
-      if (!playerCanAct()) return;
+      if (!hudMayAct()) return;
       drinkPotionSlot(slotIdx);
       void processVisualEffectsAndRender();
     },
@@ -511,7 +511,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   quickSpellsBar = new QuickSpellsBar({
     onTriggerSlot: (slotIdx) => {
-      if (playerCanAct()) triggerQuickSpell(slotIdx);
+      if (hudMayAct()) triggerQuickSpell(slotIdx);
     },
     onOpenSpellbook: () => openSpellbook(),
   });
@@ -727,7 +727,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   consoleExtras = new ConsoleExtras({
     onContextAction: (action) => {
-      if (!playerCanAct()) return;
+      if (!hudMayAct()) return;
       runContextAction(action);
       void processVisualEffectsAndRender();
     },
@@ -735,7 +735,7 @@ window.addEventListener('DOMContentLoaded', () => {
       // Chips do what their commands do, not what a fixed key happens to: after a rebind,
       // a synthetic T disarmed a trap instead of channelling the rune (R-main-13).
       if (action === 'channel_rune') {
-        if (activeEngine && playerCanAct()) {
+        if (activeEngine && hudMayAct()) {
           runAndExplain(activeEngine, new ChannelRuneOfReturnAction(activeEngine.player));
           void processVisualEffectsAndRender();
         }
@@ -811,6 +811,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   function checkAutoPickup(engine: GameEngine): void {
     if (!engine.player.isAlive()) return;
+    inputHandler?.autoExplorer?.look(); // what lies underfoot now is not one to walk back to
     const tileKey = `${engine.currentFloor}:${engine.player.x},${engine.player.y}`;
     if (tileKey === lastAutoPickupTile) return;
     lastAutoPickupTile = tileKey;
@@ -1194,6 +1195,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function startRest(): void {
     if (!activeEngine || !renderer) return;
     const refresh = (): void => void processVisualEffectsAndRender();
+    claimTurn(inputHandler);
     if (inputHandler?.autoRestRunner) inputHandler.autoRestRunner.start({ onStep: refresh, onComplete: refresh });
     else AutoRestManager.executeFullRest(activeEngine);
     refresh();
@@ -1203,7 +1205,17 @@ window.addEventListener('DOMContentLoaded', () => {
   function startExplore(): void {
     if (!activeEngine || !renderer) return;
     const refresh = (): void => void processVisualEffectsAndRender();
+    claimTurn(inputHandler);
     inputHandler?.autoExplorer?.start({ onStep: refresh, onDone: refresh });
+    refresh();
+  }
+
+  /** A walk to a place on this floor, the HUD redrawn each step: from the map viewer, or to the stairs down. */
+  function startTravel(set: (nav: NavigationController, options: NavigationOptions) => void): void {
+    if (!activeEngine || !renderer?.navigationController) return;
+    const refresh = (): void => void processVisualEffectsAndRender();
+    claimTurn(inputHandler);
+    set(renderer.navigationController, { onStep: refresh, onComplete: refresh, onCancel: refresh });
     refresh();
   }
 
@@ -1216,26 +1228,34 @@ window.addEventListener('DOMContentLoaded', () => {
     return canPlayerAct(activeEngine, inputHandler, (renderer?.inspectOverlay.isOpen || renderer?.mapOverlay.isOpen) ?? false);
   }
 
+  /** The same for a button that spends a turn: it also ends a rest, a walk or auto-explore under way (`claimTurn`). */
+  function hudMayAct(): boolean {
+    if (!playerCanAct()) return false;
+    if (claimTurn(inputHandler)) return true;
+    void processVisualEffectsAndRender();
+    return false;
+  }
+
   hudRestBtn?.addEventListener('click', () => {
-    if (playerCanAct()) startRest();
+    if (hudMayAct()) startRest();
   });
 
   hudSearchBtn?.addEventListener('click', () => {
-    if (activeEngine && renderer && playerCanAct()) {
+    if (activeEngine && renderer && hudMayAct()) {
       activeEngine.handlePlayerAction(new SearchAction(activeEngine.player, activeEngine.rng, 2));
       void processVisualEffectsAndRender();
     }
   });
 
   hudWaitBtn?.addEventListener('click', () => {
-    if (activeEngine && renderer && playerCanAct()) {
+    if (activeEngine && renderer && hudMayAct()) {
       activeEngine.handlePlayerAction(new WaitAction(activeEngine.player));
       void processVisualEffectsAndRender();
     }
   });
 
   hudStairsBtn?.addEventListener('click', () => {
-    if (activeEngine && renderer && playerCanAct()) {
+    if (activeEngine && renderer && hudMayAct()) {
       runAndExplain(activeEngine, new ClimbStairsAction(activeEngine.player));
       void processVisualEffectsAndRender();
     }
@@ -1462,7 +1482,12 @@ window.addEventListener('DOMContentLoaded', () => {
       inventoryTab.showContainer(container);
     };
     // The mouse acts through the keys' gate and their post-action refresh (R-main-1).
-    renderer.canAct = playerCanAct;
+    // A click ends a rest and does no more, as a key does; a walk it redirects.
+    renderer.canAct = () => (inputHandler?.autoRestRunner?.active ? hudMayAct() : playerCanAct());
+    renderer.onDragStep = (dx, dy) => inputHandler?.tapStep(dx, dy) ?? 'refused';
+    renderer.mapOverlay.onTravel = (x, y) => {
+      if (playerCanAct()) startTravel((nav, options) => nav.travelTo(x, y, options));
+    };
     renderer.onActionProcessed = () => void processVisualEffectsAndRender();
     inputHandler = new InputHandler(
       engine,
@@ -1485,6 +1510,7 @@ window.addEventListener('DOMContentLoaded', () => {
     inputHandler.onBeforeInput = (code) => {
       if (activeEngine) sessionGuard.noteInput(activeEngine, code);
     };
+    inputHandler.onWindowOpened = () => renderer?.endHeroDrag();
     characterMenuModal.setModalStack(inputHandler.modalStack);
     inputHandler.onOpenRuneTree = openRuneTree;
     inputHandler.runeOfReturnDiscoveryModal = runeDiscoveryModal;
@@ -1593,6 +1619,7 @@ window.addEventListener('DOMContentLoaded', () => {
       processVisualEffectsAndRender,
       startRest,
       startExplore,
+      startTravelToStairs: () => startTravel((nav, options) => nav.travelToStairsDown(options)),
       toggleDiagnostics,
       openMessageLog,
       toggleFeedback: () => toggleFeedback(),
@@ -1645,7 +1672,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (inputHandler) {
       inputHandler.navigationController = navCtrl;
       inputHandler.autoRestRunner = restRunner;
-      inputHandler.autoExplorer = new AutoExplorer(engine, navCtrl);
+      inputHandler.autoExplorer = new AutoExplorer(engine, navCtrl, (item) => autoPickupTakes(engine, settingsManager.getSettings().autoPickup, item));
     }
 
     window.__cotwRenderer = renderer;

@@ -200,6 +200,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   draugr's 15 (20): a hero of defense 14 on floor 10 takes 5 a blow, not 1. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
+  (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
+  only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
+  chunk V]
 - A hero who comes back to floors 1-4 after a long stay in town is hit harder than the 2-4 meant there: a floor left for
   250 turns raises its monsters' attack by up to 1.25 (`simulateCatchUp`, `src/engine/world/floorManager.ts`), so at a
   defense of 10 a rat or goblin deals 6 and an orc 8. Before chunk S they stayed at the minimum. A pack setting for that

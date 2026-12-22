@@ -13,15 +13,17 @@ function newRun(prologue = true): GameEngine {
 const wait = (engine: GameEngine) => engine.handlePlayerAction(new WaitAction(engine.player));
 const said = (engine: GameEngine, part: string) => engine.messages.filter((m) => m.includes(part)).length;
 
-/** Frees Sigrun: her thrall removed, the hero stepped into her from the west. */
-function freeSigrun(engine: GameEngine): void {
-  const sigrun = engine.map.getEntityById('prologue-sigrun') as NPC;
+/** Frees a held villager: their thrall removed, the hero stepped into them from the west. */
+function free(engine: GameEngine, id: string): void {
+  const npc = engine.map.getEntityById(id) as NPC | undefined;
+  if (!npc) return;
   for (const e of engine.map.getAllEntities()) {
-    if (e instanceof Monster && Math.max(Math.abs(e.x - sigrun.x), Math.abs(e.y - sigrun.y)) <= 1) engine.removeEntity(e);
+    if (e instanceof Monster && Math.max(Math.abs(e.x - npc.x), Math.abs(e.y - npc.y)) <= 1) engine.removeEntity(e);
   }
-  engine.map.moveEntity(engine.player, sigrun.x - 1, sigrun.y);
+  engine.map.moveEntity(engine.player, npc.x - 1, npc.y);
   engine.handlePlayerAction(new MovementAction(engine.player, 1, 0));
 }
+const freeSigrun = (engine: GameEngine) => free(engine, 'prologue-sigrun');
 
 const runDry = (engine: GameEngine) => {
   engine.player.consumeMana(engine.player.mana);
@@ -63,6 +65,12 @@ describe('cotw words', () => {
     const engine = newRun();
     wait(engine);
     expect(engine.messages.find((m) => m.startsWith('Screams carry'))).toContain('The coven chants at the plaza fountain, to the north.');
+  });
+
+  it('says where the coven works once every villager is free', () => {
+    const engine = newRun();
+    for (const id of ['prologue-eir', 'prologue-sigrun', 'prologue-brandr']) free(engine, id);
+    expect(engine.messages.find((m) => m.startsWith('Every villager'))).toMatch(/At the fountain, to the (north|south|east|west)(-(east|west))?, the coven works on\./);
   });
 
   it('points the first errand at the nearest shop, then at the stairs once one is visited', () => {

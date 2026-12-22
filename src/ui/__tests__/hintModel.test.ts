@@ -146,6 +146,13 @@ describe('first-time hints', () => {
     expect(hintsMetByState(engine)).not.toContain('grimoire');
   });
 
+  it('never meets the grimoire hint in a pack without grimoires', () => {
+    const engine = buildEngine();
+    engine.player.learnSpell('a_learned_spell');
+    engine.currentFloor = 1;
+    expect(hintsMetByState(engine)).not.toContain('grimoire');
+  });
+
   it('counts a new spell even after a starting one is gone', () => {
     const engine = newHero(cotwManifest);
     engine.currentFloor = 1;

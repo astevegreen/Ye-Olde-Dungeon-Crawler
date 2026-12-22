@@ -14,7 +14,7 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
   killRite: {
     title: 'Kill rites',
     showOn: [{ type: 'kill_rite_performed' }],
-    text: 'The Bestiary ({key:compendium}) hints at each kind\'s kill rite; the first of a kind slain that way leaves you a rune. Slay a learning stone\'s shard-carrier so, and the stone offers its spell at once.',
+    text: 'Slay a learning stone\'s shard-carrier by its kind\'s kill rite and the stone offers its spell on the spot. The first of a kind slain so also leaves a rune. The Bestiary ({key:compendium}) hints at each rite.',
   },
   pactKeeper: {
     title: 'Pacts',

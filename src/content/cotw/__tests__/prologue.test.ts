@@ -84,7 +84,7 @@ describe('cotw prologue: the night raid', () => {
     step(engine, 1, 0);
     engine.player.consumeMana(engine.player.mana);
     wait(engine);
-    expect(engine.messages.some((m) => m.endsWith('or drink the Seiðr draught Sigrun left you.'))).toBe(true);
+    expect(engine.messages.some((m) => m.endsWith('or fetch the Seiðr draught Sigrun dropped.'))).toBe(true);
 
     const spellless = newRun();
     spellless.player.spellsKnown = [];
@@ -109,7 +109,7 @@ describe('cotw prologue: the night raid', () => {
     step(engine, 0, -1);
     engine.handlePlayerAction(new OpenDoorAction(engine.player, 12, 11));
     engine.handlePlayerAction(new BashDoorAction(engine.player, 12, 11));
-    expect(logged('The door is barred from within.')).toBe(3);
+    expect(logged('The door is barred from within until the coven’s rite ends.')).toBe(3);
 
     const bjorn = villager(engine, 'npc-guard');
     standBeside(engine, bjorn);

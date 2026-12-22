@@ -1,4 +1,5 @@
-import type { GameContentManifest } from '../../engine';
+import type { ActionHook, GameContentManifest } from '../../engine';
+import { getFlag, setFlag } from '../../engine';
 
 /**
  * The first-time hints (`manifest.firstTimeHints`): one short note the first time a hero
@@ -13,7 +14,7 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
   killRite: {
     title: 'Kill rites',
     showOn: [{ type: 'kill_rite_performed' }],
-    text: 'Spells come from broken learning stones: set a stone\'s shard in it, and it offers you a spell to learn. A creature of the floor carries the shard; slay it the way its kind\'s rite asks, and the stone\'s offer opens on the spot. The Bestiary ({key:compendium}) keeps a verse that hints at each one\'s rite.',
+    text: 'Slay a learning stone\'s shard-carrier by its kind\'s kill rite and the stone offers its spell on the spot. The first of a kind slain so also leaves a rune. The Bestiary ({key:compendium}) hints at each rite.',
   },
   pactKeeper: {
     title: 'Pacts',
@@ -25,7 +26,7 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
   },
   renown: {
     title: 'Renown',
-    text: 'Deeds earn renown, shown under your name above the map. Enough of it, in one kind of deed or in all, earns you a title in its place.',
+    text: 'Your deeds earn renown, shown under your name. Earn enough and you win a title.',
   },
   runeOfReturn: {
     title: 'The Rune of Return',
@@ -41,7 +42,7 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
   },
   grimoire: {
     title: 'Your grimoires',
-    text: 'A spell is cast only from a grimoire slot, and where it sits shapes it. Each axis starts unpicked: you pick its stat, which grows away from the centre, and each spell lends something to the spells touching it. Open the Spellbook ({key:cast_spell}) and point at a slot to see what it does; Hel\'s altar, or Sage Mimir for a fee, re-picks a grimoire\'s stats.',
+    text: 'A spell is cast only from a grimoire slot: you pick each axis\'s stat, and where a spell sits shapes it and what it lends its neighbours. See the Spellbook ({key:cast_spell}).',
   },
   voidDebt: {
     title: 'Hrefna the völva: Void Debt',
@@ -65,5 +66,20 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
   grimoireFull: {
     title: 'Hrefna the völva: a full grimoire',
     text: "Every slot is full, so the new spell waits in your Spellbook ({key:cast_spell}). Forget a spell, or give one as an altar's offering, and its slot is free, but that spell is gone for the rest of this run: neither a stone nor Astrid's rune tablets teach it again. From floor 31 down, Hel's altar adds a slot instead.",
+  },
+};
+
+const MEGIN_TOLD_FLAG = 'cotw_told_megin';
+
+/** Once per hero, under the first kill that pays: what the pack's word for experience means. */
+export const MEGIN_GLOSS_HOOK: ActionHook = {
+  id: 'cotw-megin-gloss',
+  phase: 'post',
+  actionType: '*',
+  execute: ({ engine }) => {
+    const { player, worldState } = engine;
+    if (getFlag(worldState, MEGIN_TOLD_FLAG) || (player.xp <= 0 && player.level <= 1)) return;
+    setFlag(worldState, MEGIN_TOLD_FLAG, true);
+    engine.log('Megin is the might you win from the slain. Gather enough and you grow stronger.');
   },
 };

@@ -41,7 +41,7 @@ export const COTW_ITEM_FAMILIES: ItemFamilyConfig = {
           statDeltas: { attackBonus: 2 },
           meleeDamageMultiplier: 1.15,
           meleeDamageFlatBonus: 1,
-          description: 'Blessed: consecrated steel, +15% melee damage and +1, +2 attack.',
+          description: 'Blessed: consecrated, +15% melee damage and +1, +2 attack.',
         },
         {
           minFloor: 10,

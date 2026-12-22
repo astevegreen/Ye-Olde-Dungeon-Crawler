@@ -138,24 +138,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   [21 Dec 2026]
 
 
-## Chunk V: the pack's words (`src/content/cotw/`: `hints.ts`, `index.ts`, `objectives.ts`, `prologue.ts`, `itemFamilies.ts`)
-- The opening tips come before they mean anything: the grimoire tip (`src/content/cotw/hints.ts:44`) explains slots,
-  axes and lending before the hero has a second spell, and the kill-rite and renown tips read as walls of text; all
-  four round 6 testers skipped them. [19 Dec 2026, AI playtest round 6]
-- "Megin", the pack's name for experience (`xpName`, `src/content/cotw/index.ts:102`), is logged on every kill and
-  glossed nowhere. [19 Dec 2026, AI playtest round 6]
-- The "gear up in the shops" objective (`src/content/cotw/objectives.ts:27`) has no `pointTo`, so it gives no bearing
-  to a shop. [19 Dec 2026, AI playtest round 6]
-- The low-Seiðr tip (`src/content/cotw/prologue.ts:519`) offers Sigrun's draught once she is saved, even after the hero
-  has drunk it. [20 Dec 2026, AI playtest round 7]
-- A town door during the prologue says only "The door is barred from within." (`src/content/cotw/prologue.ts:444`,
-  `:532`), not that the doors open once the rite ends. [20 Dec 2026, AI playtest round 8]
-- No tester reached the coven before it fled: the raid objective says to strike it before the rite ends
-  (`src/content/cotw/prologue.ts:241`), but nothing says where it stands, and the raid ends early only with every
-  villager saved and the coven slain (`:491`). [20 Dec 2026, AI playtest round 7]
-- The one Blessed description is a weapon's, "consecrated steel, +15% melee damage" (`src/content/cotw/itemFamilies.ts:44`),
-  and shows on blessed boots too. [20 Dec 2026, AI playtest round 10]
-
 ## Chunk W: what the screens show (`src/ui/controlsPrimer.ts`, `firstStatRow.ts`, `characterMenu/`, `help/`, `styles/layout.css`, `src/rendering/` Look cursor)
 - The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
   by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
@@ -218,6 +200,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   draugr's 15 (20): a hero of defense 14 on floor 10 takes 5 a blow, not 1. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
+  (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
+  only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
+  chunk V]
 - A hero who comes back to floors 1-4 after a long stay in town is hit harder than the 2-4 meant there: a floor left for
   250 turns raises its monsters' attack by up to 1.25 (`simulateCatchUp`, `src/engine/world/floorManager.ts`), so at a
   defense of 10 a rat or goblin deals 6 and an orc 8. Before chunk S they stayed at the minimum. A pack setting for that

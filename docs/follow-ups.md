@@ -22,12 +22,7 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
-The playtest chunks (21 Dec), none started, waiting for the owner's go-ahead:
-- Side by side: R, S, T, U, V and W. Two items may reach another chunk's files: V's shop bearing (`consoleModel.ts`, U)
-  and W's Look cursor (`input-handler.ts`, T); if one does, it lands after that chunk.
-- S is judged with R merged, since both change how armour and early fights feel.
-- P waits for U (both touch `src/main.ts`).
-- Last, one small playtest round to compare with round 9.
+Open now: chunk X alone.
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -125,19 +120,44 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 
 - 21 Dec, on AI playtest rounds 9-10 (the early dungeon's pace): "Let's make early hits count, and ensure we work in more
   engaging content later in the game (note this in follow-ups or somewhere)--the first four floors should primarily be to
-  make new players familiarized with the game mechanics." So floors 1-4 teach, gently, with hits that register (chunk S);
+  make new players familiarized with the game mechanics." So floors 1-4 teach, gently, with hits that register (#293);
   the engagement comes after them (Later content, below). No floor-1 goal is planned. [21 Dec 2026]
 - 21 Dec, on the shops' unidentified gear, which rounds 5-10 had marked by design: "Shop items should be identified when
-  sold." Every shop's own stock is identified on the shelf (chunk R). [21 Dec 2026]
+  sold." Every shop's own stock is identified on the shelf (#292). [21 Dec 2026]
 - 21 Dec, on the other problems of rounds 1-10 (casting, dropped keys, chests, unexplained terms, wrong or faint
-  information): "The other problems I agree with." They are chunks T to W. [21 Dec 2026]
+  information): "The other problems I agree with." Done in #294 to #298. [21 Dec 2026]
 - 21 Dec, on moving with a foe in sight: "Click on the player icon and drag, and one click, one step. Each space moved is
   treated the same as one tap of an arrow/movement key." and "Sleeping enemies don't count". The concern was a click that
   would "lock players into multiple turns when perhaps they would want to move differently once engaged in a fight", which
-  is how it is built since #272. The full walk stays while no awake foe is in sight.
-  [21 Dec 2026]
+  is how it is built since #272. Built in #298. The full walk stays while no awake
+  foe is in sight. [21 Dec 2026]
+- Open, from AI playtest round 11 ([`playtests/2026-12-21-round-11.md`](playtests/2026-12-21-round-11.md)): Magic Arrow
+  leaves a rat (12 HP) on 1 health at 11 damage, and a point of Intelligence can change nothing, since its +3% is rounded
+  away (`scaleSpellHeal` and the damage beside it, `src/engine/magic/castNumbers.ts`; `spellPowerPerIntelligence`,
+  `src/content/cotw/combat.ts`). Options: (1) keep the numbers and have the level-up screen show the arrow's damage before
+  and after the point, (2) round the bonus up, so every point adds at least 1. Rec: Option 1, since Option 2 raises every
+  spell at every level. [21 Dec 2026]
 
-
+## Chunk X: what round 11 tripped over (`src/rendering/keptKey.ts`, `src/rendering/input-handler.ts`, `src/ui/shop/`, `src/rendering/canvas-renderer.ts`, `src/ui/toast.ts`, `src/ui/navigation.ts`)
+- A second spell cast while the first one plays opens its aim but doesn't fire: the spell's key is kept and the Enter
+  after it dropped (`KeptKey.keep`, `src/rendering/keptKey.ts:31`). Keep the Enter that confirms with the key it belongs
+  to, still never a longer queue. [21 Dec 2026, AI playtest round 11, 4 of 4 testers]
+- The shop can't put on what it sells: a purchase goes to the pack, and heavy armor leaves the hero Burdened at the counter
+  (`src/ui/shop/shopDialog.ts`). Offer to wear it there. [21 Dec 2026, AI playtest round 11, 4 of 4 testers]
+- Nothing in the shop or on the Burdened condition says at what load it begins, half of what the hero can carry
+  (`shopDialog.ts:743`, `src/ui/sidebar/sidebarModel.ts:161`). [21 Dec 2026, AI playtest round 11]
+- In the shop, a description longer than the detail panel runs under the Buy button, with no sign that it scrolls
+  (`src/ui/styles/shop.css:61`; the Forge-Tongue Hammer at 1366x768). [21 Dec 2026, AI playtest round 11]
+- Long walks and auto-explore take 55 ms a step at any distance (`src/ui/navigation.ts`): go faster on a long walk with
+  no foe in sight. [21 Dec 2026, AI playtest round 11, 4 of 4 testers]
+- A door sign is drawn over the hero standing by the door (`signCards`, `src/rendering/canvas-renderer.ts:1267`), and
+  the level-up toast over the minimap (`placeBelowHeader`, `src/ui/toast.ts`). [21 Dec 2026, AI playtest round 11]
+- A Phase Door scroll says only that it crumbles to dust, never that the hero moved (`src/engine/actions/spell-actions.ts:360`).
+  [21 Dec 2026, AI playtest round 11]
+- The Giant's Blood message names no numbers (+3 attack, +3 defense on the first floors; `APPLY_MESSAGE`,
+  `src/content/cotw/giantBlood.ts`). [21 Dec 2026, AI playtest round 11]
+- The raid's objective names only the nearest held villager (`src/ui/console/consoleModel.ts:320`), so nothing but the
+  full map shows whether the others can still be reached in the turns left. [21 Dec 2026, AI playtest round 11]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).
@@ -158,7 +178,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
   (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
   only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
-  chunk V]
+  chunk V; 3 of 4 testers in AI playtest round 11]
 - A hero who comes back to floors 1-4 after a long stay in town is hit harder than the 2-4 meant there: a floor left for
   250 turns raises its monsters' attack by up to 1.25 (`simulateCatchUp`, `src/engine/world/floorManager.ts`), so at a
   defense of 10 a rat or goblin deals 6 and an orc 8. Before chunk S they stayed at the minimum. A pack setting for that
@@ -189,8 +209,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
   F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8]
 - Unconfirmed, one tester each: Heal showing "Piercing" from its grimoire slot (`src/content/cotw/grimoires.ts:82`);
-  an empty purse with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone); shop
-  signs (#284) drawn over the hero (`src/rendering/canvas-renderer.ts:1255`). [20 Dec 2026, AI playtest rounds 7-8]
+  an empty purse with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone).
+  [20 Dec 2026, AI playtest rounds 7-8]
 - The playtest API runners (`scripts/playtest/runners/apiRunner.mjs`: `anthropic:`, `openai:`, `gemini:` models) have
   only played against a scripted fake endpoint; once a key is set, run one short tester per provider
   (`--personas newcomer --turns 25 --keep-screenshots 4`) and fix what the live API refuses. [18 Dec 2026, PR #258]

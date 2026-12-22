@@ -87,6 +87,18 @@ describe('MapPointer', () => {
     expect(host.afterAction).toHaveBeenCalled();
   });
 
+  it('a click beside the hero ends a walk under way: a door closed, a Hover Ring step', () => {
+    const cancel = vi.fn();
+    const door = fakeHost({ navigationController: { cancel } });
+    door.engine.map.getTile = () => ({ type: 'door_open' });
+    mount(door).fire('click', 6, 5);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    const ring = fakeHost({ navigationController: { cancel }, mouseVectoringEnabled: true });
+    ring.mouseVectorOverlay.handleClick = vi.fn(() => ({ handled: true, action: {} }));
+    mount(ring).fire('click', 6, 5);
+    expect(cancel).toHaveBeenCalledTimes(2);
+  });
+
   it('a click on a foe standing in an open door is a strike, not a door to close', () => {
     const navigatePlayerTo = vi.fn();
     const host = fakeHost({ navigationController: { navigatePlayerTo } });
@@ -290,6 +302,15 @@ describe('MapPointer: dragging the hero', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a kept step that played since and showed a foe stops the flick as well', () => {
+    const { send, steps, engine } = dragging(() => 'kept');
+    send('pointerdown', 5.5, 5.5);
+    send('pointermove', 6.5, 5.5);
+    engine.map.addEntity(new Monster({ id: 'orc', name: 'Orc', position: { x: 12, y: 12 }, aiState: 'hunting', stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } }));
+    send('pointermove', 9.5, 5.5);
+    expect(steps).toHaveLength(1);
   });
 
   it.each<[string, (d: ReturnType<typeof dragging>) => void]>([

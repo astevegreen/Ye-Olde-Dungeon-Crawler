@@ -296,7 +296,7 @@ test('a HUD button stops auto-explore under way', async ({ page }) => {
     (e.fov as any).visibility.forEach((row: unknown[]) => row.fill(0));
     e.updateFov();
   });
-  for (const button of ['#btn-hud-wait', '#btn-hud-search']) {
+  for (const button of ['#btn-hud-wait', '#btn-hud-search', '#btn-hud-rest']) {
     await page.keyboard.press('Shift+KeyO');
     expect((await state(page)).exploring).toBe(true);
     await page.locator(button).click();

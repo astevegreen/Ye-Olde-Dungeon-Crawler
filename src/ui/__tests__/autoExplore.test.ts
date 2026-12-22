@@ -110,7 +110,7 @@ describe('AutoExplorer', () => {
   };
 
   /** A hall sixteen wide and nine deep, so an item can lie off the way through it. */
-  function hall(items: [Item, number, number][], sight = 5): { engine: GameEngine; explorer: AutoExplorer; steps: () => [number, number][] } {
+  function hall(items: [Item, number, number][], sight = 5, gathers?: (item: Item) => boolean): { engine: GameEngine; explorer: AutoExplorer; steps: () => [number, number][] } {
     const map = new GameMap(18, 11, TILES.WALL);
     for (let x = 1; x <= 16; x++) for (let y = 1; y <= 9; y++) map.setTile(x, y, TILES.FLOOR);
     const player = new Player({ id: 'hero', name: 'Hero', position: { x: 1, y: 5 }, stats: { hp: 50, maxHp: 50, attack: 1, defense: 1 } });
@@ -119,7 +119,7 @@ describe('AutoExplorer', () => {
     engine.fov.update(map, player.x, player.y, sight);
     const trail: [number, number][] = [];
     const act = engine.handlePlayerAction.bind(engine);
-    const explorer = new AutoExplorer(engine, new NavigationController(engine));
+    const explorer = new AutoExplorer(engine, new NavigationController(engine), gathers);
     engine.handlePlayerAction = (action) => {
       const result = act(action);
       engine.fov.update(map, player.x, player.y, sight);
@@ -158,6 +158,22 @@ describe('AutoExplorer', () => {
     explorer.start();
     walk(engine, 1000, 5);
     expect(explorer.active).toBe(false);
+  });
+
+  it('goes to what auto-pickup takes, unless its weight would pin the hero', () => {
+    for (const [weight, reached] of [[10, true], [10_000_000, false]] as const) {
+      const { engine, explorer, steps } = hall([[thing('Boots', 'armor', { weight }), 12, 9]], 8, () => true);
+      explorer.start();
+      walk(engine, 8000, 8);
+      expect(steps().some(([x, y]) => x === 12 && y === 9)).toBe(reached);
+    }
+  });
+
+  it('does not stop for an item there is no room for', () => {
+    const { engine, explorer } = hall([[thing('Anvil', 'armor', { weight: 10_000_000 }), 12, 5]]);
+    explorer.start();
+    walk(engine, 8000, 5);
+    expect(engine.messages.at(-1)).toBe('Nothing you can reach is left unexplored here.');
   });
 
   it('never walks back to what the hero dropped', () => {

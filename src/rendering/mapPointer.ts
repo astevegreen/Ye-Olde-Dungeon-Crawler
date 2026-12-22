@@ -19,7 +19,7 @@ type Tile = { x: number; y: number };
 const STARTLED_MS = 250;
 
 /** A drag under way: the pointer that pressed on the hero, and the spaces it crosses. */
-type Drag = { readonly pointerId: number; readonly path: HeroDrag; stepped: boolean; stillUntil: number };
+type Drag = { readonly pointerId: number; readonly path: HeroDrag; stepped: boolean; stillUntil: number; foes: ReadonlySet<string>; hp: number };
 
 /** Where the map sits on the virtual canvas this frame (`CanvasRenderer.layoutGrid`). */
 export interface MapFrame {
@@ -146,7 +146,7 @@ export class MapPointer {
     const at = viewport.clientToVirtual(e.clientX, e.clientY);
     const tile = this.inMapBand(at.y) ? this.worldAt(at.x, at.y) : null;
     if (tile?.x !== engine.player.x || tile.y !== engine.player.y) return;
-    this.drag = { pointerId: e.pointerId, path: new HeroDrag(this.onGrid(e), this.gridPlace), stepped: false, stillUntil: 0 };
+    this.drag = { pointerId: e.pointerId, path: new HeroDrag(this.onGrid(e), this.gridPlace), stepped: false, stillUntil: 0, foes: this.awakeFoes(), hp: engine.player.hp };
     // Off the canvas's edge the drag goes on, and its release is still heard.
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -160,25 +160,36 @@ export class MapPointer {
     if (!drag || e.pointerId !== drag.pointerId) return;
     if ((e.buttons & 1) === 0 || this.mapIsCovered) return this.endDrag();
     for (const [dx, dy] of drag.path.moveTo(this.onGrid(e), this.gridPlace)) {
-      if (performance.now() < drag.stillUntil || !this.dragStep(drag, dx, dy)) return;
+      // Asked before the step too: a kept one played since the last move, and may have shown a foe.
+      if (this.startled(drag) || !this.dragStep(drag, dx, dy)) return;
     }
+  }
+
+  private awakeFoes(): Set<string> {
+    return new Set(awakeFoesInSight(this.host.engine).map((foe) => foe.id));
+  }
+
+  /** Whether the drag stands still: an awake foe came into sight, or the hero was hurt, a moment ago. */
+  private startled(drag: Drag): boolean {
+    const foes = this.awakeFoes();
+    const { hp } = this.host.engine.player;
+    if (hp < drag.hp || [...foes].some((id) => !drag.foes.has(id))) drag.stillUntil = performance.now() + STARTLED_MS;
+    drag.foes = foes;
+    drag.hp = hp;
+    return performance.now() < drag.stillUntil;
   }
 
   /** Takes one space of the drag; false when the rest of what this move of the pointer crossed is dropped. */
   private dragStep(drag: Drag, dx: number, dy: number): boolean {
     const { engine } = this.host;
-    const { x, y, hp } = engine.player;
-    const known = new Set(awakeFoesInSight(engine).map((foe) => foe.id));
+    const { x, y } = engine.player;
     drag.stepped = true;
     this.host.tacticalTargetOverlay.clearHover();
     const step = this.host.onDragStep?.(dx, dy) ?? 'refused';
     if (step === 'refused') this.endDrag();
     if (this.drag !== drag) return false; // refused, or the step opened a window
     if (step === 'kept') return true;
-    if (engine.player.hp < hp || awakeFoesInSight(engine).some((foe) => !known.has(foe.id))) {
-      drag.stillUntil = performance.now() + STARTLED_MS;
-      return false;
-    }
+    if (this.startled(drag)) return false;
     // At a foe struck, a wall or a door the hero stands still, and the spaces past it are dropped.
     return engine.player.x === x + dx && engine.player.y === y + dy;
   }
@@ -235,6 +246,7 @@ export class MapPointer {
     if (isAdjacent && !engine.map.getEntityAt(worldCoords.x, worldCoords.y)) {
       const clickedTile = engine.map.getTile(worldCoords.x, worldCoords.y);
       if (clickedTile && (clickedTile.isOpenDoor || clickedTile.type === 'door_open')) {
+        host.navigationController?.cancel(); // a walk under way ends, as for any other act
         engine.handlePlayerAction(new CloseDoorAction(p, worldCoords.x, worldCoords.y));
         host.afterAction();
         return;
@@ -254,6 +266,7 @@ export class MapPointer {
       host.mouseVectoringEnabled
     );
     if (vectorResult.handled && vectorResult.action) {
+      host.navigationController?.cancel();
       engine.handlePlayerAction(vectorResult.action);
       host.afterAction();
       return;

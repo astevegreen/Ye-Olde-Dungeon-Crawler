@@ -10,27 +10,31 @@ import { geminiApi } from './gemini-api.mjs';
 // Every model runs at high effort; agy names the effort in the model id.
 export const EFFORT = 'high';
 
-// Which models review (owner, 19 Nov 2026): Gemini's fast, cheap models, the "flash" kind, and the two Claude
-// models agy offers, Opus and Sonnet, whose agy usage the owner spends on nothing else. Gemini's deep models
-// (Argon, Carbon, Neon) have too little usage to spend on reviews: they are never asked.
+// Which models review: Gemini's fast, cheap models (owner, 19 Nov 2026), Helium first (owner, 21 Dec 2026), and on a
+// rail agy's Opus after them. Gemini's deep models (Argon, Carbon, Neon) have too little usage to spend on reviews:
+// they are never asked.
 //
 // LIGHT is the one list to edit when Google releases a model. It holds the fast models, newest first, as agy
-// names them without the effort. Only the family, the words after the version, is matched against what `agy models` lists, so:
+// names them without the effort. A version in the name is optional ("gemini-helium"). Only the family, the words
+// after the version, is matched against what `agy models` lists, so:
 // - a retired model (3.8 Flash) drops out by itself, and may stay in this list;
-// - a new version of a known family ("gemini-4.5-hydrogen") is picked up by itself, ahead of the older version;
+// - a new version of a known family ("gemini-4.5-hydrogen") is picked up by itself, ahead of the older version, and
+//   a versioned id ahead of one without;
 // - a new fast family is one new line at the top.
-export const LIGHT = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
+export const LIGHT = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
 // The families that are never asked. A Gemini family in neither list is new: unsorted() names it for the report.
 export const HEAVY = ['argon', 'carbon', 'neon'];
 
-// The family is what follows the version, and may be more than one word ("flash-lite").
-const family = (base) => base.replace(/^gemini-\d+(?:\.\d+)*-/, '');
-// A Gemini model at this effort, as agy lists it: gemini-<version>-<family>-<effort>.
-const LISTED = new RegExp(String.raw`^gemini-(\d+(?:\.\d+)*)-([a-z]+(?:-[a-z]+)*)-${EFFORT}$`);
-// Versions ("3.8", "5-5") newest first, number by number, so "10" is newer than "9". No localeCompare: its order
-// depends on the locale and ICU build; a tie on every number falls back to a code-unit comparison.
-export function newerFirst(a, b) {
-  const nums = (v) => String(v).split(/[.-]/).map(Number);
+// The family is what follows the version, if there is one, and may be more than one word ("flash-lite").
+const family = (base) => base.replace(/^gemini-(?:\d+(?:\.\d+)*-)?/, '');
+// A Gemini model at this effort, as agy lists it: gemini-<version>-<family>-<effort>, or gemini-<family>-<effort>. The
+// orchestrators ("gemini-pro-orchestrator") name no effort, so they never match.
+const LISTED = new RegExp(String.raw`^gemini-(?:(\d+(?:\.\d+)*)-)?([a-z]+(?:-[a-z]+)*)-${EFFORT}$`);
+// Versions ("3.8", "5-5") newest first, number by number, so "10" is newer than "9"; no version (undefined) is older
+// than any. No localeCompare: its order depends on the locale and ICU build; a tie on every number falls back to a
+// code-unit comparison.
+export function newerFirst(a = '', b = '') {
+  const nums = (v) => (v === '' ? [] : String(v).split(/[.-]/).map(Number));
   const [x, y] = [nums(a), nums(b)];
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const d = (y[i] ?? -1) - (x[i] ?? -1);
@@ -68,26 +72,22 @@ export function unsorted(listed, light = LIGHT, heavy = HEAVY) {
   return (listed ?? []).filter((id) => LISTED.test(id) && !known.includes(LISTED.exec(id)[2]));
 }
 
-// Claude's two models in agy, as written when agy cannot list its models. With a list, the newest version of each
-// is read from it ("claude-opus-6-high" needs no edit here), and one agy no longer offers is left out.
-export const CLAUDE = { opus: 'claude-opus-5-5', sonnet: 'claude-sonnet-5-5' };
-export function claudeModel(listed, kind, claude = CLAUDE) {
-  if (!listed) return `${claude[kind]}-${EFFORT}`;
-  const named = new RegExp(String.raw`^claude-${kind}-(\d+(?:-\d+)*)-${EFFORT}$`);
+// agy's Opus, as written when agy cannot list its models. With a list, its newest version is read from it
+// ("claude-opus-6-high" needs no edit here); null when agy no longer offers it.
+export const OPUS = 'claude-opus-5-5';
+export function opusModel(listed, opus = OPUS) {
+  if (!listed) return `${opus}-${EFFORT}`;
+  const named = new RegExp(String.raw`^claude-opus-(\d+(?:-\d+)*)-${EFFORT}$`);
   const versions = listed.filter((id) => named.test(id)).sort((a, b) => newerFirst(named.exec(a)[1], named.exec(b)[1]));
   return versions[0] ?? null;
 }
 
-// Who is asked, in order, by kind of review. The fast Gemini models are `light`, newest first.
-// - deep: Opus, the deepest reader left, then Gemini, then Sonnet.
-// - standard: Gemini first, then Sonnet; Opus last.
-// - rail: the rail audit. Opus, then Gemini; never Sonnet, since the Claude reviewer already covers that family
-//   (owner, 28 Oct 2026, whose order was Argon, Opus, then Flash).
-// - gemini: Gemini alone, for a script whose point is Gemini's view.
+// Who is asked, in order, by kind of review: the fast Gemini models (`light`, newest first), and on a rail, which has
+// no other reader to fall back on, agy's Opus after them (owner, 22 Dec 2026).
 export const ORDERS = {
-  deep: ({ light, opus, sonnet }) => [opus, ...light, sonnet],
-  standard: ({ light, opus, sonnet }) => [...light, sonnet, opus],
-  rail: ({ light, opus }) => [opus, ...light],
+  deep: ({ light }) => light,
+  standard: ({ light }) => light,
+  rail: ({ light, opus }) => [...light, opus],
   gemini: ({ light }) => light,
 };
 
@@ -97,9 +97,7 @@ export function reviewModels(run, order = 'gemini') {
   const listed = listModels(run);
   const light = lightModels(listed);
   const none = `agy lists none of the fast Gemini models this script knows (${LIGHT.join(', ')}): add the current one to LIGHT in scripts/lib/agy.mjs`;
-  const opus = claudeModel(listed, 'opus');
-  const sonnet = claudeModel(listed, 'sonnet');
-  const models = ORDERS[order]({ light, opus, sonnet }).filter(Boolean);
+  const models = ORDERS[order]({ light, opus: opusModel(listed) }).filter(Boolean);
   if (models.length === 0) throw new Error(none);
   const fresh = unsorted(listed);
   const notes = [
@@ -123,10 +121,9 @@ export function modelName(model) {
   return `${name} (${m[2]})`;
 }
 
-// How deep a review must be, from what it reviews, with the reason in words for the report. The depth picks
-// the order the models are asked in (ORDERS), and is named with its reason in the report. Only the paths decide:
-// size alone no longer makes a review deep (owner, 28 Nov 2026), so a big change off the high-risk paths stays
-// with the fast models.
+// How deep a review must be, from what it reviews, with the reason in words for the report. A deep change is a
+// high-risk one, which always gets two readers (whoReads). Only the paths decide: size alone does not make a change
+// high-risk (owner, 28 Nov 2026).
 // kind: "spec" (a plan, before any code), "repo" (a whole-repo audit) or "change" (a diff's files and lines).
 // deepPaths: the path prefixes where a mistake costs most in this repo.
 export function pickDepth({ kind, files = [], lines = 0 }, deepPaths = []) {
@@ -369,7 +366,7 @@ export function askFirstAvailable(models, ask, store = quotaFile(), now = Date.n
 
 // The quota ledger: one JSON line per review call, from every repo on this PC (the quota is the account's), so the
 // burn rate can be read and the thresholds below tuned on data. Fields: repo, pr (or null), sha, mode (full, delta,
-// carry, skip or batch), depth, model (or null), passed (ids), seconds, tokens, verdict; callers may add more.
+// carry or skip), depth, model (or null), passed (ids), seconds, tokens, verdict; callers may add more.
 export const LEDGER_FILE = path.join(os.tmpdir(), 'agy-ledger.jsonl');
 
 // Appends one line; a review never fails because it could not write one.
@@ -398,38 +395,38 @@ export function readLedger(file = LEDGER_FILE) {
   });
 }
 
-// What agy can't add to (owner, 28 Nov 2026): agy is not asked, and the reviewer and CI still run. A change on a
-// high-risk path or a rail is never skipped. Instruction files (CLAUDE.md, AGENTS.md, GEMINI.md, .claude/, .agents/)
-// are not docs: they are rails or near-rails.
-export const SMALL = 30;
-const LOCKFILES = new Set([
-  'pnpm-lock.yaml',
-  'package-lock.json',
-  'yarn.lock',
-  'Cargo.lock',
-  'poetry.lock',
-  'uv.lock',
-  'Gemfile.lock',
-  'composer.lock',
-]);
-const baseName = (f) => f.slice(f.lastIndexOf('/') + 1);
-export const isLockfile = (f) => LOCKFILES.has(baseName(f));
-export const isTest = (f) =>
-  /(^|\/)(__tests__|tests?|e2e)\//.test(f) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(f) || /(^|\/)test_[^/]*\.py$/.test(f);
-const isInstruction = (f) => ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'].includes(baseName(f)) || /^\.(claude|agents)\//.test(f);
-// Markdown only: a .txt or a file under docs/ can be data a build or a check reads (flashcards' tools/gemini/budget.mjs).
-export const isDoc = (f) => /\.md$/i.test(f) && !isInstruction(f);
+// How much of the Gemini week must be left for agy to read a high-risk change: more than this share (owner, 22 Dec
+// 2026: "High-risk code while over 40% of the Gemini week is left").
+export const GAUGE_FLOOR = 0.4;
 
-// Why agy may skip this change, or null when it reviews it.
-export function skipReason({ files = [], lines = 0 }, { deep = false, rails = false, author = '' } = {}) {
-  if (/^dependabot(\[bot\])?$/i.test(author)) return 'it is a Dependabot update';
-  if (deep || rails) return null;
-  const all = (test) => files.length > 0 && files.every((f) => test(f));
-  if (all(isLockfile)) return 'it changes only lockfiles';
-  if (all(isTest)) return 'it changes only tests';
-  if (all(isDoc)) return 'it changes only docs';
-  if (lines < SMALL) return `it changes ${lines} lines, none on a high-risk path or a rail`;
-  return null;
+// The share of the Gemini week that is left (0 to 1), from agy's own gauge, which costs no tokens; null when it cannot
+// be read (agy missing or too old, or its JSON changed). `run` must spawn agy without a shell: Git Bash rewrites
+// "/usage" into a path.
+export function readGauge(run) {
+  try {
+    const groups = JSON.parse(run(['-p', '/usage', '--output-format', 'json']).stdout).command.data.groups;
+    const left = groups.flatMap((g) => g.buckets ?? []).find((b) => b.id === 'gemini-weekly')?.remaining_fraction;
+    return Number.isFinite(left) ? left : null;
+  } catch {
+    return null;
+  }
+}
+
+// Who reads a change beside the reviewer (owner, 22 Dec 2026), as { who, why }. `deep` and `rails` say what the whole
+// change touches; `gauge()` is readGauge, called only when it decides.
+// - "agy": a rail always, whatever the gauge says; a high-risk change while the gauge is above GAUGE_FLOOR, or cannot
+//   be read (a failure then ends in a second review anyway).
+// - "second-review": a high-risk change with too little of the week left; a second, fresh reviewer reads it instead.
+// - "nobody": Dependabot's updates, and everything else: the reviewer, CI and Sonar decide.
+export function whoReads({ deep = false, rails = false, author = '' }, gauge) {
+  if (/^dependabot(\[bot\])?$/i.test(author)) return { who: 'nobody', why: 'it is a Dependabot update' };
+  if (rails) return { who: 'agy', why: 'it touches a rail' };
+  if (!deep) return { who: 'nobody', why: 'it touches no rail and none of the high-risk paths' };
+  const left = gauge();
+  if (left === null) return { who: 'agy', why: 'it is high-risk, and the Gemini gauge could not be read' };
+  const share = `${Math.round(left * 1000) / 10}% of the Gemini week is left`;
+  if (left > GAUGE_FLOOR) return { who: 'agy', why: `it is high-risk, and ${share}` };
+  return { who: 'second-review', why: `${share}, and agy reads high-risk code only above ${GAUGE_FLOOR * 100}%` };
 }
 
 // A pass carried across a small fix (owner, 28 Nov 2026). prior: the earlier review's { verdict, sha }; delta: the

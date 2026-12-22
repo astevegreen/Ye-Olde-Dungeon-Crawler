@@ -264,10 +264,10 @@ describe('the Gemini API fallback, round two', () => {
     const result = askFirstAvailable([FLASH, HYDROGEN], viaApi(retired.post, buildPrompt('Review this.', material)), memory(), () => NOW);
     expect(result.model).toBe(HYDROGEN);
     expect(result.passed).toEqual([{ model: FLASH, why: 'is not on the Gemini API' }]);
-    const allGone = posts(failed(404, 'not found'), failed(404, 'not found'));
+    const allGone = posts(failed(404, 'not found'), failed(404, 'not found'), failed(404, 'not found'));
     expect(() =>
       askFirstAvailable(lightModels(null), viaApi(allGone.post, buildPrompt('Review this.', material)), memory(), () => NOW),
-    ).toThrow(/no model answered: Gemini 4 Hydrogen \(high\) is not on the Gemini API; Gemini 3\.8 Flash \(high\) is not on the Gemini API$/);
+    ).toThrow(/no model answered: Gemini Helium \(high\) is not on the Gemini API; Gemini 4 Hydrogen \(high\) is not on the Gemini API; Gemini 3\.8 Flash \(high\) is not on the Gemini API$/);
     const timedOut = () => ({ error: Object.assign(new Error('t'), { code: 'ETIMEDOUT' }) });
     const late = caught(() => parseApiReply(postApi(`${API}/x:generateContent`, {}, 'k', timedOut)));
     expect(late.message).toMatch(/ran out of time/);

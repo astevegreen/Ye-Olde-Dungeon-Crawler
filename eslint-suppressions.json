@@ -418,9 +418,6 @@
     "sonarjs/cognitive-complexity": {
       "count": 1
     },
-    "sonarjs/no-nested-conditional": {
-      "count": 2
-    },
     "sonarjs/no-nested-template-literals": {
       "count": 1
     }

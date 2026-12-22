@@ -43,8 +43,7 @@ function gh(...args) {
 }
 
 // what: what is reviewed, for pickDepth. Returns { model, response, passed, depth, why, note }, so the comment can
-// say which model answered, why it was chosen, and what the model list needs (a new Gemini family, or none of the
-// fast ones listed). agy and store are for tests.
+// say which model answered, why it was chosen, and what the model list needs (a new Gemini family). agy and store are for tests.
 export function askGemini(promptName, material, what, agy = (args) => run('agy', args), store = undefined) {
   const text = readFileSync(path.join(ROOT, 'scripts', 'gemini-prompts', `${promptName}.md`), 'utf8');
   let file;
@@ -72,8 +71,7 @@ function post(number, text) {
   gh('issue', 'comment', String(number), '--body-file', file);
 }
 
-// The answering model may be a Claude model (agy.mjs, ORDERS); the by-line names it. The model-list note, when
-// there is one, is quoted under the by-line, so the owner reads it in the comment rather than in a log.
+// The by-line names the model that answered. The model-list note, when there is one, is quoted under the by-line, so the owner reads it in the comment rather than in a log.
 export const report = (label, answer) =>
   [
     `**Gemini audit: ${label}**`,

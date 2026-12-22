@@ -145,10 +145,25 @@ it("never gives a rail change's later fix a second review: agy failing on it is 
 });
 
 it('asks nothing under --rails-only when no rail is touched, or none has changed since a pass', () => {
-  expect(look({ files: [ENGINE] }, true)).toMatchObject({ verdict: 'ship', asked: [], gauges: 0 });
+  expect(look({ files: [HUD] }, true)).toMatchObject({ verdict: 'ship', asked: [], gauges: 0 });
   const later = look({ files: [RAIL, HUD], prior: { verdict: 'ship', since: [HUD], lines: 60 } }, true);
   expect(later).toMatchObject({ verdict: 'ship', asked: [] });
   expect(later.decided.why).toContain('whose rail answer stands');
+});
+
+it('ignores --rails-only for high-risk code off the rails, which always gets a whole second reading', () => {
+  expect(look({ files: [ENGINE], left: 0.4 }, true).verdict).toBe('second-review');
+  const answer = 'LOOSENS: no\nIt adds a check.\nFindings:\n[blocker] src/engine/engine.ts:1 wrong';
+  const both = look({ files: [RAIL, ENGINE], answer }, true);
+  expect(both.verdict).toBe('fix');
+  expect(both.asked[0]!.prompt).toContain('Findings: start each with [blocker]');
+  // Engine code added after a pass is read, not carried on the rail answer.
+  const later = look({ files: [RAIL, ENGINE], answer, prior: { verdict: 'ship', since: [ENGINE], lines: 5 } }, true);
+  expect([later.verdict, later.asked.length]).toEqual(['fix', 1]);
+  // A rail that is itself on a high-risk path (.githooks/) still gets the rail question alone.
+  const rail = look({ files: [RAIL], answer: 'LOOSENS: no\nIt adds a check.' }, true);
+  expect(rail.verdict).toBe('ship');
+  expect(rail.asked[0]!.prompt).not.toContain('Findings: start each with [blocker]');
 });
 
 it('is run again when git fails: nothing is pushed unreviewed', () => {

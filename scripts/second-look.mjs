@@ -3,7 +3,8 @@
 // and the reviewer's fix round. It reviews origin/main..HEAD, the commits the push sends, or the range given. agy reads
 // only where it is most effective (owner, 22 Dec 2026; lib/agy.mjs, whoReads):
 // - a change touching a rail (scripts/lib/second-look.mjs), always. The same call asks the rail question: whether it
-//   loosens a check, with the owner's words to say which loosening they asked for; --rails-only asks that alone.
+//   loosens a check, with the owner's words to say which loosening they asked for; --rails-only asks that alone, and is
+//   ignored when the change also touches high-risk code off the rails, which always gets a whole second reading.
 // - a change on a high-risk path (DEEP_PATHS), while over 40% of the Gemini week is left. Below that, or when agy
 //   fails, the verdict is `second-review`: a second, fresh reviewer agent reads the change instead.
 // - nothing else: the reviewer, CI and Sonar decide, and the script says so and ships.
@@ -109,7 +110,9 @@ const prompt = (name) => readFileSync(path.join(ROOT, 'scripts', name), 'utf8').
 function touched(diff) {
   const stats = diffStats(diff);
   const pick = pickDepth({ kind: 'change', ...stats }, DEEP_PATHS);
-  return { diff, stats, rails: railFiles(stats.files), pick, deep: pick.depth === 'deep' };
+  const rails = railFiles(stats.files);
+  const deepOffRails = stats.files.some((f) => !rails.includes(f) && DEEP_PATHS.some((p) => f.startsWith(p)));
+  return { diff, stats, rails, pick, deep: pick.depth === 'deep', deepOffRails };
 }
 
 // The newest earlier review of this request that can be built on, or null; a git failure here means a full review.
@@ -124,7 +127,7 @@ function earlier(read, hash, usable) {
 const ship = (text, why) => ({ text, decided: { verdict: 'ship', why } });
 const NOT_ASKED = { model: null, passed: [], seconds: 0, tokens: null };
 
-export function secondLook(request, { railsOnly = false, range = undefined }, tmp, deps = {}) {
+export function secondLook(request, { railsOnly: railsAsked = false, range = undefined }, tmp, deps = {}) {
   const { run, read, append, store } = { ...REAL, ...deps };
   const git = gitWith(run);
   let base, head, whole;
@@ -135,6 +138,8 @@ export function secondLook(request, { railsOnly = false, range = undefined }, tm
     return { text: `Second look not run: ${err.message}`, decided: { verdict: 'retry', why: `${err.message}; nothing is pushed unreviewed` } };
   }
   if (!whole.diff.trim()) return ship('Second look skipped: no commits to push since origin/main.', 'nothing to push');
+  // The rail question alone would leave high-risk code off the rails with one reader, so the flag gives way there.
+  const railsOnly = railsAsked && !whole.deepOffRails;
   // A --rails-only run never read the rest of the change, so it gets its own hash and is never built on by a full one.
   const hash = createHash('sha256')
     .update(`${railsOnly ? 'rails-only:' : ''}${request}`)

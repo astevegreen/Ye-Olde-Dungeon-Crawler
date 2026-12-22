@@ -635,42 +635,50 @@
 }
 
 .log-line-muted {
-  color: var(--ui-text-faint);
+  color: var(--ui-text-muted);
 }
 
 .log-line-highlight {
-  color: var(--ui-gold);
+  --log-tone: var(--ui-gold);
+  color: var(--log-tone);
   font-weight: bold;
 }
 
 .log-line-danger {
-  color: var(--ui-health);
+  --log-tone: var(--ui-health);
+  color: var(--log-tone);
   font-weight: bold;
 }
 
 .log-line-heal {
-  color: var(--ui-good);
+  --log-tone: var(--ui-good);
+  color: var(--log-tone);
 }
 
 .log-line-arcane {
-  color: var(--ui-info);
+  --log-tone: var(--ui-info);
+  color: var(--log-tone);
 }
 
 /* Your blows land: warm, quieter than a highlight. */
 .log-line-hit {
-  color: color-mix(in srgb, var(--ui-accent) 55%, var(--ui-text));
+  --log-tone: color-mix(in srgb, var(--ui-accent) 55%, var(--ui-text));
+  color: var(--log-tone);
 }
 
 /* A critical blow, from the damage_dealt event rather than the wording. */
 .log-line-crit {
-  color: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-bad));
+  --log-tone: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-bad));
+  color: var(--log-tone);
   font-weight: bold;
 }
 
 /* Tone colors override the recency greys (they come later in this file), so older
-   toned lines fade instead. */
+   toned lines lean to the grey instead. Fading them by opacity made a warning unreadable
+   (AI playtest rounds 9-10); every line stays at 4.5:1 or better. */
 .log-line-muted.log-line-toned {
-  opacity: 0.6;
+  color: color-mix(in srgb, var(--log-tone) 60%, var(--ui-text-muted));
+  font-weight: normal;
 }
 
 @container game (max-width: 600px) {

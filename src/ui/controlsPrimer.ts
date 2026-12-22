@@ -38,7 +38,8 @@ export interface ControlsPrimerOptions {
  * The one dialog before a new hero's first step (owner's ask, 2026-10-02): how to move,
  * diagonals above all, since a player who never learns them fights at a disadvantage, and
  * where to change any key. Kept to moving, the context key and the spells (owner, 19 Dec 2026:
- * AI playtesters read the longer card as homework); the rest is one K press away. The spells
+ * AI playtesters read the longer card as homework), and auto-explore in a line, since testers ground
+ * through floor 1 by hand without it (rounds 7-8); the rest is one K press away. The spells
  * fact names the hero's spells, the pack's spell resource and the Spellbook key (U3). Shown
  * while the player's "Controls reminder" setting is on; the dialog's own tick turns it off.
  */
@@ -109,13 +110,15 @@ export class ControlsPrimer implements UIModal {
     });
     const verb = letters.length === 1 ? 'does' : 'do';
     const byLetter = letters.length ? `, and so ${verb} ${listNames(letters)}` : '';
+    const explore = this.options.keyFor('explore');
+    const exploring = explore ? ` ${keyChip(explore)} explores on its own until something turns up.` : '';
     this.scrim.innerHTML = dialogHtml({
       title: 'Before you set out',
       kicker: 'Controls',
       closeId: 'controls-primer-x',
       body: `
         <div class="ui-dialog-lede">A word on moving, since it matters from your first step.</div>
-        ${fact('Move.', 'The arrow keys, or the number pad. Walk into an enemy to strike it.')}
+        ${fact('Move.', `The arrow keys, or the number pad. Walk into an enemy to strike it.${exploring}`)}
         ${fact('Diagonals.', `The number pad's corner keys (7, 9, 1, 3) step diagonally${byLetter}. With no number pad, press two arrow keys together: Up and Right steps north-east. Cutting corners keeps you out of a monster's reach.`)}
         ${fact('Act.', `${key('context_action', 'F')} does what the moment needs: strike, take the stairs, pick up, talk. The button under the map names it.`)}
         ${fact('Spells.', `${known}The number keys cast the spells on your belt; ${key('cast_spell', 'Z')} opens the Spellbook.`)}

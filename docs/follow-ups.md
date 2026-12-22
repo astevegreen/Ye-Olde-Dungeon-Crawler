@@ -138,22 +138,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   [21 Dec 2026]
 
 
-## Chunk W: what the screens show (`src/ui/controlsPrimer.ts`, `firstStatRow.ts`, `characterMenu/`, `help/`, `styles/layout.css`, `src/rendering/` Look cursor)
-- The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
-  by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
-- Character creation asks for "First spell stat" (Power, Thrift, Range, Area) and explains it only in a tooltip
-  (`src/ui/firstStatRow.ts:21`); the stat points go unexplained until the level-up sheet. [20 Dec 2026, AI playtest
-  rounds 7-8, 5 testers]
-- The Character tab shows the carry limit rounded (`formatKg(loadLimit / 2)`, `src/ui/characterMenu/characterTab.ts:438`)
-  while Burdened is the exact ratio (`src/engine/inventory/encumbrance.ts:28`), so a hero can be Burdened "under" the
-  shown limit. [20 Dec 2026, AI playtest round 10]
-- Every message-log line but the two newest is `--ui-text-faint` (`src/ui/styles/layout.css:628`, cotw `#64748b`), so
-  testers missed the lines that say why a click or auto-explore stopped. [20 Dec 2026, AI playtest rounds 9-10, 3
-  testers]
-- Money shows as CP while the purse counts coins, and nothing the player sees relates the two
-  (`src/ui/help/contextHelp.ts:240`); two of four veterans misread their gold. [20 Dec 2026, AI playtest round 7]
-- The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
-  (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
 
 ## Chunk P: getting around (`src/ui/navigation.ts`, `src/rendering/mapPointer.ts`, `autoExplore.ts`, `src/rendering/map-overlay.ts`, `src/main.ts`)
 - One click, one step while an awake foe is in sight: `navigatePlayerTo` (`src/ui/navigation.ts`) takes the path's first
@@ -256,6 +240,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Enter on a container in the companion's pack opens it as if it lay on the ground, and the next redraw closes it
   (`handleKeyDown`, `src/ui/inventory/inventoryController.ts:675`); Enter takes any other item there. Take it, as T
   does. Read from the code, not played. [21 Dec 2026, second look on chunk U]
+
+- The Character tab's and the shop's Money lines show CP with no coin rate beside them (`coinRates`, `src/ui/units.ts`,
+  is on the inventory, the banker and the shop and inventory help). [21 Dec 2026, review of chunk W]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

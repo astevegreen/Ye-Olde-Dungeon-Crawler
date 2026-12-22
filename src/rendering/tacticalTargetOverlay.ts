@@ -1,4 +1,4 @@
-import type { Entity, GameEngine, Item, TileDefinition } from '../engine';
+import type { Entity, GameEngine, Item } from '../engine';
 import { Monster, Container, statusDisplayName } from '../engine';
 import type { Camera } from './camera';
 import type { ThemeTokens } from '../engine';
@@ -6,7 +6,8 @@ import { resolveThemeTokens } from './theme';
 import { drawAllyBrackets, drawHostileBrackets } from './markers/markers';
 import { escapeHtml } from '../ui/html';
 import { stackLabel } from '../ui/stackLabel';
-import { iconHtml, type UiIconName } from '../ui/icons';
+import { iconHtml } from '../ui/icons';
+import { fixtureLabel } from '../ui/fixtureLabel';
 import type { MapCardSpec } from '../ui/mapCards/mapCardLayer';
 
 /**
@@ -158,27 +159,4 @@ export function townSigns(engine: GameEngine, floor: number = engine.currentFloo
   return (engine.manifest?.town?.buildings ?? [])
     .filter((b) => sight.isExplored(b.door.x, b.door.y))
     .map((b) => ({ x: b.door.x, y: b.door.y, name: b.name, streetBelow: b.door.y >= b.bounds.y2 }));
-}
-
-/**
- * A fixture's label: stairs, or a door, which names its town building (the map carries no shop signs, so
- * testers never found the shops by name, AI playtest round 2).
- */
-export function fixtureLabel(engine: GameEngine, x: number, y: number): { icon: UiIconName; text: string } | null {
-  const tile: TileDefinition | null | undefined = engine.map.getTile(x, y);
-  const isDoor = tile?.type === 'door_closed' || tile?.type === 'door_open';
-  const building = isDoor && engine.currentFloor === 0 ? engine.manifest?.town?.buildings.find((b) => b.door.x === x && b.door.y === y) : undefined;
-  if (building) return { icon: 'door', text: building.name };
-  switch (tile?.type) {
-    case 'stairs_down':
-      return { icon: 'stairs', text: 'Stairs down' };
-    case 'stairs_up':
-      return { icon: 'stairs', text: 'Stairs up' };
-    case 'door_closed':
-      return { icon: 'door', text: 'Closed door' };
-    case 'door_open':
-      return { icon: 'door', text: 'Open doorway' };
-    default:
-      return null;
-  }
 }

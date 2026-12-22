@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TacticalTargetOverlay, fixtureLabel, pileLabelHtml, targetCardHtml, townSigns } from '../tacticalTargetOverlay';
+import { fixtureLabel } from '../../ui/fixtureLabel';
+import { TacticalTargetOverlay, pileLabelHtml, targetCardHtml, townSigns } from '../tacticalTargetOverlay';
 import { Camera } from '../camera';
 import { GameEngine, Item, Monster } from '../../engine';
 

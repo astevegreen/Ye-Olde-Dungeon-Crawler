@@ -39,7 +39,7 @@ import {
 import { resolveBranding } from '../branding';
 import { isAmbientDuration } from '../sidebar/sidebarModel';
 import { escapeHtml, keyChip } from '../html';
-import { formatKg, formatPlayerLoad } from '../units';
+import { carryLimitsText, formatKg, formatPlayerLoad } from '../units';
 import { focusIsOn, focusMark, restoreFocus } from '../keepFocus';
 
 /** The pack's rules the previews read: what attributes do in combat, and what a level heals. */
@@ -435,7 +435,7 @@ export class CharacterTab implements MenuTab {
           <dt>Money</dt><dd class="ui-num">${escapeHtml(formatCurrency(getPlayerTotalCp(player)))}</dd>
           <dt>Depth</dt><dd>${floor === 0 ? escapeHtml(branding.townName) : `Floor <span class="ui-num">${floor}</span>`}</dd>
         </dl>
-        <div class="ui-note" title="Above half the limit you are Burdened; above three quarters, Overburdened; above the limit you cannot move.">Load slows you over ${formatKg(loadLimit / 2)} kg, much more over ${formatKg(loadLimit * 0.75)}, and pins you over ${formatKg(loadLimit)}.</div>
+        <div class="ui-note" title="Above half the limit you are Burdened; above three quarters, Overburdened; above the limit you cannot move.">${carryLimitsText(loadLimit)}</div>
       </div>
       <div class="ui-card">
         <div class="ui-h">Resistances</div>

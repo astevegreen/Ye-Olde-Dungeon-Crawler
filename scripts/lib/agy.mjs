@@ -87,6 +87,7 @@ export function opusModel(listed, opus = OPUS) {
 export const ORDERS = {
   deep: ({ light }) => light,
   standard: ({ light }) => light,
+  // The owner chose Helium ahead of Opus here on 22 Dec 2026, asked in this repo's own chat.
   rail: ({ light, opus }) => [...light, opus],
   gemini: ({ light }) => light,
 };
@@ -404,9 +405,11 @@ export const GAUGE_FLOOR = 0.4;
 // "/usage" into a path.
 export function readGauge(run) {
   try {
-    const groups = JSON.parse(run(['-p', '/usage', '--output-format', 'json']).stdout).command.data.groups;
+    const r = run(['-p', '/usage', '--output-format', 'json']);
+    if (r.error || r.status !== 0) return null;
+    const groups = JSON.parse(r.stdout).command.data.groups;
     const left = groups.flatMap((g) => g.buckets ?? []).find((b) => b.id === 'gemini-weekly')?.remaining_fraction;
-    return Number.isFinite(left) ? left : null;
+    return Number.isFinite(left) && left >= 0 && left <= 1 ? left : null;
   } catch {
     return null;
   }

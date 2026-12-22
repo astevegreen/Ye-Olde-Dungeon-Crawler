@@ -36,7 +36,7 @@ import {
   whoReads,
 } from './lib/agy.mjs';
 import { CUT_LINE, NO_API } from './lib/gemini-api.mjs';
-import { RAILS, blockerLines, priorReview, railFiles, secondReview, verdict } from './lib/second-look.mjs';
+import { RAILS, blockerLines, exitCode, priorReview, railFiles, secondReview, verdict } from './lib/second-look.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const USAGE = 'usage: node scripts/second-look.mjs [--rails-only] [--range <base>..<head>] "<the owner\'s words>"';
@@ -254,7 +254,7 @@ function main(args) {
   try {
     const { text, decided } = secondLook(request, { railsOnly, range }, tmp);
     console.log(`${text}\n\nVerdict: ${decided.verdict}: ${decided.why}`);
-    process.exitCode = decided.verdict === 'ship' ? 0 : 1;
+    process.exitCode = exitCode(decided);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

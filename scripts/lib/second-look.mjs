@@ -102,6 +102,9 @@ export function loosens(answer) {
 // A high-risk change off the rails that agy did not read, and why: the session runs a second, fresh reviewer.
 export const secondReview = (why) => ({ verdict: 'second-review', why: `${why}; a second, fresh reviewer reads it instead` });
 
+// The script's exit code: only ship lets the push go.
+export const exitCode = ({ verdict: v }) => (v === 'ship' ? 0 : 1);
+
 // The decision, from what ran: `rail` and `look` are each null (not run), { answer, model } or { error }. `look`
 // is null only for --rails-only, which asks for the rail audit alone. `rails` are the rail files in what was asked;
 // `onRails` says whether the whole change touches one, which a review of a later fix alone may not show.

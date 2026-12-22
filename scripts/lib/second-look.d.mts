@@ -21,6 +21,8 @@ export interface Verdict {
   verdict: 'ship' | 'fix' | 'owner' | 'retry' | 'second-review';
   why: string;
 }
+/** The script's exit code: 0 for ship alone. */
+export function exitCode(decided: Verdict): number;
 /** The verdict for a high-risk change off the rails that agy did not read, with the reason. */
 export function secondReview(why: string): Verdict;
 /** `onRails`: whether the whole change touches a rail, when `rails` covers only a later fix. */

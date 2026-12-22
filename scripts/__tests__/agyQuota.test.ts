@@ -118,6 +118,9 @@ describe('the gauge', () => {
       { status: 0, stdout: JSON.stringify({ status: 'SUCCESS', response: 'What is /usage?' }) },
       { status: 0, stdout: JSON.stringify({ command: { data: { groups: [{ name: 'Gemini Models' }] } } }) },
       usage('92%'),
+      usage(92),
+      { ...usage(0.9), status: 1 },
+      { ...usage(0.9), error: { code: 'ETIMEDOUT' } },
       usage(null),
     ];
     for (const r of runs) expect(readGauge(() => r), JSON.stringify(r)).toBeNull();

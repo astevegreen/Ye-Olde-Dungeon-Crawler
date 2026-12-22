@@ -1,10 +1,12 @@
 // scripts/second-look.mjs run whole, with git, agy, the ledger and the quota memory stood in: which changes reach agy,
 // what is asked, and the verdict that decides the push (owner, 22 Dec 2026).
+import { spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AgyRun, LedgerLine } from '../lib/agy.mjs';
+import { exitCode, type Verdict } from '../lib/second-look.mjs';
 import { secondLook } from '../second-look.mjs';
 
 let tmp: string;
@@ -160,10 +162,22 @@ it('ignores --rails-only for high-risk code off the rails, which always gets a w
   // Engine code added after a pass is read, not carried on the rail answer.
   const later = look({ files: [RAIL, ENGINE], answer, prior: { verdict: 'ship', since: [ENGINE], lines: 5 } }, true);
   expect([later.verdict, later.asked.length]).toEqual(['fix', 1]);
+  // A pass that answered the rail question alone is filed apart, so a whole reading never builds on it.
+  const railAlone = look({ files: [RAIL], answer: 'LOOSENS: no' }, true).ledger[0]!.request;
+  expect(both.ledger[0]!.request).not.toBe(railAlone);
   // A rail that is itself on a high-risk path (.githooks/) still gets the rail question alone.
   const rail = look({ files: [RAIL], answer: 'LOOSENS: no\nIt adds a check.' }, true);
   expect(rail.verdict).toBe('ship');
   expect(rail.asked[0]!.prompt).not.toContain('Findings: start each with [blocker]');
+});
+
+it('exits 0 for ship alone, and refuses the retired --owed as a usage error', () => {
+  const code = (verdict: Verdict['verdict']) => exitCode({ verdict, why: '' });
+  expect(code('ship')).toBe(0);
+  for (const held of ['fix', 'owner', 'retry', 'second-review'] as const) expect(code(held), held).toBe(1);
+  const script = path.join(import.meta.dirname, '..', 'second-look.mjs');
+  const r = spawnSync(process.execPath, [script, '--owed'], { encoding: 'utf8' });
+  expect([r.status, r.stderr.startsWith('usage:')]).toEqual([2, true]);
 });
 
 it('is run again when git fails: nothing is pushed unreviewed', () => {

@@ -1,4 +1,4 @@
-import { getMaxCarryWeight, type Player } from '../engine';
+import { BURDENED_AT, COIN_NAMES, COIN_VALUES, OVERBURDENED_AT, formatCurrency, getMaxCarryWeight, type CoinDenomination, type Player } from '../engine';
 
 /**
  * Weight as players read it. The engine counts grams; every screen shows kilograms,
@@ -8,7 +8,7 @@ export function formatKg(grams: number): string {
   const kg = grams / 1000;
   // Under a kilogram two decimals keep light items distinguishable (0.12 kg).
   const text = kg < 1 ? kg.toFixed(2) : kg.toFixed(1);
-  return text.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  return String(Number(text));
 }
 
 /** "0.12 kg", "8.7 kg". */
@@ -16,9 +16,28 @@ export function formatWeight(grams: number): string {
   return `${formatKg(grams)} kg`;
 }
 
-/** "8.7 / 27.5 kg": a load against its limit. */
+/**
+ * A weight to the gram, for a load and the lines it crosses: rounded, a load a few grams past the
+ * line read as under it while the hero was Burdened (AI playtest round 10).
+ */
+function formatKgExact(grams: number): string {
+  return String(Number((grams / 1000).toFixed(3)));
+}
+
+/** "8.745 / 27.5 kg": a load against its limit, both to the gram. */
 export function formatLoad(grams: number, limitGrams: number): string {
-  return `${formatKg(grams)} / ${formatKg(limitGrams)} kg`;
+  return `${formatKgExact(grams)} / ${formatKgExact(limitGrams)} kg`;
+}
+
+/** The lines a load crosses, for a hero whose most carry is `limitGrams`. */
+export function carryLimitsText(limitGrams: number): string {
+  return `Load slows you over ${formatKgExact(limitGrams * BURDENED_AT)} kg, much more over ${formatKgExact(limitGrams * OVERBURDENED_AT)}, and pins you over ${formatKgExact(limitGrams)}.`;
+}
+
+/** What the CP of every price is, coin by coin: the purse counts coins, the prices copper. */
+export function coinRates(): string {
+  const metals: CoinDenomination[] = ['gold', 'silver', 'copper'];
+  return metals.map((d) => `1 ${COIN_NAMES[d].singular.toLowerCase()} = ${formatCurrency(COIN_VALUES[d])}`).join(', ');
 }
 
 /**

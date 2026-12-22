@@ -2264,11 +2264,6 @@
       "count": 1
     }
   },
-  "src/ui/units.ts": {
-    "sonarjs/super-linear-regex": {
-      "count": 1
-    }
-  },
   "vite.config.ts": {
     "sonarjs/no-os-command-from-path": {
       "count": 2

@@ -3,7 +3,7 @@ import type { GrimoireSystemConfig } from '../engine';
 /**
  * The hero-creation row that picks the stat growing the first grimoire's first axis. It shows
  * only for a pack with the three-grimoire model, the power stat preselected so "Create & Embark"
- * works unchanged. Returns the select when the row shows.
+ * works unchanged. A line under the choice says what it does, in the pack's words. Returns the select when the row shows.
  */
 export function fillFirstStatRow(
   row: HTMLElement,
@@ -22,5 +22,18 @@ export function fillFirstStatRow(
     option.selected = stat === preselected;
     select.appendChild(option);
   }
+  let help = row.querySelector<HTMLElement>('.first-stat-help');
+  if (!help) {
+    help = document.createElement('p');
+    help.className = 'first-stat-help';
+    help.setAttribute('aria-live', 'polite');
+    row.appendChild(help);
+  }
+  const explain = (): void => {
+    const chosen = config.stats.find((s) => s.id === select.value);
+    help.textContent = chosen ? `Grows your first grimoire: ${chosen.description}.` : '';
+  };
+  select.onchange = explain;
+  explain();
   return select;
 }

@@ -6,6 +6,7 @@ import type { ShopDialog } from '../shop/shopDialog';
 import type { InspectOverlay } from '../../rendering/inspect-overlay';
 import type { MapOverlay } from '../../rendering/map-overlay';
 import { resolveBranding } from '../branding';
+import { coinRates } from '../units';
 
 /** Whether a screen is open; the inventory is a character-menu tab, so callers say so. */
 export interface OpenFlag {
@@ -235,6 +236,7 @@ export class ContextHelp {
             { key: 'C / H', label: `Cleanse curses (usually ${formatCurrency(TempleService.CURSE_CLEANSE_COST_CP)}) or heal and restore (usually ${formatCurrency(TempleService.HEAL_RESTORE_COST_CP)})` },
             { key: 'O / R', label: 'At the temple: offer a cursed item for piety, or receive a blessing' },
             { key: 'I / A / B', label: 'Identify items, Seek Run Advisory, or Open Bestiary' },
+            { key: 'CP', label: coinRates() },
             { key: 'Esc', label: 'Exit shop or return to town streets' },
           ],
           tip: `Tip: When your purse fills, exchange copper and silver for gold at ${resolveBranding(manifest).bankerTitle}: fewer coins, the same worth.`,
@@ -276,6 +278,7 @@ export class ContextHelp {
             { key: 'J', label: 'Mark it as junk: a shop sells all your junk at once' },
             { key: 'S', label: 'Sort the pack by the next order' },
             { key: 'C', label: 'Move loose coins into the purse' },
+            { key: 'CP', label: coinRates() },
             { key: 'I / Esc', label: 'Close the inventory' },
           ],
           tip: 'Tip: Click items to examine stats, enchanted +X bonuses, and elemental burst affixes.',

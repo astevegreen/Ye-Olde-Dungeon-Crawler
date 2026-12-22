@@ -202,6 +202,7 @@
 /* What the gear weighs; the hero's stats are on the Character tab. */
 .inv-load { grid-template-columns: auto 1fr; font-size: var(--ui-text-sm); }
 .inv-load-bar { grid-column: 1 / -1; margin-top: -2px; }
+.inv-coin-rates { grid-column: 1 / -1; text-align: right; text-wrap: balance; }
 .inv-load-bar .ui-bar { display: block; position: relative; }
 /* Where Burdened and Overburdened begin on the weight bar. */
 .inv-load-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; }

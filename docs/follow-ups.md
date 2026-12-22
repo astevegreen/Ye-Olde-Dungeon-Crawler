@@ -156,23 +156,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The one Blessed description is a weapon's, "consecrated steel, +15% melee damage" (`src/content/cotw/itemFamilies.ts:44`),
   and shows on blessed boots too. [20 Dec 2026, AI playtest round 10]
 
-## Chunk W: what the screens show (`src/ui/controlsPrimer.ts`, `firstStatRow.ts`, `characterMenu/`, `help/`, `styles/layout.css`, `src/rendering/` Look cursor)
-- The controls card (`src/ui/controlsPrimer.ts`) leaves out auto-explore (Shift+O); six testers ground through floor 1
-  by hand and none opened Help to find it. [20 Dec 2026, AI playtest rounds 7-8]
-- Character creation asks for "First spell stat" (Power, Thrift, Range, Area) and explains it only in a tooltip
-  (`src/ui/firstStatRow.ts:21`); the stat points go unexplained until the level-up sheet. [20 Dec 2026, AI playtest
-  rounds 7-8, 5 testers]
-- The Character tab shows the carry limit rounded (`formatKg(loadLimit / 2)`, `src/ui/characterMenu/characterTab.ts:438`)
-  while Burdened is the exact ratio (`src/engine/inventory/encumbrance.ts:28`), so a hero can be Burdened "under" the
-  shown limit. [20 Dec 2026, AI playtest round 10]
-- Every message-log line but the two newest is `--ui-text-faint` (`src/ui/styles/layout.css:628`, cotw `#64748b`), so
-  testers missed the lines that say why a click or auto-explore stopped. [20 Dec 2026, AI playtest rounds 9-10, 3
-  testers]
-- Money shows as CP while the purse counts coins, and nothing the player sees relates the two
-  (`src/ui/help/contextHelp.ts:240`); two of four veterans misread their gold. [20 Dec 2026, AI playtest round 7]
-- The Look cursor (X / L) and the ground-status line call a shop's door "Closed Door"; mouse hover names the shop
-  (`fixtureLabel`, `src/rendering/tacticalTargetOverlay.ts`). Name it there too. [19 Dec 2026, review of the hover fix]
-
 ## Chunk P: getting around (`src/ui/navigation.ts`, `src/rendering/mapPointer.ts`, `autoExplore.ts`, `src/rendering/map-overlay.ts`, `src/main.ts`)
 - One click, one step while an awake foe is in sight: `navigatePlayerTo` (`src/ui/navigation.ts`) takes the path's first
   step and ends. A walk under way stops when an awake foe comes into view or a sleeper in view wakes. Sleepers

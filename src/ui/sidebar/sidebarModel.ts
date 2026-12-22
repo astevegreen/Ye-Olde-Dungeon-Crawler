@@ -11,6 +11,7 @@ import {
   enterClimbsStairs,
 } from '../../engine';
 import type { UiIconName } from '../icons';
+import { buildingDoorName } from '../fixtureLabel';
 import { stackLabel } from '../stackLabel';
 
 /**
@@ -232,6 +233,7 @@ export function formatGroundStatus(engine: GameEngine, x: number, y: number): Gr
   let detailText = '';
   let promptText = '';
   let promptIcon: UiIconName | undefined;
+  const doorName = buildingDoorName(engine, x, y);
 
   if (tile.type === 'stairs_down') {
     promptText = `Stairs Down — Press [>]${enterClimbsStairs(engine) ? ' or [Enter]' : ''} to descend`;
@@ -240,10 +242,10 @@ export function formatGroundStatus(engine: GameEngine, x: number, y: number): Gr
     promptText = `Stairs Up — Press [>]${enterClimbsStairs(engine) ? ' or [Enter]' : ''} to ascend`;
     promptIcon = 'stairs';
   } else if (tile.type === 'door_closed') {
-    promptText = 'Closed Door — Bump or press [C] to open';
+    promptText = `${doorName ?? 'Closed Door'} — Bump or press [C] to open`;
     promptIcon = 'door';
   } else if (tile.type === 'door_open') {
-    promptText = 'Open Doorway — Press [C] to close';
+    promptText = `${doorName ?? 'Open Doorway'} — Press [C] to close`;
     promptIcon = 'door';
   }
 
@@ -267,10 +269,11 @@ export function formatGroundStatus(engine: GameEngine, x: number, y: number): Gr
   // or ground that isn't ordinary walkable floor (streets and floors of every kind
   // are not worth a line) and that no prompt already names.
   let standingText = '';
-  if (buildingName) standingText = buildingName;
+  // At its own door the prompt names the building already.
+  if (buildingName) standingText = buildingName === doorName ? '' : buildingName;
   else if (!tile.passable && !promptText) standingText = `Standing on: ${tileDef.name}`;
 
-  return { standingText, detailText, promptText, standingIcon: buildingName ? 'location' : undefined, promptIcon, hazard };
+  return { standingText, detailText, promptText, standingIcon: standingText && buildingName ? 'location' : undefined, promptIcon, hazard };
 }
 
 /** Share of the floor's walkable tiles the hero has seen, 0-100. */

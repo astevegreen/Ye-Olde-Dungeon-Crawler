@@ -3,7 +3,7 @@ import type { GameState } from '../characterMenu/gameState';
 import type { MenuFooter, MenuHost, MenuTab } from '../characterMenu/menuTab';
 import { escapeHtml, keyChip } from '../html';
 import { stackLabel } from '../stackLabel';
-import { formatLoad, formatWeight } from '../units';
+import { coinRates, formatLoad, formatWeight } from '../units';
 import { purseFill } from '../purseFill';
 import { layoutZoom } from '../uiScale';
 import { FRAME_LEGEND, itemFrameClass, itemToneClass } from './itemTone';
@@ -302,7 +302,7 @@ export class InventoryTab implements MenuTab {
     const fill = c.engine ? purseFill(c.engine.player) : null;
     const coinWord = fill?.capacity === 1 ? 'coin' : 'coins';
     // What the coins are worth: testers read the purse's coin count as their money (AI playtest round 2).
-    const worth = c.engine ? `<dt>Money</dt><dd class="ui-num">${escapeHtml(formatCurrency(getPlayerTotalCp(c.engine.player)))}</dd>` : '';
+    const worth = c.engine ? `<dt>Money</dt><dd class="ui-num">${escapeHtml(formatCurrency(getPlayerTotalCp(c.engine.player)))}</dd><dd class="ui-note inv-coin-rates">${escapeHtml(coinRates())}</dd>` : '';
     // Where Burdened and Overburdened begin on the weight bar.
     const ticks = [
       [BURDENED_AT, 'warn', 'Burdened past here'],

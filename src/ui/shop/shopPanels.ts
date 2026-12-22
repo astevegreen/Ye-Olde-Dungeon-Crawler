@@ -1,6 +1,5 @@
 import {
   COIN_NAMES,
-  COIN_VALUES,
   type CoinDenomination,
   type GameEngine,
   type Item,
@@ -23,6 +22,7 @@ import { escapeHtml, keyChip } from '../html';
 import { itemToneClass } from '../inventory/itemTone';
 import { purseFill } from '../purseFill';
 import { stackLabel } from '../stackLabel';
+import { coinRates } from '../units';
 import { restatChoiceFor, restatPickerHtml, restatVerdict, type RestatChoice } from '../restatPicker';
 
 /**
@@ -372,16 +372,13 @@ function bankerPanel(engine: GameEngine, selected: number, view: string): Servic
     .join('');
   const room = fill ? `<dt>In your purse</dt><dd class="ui-num">${fill.held} of ${fill.capacity}</dd>` : '';
   const spilled = fill && fill.loose > 0 ? `<dt>Loose in your pack</dt><dd class="ui-num">${fill.loose}</dd>` : '';
-  const rate = DENOMINATIONS.filter((d) => d !== 'copper')
-    .map((d) => `1 ${COIN_NAMES[d].singular.toLowerCase()} = ${formatCurrency(COIN_VALUES[d])}`)
-    .join(', ');
   return {
     heading: 'Your coins and keeping',
     views,
     view: shown,
     facts:
       `<dl class="ui-kv shop-coins">${rows || '<dt>No coins</dt><dd></dd>'}${room}${spilled}</dl>` +
-      `<div class="ui-note">${escapeHtml(rate)}.</div>`,
+      `<div class="ui-note">${escapeHtml(coinRates())}.</div>`,
     offers: [
       {
         act: 'compact',

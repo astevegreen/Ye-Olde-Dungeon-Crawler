@@ -6,6 +6,7 @@ import { drawLookReticle } from './markers/markers';
 import { escapeHtml } from '../ui/html';
 import { iconHtml, type UiIconName } from '../ui/icons';
 import { itemToneClass } from '../ui/inventory/itemTone';
+import { buildingDoorName } from '../ui/fixtureLabel';
 import type { MapCardSpec } from '../ui/mapCards/mapCardLayer';
 import { formatWeight } from '../ui/units';
 
@@ -119,8 +120,10 @@ function statTag(it: InspectedItem): string {
 export function lookCardHtml(engine: GameEngine, data: TileInspection): string {
   const parts: string[] = [];
   if (data.terrain) {
+    // A town door goes by its building's name, as the hover label has it.
+    const terrainName = buildingDoorName(engine, data.x, data.y) ?? data.terrain.name;
     parts.push(
-      `<div class="mc-line"><b>${escapeHtml(data.terrain.name)}</b><span class="${data.terrain.passable ? 'ui-up' : 'ui-down'}">${data.terrain.passable ? 'Passable' : 'Blocked'}</span></div>`
+      `<div class="mc-line"><b>${escapeHtml(terrainName)}</b><span class="${data.terrain.passable ? 'ui-up' : 'ui-down'}">${data.terrain.passable ? 'Passable' : 'Blocked'}</span></div>`
     );
     if (data.terrain.landmark) parts.push(`<div class="mc-line ui-note">Landmark: ${escapeHtml(data.terrain.landmark)}</div>`);
   }

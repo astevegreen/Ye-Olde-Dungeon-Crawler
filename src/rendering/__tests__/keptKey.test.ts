@@ -275,3 +275,82 @@ describe('Enter and the first-time hint', () => {
     ih.destroy();
   });
 });
+
+describe("a drag's step is a movement key's tap (owner, 21 Dec 2026)", () => {
+  let s: ReturnType<typeof setup>;
+  beforeEach(() => {
+    s = setup();
+  });
+  afterEach(() => s.ih.destroy());
+
+  it('steps, opens a closed door in the way, and strikes nothing by itself', () => {
+    expect(s.ih.tapStep(1, 0)).toBe('taken');
+    s.map.setTile(12, 10, TILES.DOOR_CLOSED);
+    expect(s.ih.tapStep(1, 0)).toBe('taken');
+    expect(s.acted).toEqual(['1,0', 'OpenDoorAction']);
+  });
+
+  it('while effects play only the last is kept, in place of a key, and a key in place of it', () => {
+    let release = s.ih.holdInput();
+    s.tap('Space');
+    expect(s.ih.tapStep(1, 0)).toBe('kept');
+    expect(s.ih.tapStep(0, 1)).toBe('kept');
+    release();
+    expect(s.acted).toEqual(['0,1']);
+    release = s.ih.holdInput();
+    s.ih.tapStep(1, 0);
+    s.tap('Space');
+    release();
+    expect(s.acted).toEqual(['0,1', WaitAction.name]);
+  });
+
+  it('a kept one is dropped by a blow', () => {
+    const release = s.ih.holdInput();
+    s.ih.tapStep(1, 0);
+    s.engine.player.hp -= 1;
+    release();
+    expect(s.acted).toEqual([]);
+  });
+
+  it('ends a rest and does no more; ends a walk and steps', () => {
+    const rest = { active: true, cancel: vi.fn() };
+    s.ih.autoRestRunner = rest as never;
+    expect(s.ih.tapStep(1, 0)).toBe('taken');
+    expect(rest.cancel).toHaveBeenCalled();
+    expect(s.acted).toEqual([]);
+    rest.active = false;
+    const cancel = vi.fn();
+    s.ih.navigationController = { isNavigating: true, cancel } as never;
+    s.ih.tapStep(1, 0);
+    expect(cancel).toHaveBeenCalled();
+    expect(s.acted).toEqual(['1,0']);
+  });
+
+  it.each<[string, (ih: InputHandler) => void]>([
+    ['a window', (ih) => ih.modalStack.push({ id: 'w', isOpen: true, handleKeyDown: () => true, close() {} })],
+    ['the aim', (ih) => { ih.targetingOverlay = { isOpen: true } as never; }],
+    ['Look', (ih) => { ih.inspectOverlay = { isOpen: true } as never; }],
+    ['the map', (ih) => { ih.mapOverlay = { isOpen: true } as never; }],
+    ['the door prompt', (ih) => { ih.pendingCloseDoorDirection = true; }],
+  ])('is refused under %s', (_, open) => {
+    open(s.ih);
+    expect(s.ih.tapStep(1, 0)).toBe('refused');
+    expect(s.acted).toEqual([]);
+  });
+
+  it('a window opening tells the pointer', () => {
+    const opened = vi.fn();
+    s.ih.onWindowOpened = opened;
+    s.ih.modalStack.push({ id: 'w', isOpen: true, handleKeyDown: () => true, close() {} });
+    expect(opened).toHaveBeenCalledOnce();
+  });
+});
+
+it('Shift+F walks to the stairs down', () => {
+  const s = setup();
+  const travelToStairsDown = vi.fn();
+  s.ih.navigationController = { isNavigating: false, travelToStairsDown } as never;
+  s.tap('KeyF', { shiftKey: true });
+  expect(travelToStairsDown).toHaveBeenCalledOnce();
+  s.ih.destroy();
+});

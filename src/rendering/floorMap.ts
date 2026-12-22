@@ -1,3 +1,4 @@
+import { floorLayout } from './floorLayout';
 import { Monster, type GameMap, type ThemeTokens } from '../engine';
 
 /** What the drawer needs to know about sight on the floor. */
@@ -38,9 +39,7 @@ export function drawFloorMap(
 ): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const cell = Math.max(1, Math.min(opts.maxCell ?? Infinity, Math.floor(Math.min(canvas.width / map.width, canvas.height / map.height))));
-  const ox = Math.floor((canvas.width - map.width * cell) / 2);
-  const oy = Math.floor((canvas.height - map.height * cell) / 2);
+  const { cell, ox, oy } = floorLayout(canvas, map, opts.maxCell);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!sight) return;
 

@@ -41,6 +41,7 @@ export const COMMAND_CATALOG = [
   { id: 'explore', spendsTurn: true, title: 'Auto-Explore', category: 'Action', binding: 'explore', description: 'Walk to the nearest unexplored ground, on and on, until a foe comes into view' },
   { id: 'search', spendsTurn: true, title: 'Search for Secrets & Traps', category: 'Action', binding: 'search', description: 'Examine adjacent walls and floors for hidden traps or doors' },
   { id: 'stairs', spendsTurn: true, title: 'Use Stairs Up / Down', category: 'Action', binding: 'stairs', fixedKeys: '>', description: 'Descend deeper into the dungeon or return to the floor above' },
+  { id: 'travel-stairs', spendsTurn: true, title: 'Walk to the Stairs Down', category: 'Action', binding: 'travel_stairs', description: 'Walk to the stairs down you have found on this floor, until a foe comes into view' },
   { id: 'message-log', spendsTurn: false, title: 'Message Log History', category: 'Help', binding: 'message_log', description: 'Read back the recent lines of the log' },
   { id: 'map', spendsTurn: false, title: 'View Explored Dungeon Map', category: 'Action', binding: 'map', description: 'Pan and inspect the complete surveyed floor map' },
   { id: 'diagnostics', spendsTurn: false, title: 'Developer Diagnostics & Triage', category: 'System', fixedKeys: 'F2 / `', description: 'Inspect active actor state, combat roll logs, and flight recorder' },

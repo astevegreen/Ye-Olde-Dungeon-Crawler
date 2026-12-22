@@ -1,5 +1,6 @@
 import { TileInspector, getCurrentObjective, type GameEngine } from '../engine';
 import { resolveThemeTokens } from './theme';
+import { floorTileAt } from './floorLayout';
 import { drawFloorMap } from './floorMap';
 import { townSigns } from './tacticalTargetOverlay';
 import { createDialogScrim, dialogButton, dialogHtml } from '../ui/dialog';
@@ -7,6 +8,13 @@ import { escapeHtml } from '../ui/html';
 import { replaceToasts } from '../ui/toast';
 import { cycleFocusWithin } from '../ui/modalStack';
 import { focusedButton, pressFocusedButton } from '../ui/pressFocused';
+
+/** The largest block a tile is drawn as, in CSS pixels. */
+const MAX_CELL = 48;
+
+/** Only the hero's own floor can be walked to from the map. */
+const travelHint = (here: boolean) => (here ? [{ keys: ['Click'], label: 'walk there' }] : []);
+const canvasClass = (here: boolean) => (here ? ' is-here' : '');
 
 /** Floor 0 is the pack's town, named as the sidebar names it. */
 const floorName = (engine: GameEngine, f: number): string => (f === 0 ? engine.manifest?.town?.name ?? 'Town' : `Floor ${f}`);
@@ -35,6 +43,8 @@ export function objectiveMarks(engine: GameEngine): { label: string; at: { x: nu
 export class MapOverlay {
   public isOpen = false;
   public viewedFloor = 1;
+  /** Walks the hero to a tile clicked on their own floor, the viewer closed first; wired from main.ts. */
+  public onTravel?: (x: number, y: number) => void;
   private onStateChanged?: () => void;
   private engine?: GameEngine;
   private scrim: HTMLElement | null = null;
@@ -196,7 +206,7 @@ export class MapOverlay {
           <div class="st-subtabs mv-floors" role="tablist" aria-label="Visited floors">${chips}</div>
           ${dialogButton('btn-map-down', 'Down', { key: '>', disabled: !canGoDown })}
         </div>
-        <canvas id="map-viewer-canvas" class="mv-canvas ui-inset"></canvas>
+        <canvas id="map-viewer-canvas" class="mv-canvas ui-inset${canvasClass(here)}"></canvas>
         ${map ? '' : '<div class="ui-note mv-unvisited">This floor has not been visited yet.</div>'}
         <div class="mv-legend">
           <span><i class="mv-sw is-floor"></i>Floor</span><span><i class="mv-sw is-wall"></i>Wall</span>
@@ -206,6 +216,7 @@ export class MapOverlay {
         </div>
         ${landmarks.length > 0 ? `<div class="ui-note mv-landmarks"><b>Landmarks</b> ${landmarks.map((l) => escapeHtml(l.label)).join(' · ')}</div>` : ''}`,
       hints: [
+        ...travelHint(here),
         { keys: ['<', '>'], label: 'change floor' },
         { keys: ['M', 'Esc'], label: 'close' },
       ],
@@ -228,6 +239,7 @@ export class MapOverlay {
     this.resizeWatch = undefined;
     if (!canvas) return;
     this.drawFloor(canvas);
+    canvas.addEventListener('click', (e) => this.travel(canvas, e));
     // A GPU reset blanks it; the listener goes with the canvas when the next sync replaces it.
     canvas.addEventListener('contextrestored', () => this.drawFloor(canvas));
     // The canvas's CSS box follows the window (dialog.css); redraw when it changes, or the
@@ -237,6 +249,21 @@ export class MapOverlay {
       this.resizeWatch = new ResizeObserver(() => this.drawFloor(canvas));
       this.resizeWatch.observe(canvas);
     }
+  }
+
+  /** A click on explored ground of the hero's own floor walks there; anywhere else it does nothing. */
+  private travel(canvas: HTMLCanvasElement, e: MouseEvent): void {
+    const engine = this.engine;
+    if (!engine || this.viewedFloor !== engine.currentFloor || !this.onTravel) return;
+    const box = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    // Through the box's share, since the dialog's CSS zoom scales the box but not the layout sizes.
+    const px = (((e.clientX - box.left) / box.width) * canvas.offsetWidth - canvas.clientLeft) * (canvas.width / canvas.clientWidth);
+    const py = (((e.clientY - box.top) / box.height) * canvas.offsetHeight - canvas.clientTop) * (canvas.height / canvas.clientHeight);
+    const at = floorTileAt(canvas, engine.map, px, py, Math.round(MAX_CELL * dpr));
+    if (!at || !engine.fov.isExplored(at.x, at.y)) return;
+    this.close();
+    this.onTravel(at.x, at.y);
   }
 
   /** Which control of the viewer has focus, so a redraw can put it back. */
@@ -282,7 +309,7 @@ export class MapOverlay {
         hero: here ? { x: engine.player.x, y: engine.player.y } : null,
         marks: here ? objectiveMarks(engine)?.at : undefined,
         signs: townSigns(engine, this.viewedFloor),
-        maxCell: Math.round(48 * dpr),
+        maxCell: Math.round(MAX_CELL * dpr),
       });
     }
   }

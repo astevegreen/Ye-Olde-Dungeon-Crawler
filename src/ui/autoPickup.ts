@@ -39,16 +39,23 @@ export function autoPickupGroupOf(item: Item): AutoPickupGroup | null {
   return null;
 }
 
+/** Whether the belt or the pack has room for an item. */
+export function heroHasRoomFor(engine: GameEngine, item: Item): boolean {
+  const inventory = engine.player.inventory;
+  return Boolean(inventory.belt?.canContain(item).allowed) || inventory.primaryPack.canContain(item).allowed;
+}
+
 /**
- * What auto-pickup takes from the hero's tile: coins always; any other item whose group is
+ * Whether auto-pickup takes an item the hero steps onto: coins always; any other whose group is
  * on, unless it is marked junk or neither the belt nor the pack has room for it.
  */
+export function autoPickupTakes(engine: GameEngine, groups: Readonly<Record<AutoPickupGroup, boolean>>, item: Item): boolean {
+  if (item.category === 'currency') return true;
+  const group = autoPickupGroupOf(item);
+  return group !== null && groups[group] && !item.junk && heroHasRoomFor(engine, item);
+}
+
+/** What auto-pickup takes from the hero's tile. */
 export function autoPickupTargets(engine: GameEngine, groups: Readonly<Record<AutoPickupGroup, boolean>>): Item[] {
-  const inventory = engine.player.inventory;
-  return (engine.map.getItemsAt(engine.player.x, engine.player.y) ?? []).filter((item) => {
-    if (item.category === 'currency') return true;
-    const group = autoPickupGroupOf(item);
-    if (!group || !groups[group] || item.junk) return false;
-    return Boolean(inventory.belt?.canContain(item).allowed) || inventory.primaryPack.canContain(item).allowed;
-  });
+  return (engine.map.getItemsAt(engine.player.x, engine.player.y) ?? []).filter((item) => autoPickupTakes(engine, groups, item));
 }

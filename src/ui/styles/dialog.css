@@ -333,6 +333,7 @@
 /* The map takes what the full frame leaves (tracker 4.3). A zero basis, so the backing store
    drawFloor writes never feeds back into the box the ResizeObserver watches. */
 .mv-canvas { display: block; width: 100%; flex: 1 1 0; min-height: 160px; background: var(--ui-surface-3); image-rendering: pixelated; }
+.mv-canvas.is-here { cursor: pointer; }
 .mv-unvisited { margin-top: -40px; text-align: center; }
 .mv-legend { display: flex; flex-wrap: wrap; gap: var(--ui-space-1) var(--ui-space-4); font-size: var(--ui-text-xs); color: var(--ui-text-muted); }
 .mv-legend > span { display: inline-flex; align-items: center; gap: var(--ui-space-1); }

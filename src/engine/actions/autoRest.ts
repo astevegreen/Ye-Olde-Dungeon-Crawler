@@ -120,7 +120,7 @@ export class AutoRestManager {
     return AutoRestManager.visibleHostiles(engine)[0] ?? null;
   }
 
-  /** Every hostile the hero can see that is not fleeing: what stops a rest, and a click-to-travel when new. */
+  /** Every hostile the hero can see that is not fleeing: what stops a rest, and auto-explore. */
   public static visibleHostiles(engine: GameEngine): Entity[] {
     const fov = engine.fov;
     return engine.map

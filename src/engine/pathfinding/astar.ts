@@ -6,6 +6,7 @@ export interface AStarOptions {
   canOpenDoors?: boolean;
   avoidTraps?: boolean;
   requireExplored?: boolean;
+  /** Gives up after this many tiles; by default never before every tile has been looked at. */
   maxSteps?: number;
 }
 
@@ -56,7 +57,7 @@ export function findAStarPath(
   const canOpenDoors = options?.canOpenDoors ?? true;
   const avoidTraps = options?.avoidTraps ?? true;
   const requireExplored = options?.requireExplored ?? true;
-  const maxSteps = options?.maxSteps ?? 1500;
+  const maxSteps = options?.maxSteps ?? map.width * map.height;
 
   // If target tile is unexplored and requireExplored is true, cannot route to it
   if (requireExplored && !fov.isExplored(target.x, target.y)) {

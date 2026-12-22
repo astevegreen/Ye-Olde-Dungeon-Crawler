@@ -89,6 +89,8 @@ export class InputHandler {
   public onOpenMessageLog?: () => void;
   /** Opens the inventory on the companion's pack (the companion wheel's pack wedge). */
   public onOpenCompanionPack?: () => void;
+  /** A window opened over play: a mouse drag under way ends there; wired from main.ts. */
+  public onWindowOpened?: () => void;
   public enabled = true;
   /** Effect batches holding input (`holdInput`); gameplay keys wait while any does. */
   private inputHolds = 0;
@@ -179,9 +181,47 @@ export class InputHandler {
   private playKeptKey(): void {
     const kept = this.keptKey.take(this.scene);
     if (!kept || !this.enabled || !this.modalStack.isEmpty() || !this.engine.player.isAlive()) return;
+    if (kept.step) this.takeStep(...kept.step);
     for (const press of kept.presses) this.handleKeyDown(press);
     // An arrow let go while it waited must not stay held in the chord buffer.
     for (const code of kept.released) this.chordBuffer.handleKeyUp(code);
+  }
+
+  /** Whether a movement key pressed now would move the hero, at once or when the effects end. */
+  private get stepsReachTheHero(): boolean {
+    if (!this.enabled || !this.modalStack.isEmpty() || this.engine.isPaused || !this.engine.player.isAlive()) return false;
+    const taken = [this.targetingOverlay, this.inspectOverlay, this.mapOverlay, this.shopOverlay].some((o) => o?.isOpen);
+    return !taken && !this.pendingCloseDoorDirection;
+  }
+
+  /**
+   * One space of a mouse drag: what one tap of that direction's key does, whatever the bindings.
+   * It ends a rest or a walk, and while effects hold input it is the one press kept (`KeptKey`).
+   * `refused` when a window, the aim, Look or the map has the keys, which ends the drag.
+   */
+  public tapStep(dx: number, dy: number): 'taken' | 'kept' | 'refused' {
+    if (!this.stepsReachTheHero) return 'refused';
+    this.onBeforeInput?.('MouseDrag');
+    if (this.autoRestRunner?.active) {
+      this.autoRestRunner.cancel('Rest interrupted.');
+      this.onActionProcessed();
+      return 'taken';
+    }
+    if (this.navigationController?.isNavigating) {
+      this.navigationController.cancel('Travel halted.');
+      this.onActionProcessed();
+    }
+    if (this.isInputLocked) {
+      this.keptKey.keepStep(dx, dy, this.scene);
+      return 'kept';
+    }
+    this.takeStep(dx, dy);
+    return 'taken';
+  }
+
+  private takeStep(dx: number, dy: number): void {
+    this.engine.handlePlayerAction(this.stepAction(dx, dy));
+    this.onActionProcessed();
   }
 
   /**
@@ -223,7 +263,10 @@ export class InputHandler {
     this.onActionProcessed = onActionProcessed;
     this.radialMenuOverlay = radialMenuOverlay;
     this.modalStack = new ModalStackManager((paused) => {
-      if (paused) this.keptKey.drop();
+      if (paused) {
+        this.keptKey.drop();
+        this.onWindowOpened?.();
+      }
       this.engine.setPaused(paused);
     });
     this.settingsManager = settingsManager ?? new SettingsManager();
@@ -955,6 +998,13 @@ export class InputHandler {
       this.onActionProcessed();
       return true;
     }
+    // Shift+F (or wherever `travel_stairs` is bound): walk to the stairs down the hero has found.
+    if (userAction === 'travel_stairs') {
+      const refresh = () => this.onActionProcessed();
+      this.navigationController?.travelToStairsDown({ onStep: refresh, onComplete: refresh, onCancel: refresh });
+      refresh();
+      return true;
+    }
     // Any other key the player gives Smart Close Door (R-rend-14: only C had a handler).
     if (userAction === 'close_door') {
       this.smartCloseDoor();
@@ -1040,19 +1090,14 @@ export class InputHandler {
       }
     }
 
-    if (isMovement) {
-      const targetX = p.x + dx;
-      const targetY = p.y + dy;
+    return isMovement ? this.stepAction(dx, dy) : null;
+  }
 
-      // If moving directly into a closed door, automatically dispatch OpenDoorAction
-      const targetTile = this.engine.map.getTile(targetX, targetY);
-      if (targetTile && (targetTile.isClosedDoor || targetTile.type === 'door_closed')) {
-        return new OpenDoorAction(p, targetX, targetY);
-      }
-
-      return new MovementAction(p, dx, dy);
-    }
-
-    return null;
+  /** A movement key's action: a step, or opening the closed door in the way. */
+  private stepAction(dx: number, dy: number): Action {
+    const p = this.engine.player;
+    const tile = this.engine.map.getTile(p.x + dx, p.y + dy);
+    const door = tile && (tile.isClosedDoor || tile.type === 'door_closed');
+    return door ? new OpenDoorAction(p, p.x + dx, p.y + dy) : new MovementAction(p, dx, dy);
   }
 }

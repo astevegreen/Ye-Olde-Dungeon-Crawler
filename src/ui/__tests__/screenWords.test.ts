@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { EncumbranceLevel, GameEngine, GameMap, Item, Player, TILES, getEncumbranceLevel, getMaxCarryWeight } from '../../engine';
+import { EncumbranceLevel, GameEngine, GameMap, Item, NPC, Player, TILES, getEncumbranceLevel, getMaxCarryWeight } from '../../engine';
 import { cotwManifest } from '../../content/cotw';
 import { resolveThemeTokens } from '../../rendering/theme';
 import { lookCardHtml } from '../../rendering/inspect-overlay';
@@ -8,6 +8,9 @@ import { TileInspector } from '../../engine';
 import { CharacterTab } from '../characterMenu/characterTab';
 import { ControlsPrimer } from '../controlsPrimer';
 import { ContextHelp } from '../help/contextHelp';
+import { InventoryTab } from '../inventory/inventoryTab';
+import { servicePanelFor } from '../shop/shopPanels';
+import type { GameState } from '../characterMenu/gameState';
 import { fillFirstStatRow } from '../firstStatRow';
 import { formatGroundStatus } from '../sidebar/sidebarModel';
 import { carryLimitsText, coinRates, formatPlayerLoad } from '../units';
@@ -195,5 +198,26 @@ describe('where the screens say it', () => {
     });
     const limit = getMaxCarryWeight(engine.player.carryStrength);
     expect(container.textContent).toContain(carryLimitsText(limit));
+  });
+});
+
+describe('the coin rates beside the coins', () => {
+  afterEach(() => removeDom());
+
+  const hero = (): GameEngine =>
+    new GameEngine({ map: new GameMap(10, 10), player: new Player({ position: { x: 5, y: 5 } }), manifest: cotwManifest });
+
+  it('sit under Money on the Inventory tab', () => {
+    const el = installDom().createElement('div');
+    const engine = hero();
+    const tab = new InventoryTab();
+    tab.mount(el);
+    tab.onActivate({ engine, worldState: engine.worldState, player: engine.player, map: engine.map } as unknown as GameState);
+    expect(el.querySelector('.inv-coin-rates')?.textContent).toBe(coinRates());
+  });
+
+  it('sit on the banker’s coin list', () => {
+    const banker = cotwManifest.town!.npcs!.find((n) => n.role === 'banker')!;
+    expect(servicePanelFor(hero(), new NPC(banker))!.facts).toContain(`${coinRates()}.`);
   });
 });

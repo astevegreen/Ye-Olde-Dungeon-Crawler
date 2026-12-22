@@ -75,6 +75,55 @@ describe('AutoExplorer', () => {
     expect(Math.abs(engine.player.x - 14)).toBeGreaterThan(1);
   });
 
+  /** An orc that stays put in the state given, whatever the turns do. */
+  function still(engine: GameEngine, x: number, y: number, aiState: 'fleeing' | 'hunting'): Monster {
+    const orc = new Monster({ id: 'orc', name: 'Orc', position: { x, y }, aiState, stats: { hp: 500, maxHp: 500, attack: 0, defense: 0 } });
+    orc.takeTurn = (() => null) as never;
+    engine.map.addEntity(orc);
+    engine.fov.update(engine.map, engine.player.x, engine.player.y, 5);
+    return orc;
+  }
+
+  it('goes on past a fleeing foe, to the end, though a click would be one step', () => {
+    const { engine, explorer, steps } = hall([]);
+    still(engine, 3, 2, 'fleeing');
+    explorer.start();
+    walk(engine, 8000, 5);
+    expect(engine.messages.at(-1)).toBe('Nothing you can reach is left unexplored here.');
+    expect(engine.messages.join()).not.toMatch(/One step at a time|comes into view|in sight/);
+    expect(Math.max(...steps().map(([x]) => x))).toBeGreaterThan(8);
+    expect(engine.fov.isExplored(16, 5)).toBe(true);
+  });
+
+  it('stops when the fleeing foe turns, and says that, not that it came into view', () => {
+    const { engine, explorer } = hall([]);
+    const orc = still(engine, 3, 2, 'fleeing');
+    explorer.start();
+    walk(engine, 80, 5);
+    expect(explorer.active).toBe(true);
+    orc.aiState = 'hunting';
+    walk(engine, 200, 5);
+    expect(explorer.active).toBe(false);
+    expect(engine.messages.at(-1)).toBe('Path interrupted! An Orc turns on you!');
+  });
+
+  it('neither strikes a fleeing foe that steps onto the ground it walks to, nor counts that ground as reached', () => {
+    const engine = corridor();
+    const explorer = new AutoExplorer(engine, new NavigationController(engine));
+    explorer.start(); // to x = 4
+    walk(engine, 80);
+    const orc = still(engine, engine.player.x + 1, 5, 'fleeing');
+    walk(engine, 1000);
+    expect(orc.hp).toBe(500);
+    expect(explorer.active).toBe(false);
+    expect(engine.messages.at(-1)).toBe('Orc is in the way.');
+    const { x } = engine.player;
+    engine.map.removeEntity(orc);
+    explorer.start();
+    walk(engine, 5000);
+    expect(engine.player.x).toBeGreaterThan(x + 3);
+  });
+
   it('will not set out with a monster already in sight', () => {
     const engine = corridor();
     engine.map.addEntity(new Monster({ id: 'orc', name: 'Orc', position: { x: 3, y: 5 }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } }));

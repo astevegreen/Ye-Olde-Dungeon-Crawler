@@ -67,10 +67,53 @@ describe('a click with an awake foe in sight', () => {
     expect(engine.messages.filter((m) => m === 'One step at a time while an Orc is in sight.')).toHaveLength(1);
   });
 
-  it.each(['sleeping', 'fleeing'] as const)('a %s one does not count: the walk is whole', (state) => {
-    foe(15, 3, state);
+  it('a sleeping one does not count: the walk is whole', () => {
+    foe(15, 3, 'sleeping');
     click(9, 10);
     expect(at()).toEqual({ x: 9, y: 10 });
+  });
+
+  it('a fleeing one is awake, and counts: a click is one step, and travel will not begin', () => {
+    foe(15, 3, 'fleeing');
+    click(9, 10);
+    expect(at()).toEqual({ x: 3, y: 10 });
+    expect(nav.travelTo(9, 10)).toBe(false);
+    expect(last()).toBe('Not while an Orc is in sight.');
+  });
+
+  it('one that turns to flee and back keeps each click one step, told once', () => {
+    const orc = foe(15, 3);
+    for (const state of ['hunting', 'fleeing', 'hunting'] as const) {
+      orc.aiState = state;
+      click(12, 10);
+    }
+    expect(at()).toEqual({ x: 5, y: 10 });
+    expect(reasons).toEqual([]);
+    expect(engine.messages.filter((m) => m.startsWith('One step at a time'))).toHaveLength(1);
+  });
+
+  it('one that flees out of view and back stops a walk once, as coming into view; the next click is one step', () => {
+    const orc = foe(15, 3, 'fleeing');
+    engine.map.removeEntity(orc);
+    click(12, 10, 25);
+    engine.map.addEntity(orc);
+    vi.advanceTimersByTime(1000);
+    expect(reasons).toEqual(['Path interrupted! An Orc comes into view!']);
+    const { x } = at();
+    click(12, 10);
+    expect(at().x).toBe(x + 1);
+    expect(reasons).toHaveLength(1);
+  });
+
+  it('a sleeper that left sight and comes back awake "comes into view"', () => {
+    const orc = foe(15, 3, 'sleeping');
+    click(14, 10, 25);
+    engine.map.removeEntity(orc);
+    vi.advanceTimersByTime(20);
+    orc.aiState = 'hunting';
+    engine.map.addEntity(orc);
+    vi.advanceTimersByTime(1000);
+    expect(reasons).toEqual(['Path interrupted! An Orc comes into view!']);
   });
 
   it('a sleeper that wakes on the way stops the walk', () => {

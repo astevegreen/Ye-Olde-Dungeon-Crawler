@@ -151,6 +151,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   draugr's 15 (20): a hero of defense 14 on floor 10 takes 5 a blow, not 1. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- `sessionGuard.test.ts` ("writes the checkpoint when there is a new one…") failed once in a partial unit run on 21 Dec:
+  "expected 11 to be 10", most likely from its last line, the replay ending a turn later than it should (the line was not
+  noted). Not reproduced in 6 runs of the file alone nor in the full runs since; its hero is rolled without a seed. Find the
+  cause: a replay that drifts would spoil a bug report. [21 Dec 2026, chunk P]
 - The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
   (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
   only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,

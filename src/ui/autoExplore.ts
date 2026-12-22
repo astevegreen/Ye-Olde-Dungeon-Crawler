@@ -227,7 +227,7 @@ export class AutoExplorer {
     const target = this.nearestToGather() ?? nearestFrontier(this.engine, this.reached);
     if (!target) return this.finish('Nothing you can reach is left unexplored here.');
     const started = this.nav.navigatePlayerTo(target.x, target.y, {
-      haltForSleepers: true,
+      exploring: true,
       onStep: () => {
         const { onStep } = this.hooks;
         this.stopForFind();

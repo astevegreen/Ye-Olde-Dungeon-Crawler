@@ -1,13 +1,16 @@
 import { AutoRestManager, Monster, MovementAction, NPC, OpenDoorAction, findAStarPath, stairsLine } from '../engine';
-import type { Entity, GameEngine, Position, TileDefinition } from '../engine';
+import type { AiState, GameEngine, Position, TileDefinition } from '../engine';
 
 export interface NavigationOptions {
   stepDelayMs?: number;
   onStep?: (remainingPath: Position[]) => void;
   onComplete?: () => void;
   onCancel?: (reason: string) => void;
-  /** A sleeping foe coming into view stops the walk too (auto-explore), not only an awake one. */
-  haltForSleepers?: boolean;
+  /**
+   * Auto-explore's walk: it minds the foes a rest does (sleepers, not those running away), so it
+   * is never cut to one step, and it strikes nobody.
+   */
+  exploring?: boolean;
 }
 
 /** One walk under way. */
@@ -15,8 +18,8 @@ interface Trip {
   readonly options: NavigationOptions;
   /** With an awake foe in sight a click is one step, taken at once. */
   readonly oneStep: boolean;
-  /** Foes seen asleep on this walk: one that wakes did not "come into view". */
-  readonly dozing: Set<string>;
+  /** Foes in sight at the last step that the walk did not stop for, and what they were doing. */
+  ignored: ReadonlyMap<string, AiState>;
   /** The hero moved or opened a door; until then a stop means the click went nowhere. */
   acted: boolean;
 }
@@ -28,13 +31,25 @@ export function withArticle(name: string): string {
 
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** Every living hostile monster in sight, whatever it is doing. */
+function foesInSight(engine: GameEngine): Monster[] {
+  const { map, fov, player } = engine;
+  return map
+    .getAllEntities()
+    .filter((e): e is Monster => e instanceof Monster && e.isAlive() && fov.isVisible(e.x, e.y) && player.isHostileTo(e));
+}
+
 /**
  * The awake foes in sight: with one, a click walks a single step and a longer walk stops or
- * won't begin (owner, 21 Dec 2026). Sleepers don't count, nor do foes running away.
+ * won't begin (owner, 21 Dec 2026). Only sleepers don't count: one running away is awake, though
+ * `AutoRestManager.visibleHostiles`, which rest and auto-explore go by, leaves it out.
  */
-export function awakeFoesInSight(engine: GameEngine): Entity[] {
-  return AutoRestManager.visibleHostiles(engine).filter((foe) => !(foe instanceof Monster && foe.aiState === 'sleeping'));
+export function awakeFoesInSight(engine: GameEngine): Monster[] {
+  return foesInSight(engine).filter((foe) => foe.aiState !== 'sleeping');
 }
+
+/** What an ignored foe did when it becomes one to stop for. */
+const STIRS: Partial<Record<AiState, string>> = { sleeping: 'wakes', fleeing: 'turns on you' };
 
 const isClosedDoor = (tile: TileDefinition): boolean => Boolean(tile.isClosedDoor) || tile.type === 'door_closed';
 
@@ -81,7 +96,7 @@ export class NavigationController {
     const target = { x: targetX, y: targetY };
     const beside = stepsApart(hero, target) === 1;
     const standing = beside && engine.fov.isVisible(targetX, targetY) ? engine.map.getEntityAt(targetX, targetY) : null;
-    if (standing instanceof Monster && standing.isAlive() && hero.isHostileTo(standing)) {
+    if (!options.exploring && standing instanceof Monster && standing.isAlive() && hero.isHostileTo(standing)) {
       engine.handlePlayerAction(new MovementAction(hero, targetX - hero.x, targetY - hero.y));
       options.onStep?.([]);
       options.onComplete?.();
@@ -136,7 +151,7 @@ export class NavigationController {
       if (path) engine.log(path);
       return false;
     }
-    const foe = awakeFoesInSight(engine)[0];
+    const foe = options.exploring ? undefined : awakeFoesInSight(engine)[0];
     if (!foe) this.toldOneStep = false;
     else if (path.length > 1 && !this.toldOneStep) {
       this.toldOneStep = true;
@@ -146,7 +161,7 @@ export class NavigationController {
     this.currentPath = foe ? [path[0]] : path;
     this.isNavigating = true;
     this.passedThrough = false;
-    const trip: Trip = { options, oneStep: Boolean(foe), dozing: new Set(), acted: false };
+    const trip: Trip = { options, oneStep: Boolean(foe), ignored: new Map(), acted: false };
     this.trip = trip;
     if (trip.oneStep) {
       if (this.takeStep(trip)) this.arrived(trip);
@@ -229,7 +244,9 @@ export class NavigationController {
     // stops beside them instead, quietly at the end of the trip, with a word in the middle of it.
     const occupant = map.getEntityAt(next.x, next.y);
     if (occupant?.isAlive() && (occupant instanceof NPC || player.isHostileTo(occupant))) {
-      if (this.currentPath.length === 1 && trip.acted) this.arrived(trip);
+      // Auto-explore takes an arrival for ground reached: a foe standing on it is not one.
+      const beside = this.currentPath.length === 1 && trip.acted && !(trip.options.exploring && occupant instanceof Monster);
+      if (beside) this.arrived(trip);
       else this.halt(trip, `${this.engine.fov.isVisible(next.x, next.y) ? occupant.name : 'Something'} is in the way.`);
       return false;
     }
@@ -298,13 +315,12 @@ export class NavigationController {
     if (stairs) this.engine.log(stairs);
   }
 
-  /** Why a walk under way should stop for a foe: one awake in sight, or for auto-explore any at all. */
+  /** Why a walk under way should stop for a foe, if it should; it takes note of those it goes on past. */
   private threatToTrip(trip: Trip): string | undefined {
-    const inSight = AutoRestManager.visibleHostiles(this.engine);
-    const awake = awakeFoesInSight(this.engine);
-    const foe = awake[0] ?? (trip.options.haltForSleepers ? inSight[0] : undefined);
-    if (foe) return `${withArticle(foe.name)} ${trip.dozing.has(foe.id) ? 'wakes' : 'comes into view'}`;
-    for (const sleeper of inSight) trip.dozing.add(sleeper.id);
+    const minded = trip.options.exploring ? AutoRestManager.visibleHostiles(this.engine) : awakeFoesInSight(this.engine);
+    const foe = minded[0];
+    if (foe) return `${withArticle(foe.name)} ${STIRS[trip.ignored.get(foe.id) ?? 'hunting'] ?? 'comes into view'}`;
+    trip.ignored = new Map(foesInSight(this.engine).map((f) => [f.id, f.aiState]));
     return undefined;
   }
 

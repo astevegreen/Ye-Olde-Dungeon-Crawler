@@ -304,6 +304,19 @@ describe('MapPointer: dragging the hero', () => {
     }
   });
 
+  it('a fleeing foe coming into sight stops the flick; one in sight that turns to flee does not', () => {
+    const { send, steps, engine } = dragging();
+    const orc = new Monster({ id: 'orc', name: 'Orc', position: { x: 12, y: 12 }, aiState: 'hunting', stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } });
+    engine.map.addEntity(orc);
+    send('pointerdown', 5.5, 5.5);
+    orc.aiState = 'fleeing';
+    send('pointermove', 7.5, 5.5);
+    expect(steps).toHaveLength(2);
+    engine.map.addEntity(new Monster({ id: 'rat', name: 'Rat', position: { x: 12, y: 10 }, aiState: 'fleeing', stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } }));
+    send('pointermove', 9.5, 5.5);
+    expect(steps).toHaveLength(2);
+  });
+
   it('a kept step that played since and showed a foe stops the flick as well', () => {
     const { send, steps, engine } = dragging(() => 'kept');
     send('pointerdown', 5.5, 5.5);

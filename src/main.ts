@@ -1258,7 +1258,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const engine = activeEngine;
     if (!engine || !renderer || !hudMayAct()) return;
     const here = engine.map.getTile(engine.player.x, engine.player.y);
-    if (here?.type !== 'stairs_down' && here?.type !== 'stairs_up') {
+    const onStairs = here?.isStairsDown || here?.isStairsUp || here?.type === 'stairs_down' || here?.type === 'stairs_up';
+    if (!onStairs) {
       startTravel((nav, options) => nav.travelToStairsDown(options));
       return;
     }

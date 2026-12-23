@@ -76,12 +76,12 @@ describe('AutoPickup, tile by tile', () => {
     expect(lying(6, 5)).toEqual([]);
   });
 
-  it('leaves what the hero dropped, on that tile and on coming back to it', () => {
+  it.each([true, false])('leaves what the hero dropped, on that tile and on coming back to it (a look between: %s)', (looked) => {
     const { engine, auto, goTo, lying } = setup();
     engine.player.inventory.primaryPack.addItem(potion('dropped'));
     auto.reset(engine);
     engine.commandBus.dispatch({ type: 'drop_item', payload: { itemId: 'dropped' } });
-    auto.look(engine);
+    if (looked) auto.look(engine);
     expect(lying(5, 5)).toEqual(['dropped']);
     goTo(6, 5);
     goTo(5, 5);

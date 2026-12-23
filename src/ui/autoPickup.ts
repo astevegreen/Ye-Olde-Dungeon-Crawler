@@ -50,7 +50,7 @@ export function heroHasRoomFor(engine: GameEngine, item: Item): boolean {
 const BURDEN = [EncumbranceLevel.Unencumbered, EncumbranceLevel.Burdened, EncumbranceLevel.Overburdened, EncumbranceLevel.Immobilized];
 
 /** Whether an item's weight would slow the hero more than their pack does now (Burdened and up). */
-export function wouldSlowHero(engine: GameEngine, item: Item): boolean {
+function wouldSlowHero(engine: GameEngine, item: Item): boolean {
   const { inventory, carryStrength } = engine.player;
   const carried = inventory.totalWeight();
   const burden = (grams: number) => BURDEN.indexOf(getEncumbranceLevel(grams, carryStrength));
@@ -102,11 +102,13 @@ export class AutoPickup {
   public look(engine: GameEngine): void {
     const { player, map, currentFloor } = engine;
     const last = this.stoodAt;
-    if (last?.floor !== currentFloor || last.x !== player.x || last.y !== player.y) this.enter(engine);
-    // New underfoot with a lighter pack: the hero's own drop, not a gift the pack had no room for.
-    else if (player.inventory.totalWeight() < this.carried) {
-      for (const item of map.getItemsAt(player.x, player.y)) if (!this.lying.has(item.id)) this.dropped.add(item.id);
+    // New where the hero last stood, with a lighter pack: their own drop, not a gift the pack had no
+    // room for. Looked for there first, since a drop by mouse in the inventory is no action of its own.
+    if (last && player.inventory.totalWeight() < this.carried) {
+      const there = last.floor === currentFloor ? map : engine.getFloorMap(last.floor);
+      for (const item of there?.getItemsAt(last.x, last.y) ?? []) if (!this.lying.has(item.id)) this.dropped.add(item.id);
     }
+    if (last?.floor !== currentFloor || last.x !== player.x || last.y !== player.y) this.enter(engine);
     this.settle(engine);
   }
 

@@ -1,6 +1,6 @@
-import { AutoRestManager, Container } from '../engine';
+import { AutoRestManager, Container, EncumbranceLevel, getEncumbranceLevel } from '../engine';
 import type { GameEngine, Item, Position } from '../engine';
-import { heroHasRoomFor, wouldSlowHero } from './autoPickup';
+import { heroHasRoomFor } from './autoPickup';
 import { trapInTheWay, withArticle, type NavigationController } from './navigation';
 
 /** The eight steps, straight ones first, so a tie between equally near tiles goes the straight way. */
@@ -146,9 +146,10 @@ export class AutoExplorer {
     return fresh.filter(({ item }) => !this.leftBehind.has(item.id));
   }
 
-  /** Whether to walk to an item: stepping on it picks it up, and its weight does not slow the hero further. */
+  /** Whether to walk to an item: stepping on it picks it up, and its weight does not pin the hero (coins; `gathers` leaves other heavy things). */
   private worthGoingTo(item: Item): boolean {
-    return this.gathers(item) && !wouldSlowHero(this.engine, item);
+    const { inventory, carryStrength } = this.engine.player;
+    return this.gathers(item) && getEncumbranceLevel(inventory.totalWeight() + item.totalWeight(), carryStrength) !== EncumbranceLevel.Immobilized;
   }
 
   /** Puts the items in view that the hero would pick up on the list to go to. */

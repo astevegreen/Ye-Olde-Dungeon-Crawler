@@ -123,6 +123,14 @@ describe('InventoryController', () => {
       expect(dispatch).not.toHaveBeenCalled();
     });
 
+    it('E on something not yet taken says to take it first', () => {
+      engine.map.addItemAt(5, 5, ware('gem', 'Gem', { identified: true }));
+      c.selectCell('ground', 0);
+      expect(c.handleKeyDown(key('KeyE'))).toBe(true);
+      expect(engine.messages.at(-1)).toBe('Take the Gem (T) before you equip it.');
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
     it('T with nothing selected takes the only thing there, and else says what to do', () => {
       expect(c.handleKeyDown(key('KeyT'))).toBe(true);
       expect(engine.messages.at(-1)).toBe('There is nothing here to take.');

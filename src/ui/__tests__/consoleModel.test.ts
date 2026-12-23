@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Container, GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
+import { Container, GameEngine, GameMap, TILES, TrapInstance, Player, Monster, Item, NPC } from '../../engine';
 import { COTW_PACTS } from '../../content/cotw/pacts';
 import { getObjectiveLine, getTrayChips, getCompanionCard, resolveContextAction, bearingTo } from '../console/consoleModel';
 
@@ -81,12 +81,11 @@ describe('resolveContextAction', () => {
 
   it('R-rend-2 · offers to disarm a trap the hero has found beside them, and not one still hidden', () => {
     const engine = buildEngine();
-    // The model reads only where a trap is and what the hero knows of it.
-    const trap = { id: 't', type: 'pit', x: 11, y: 10, revealed: false, disarmed: false };
-    engine.map.addTrap(trap as never);
+    const trap = new TrapInstance({ id: 't', type: 'pit', x: 11, y: 10, disarmDifficulty: 99 });
+    engine.map.addTrap(trap);
     expect(resolveContextAction(engine).kind).not.toBe('disarm');
     trap.revealed = true;
-    expect(resolveContextAction(engine)).toMatchObject({ kind: 'disarm', verb: 'Disarm', x: 11, y: 10 });
+    expect(resolveContextAction(engine)).toMatchObject({ kind: 'disarm', verb: 'Disarm', target: 'pit trap, 0%', x: 11, y: 10 });
   });
 
   it('offers the stairs underfoot', () => {
@@ -154,7 +153,7 @@ describe('resolveContextAction', () => {
     expect(resolveContextAction(engine, keyFor)).toMatchObject({ kind: 'rest', nativeKey: 'N' });
     // Unbound: no key named at all, rather than a stale one.
     expect(resolveContextAction(engine).nativeKey).toBeUndefined();
-    engine.map.addTrap({ id: 't', type: 'pit', x: 11, y: 10, revealed: true, disarmed: false } as never);
+    engine.map.addTrap(new TrapInstance({ id: 't', type: 'pit', x: 11, y: 10, revealed: true }));
     expect(resolveContextAction(engine, keyFor)).toMatchObject({ kind: 'disarm', nativeKey: '⇧X' });
     engine.map.setTile(10, 10, TILES.STAIRS_DOWN);
     expect(resolveContextAction(engine, keyFor)).toMatchObject({ kind: 'descend', nativeKey: 'Y' });

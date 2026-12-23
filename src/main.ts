@@ -64,7 +64,7 @@ import { FeedbackModal } from './ui/feedbackModal';
 import { SagaShareModal } from './ui/sagaShareModal';
 import { GameOverDialog } from './ui/gameOverDialog';
 import { recentMessagesHtml } from './ui/recentMessages';
-import { autoPickupTakes, autoPickupTargets } from './ui/autoPickup';
+import { AutoPickup, autoPickupTakes } from './ui/autoPickup';
 import { EndingDialog } from './ui/endingDialog';
 import { epitaphHtml } from './ui/epitaph';
 import { ContextHelp } from './ui/help/contextHelp';
@@ -87,7 +87,7 @@ import { SaveQuitModal } from './ui/saveQuitModal';
 import { SaveSlotModal } from './ui/saveSlotModal';
 import { showToast } from './ui/toast';
 import { safely } from './ui/safeStep';
-import { keyLabel } from './ui/keyLabel';
+import { keyLabel, keyName, spellShift } from './ui/keyLabel';
 import { expandCompressedReplay } from './ui/replayCodec';
 import { replayProfile } from './ui/replayProfile';
 import { SessionGuard } from './ui/sessionGuard';
@@ -355,7 +355,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (levelUpToast?.turn === engine.turnCount) levelUpToast.el?.remove();
     const code = settingsManager.getCodesForAction('character_menu')[0];
     const points = engine.player.unspentStatPoints ?? 0;
-    const spend = points > 0 ? ` ${points} point${points === 1 ? '' : 's'} to spend${code ? `: ${keyLabel(code)} opens the Character tab` : ''}.` : '';
+    const spend = points > 0 ? ` ${points} point${points === 1 ? '' : 's'} to spend${code ? `: ${keyName(code)} opens the Character tab` : ''}.` : '';
     levelUpToast = { turn: engine.turnCount, el: showToast(`Level ${engine.player.level}!${spend}`, 'success', 6000) };
   }
 
@@ -719,10 +719,10 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  /** The label of the first key bound to an action ("N", "⇧G"), as the player bound it. */
+  /** The name of the first key bound to an action ("N", "Shift+G"), as the player bound it. */
   const keyFor = (action: string): string | undefined => {
     const code = settingsManager.getCodesForAction(action)[0];
-    return code ? keyLabel(code) : undefined;
+    return code ? keyName(code) : undefined;
   };
 
   consoleExtras = new ConsoleExtras({
@@ -807,15 +807,9 @@ window.addEventListener('DOMContentLoaded', () => {
   window.__cotwLogRuns = () => (activeEngine ? collapseByAction(activeEngine.messages, logGroups.observe(activeEngine.messages)) : []);
   // Auto-pickup happens only on entering a tile, so what the hero drops stays dropped: coins
   // always, other items by the kinds ticked in the settings (`autoPickup.ts`, tracker 2.5).
-  let lastAutoPickupTile: string | null = null;
-
-  function checkAutoPickup(engine: GameEngine): void {
-    if (!engine.player.isAlive()) return;
-    inputHandler?.autoExplorer?.look(); // what lies underfoot now is not one to walk back to
-    const tileKey = `${engine.currentFloor}:${engine.player.x},${engine.player.y}`;
-    if (tileKey === lastAutoPickupTile) return;
-    lastAutoPickupTile = tileKey;
-    for (const item of autoPickupTargets(engine, settingsManager.getSettings().autoPickup)) {
+  const autoPickup = new AutoPickup(
+    () => settingsManager.getSettings().autoPickup,
+    (engine, item) => {
       engine.commandBus.dispatch({
         type: 'pickup_item',
         payload: { itemId: item.id, freeAction: true },
@@ -824,6 +818,12 @@ window.addEventListener('DOMContentLoaded', () => {
       // failure is shown here, or the next action would overwrite it unseen (R-main-8).
       reportPipelineError(engine.lastActionResult);
     }
+  );
+
+  function checkAutoPickup(engine: GameEngine): void {
+    if (!engine.player.isAlive()) return;
+    inputHandler?.autoExplorer?.look(); // what lies underfoot now is not one to walk back to
+    autoPickup.look(engine);
   }
 
   /** A melee blow's swing on its target, when the hero can see it; ambient, it never holds input (§4). */
@@ -1052,9 +1052,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const controlsPrimer = new ControlsPrimer({
     keyFor: (action) => {
       const code = settingsManager.getCodesForAction(action)[0];
-      return code ? keyLabel(code) : undefined;
+      return code ? keyName(code) : undefined;
     },
-    keysFor: (action) => settingsManager.getCodesForAction(action).map(keyLabel),
+    keysFor: (action) => settingsManager.getCodesForAction(action).map(keyName),
     // Getters: the primer opens after launchGame, once the new hero's engine exists.
     spellNames: () => {
       const engine = activeEngine;
@@ -1076,7 +1076,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return code ? keyLabel(code) : undefined;
   };
   const messageLogModal = new MessageLogModal({
-    openKey: messageLogKey,
+    openKey: () => spellShift(messageLogKey() ?? '') || undefined,
     isOpenKey: (e) => settingsManager.getActionForCode(e.shiftKey ? `Shift+${e.code}` : e.code) === 'message_log',
     onClose: () => {
       popModal(messageLogModal.id);
@@ -1255,10 +1255,16 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   hudStairsBtn?.addEventListener('click', () => {
-    if (activeEngine && renderer && hudMayAct()) {
-      runAndExplain(activeEngine, new ClimbStairsAction(activeEngine.player));
-      void processVisualEffectsAndRender();
+    const engine = activeEngine;
+    if (!engine || !renderer || !hudMayAct()) return;
+    const here = engine.map.getTile(engine.player.x, engine.player.y);
+    const onStairs = here?.isStairsDown || here?.isStairsUp || here?.type === 'stairs_down' || here?.type === 'stairs_up';
+    if (!onStairs) {
+      startTravel((nav, options) => nav.travelToStairsDown(options));
+      return;
     }
+    runAndExplain(engine, new ClimbStairsAction(engine.player));
+    void processVisualEffectsAndRender();
   });
 
   const healthOrbEl = document.getElementById('hud-health-orb');
@@ -1451,11 +1457,11 @@ window.addEventListener('DOMContentLoaded', () => {
     renderer.torchlightEnabled = settingsManager.getSettings().torchlightEnabled;
     syncIdleMotion();
     renderer.onFocusEntityChanged = (id) => combatSidebar.setFocusedEntity(id);
-    // A click while aiming fires as Enter does (tracker 4.4): the spell, the targeting
+    // A click while aiming fires as Enter does (tracker 4.4), its warning for no foe in sight too: the spell, the targeting
     // entry off the stack (the overlay's `onClose`), and the action's effects played.
     renderer.onAimFire = () => {
       if (!renderer || !activeEngine || !renderer.targetingOverlay.isOpen) return;
-      renderer.targetingOverlay.confirmFire(activeEngine);
+      renderer.targetingOverlay.confirmClick(activeEngine);
       void processVisualEffectsAndRender();
     };
     // Every way the aim closes (fire, Escape, the HUD Look or Map button, the palette)
@@ -1485,6 +1491,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // A click ends a rest and does no more, as a key does; a walk it redirects.
     renderer.canAct = () => (inputHandler?.autoRestRunner?.active ? hudMayAct() : playerCanAct());
     renderer.onDragStep = (dx, dy) => inputHandler?.tapStep(dx, dy) ?? 'refused';
+    renderer.onClickHeld = (play) => inputHandler?.keepClick(play);
     renderer.mapOverlay.onTravel = (x, y) => {
       if (playerCanAct()) startTravel((nav, options) => nav.travelTo(x, y, options));
     };
@@ -1560,7 +1567,7 @@ window.addEventListener('DOMContentLoaded', () => {
     firstTimeHints.clear();
     logGroups.reset();
     combatText.reset(engine);
-    lastAutoPickupTile = `${engine.currentFloor}:${engine.player.x},${engine.player.y}`;
+    autoPickup.reset(engine);
     renderVitalOrbs(engine);
     updateMessageLog(engine);
 

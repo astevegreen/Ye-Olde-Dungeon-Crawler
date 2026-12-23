@@ -53,6 +53,8 @@
 #title-screen .roster-col { min-height: 0; }
 #title-screen #roster-list { flex: 1; height: auto; min-height: 160px; }
 #title-screen .new-char-col { overflow-y: auto; }
+#title-screen .roll-btns { display: flex; gap: 4px; }
+#title-screen .roll-btns button:disabled { visibility: hidden; }
 /* Actions that need a hero show once there is one, instead of sitting there disabled. */
 #title-screen .retro-btn-row button:disabled,
 #btn-title-savecode:disabled { display: none; }

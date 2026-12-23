@@ -56,8 +56,8 @@ export class TargetingOverlay implements UIModal {
   private engine?: GameEngine;
   /** The player has moved or pointed the reticle since the aim opened: the spot is chosen. */
   private reticleMoved = false;
-  /** The "nothing in sight" warning has been shown for this aim. */
-  private warned = false;
+  /** The tile the "nothing in sight" warning was last given for, in this aim. */
+  private warnedAt: { x: number; y: number } | null = null;
   /** A cast from this aim was refused for where it was aimed, and the aim stayed up. */
   private refused = false;
   /** The floor the aim opened on: on any other, what was aimed at is gone. */
@@ -81,7 +81,7 @@ export class TargetingOverlay implements UIModal {
     this.engine = engine;
     this.activeEntry = entry;
     this.reticleMoved = false;
-    this.warned = false;
+    this.warnedAt = null;
     this.refused = false;
     this.openedOn = engine.map;
 
@@ -139,14 +139,31 @@ export class TargetingOverlay implements UIModal {
    */
   private confirmKey(engine: GameEngine, e: KeyboardEvent): ActionResult | null {
     if (e.repeat && this.refused) return null;
-    const spell = this.activeEntry?.spellDef;
-    if (!spell || this.reticleMoved || !aimsAtFoes(spell) || visibleFoes(engine).length > 0 || swapsWithCreature(engine, spell, this.reticleX, this.reticleY)) {
-      return this.confirmFire(engine);
-    }
+    if (this.reticleMoved || !this.lacksAFoe(engine)) return this.confirmFire(engine);
     if (e.repeat) return null;
-    if (this.warned) return this.confirmFire(engine);
-    this.warned = true;
-    engine.log(NOTHING_IN_SIGHT);
+    return this.warnThenFire(engine, NOTHING_IN_SIGHT);
+  }
+
+  /**
+   * A click, which put the reticle on its tile first (`aimAt`). With no foe in sight it was most
+   * likely meant as a walk, so it is held once, free, wherever it lands: a second click on the
+   * same tile casts, one elsewhere is held again.
+   */
+  public confirmClick(engine: GameEngine): ActionResult | null {
+    return this.lacksAFoe(engine) ? this.warnThenFire(engine, NOTHING_IN_SIGHT_CLICK) : this.confirmFire(engine);
+  }
+
+  /** Whether the cast is meant for a foe and has none in sight, nor a creature under the reticle to swap with. */
+  private lacksAFoe(engine: GameEngine): boolean {
+    const spell = this.activeEntry?.spellDef;
+    return !!spell && aimsAtFoes(spell) && visibleFoes(engine).length === 0 && !swapsWithCreature(engine, spell, this.reticleX, this.reticleY);
+  }
+
+  /** Says once for the reticle's tile that nothing is in sight; the next confirm there casts. */
+  private warnThenFire(engine: GameEngine, warning: string): ActionResult | null {
+    if (this.warnedAt?.x === this.reticleX && this.warnedAt.y === this.reticleY) return this.confirmFire(engine);
+    this.warnedAt = { x: this.reticleX, y: this.reticleY };
+    engine.log(warning);
     this.notify();
     return null;
   }
@@ -219,7 +236,7 @@ export class TargetingOverlay implements UIModal {
     this.mode = 'closed';
     this.activeEntry = undefined;
     this.reticleMoved = false;
-    this.warned = false;
+    this.warnedAt = null;
     this.refused = false;
     this.openedOn = undefined;
     this.notify();
@@ -519,6 +536,7 @@ export class TargetingOverlay implements UIModal {
 
 /** What the log says when a cast for a foe is aimed with none in sight (the first confirm). */
 const NOTHING_IN_SIGHT = 'Nothing in sight. Enter again to cast anyway';
+const NOTHING_IN_SIGHT_CLICK = 'Nothing in sight. Click there again to cast anyway, or press Esc to put the spell away.';
 
 /** Effect primitives that act on a creature the spell reaches, as opposed to terrain, summons, sight or the caster. */
 const FOE_EFFECTS = new Set(['damage', 'applyStatus', 'push', 'pull', 'swap', 'chain']);

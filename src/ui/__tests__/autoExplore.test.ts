@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GameEngine, GameMap, TILES, Player, Monster, Item } from '../../engine';
+import { GameEngine, GameMap, TILES, TrapInstance, Player, Monster, Item } from '../../engine';
 import { NavigationController } from '../navigation';
 import { AutoExplorer, nearestFrontier } from '../autoExplore';
 
@@ -223,6 +223,15 @@ describe('AutoExplorer', () => {
     explorer.start();
     walk(engine, 8000, 5);
     expect(engine.messages.at(-1)).toBe('Nothing you can reach is left unexplored here.');
+  });
+
+  it('names the known trap that bars the way to more', () => {
+    const engine = corridor();
+    engine.map.addTrap(new TrapInstance({ id: 't', type: 'pit', x: 4, y: 5, revealed: true }));
+    const explorer = new AutoExplorer(engine, new NavigationController(engine));
+    explorer.start();
+    walk(engine, 2000);
+    expect(engine.messages.at(-1)).toBe('Nothing you can reach is left unexplored here. The pit trap you found bars the way to more.');
   });
 
   it('never walks back to what the hero dropped', () => {

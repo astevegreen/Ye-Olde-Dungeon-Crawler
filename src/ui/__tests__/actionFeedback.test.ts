@@ -24,7 +24,7 @@ describe('runAndExplain', () => {
   it('says why climbing failed with no stairs underfoot', () => {
     const res = runAndExplain(engine, new ClimbStairsAction(player));
     expect(res.success).toBe(false);
-    expect(last()).toBe('There are no stairs here to climb.');
+    expect(last()).toBe('There are no stairs here.');
   });
 
   it('says why channelling failed with no Rune of Return', () => {

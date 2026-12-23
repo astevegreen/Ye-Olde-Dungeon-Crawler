@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { keyLabel, codesLabel } from '../keyLabel';
+import { keyLabel, keyName, codesLabel } from '../keyLabel';
 import { keyChip } from '../html';
 
 describe('keyLabel', () => {
@@ -31,5 +31,11 @@ describe('keyLabel', () => {
 
   it('joins several keys', () => {
     expect(codesLabel(['ArrowLeft', 'KeyA'])).toBe('◀ / A');
+  });
+
+  it('spells Shift out where there is room: a tester read the chip as a plain O (AI playtest round 12)', () => {
+    expect(keyName('Shift+KeyO')).toBe('Shift+O');
+    expect(keyName('KeyO')).toBe('O');
+    expect(codesLabel(['Shift+KeyO', 'F1'])).toBe('Shift+O / F1');
   });
 });

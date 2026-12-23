@@ -22,7 +22,7 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
-Open now: chunk Z.
+Open now: none.
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -153,34 +153,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The natives of floors 5-9 attack for less than floor 1's rat (13) since the early hits were raised: skeleton 7, wolf 8,
   nisse 6, Glacier-Borer 9, winter hag 4 (`src/content/cotw/monsters/`). From a defense of 11 up both deal 2, but a
   lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
-
-## Chunk Z: walking, aiming and traps (`src/main.ts`, `src/ui/autoExplore.ts`, `src/ui/autoPickup.ts`, `src/ui/autoRestRunner.ts`, `src/ui/navigation.ts`, `src/ui/console/`, `src/ui/keyLabel.ts`, `src/ui/title-screen.ts`, `src/rendering/mapPointer.ts`, `src/engine/dungeon/traps.ts`, `src/engine/actions/stairs.ts`)
-- With the aim open, a click meant as a walk fires at bare floor: `onAimFire` (`src/main.ts:1458`) calls `confirmFire`
-  directly, past the "nothing in sight" warning Enter gets (`confirmKey`, `src/rendering/targeting-overlay.ts:140`).
-  [23 Dec 2026, AI playtest rounds 12-13, 4 testers wasted a spell]
-- A failed disarm reads as a new trap: "Your tools slip!" is returned but not logged (`src/engine/dungeon/traps.ts:205`),
-  and the pit's line says "hidden" for a trap already found (`:117`). The button gives no odds
-  (`src/ui/console/consoleModel.ts:129`), and a pit takes 10. [23 Dec 2026, AI playtest rounds 12-13, 3 of 10]
-- Auto-explore and auto-pickup take items until the hero is Burdened, and take back what was just dropped
-  (`src/ui/autoExplore.ts:151`, `src/ui/autoPickup.ts:52`). [23 Dec 2026, AI playtest rounds 12-13, 2 of 10]
-- Resting plays at 30 ms a turn at any length (`src/ui/autoRestRunner.ts:47`); quicken a long rest as long walks do.
-  [23 Dec 2026, AI playtest rounds 12-13, 14 of 20]
-- The Stairs button only works on the stairs, and its refusal says "climb" to a player going down (`src/main.ts:1259`,
-  `src/engine/actions/stairs.ts:108`): walk to known stairs. [23 Dec 2026, AI playtest rounds 12-13, 3 of 10]
-- `⇧O` is read as O, which opens the Story tab (`src/ui/keyLabel.ts:54`): write "Shift+O" where there is room.
-  [23 Dec 2026, AI playtest rounds 12-13, 3 of 10]
-- F pressed again as a foe dies on the stairs takes the stairs: the "press again" guard holds resting only
-  (`src/ui/console/contextKeyGuard.ts:18`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
-- "No clear path" doesn't say that a known trap is what blocks the way (`src/ui/navigation.ts:190`,
-  `src/ui/autoExplore.ts:29`). [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
-- Poison stops a walk at every step, since any lost health does (`src/ui/navigation.ts:280`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
-- A map click while effects play is dropped without a word, where a key is kept (`src/rendering/mapPointer.ts:234`).
-  [23 Dec 2026, AI playtest rounds 12-13, with the 13 who found input lost after a spell]
-- Rerolling the attributes at hero creation can't be undone (`rerollStats`, `src/ui/title-screen.ts:455`): offer the last
-  roll back. [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
-- In the inventory, T (take) does nothing until an item is selected, and E falls through to the Character tab
-  (`src/ui/inventory/inventoryController.ts:690`, `:702`, `:751`).
-  [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
 
 ## Unsorted
 - The shop at UI scale 1.5 on 1366x768 fits, with no room to spare: no line of a description shows before scrolling, Astrid's

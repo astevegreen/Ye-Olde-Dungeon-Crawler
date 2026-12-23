@@ -117,8 +117,34 @@ describe('InventoryController', () => {
       expect(engine.map.getItemsAt(5, 5)).toEqual([]);
     });
 
-    it('lets E and P fall through to the menu (they switch tabs) when there is nothing to act on', () => {
-      expect(c.handleKeyDown(key('KeyE'))).toBe(false);
+    it('E with nothing selected says what to select, and stays on the tab (AI playtest round 12)', () => {
+      expect(c.handleKeyDown(key('KeyE'))).toBe(true);
+      expect(engine.messages.at(-1)).toBe('Select something in your pack to equip, or something worn to take off.');
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('E on something not yet taken says to take it first', () => {
+      engine.map.addItemAt(5, 5, ware('gem', 'Gem', { identified: true }));
+      c.selectCell('ground', 0);
+      expect(c.handleKeyDown(key('KeyE'))).toBe(true);
+      expect(engine.messages.at(-1)).toBe('Take the Gem (T) before you equip it.');
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it('T with nothing selected takes the only thing there, and else says what to do', () => {
+      expect(c.handleKeyDown(key('KeyT'))).toBe(true);
+      expect(engine.messages.at(-1)).toBe('There is nothing here to take.');
+      engine.map.addItemAt(5, 5, ware('gem', 'Gem'));
+      engine.map.addItemAt(5, 5, ware('coal', 'Coal'));
+      c.handleKeyDown(key('KeyT'));
+      expect(engine.messages.at(-1)).toBe('Select what to take first.');
+      expect(dispatch).not.toHaveBeenCalled();
+      engine.map.removeItemAt(5, 5, 'coal');
+      c.handleKeyDown(key('KeyT'));
+      expect(dispatch).toHaveBeenCalledWith({ type: 'pickup_item', payload: { itemId: 'gem' } });
+    });
+
+    it('lets P fall through to the menu (it switches tabs) when there is nothing to act on', () => {
       expect(c.handleKeyDown(key('KeyP'))).toBe(false);
       expect(c.handleKeyDown(key('KeyD'))).toBe(false);
       expect(dispatch).not.toHaveBeenCalled();

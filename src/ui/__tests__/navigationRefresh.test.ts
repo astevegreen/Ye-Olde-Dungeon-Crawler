@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GameEngine, GameMap, TILES, Player, Monster, Item, NPC } from '../../engine';
+import { GameEngine, GameMap, TILES, TrapInstance, Player, Monster, Item, NPC } from '../../engine';
 import type { ItemModifier } from '../../engine';
 import { NavigationController } from '../navigation';
 
@@ -203,5 +203,64 @@ describe('click-to-travel past what it already knew of', () => {
       'Path interrupted! An Orc comes into view!',
       expect.stringContaining('You stand upon stairs leading up'),
     ]);
+  });
+});
+
+// AI playtest rounds 12-13: a poisoned hero's walk stopped at every step, and a known trap in a
+// corridor gave a bare "No clear path".
+describe('click-to-travel, poison and known traps', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+  const poison = (engine: GameEngine) => engine.player.statusManager.applyStatus({ type: 'poison', duration: 50, magnitude: 1 } as never);
+  const trip = (engine: GameEngine) => {
+    const reasons: string[] = [];
+    new NavigationController(engine).navigatePlayerTo(9, 10, { stepDelayMs: 10, onCancel: (r) => reasons.push(r) });
+    return reasons;
+  };
+
+  it('a hero already poisoned walks on', () => {
+    const engine = buildEngine();
+    poison(engine);
+    const reasons = trip(engine);
+    vi.advanceTimersByTime(500);
+    expect(engine.player.hp).toBeLessThan(50);
+    expect(engine.player.x).toBe(9);
+    expect(reasons).toEqual([]);
+  });
+
+  it('poison caught on the way stops the walk', () => {
+    const engine = buildEngine();
+    const reasons = trip(engine);
+    vi.advanceTimersByTime(15);
+    poison(engine);
+    vi.advanceTimersByTime(500);
+    expect(reasons).toHaveLength(1);
+    expect(engine.player.x).toBeLessThan(9);
+  });
+
+  it.each([14, 10])('poison stops the walk at every tick from a quarter of full health down (from %i of 50)', (hp) => {
+    const engine = buildEngine();
+    engine.player.hp = hp;
+    poison(engine);
+    const reasons = trip(engine);
+    vi.advanceTimersByTime(500);
+    expect(reasons).toHaveLength(1);
+    expect(engine.player.hp).toBeGreaterThan(hp - 5);
+  });
+
+  it('names the known trap that bars the only way', () => {
+    const map = new GameMap(20, 20, TILES.WALL);
+    for (let x = 2; x <= 9; x++) map.setTile(x, 10, TILES.FLOOR);
+    const engine = new GameEngine({ map, player: new Player({ id: 'hero', name: 'Hero', position: { x: 2, y: 10 } }) });
+    engine.fov.update(engine.map, 2, 10, 20);
+    map.addTrap(new TrapInstance({ id: 't', type: 'pit', x: 5, y: 10, revealed: true }));
+    trip(engine);
+    expect(engine.messages.at(-1)).toBe('No clear path to that location: the pit trap you found is in the way.');
   });
 });

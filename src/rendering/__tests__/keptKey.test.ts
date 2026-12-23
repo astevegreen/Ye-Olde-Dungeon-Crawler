@@ -438,3 +438,47 @@ it('Shift+F walks to the stairs down', () => {
   expect(travelToStairsDown).toHaveBeenCalledOnce();
   s.ih.destroy();
 });
+
+// AI playtest round 13: a click on the map while an effect played was lost.
+describe('a click on the map while effects play', () => {
+  let s: ReturnType<typeof setup>;
+  const click = vi.fn();
+  beforeEach(() => {
+    s = setup();
+    click.mockClear();
+  });
+  afterEach(() => s.ih.destroy());
+
+  it('is kept and plays once when they end, in place of a key, and a key in place of it', () => {
+    let release = s.ih.holdInput();
+    s.tap('Space');
+    s.ih.keepClick(click);
+    expect(click).not.toHaveBeenCalled();
+    release();
+    expect(click).toHaveBeenCalledOnce();
+    expect(s.acted).toEqual([]);
+    release = s.ih.holdInput();
+    s.ih.keepClick(click);
+    s.tap('Space');
+    release();
+    expect(click).toHaveBeenCalledOnce();
+    expect(s.acted).toEqual([WaitAction.name]);
+  });
+
+  it('is dropped by a blow, by Escape and under a window, and is nothing once input is free', () => {
+    let release = s.ih.holdInput();
+    s.ih.keepClick(click);
+    s.engine.player.hp -= 1;
+    release();
+    release = s.ih.holdInput();
+    s.ih.keepClick(click);
+    s.tap('Escape');
+    release();
+    s.ih.keepClick(click);
+    s.ih.modalStack.push({ id: 'w', isOpen: true, handleKeyDown: () => true, close() {} });
+    release = s.ih.holdInput();
+    s.ih.keepClick(click);
+    release();
+    expect(click).not.toHaveBeenCalled();
+  });
+});

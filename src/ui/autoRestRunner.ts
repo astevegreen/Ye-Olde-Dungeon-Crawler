@@ -8,6 +8,11 @@ export interface AutoRestRunnerOptions {
   onComplete?: (result: AutoRestStepResult) => void;
 }
 
+/** The pause between a rest's turns; a long one gets quicker once its first turns showed the clock run. */
+const STEP_MS = 30;
+const LONG_REST_STEP_MS = 8;
+const LONG_REST_AFTER = 10;
+
 /**
  * UI runner that orchestrates an interruptible rest loop with visual frame yields.
  */
@@ -44,7 +49,6 @@ export class AutoRestRunner {
     const initialMana = player.mana;
     let currentTurn = 0;
     const maxTurns = options?.maxTurns ?? 100;
-    const stepDelay = options?.stepDelayMs ?? 30;
 
     const step = () => {
       if (!this.isRunning) return;
@@ -78,7 +82,7 @@ export class AutoRestRunner {
       }
 
       // Schedule next step after delay
-      this.timerId = window.setTimeout(step, stepDelay);
+      this.timerId = window.setTimeout(step, options?.stepDelayMs ?? (currentTurn >= LONG_REST_AFTER ? LONG_REST_STEP_MS : STEP_MS));
     };
 
     // Begin first step

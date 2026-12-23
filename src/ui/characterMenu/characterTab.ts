@@ -332,7 +332,7 @@ export class CharacterTab implements MenuTab {
     const planned = this.draft.total;
     const keys = [
       { keys: ['S', 'D', 'C', 'I'], label: 'plan a point' },
-      { keys: ['⇧'], label: '+key remove' },
+      { keys: ['Shift'], label: '+key remove' },
       { keys: ['Z'], label: 'undo' },
     ];
     if (player?.hasDiscoveredRune) keys.splice(1, 0, { keys: ['1', '2', '3'], label: 'rune ranks' });

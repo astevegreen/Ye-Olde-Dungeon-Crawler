@@ -246,6 +246,45 @@ test.describe('by touch', () => {
   });
 });
 
+test('the Stairs button walks to the stairs down, and takes them from there', async ({ page }) => {
+  await hall(page);
+  await page.evaluate(() => {
+    const e = window.__cotwEngine!;
+    e.map.setTile(24, 15, { ...e.map.getTile(1, 1)!, type: 'stairs_down', name: 'Stairs Down', isStairsDown: true });
+  });
+  await page.locator('#btn-hud-stairs').click();
+  await expect.poll(async () => (await state(page)).at).toEqual([24, 15]);
+  await atRest(page);
+  expect(await page.evaluate(() => window.__cotwEngine!.currentFloor)).toBe(2);
+  await page.locator('#btn-hud-stairs').click();
+  await expect.poll(() => page.evaluate(() => window.__cotwEngine!.currentFloor)).toBe(3);
+});
+
+test('a click while effects play is kept, and walks when they end', async ({ page }) => {
+  await hall(page);
+  await page.evaluate(() => ((window as any).__release = window.__cotwInputHandler!.holdInput()));
+  await clickTile(page, [23, 15]);
+  await atRest(page);
+  expect((await state(page)).at).toEqual([20, 15]);
+  await page.evaluate(() => (window as any).__release());
+  await expect.poll(async () => (await state(page)).at).toEqual([23, 15]);
+});
+
+test('with a spell aimed and no foe in sight, a click on the floor warns and costs nothing; a second there casts', async ({ page }) => {
+  await hall(page);
+  const before = await state(page);
+  const aiming = () => page.evaluate(() => window.__cotwRenderer!.targetingOverlay.isOpen);
+  await page.keyboard.press('Digit1');
+  await expect.poll(aiming).toBe(true);
+  await clickTile(page, [23, 15]);
+  await expect.poll(async () => (await state(page)).log).toContain('Click there again to cast anyway');
+  expect(await state(page)).toMatchObject({ at: [20, 15], turn: before.turn });
+  expect(await aiming()).toBe(true);
+  await clickTile(page, [23, 15]);
+  await expect.poll(async () => (await state(page)).turn).toBe(before.turn + 1);
+  expect(await aiming()).toBe(false);
+});
+
 test('Shift+F and a click on the full map walk there; neither begins with an awake foe in sight', async ({ page }) => {
   await hall(page);
   await page.evaluate(() => {

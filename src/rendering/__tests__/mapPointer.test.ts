@@ -79,6 +79,19 @@ describe('MapPointer', () => {
     expect(navigatePlayerTo).not.toHaveBeenCalled();
   });
 
+  it('a click made while the hero may not act is handed over, and walks to its own tile when played', () => {
+    const navigatePlayerTo = vi.fn();
+    let free = false;
+    const held: Array<() => void> = [];
+    const host = fakeHost({ canAct: () => free, onClickHeld: (play: () => void) => held.push(play), navigationController: { navigatePlayerTo } });
+    mount(host).fire('click', 9, 9);
+    expect(navigatePlayerTo).not.toHaveBeenCalled();
+    free = true;
+    host.frame.camera.screenToWorld = () => ({ x: 1, y: 1 }); // the camera moved meanwhile
+    held[0]();
+    expect(navigatePlayerTo).toHaveBeenCalledWith(9, 9, expect.any(Object));
+  });
+
   it('a click beside the hero on an open door closes it', () => {
     const host = fakeHost();
     host.engine.map.getTile = () => ({ type: 'door_open' });

@@ -89,6 +89,8 @@ export class TitleScreen {
   private readonly rollPrng = new PRNG((Date.now() ^ 0x5f3759df) >>> 0);
   private attributes: CharacterAttributes = { strength: 12, intelligence: 12, constitution: 12, dexterity: 12 };
   private poolPoints = 5;
+  /** The roll before this one, with its points as they were placed; none before the first reroll. */
+  private previousRoll: { attributes: CharacterAttributes; poolPoints: number } | null = null;
 
   // Hall of Fame leaderboard
   public readonly leaderboard: Leaderboard = new Leaderboard(getBrowserStorage() ?? undefined);
@@ -113,7 +115,7 @@ export class TitleScreen {
     });
 
     this.bindDomElements();
-    this.rerollStats();
+    this.rollStats();
   }
 
   private bindDomElements(): void {
@@ -229,6 +231,7 @@ export class TitleScreen {
     // Stat roll 3d6 button
     const rollBtn = document.getElementById('btn-roll-dice');
     rollBtn?.addEventListener('click', () => this.rerollStats());
+    document.getElementById('btn-roll-back')?.addEventListener('click', () => this.swapToPreviousRoll());
 
     // Stat adjustment buttons
     document.getElementById('btn-dec-str')?.addEventListener('click', () => this.adjustStat('strength', -1));
@@ -452,7 +455,23 @@ export class TitleScreen {
     document.getElementById('btn-diff-hard')?.classList.toggle('active', diff === 'hard');
   }
 
+  /** Rolls again, keeping the roll on screen for `swapToPreviousRoll`. */
   public rerollStats(): void {
+    this.previousRoll = { attributes: { ...this.attributes }, poolPoints: this.poolPoints };
+    this.rollStats();
+  }
+
+  /** Brings the previous roll back; the one it replaces can be brought back the same way. */
+  private swapToPreviousRoll(): void {
+    const previous = this.previousRoll;
+    if (!previous) return;
+    this.previousRoll = { attributes: { ...this.attributes }, poolPoints: this.poolPoints };
+    this.attributes = previous.attributes;
+    this.poolPoints = previous.poolPoints;
+    this.updateStatRollUi();
+  }
+
+  private rollStats(): void {
     const roll = CharacterRoller.generateRoll(this.rollPrng.next.bind(this.rollPrng));
     this.attributes = roll.attributes;
     this.poolPoints = roll.availablePoints;
@@ -482,6 +501,8 @@ export class TitleScreen {
     if (conEl) conEl.textContent = this.attributes.constitution.toString();
     if (dexEl) dexEl.textContent = this.attributes.dexterity.toString();
     if (poolEl) poolEl.textContent = this.poolPoints.toString();
+    const backBtn = document.getElementById('btn-roll-back') as HTMLButtonElement | null;
+    if (backBtn) backBtn.disabled = !this.previousRoll;
 
     const derived = CharacterRoller.calculateDerivedStats(this.attributes, this.profileManager.manifest?.progressionConfig);
     const hpEl = document.getElementById('preview-hp');

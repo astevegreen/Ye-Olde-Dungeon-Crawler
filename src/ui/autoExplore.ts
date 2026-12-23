@@ -1,7 +1,7 @@
 import { AutoRestManager, Container, EncumbranceLevel, getEncumbranceLevel } from '../engine';
 import type { GameEngine, Item, Position } from '../engine';
 import { heroHasRoomFor } from './autoPickup';
-import { withArticle, type NavigationController } from './navigation';
+import { trapInTheWay, withArticle, type NavigationController } from './navigation';
 
 /** The eight steps, straight ones first, so a tie between equally near tiles goes the straight way. */
 const STEPS: ReadonlyArray<readonly [number, number]> = [
@@ -16,9 +16,10 @@ const keyOf = (x: number, y: number): string => `${x},${y}`;
 /**
  * Whether the hero may walk across `(x, y)` on the way to new ground: explored, open or a door
  * that opens, no trap known to be there, no one standing on it. The same rules as click-to-walk
- * (`findAStarPath`), so a tile found here is one the walk can reach.
+ * (`findAStarPath`), so a tile found here is one the walk can reach. `overTraps` counts the known
+ * traps as open ground, to tell what they keep the hero from.
  */
-function walkable(engine: GameEngine, x: number, y: number): boolean {
+function walkable(engine: GameEngine, x: number, y: number, overTraps = false): boolean {
   const { map, fov } = engine;
   if (!map.inBounds(x, y) || !fov.isExplored(x, y)) return false;
   const tile = map.getTile(x, y);
@@ -26,7 +27,7 @@ function walkable(engine: GameEngine, x: number, y: number): boolean {
   const door = (tile.isClosedDoor || tile.type === 'door_closed') && !tile.locked;
   if (!tile.passable && !door) return false;
   const trap = map.getTrapAt(x, y);
-  if (trap && trap.revealed && !trap.disarmed) return false;
+  if (!overTraps && trap && trap.revealed && !trap.disarmed) return false;
   const standing = map.getEntityAt(x, y);
   return !standing || standing === engine.player;
 }
@@ -41,12 +42,12 @@ function bordersTheUnknown(engine: GameEngine, at: Position): boolean {
  * ground; null when none is left. `skip` holds tiles already walked to whose unknown neighbours
  * stayed unknown, so they are not picked again.
  */
-export function nearestFrontier(engine: GameEngine, skip: ReadonlySet<string> = new Set()): Position | null {
-  return nearestReachable(engine, (at) => !skip.has(keyOf(at.x, at.y)) && bordersTheUnknown(engine, at));
+export function nearestFrontier(engine: GameEngine, skip: ReadonlySet<string> = new Set(), overTraps = false): Position | null {
+  return nearestReachable(engine, (at) => !skip.has(keyOf(at.x, at.y)) && bordersTheUnknown(engine, at), overTraps);
 }
 
 /** The nearest tile the hero can walk to that `wanted` picks, their own apart; null when there is none. */
-function nearestReachable(engine: GameEngine, wanted: (at: Position) => boolean): Position | null {
+function nearestReachable(engine: GameEngine, wanted: (at: Position) => boolean, overTraps = false): Position | null {
   const hero = engine.player;
   const queue: Position[] = [{ x: hero.x, y: hero.y }];
   const seen = new Set([keyOf(hero.x, hero.y)]);
@@ -56,9 +57,9 @@ function nearestReachable(engine: GameEngine, wanted: (at: Position) => boolean)
     for (const [dx, dy] of STEPS) {
       const x = at.x + dx;
       const y = at.y + dy;
-      if (seen.has(keyOf(x, y)) || !walkable(engine, x, y)) continue;
+      if (seen.has(keyOf(x, y)) || !walkable(engine, x, y, overTraps)) continue;
       // No squeezing diagonally between two walls, as click-to-walk won't.
-      if (dx !== 0 && dy !== 0 && !walkable(engine, at.x + dx, at.y) && !walkable(engine, at.x, at.y + dy)) continue;
+      if (dx !== 0 && dy !== 0 && !walkable(engine, at.x + dx, at.y, overTraps) && !walkable(engine, at.x, at.y + dy, overTraps)) continue;
       seen.add(keyOf(x, y));
       queue.push({ x, y });
     }
@@ -145,7 +146,7 @@ export class AutoExplorer {
     return fresh.filter(({ item }) => !this.leftBehind.has(item.id));
   }
 
-  /** Whether to walk to an item: stepping on it picks it up, and its weight does not pin the hero. */
+  /** Whether to walk to an item: stepping on it picks it up, and its weight does not pin the hero (coins; `gathers` leaves other heavy things). */
   private worthGoingTo(item: Item): boolean {
     const { inventory, carryStrength } = this.engine.player;
     return this.gathers(item) && getEncumbranceLevel(inventory.totalWeight() + item.totalWeight(), carryStrength) !== EncumbranceLevel.Immobilized;
@@ -218,6 +219,14 @@ export class AutoExplorer {
     done?.();
   }
 
+  /** The line for nothing left to explore; it names the known trap that keeps the hero from more. */
+  private allExplored(): string {
+    const done = 'Nothing you can reach is left unexplored here.';
+    const beyond = nearestFrontier(this.engine, this.reached, true);
+    const trap = beyond && trapInTheWay(this.engine, beyond);
+    return trap ? `${done} The ${trap} trap you found bars the way to more.` : done;
+  }
+
   private leg(): void {
     if (!this.running) return;
     if (this.engine.isPaused || !this.engine.player.isAlive()) return this.finish();
@@ -228,7 +237,7 @@ export class AutoExplorer {
     }
     if (++this.legs > MAX_LEGS) return this.finish('You stop exploring: press it again to go on.');
     const target = this.nearestToGather() ?? nearestFrontier(this.engine, this.reached);
-    if (!target) return this.finish('Nothing you can reach is left unexplored here.');
+    if (!target) return this.finish(this.allExplored());
     const started = this.nav.navigatePlayerTo(target.x, target.y, {
       exploring: true,
       stepsBefore: this.steps,

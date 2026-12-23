@@ -46,7 +46,7 @@
                     <button id="btn-hud-rest" class="win-btn win-btn-sm hud-btn" title="Rest until fully recovered (R)"><span class="hud-icon"><i class="ui-icon" data-icon="rest" aria-hidden="true"></i></span> <kbd class="hud-key">R</kbd> <span class="hud-word">Rest</span></button>
                     <button id="btn-hud-wait" class="win-btn win-btn-sm hud-btn" title="Pass Turn (Space / .)"><span class="hud-icon"><i class="ui-icon" data-icon="wait" aria-hidden="true"></i></span> <kbd class="hud-key">.</kbd> <span class="hud-word">Wait</span></button>
                     <button id="btn-hud-search" class="win-btn win-btn-sm hud-btn" title="Search secret doors / traps (S)"><span class="hud-icon"><i class="ui-icon" data-icon="search" aria-hidden="true"></i></span> <kbd class="hud-key">S</kbd> <span class="hud-word">Search</span></button>
-                    <button id="btn-hud-stairs" class="win-btn win-btn-sm hud-btn" title="Stairs Up / Down (&gt; or Enter)"><span class="hud-icon"><i class="ui-icon" data-icon="stairs" aria-hidden="true"></i></span> <kbd class="hud-key">&gt;</kbd> <span class="hud-word">Stairs</span></button>
+                    <button id="btn-hud-stairs" class="win-btn win-btn-sm hud-btn" title="Take the stairs you stand on (&gt; or Enter), or walk to the stairs down you have found"><span class="hud-icon"><i class="ui-icon" data-icon="stairs" aria-hidden="true"></i></span> <kbd class="hud-key">&gt;</kbd> <span class="hud-word">Stairs</span></button>
                   </div>
                 </div>
               </div>
@@ -172,7 +172,10 @@
                   <!-- Stat Rolling & Adjustment -->
                   <div style="margin-top: 8px; border-top: 1px solid var(--ui-line); padding-top: 6px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                      <button type="button" id="btn-roll-dice" class="win-btn win-btn-sm" title="Re-roll 3d6 heroic attributes">Roll 3d6</button>
+                      <span class="roll-btns">
+                        <button type="button" id="btn-roll-dice" class="win-btn win-btn-sm" title="Re-roll 3d6 heroic attributes">Roll 3d6</button>
+                        <button type="button" id="btn-roll-back" class="win-btn win-btn-sm" title="Bring back the roll before this one; press again to change your mind" disabled>Previous roll</button>
+                      </span>
                       <span class="retro-note" style="margin: 0;">Points to place: <b id="roller-pool-points">5</b></span>
                     </div>
 

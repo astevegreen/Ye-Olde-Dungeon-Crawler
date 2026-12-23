@@ -26,6 +26,8 @@ interface Trip {
   acted: boolean;
   /** Steps of the journey so far. */
   steps: number;
+  /** Whether a status (poison, bleeding) has hurt the hero on this trip; undefined before the first step. */
+  ailing?: boolean;
 }
 
 /** The pause between a walk's steps; a long one gets quicker once its first steps showed the way. */
@@ -67,6 +69,16 @@ const isWall = (tile: TileDefinition): boolean =>
   tile.type === 'wall' || tile.type === 'secret_door' || Boolean(tile.hidden) || tile.name.toLowerCase().includes('wall');
 
 const isStairsDown = (tile: TileDefinition | null): boolean => Boolean(tile?.isStairsDown) || tile?.type === 'stairs_down';
+
+/** The share of full health from which every tick of poison stops a walk: a hero that low must decide each step. */
+const BADLY_HURT = 0.25;
+
+/** The kind of the first trap the hero knows of on the way to `target`, when only such traps keep them from it. */
+export function trapInTheWay(engine: GameEngine, target: Position): string | undefined {
+  const { map, fov, player } = engine;
+  const way = findAStarPath(map, fov, { x: player.x, y: player.y }, target, { avoidTraps: false });
+  return way.map((at) => map.getTrapAt(at.x, at.y)).find((trap) => trap?.revealed && !trap.disarmed)?.type;
+}
 
 /** Steps between two tiles, a diagonal being one. */
 const stepsApart = (a: Position, b: Position): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -187,13 +199,23 @@ export class NavigationController {
     if (!fov.isExplored(target.x, target.y)) return 'You cannot navigate into unexplored darkness.';
     const tile = map.getTile(target.x, target.y);
     if (!tile || tile.passable || (isClosedDoor(tile) && !tile.locked)) {
-      return this.shortestPath([target]) ?? 'No clear path to that location.';
+      return this.shortestPath([target]) ?? this.noClearPath('that location', [target]);
     }
     if (isWall(tile)) return 'No path: that is a wall.';
     // A stall, a statue, a well: walk up to it.
     const name = tile.name.toLowerCase();
     if (stepsApart(player, target) === 1) return `No path: the ${name} is in the way, right beside you.`;
-    return this.shortestPath(this.openTilesBeside(target)) ?? `No clear path to the ${name}.`;
+    const beside = this.openTilesBeside(target);
+    return this.shortestPath(beside) ?? this.noClearPath(`the ${name}`, beside);
+  }
+
+  /** Why there is no way there: a trap the hero knows of, when it alone bars it. */
+  private noClearPath(place: string, targets: readonly Position[]): string {
+    for (const target of targets) {
+      const trap = trapInTheWay(this.engine, target);
+      if (trap) return `No clear path to ${place}: the ${trap} trap you found is in the way.`;
+    }
+    return `No clear path to ${place}.`;
   }
 
   private openTilesBeside(at: Position): Position[] {
@@ -268,6 +290,7 @@ export class NavigationController {
 
     // Stairs crossed before the last step are not announced.
     const hpBefore = player.hp;
+    const tickedBefore = player.statusManager.tickDamageTotal;
     const passingThrough = this.currentPath.length > 1;
     const moved = this.engine.handlePlayerAction(new MovementAction(player, next.x - player.x, next.y - player.y, passingThrough));
     this.passedThrough = moved.success && passingThrough;
@@ -277,7 +300,7 @@ export class NavigationController {
     }
     trip.acted = true;
     if (!trip.oneStep) {
-      if (player.hp < hpBefore) {
+      if (this.stopsForHurt(trip, hpBefore, player.statusManager.tickDamageTotal - tickedBefore)) {
         this.cancel('Path interrupted: player took damage!');
         return false;
       }
@@ -289,6 +312,18 @@ export class NavigationController {
     }
     this.currentPath.shift();
     return this.stepTaken(trip) && !this.trapAhead();
+  }
+
+  /**
+   * Whether the health lost in a step ends the walk: a blow, a trap or bad ground does. Poison or
+   * bleeding (`ticked`) already under way at the first step does not, unless the hero is badly hurt.
+   */
+  private stopsForHurt(trip: Trip, hpBefore: number, ticked: number): boolean {
+    const { hp, maxHp } = this.engine.player;
+    const caughtOnTheWay = ticked > 0 && trip.ailing === false;
+    trip.ailing = trip.ailing || ticked > 0;
+    if (hp >= hpBefore) return false;
+    return hpBefore - hp > ticked || caughtOnTheWay || hp <= maxHp * BADLY_HURT;
   }
 
   private openDoor(trip: Trip, door: Position): boolean {

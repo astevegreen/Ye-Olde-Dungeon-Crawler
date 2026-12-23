@@ -85,25 +85,8 @@ export class MouseVectorOverlay {
     this.resetHover();
   }
 
-  public handleClick(
-    virtualX: number,
-    virtualY: number,
-    engine: GameEngine,
-    camera: Camera,
-    cellSize: number,
-    offsetX: number,
-    offsetY: number,
-    enabled: boolean
-  ): { handled: boolean; action?: Action; targetCoords?: { x: number; y: number } } {
-    if (!enabled || !engine.player || !engine.player.isAlive()) {
-      const world = camera.screenToWorld(virtualX, virtualY, cellSize, offsetX, offsetY);
-      return { handled: false, targetCoords: world ? { x: world.x, y: world.y } : undefined };
-    }
-
-    const world = camera.screenToWorld(virtualX, virtualY, cellSize, offsetX, offsetY);
-    if (!world) {
-      return { handled: false };
-    }
+  public handleClick(world: { x: number; y: number }, engine: GameEngine, enabled: boolean): { handled: boolean; action?: Action } {
+    if (!enabled || !engine.player?.isAlive()) return { handled: false };
 
     const p = engine.player;
     const dx = world.x - p.x;
@@ -121,7 +104,7 @@ export class MouseVectorOverlay {
       return { handled: true, action };
     }
 
-    return { handled: false, targetCoords: { x: world.x, y: world.y } };
+    return { handled: false };
   }
 
   public render(

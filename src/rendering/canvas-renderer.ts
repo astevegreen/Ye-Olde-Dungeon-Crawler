@@ -146,6 +146,8 @@ export class CanvasRenderer {
   public canAct?: () => boolean;
   /** One space of a drag from the hero, taken as a movement key's tap (wired in main.ts). */
   public onDragStep?: MapPointerHost['onDragStep'];
+  /** Keeps a click made while effects play; wired from main.ts. */
+  public onClickHeld?: MapPointerHost['onClickHeld'];
 
   private afterAction(): void {
     if (this.onActionProcessed) this.onActionProcessed();
@@ -242,6 +244,9 @@ export class CanvasRenderer {
       },
       get onDragStep() {
         return r.onDragStep;
+      },
+      get onClickHeld() {
+        return r.onClickHeld;
       },
       get onAimFire() {
         return r.onAimFire;

@@ -40,6 +40,7 @@ import { resolveBranding } from '../branding';
 import { isAmbientDuration } from '../sidebar/sidebarModel';
 import { escapeHtml, keyChip } from '../html';
 import { carryLimitsText, formatKg, formatPlayerLoad } from '../units';
+import { spellPower } from '../spellPower';
 import { focusIsOn, focusMark, restoreFocus } from '../keepFocus';
 
 /** The pack's rules the previews read: what attributes do in combat, and what a level heals. */
@@ -551,6 +552,14 @@ export class CharacterTab implements MenuTab {
     return { scaling: attributeScalingOf(manifest), progression: manifest?.progressionConfig };
   }
 
+  /** What each damage spell in the hero's quick slots deals before and after: a point's few percent can round away to nothing. */
+  private spellDamageRows(player: Player, later: Player): Array<[string, number, number]> {
+    const { engine } = this.state!;
+    return (this.manifest()?.spells ?? [])
+      .filter((s) => player.quickSpells.includes(s.id) && s.effects.some((e) => e.type === 'damage'))
+      .map((s) => [`${s.name} damage`, spellPower(s, { engine, player }), spellPower(s, { engine, player: later })]);
+  }
+
   /** "If you accept": before → after for everything the plan changes. */
   private renderDiff(player: Player, mana: ManaTerms): string {
     const { scaling, progression } = this.rules();
@@ -568,7 +577,11 @@ export class CharacterTab implements MenuTab {
     if (int > 0) {
       rows.push([`Max ${mana.name}`, player.maxMana, player.maxMana + int * MANA_PER_INTELLIGENCE]);
       if (scaling.spellPowerPerIntelligence) {
-        rows.push(['Spell power', signedPct(spellPowerMultiplier(player, scaling) - 1), signedPct(spellPowerMultiplier(at(player, 'intelligence', player.intelligence + int), scaling) - 1)]);
+        const later = at(player, 'intelligence', player.intelligence + int);
+        rows.push(
+          ['Spell power', signedPct(spellPowerMultiplier(player, scaling) - 1), signedPct(spellPowerMultiplier(later, scaling) - 1)],
+          ...this.spellDamageRows(player, later)
+        );
       }
     }
     const str = this.draft.get('strength');
@@ -594,7 +607,7 @@ export class CharacterTab implements MenuTab {
     const body =
       rows.length > 0
         ? `<dl class="ui-kv ch-diff">${rows
-            .map(([label, from, to, unit = '']) => `<dt>${escapeHtml(label)}</dt><dd class="ui-num"><span class="ui-faint">${from} →</span> ${up(`${to}${unit}`)}</dd>`)
+            .map(([label, from, to, unit = '']) => `<dt>${escapeHtml(label)}</dt><dd class="ui-num"><span class="ui-faint">${from} →</span> ${from === to ? to + unit : up(to + unit)}</dd>`)
             .join('')}</dl>`
         : `<div class="ui-note">Plan a point to see what it changes.</div>`;
     return `<div class="ui-card"><div class="ui-h">If you accept</div>${body}</div>`;

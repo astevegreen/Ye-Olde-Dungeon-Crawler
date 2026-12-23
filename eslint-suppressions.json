@@ -1921,7 +1921,7 @@
       "count": 13
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 4
+      "count": 3
     }
   },
   "src/ui/characterMenu/pactsTab.ts": {

@@ -344,7 +344,8 @@ export class BestiaryTab implements MenuTab {
     const xpName = resolveBranding(this.engine!.manifest).xpName;
     // Numbers as the creature is met on its home floor, at this run's difficulty (Q11 "A").
     const home = def.minFloor ?? 1;
-    const scaled = scaleMonsterStats(def, Math.max(1, home), undefined, undefined, this.engine!.manifest?.monsterScaling, this.engine!.player.difficulty);
+    const statsOn = (floor: number) => scaleMonsterStats(def, floor, undefined, undefined, this.engine!.manifest?.monsterScaling, this.engine!.player.difficulty);
+    const scaled = statsOn(Math.max(1, home));
 
     const vitality =
       tier >= 3
@@ -354,7 +355,10 @@ export class BestiaryTab implements MenuTab {
         : `<dt>Speed</dt><dd>${speedWord}</dd><dt>Threat</dt><dd class="ui-faint">Slay one to learn more</dd>`;
 
     const resistances = Object.entries(def.resistances ?? {}).filter(([, aff]) => Boolean(aff));
-    const statsNote = tier >= 2 ? `<div class="ui-note ui-faint">As met on floor <span class="ui-num">${home}</span>; deeper, it is stronger.</div>` : '';
+    // A base attack of its own further down (`attackFrom`) can be the lower one: say it where the attack is shown.
+    const later = tier >= 3 ? def.attackFrom?.floor : undefined;
+    const deeper = later === undefined ? 'deeper, it is stronger' : `deeper, it is tougher, and its attack on floor ${later} is ${statsOn(later).attack}`;
+    const statsNote = tier >= 2 ? `<div class="ui-note ui-faint">As met on floor <span class="ui-num">${home}</span>; ${deeper}.</div>` : '';
     const affinities =
       tier >= 2
         ? resistances.length > 0

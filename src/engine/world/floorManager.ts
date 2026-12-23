@@ -127,8 +127,9 @@ export class FloorManager {
     let spawnedCount = 0;
     let scaledMonsters = 0;
 
-    // Stat scale multiplier: capped between 1.0 and 1.5
-    const multiplier = Math.min(1.5, 1.0 + batches * this.statScaleFactor);
+    // Stat scale multiplier: capped between 1.0 and 1.5; none on the floors the pack keeps from growing
+    const grows = floorNumber >= (engine.manifest?.progressionConfig?.catchUpGrowthFromFloor ?? 1);
+    const multiplier = grows ? Math.min(1.5, 1.0 + batches * this.statScaleFactor) : 1;
 
     // 1. Raise living monsters to this visit's multiplier, in total: a survivor already scaled
     // that far by an earlier return is left alone, so repeated returns never compound. Its XP

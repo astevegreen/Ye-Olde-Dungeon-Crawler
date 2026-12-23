@@ -119,6 +119,30 @@ describe('Inactive Floor Simulation & Temporal Catch-Up (floorManager.ts)', () =
       expect(existingOrc.attack).toBe(Math.round(10 * 1.1));
     });
 
+    it.each([
+      [4, 10],
+      [5, 11],
+    ])('grows monsters only from the pack\'s first growing floor: floor %i, attack 10 becomes %i', (floor, attack) => {
+      const growing = new GameEngine({
+        map: new GameMap(25, 25, TILES.FLOOR),
+        player,
+        floor: 1,
+        floorManager,
+        manifest: { ...cotwManifest, progressionConfig: { ...cotwManifest.progressionConfig, catchUpGrowthFromFloor: 5 } },
+      });
+      const map = new GameMap(25, 25, TILES.FLOOR);
+      const orc = new Monster({ id: 'o', name: 'Orc', position: { x: 12, y: 12 }, stats: { hp: 40, maxHp: 40, attack: 10, defense: 4 } });
+      map.addEntity(orc);
+      floorManager.recordDeparture(floor, map, undefined, 100);
+
+      const result = floorManager.simulateCatchUp(floor, 200, growing);
+
+      expect(orc.attack).toBe(attack);
+      const refills = map.getAllEntities().filter((e): e is Monster => e instanceof Monster && e !== orc);
+      expect(result.spawnedCount).toBeGreaterThan(0); // the floor refills either way
+      expect(new Set(refills.map((m) => m.catchUpScale))).toEqual(new Set([floor < 5 ? 1 : 1.1]));
+    });
+
     it('does not compound a survivor\'s scaling over repeated returns, and raises its XP with it', () => {
       const orc = new Monster({
         id: 'veteran-orc',

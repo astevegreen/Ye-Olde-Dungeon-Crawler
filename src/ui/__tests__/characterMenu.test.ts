@@ -484,6 +484,34 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
     expect(html).not.toMatch(/ranged|at range/i);
   });
 
+  it('shows what a point of Intelligence does to each quick-slot damage spell, nothing included', () => {
+    const bolt = (id: string, name: string, amount: number) => ({ id, name, school: 'Combat', manaCost: 1, element: 'arcane', range: 5, basePower: amount, areaOfEffect: 0, reflects: false, targetType: 'ray', description: '', effects: [{ type: 'damage', amount, element: 'arcane' }] });
+    const engine = createTestEngine({
+      id: 'test_pack', name: 'Test Pack', monsters: [], items: [],
+      spells: [bolt('dart', 'Dart', 8), bolt('blast', 'Blast', 40), bolt('unready', 'Unready', 40)] as any,
+      combatConfig: { attributeScaling: { baseline: 10, spellPowerPerIntelligence: 0.03 } },
+    });
+    engine.player.intelligence = 12;
+    engine.player.unspentStatPoints = 2;
+    engine.player.quickSpells = ['dart', 'blast', ...Array(8).fill(null)];
+    const charTab = new CharacterTab();
+    const container = document.createElement('div');
+    charTab.mount(container);
+    const state = createMockGameState(engine);
+    state.manifest = engine.manifest as any;
+    charTab.onActivate(state);
+    charTab.handleKeyDown(makeKey('i', 'KeyI'));
+
+    const rows = Object.fromEntries([...container.querySelectorAll('.ch-diff dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]));
+    expect(rows).toMatchObject({ 'Dart damage': '8 → 9', 'Blast damage': '42 → 44' });
+    expect(rows).not.toHaveProperty('Unready damage');
+
+    // 9 → 9: the next point's 3% rounds away, and the row says so.
+    charTab.handleKeyDown(makeKey('Enter', 'Enter'));
+    charTab.handleKeyDown(makeKey('i', 'KeyI'));
+    expect(container.querySelector('.ch-diff')?.textContent).toContain('Dart damage9 → 9');
+  });
+
   it('keeps character sheet reachable even at 0 unspent points without error', () => {
     const engine = createTestEngine();
     engine.player.unspentStatPoints = 0;

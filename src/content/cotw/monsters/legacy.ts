@@ -537,6 +537,7 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
     name: 'Orc Warrior',
     minFloor: 3,
     stats: { hp: 34, maxHp: 34, attack: 14, defense: 3 },
+    attackFrom: { floor: 10, attack: 9 }, // 12 on Medium there, below the draugr's 15: the 14 is for floors 3-9
     speed: 85,
     aiType: 'melee',
     resistances: { lightning: 'neutral' },

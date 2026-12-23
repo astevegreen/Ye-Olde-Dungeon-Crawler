@@ -37,3 +37,4 @@ Opus at medium thinking — a specified push and merge, with a possible test rac
 - lint, 6030 unit, 67 tooling: green on 4597c48d
 - reviewer: PASS on 4597c48d; second look and rail audit (Helium): `ship` on 4597c48d
 - pre-push: failing on Playwright Chromium, `core-loop.spec.ts:256` both times (once healed to 22 where under 18 was expected, twice no "Rest interrupted")
+Resumed: 2026-12-23 01:24 UTC

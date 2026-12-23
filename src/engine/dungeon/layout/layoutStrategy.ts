@@ -393,6 +393,26 @@ function removeBlindDoors(g: CharGrid, authored: readonly Rect[]): void {
   }
 }
 
+/** A tile the down stairs could take, and its walk from the arrival. */
+type StairsSite = Position & { steps: number };
+
+/**
+ * The down stairs' tile: the farthest site, or with a `stairsDistance` param (0-1) one at about
+ * that share of the farthest walk. Null when even the farthest is nearer than `minSteps`.
+ */
+function chooseStairs(sites: readonly StairsSite[], minSteps: number, ctx: DraftContext): Position | null {
+  const farthest = sites.reduce<StairsSite | null>((best, s) => (best && best.steps >= s.steps ? best : s), null);
+  if (!farthest || farthest.steps < minSteps) return null;
+  const share = ctx.params.stairsDistance;
+  if (typeof share !== 'number') return { x: farthest.x, y: farthest.y };
+  const wanted = farthest.steps * share;
+  const gap = Math.min(...sites.map((s) => Math.abs(s.steps - wanted)));
+  // Any site within two steps of the nearest match, so the stairs favour no side of the map.
+  const near = sites.filter((s) => Math.abs(s.steps - wanted) <= gap + 2);
+  const { x, y } = near[Math.floor(ctx.rand() * near.length)];
+  return { x, y };
+}
+
 function finishDraft(draft: LayoutDraft, ctx: DraftContext): GeneratedFloorData | null {
   const { grid: g, spawn } = draft;
   const W = g[0].length;
@@ -433,21 +453,20 @@ function finishDraft(draft: LayoutDraft, ctx: DraftContext): GeneratedFloorData 
     }
   }
 
-  // Down stairs: the farthest plain floor walkable without secrets, outside vaults.
+  // Down stairs: plain floor walkable without secrets, off the arrival tile, outside vaults.
   const walk = walkDistances(g, spawn.x, spawn.y);
-  let stairs: Position | null = null;
-  let best = -1;
+  const sites: StairsSite[] = [];
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
       const d = walk[y * W + x];
-      if (g[y][x] !== '.' || d <= best || inVault(x, y) || inRect(home, x, y) || draft.sealed?.has(y * W + x)) continue;
+      if (g[y][x] !== '.' || d < 1 || inVault(x, y) || inRect(home, x, y) || draft.sealed?.has(y * W + x)) continue;
       if (draft.stairsFilter && !draft.stairsFilter(x, y)) continue;
       if (DIR4.some(([dx, dy]) => g[y + dy][x + dx] === 'X')) continue;
-      best = d;
-      stairs = { x, y };
+      sites.push({ x, y, steps: d });
     }
   }
-  if (!stairs || best < Math.min(W, H) / 2) return null;
+  const stairs = chooseStairs(sites, Math.min(W, H) / 2, ctx);
+  if (!stairs) return null;
 
   const map = new GameMap(W, H, TILES.WALL);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) map.setTile(x, y, CHAR_TILES[g[y][x]] ?? TILES.FLOOR);

@@ -142,7 +142,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      them only after most of a floor. Built: `stairsDistance: 0.6` (`src/content/cotw/floorLayouts.ts`). In a bare
      auto-explore sweep of 32 floors, the stairs came into view with 54% of the floor explored, not 83% (medians).
   2. Floor 1 gets one small, safe event that teaches a mechanic, such as a villager to free: an exception to 21 Dec's "no
-     floor-1 goal". Not designed yet: the owner sees the idea before it is built. [23 Dec 2026]
+     floor-1 goal". Built, the owner's pick of three story ideas: the trail of the taken (`src/content/cotw/trailOfTheTaken.ts`),
+     drag marks to a hidden door and Young Leif's mother behind it. [23 Dec 2026]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).
@@ -183,6 +184,10 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`src/content/cotw/spells.ts:144`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
 - Heal at full health spends its Seiðr and logs 0 healed (`src/engine/magic/spellPipeline.ts:685`): refuse it free, as an
   aim at nothing is. [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+- Gudrun's edge cases: the knocking on floor 1 also counts free actions such as a bump into a wall
+  (`trailOfTheTaken.ts`, `TRAIL_HOOK`), a hero who first comes home from floor 18 or deeper without having found her never
+  hears that the watch dug her out (`homecoming.ts`, `gudrunLine`), and one who first comes home once the herald has fallen
+  reads that she is by the cellar stairs while she stands at the temple (`seatGudrun`). [23 Dec 2026, second look]
 
 ## Chunk Z: walking, aiming and traps (`src/main.ts`, `src/ui/autoExplore.ts`, `src/ui/autoPickup.ts`, `src/ui/autoRestRunner.ts`, `src/ui/navigation.ts`, `src/ui/console/`, `src/ui/keyLabel.ts`, `src/ui/title-screen.ts`, `src/rendering/mapPointer.ts`, `src/engine/dungeon/traps.ts`, `src/engine/actions/stairs.ts`)
 - With the aim open, a click meant as a walk fires at bare floor: `onAimFire` (`src/main.ts:1458`) calls `confirmFire`

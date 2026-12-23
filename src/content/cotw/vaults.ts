@@ -2,6 +2,7 @@ import type { VaultBlueprint } from '../../engine';
 import { SIPHON_ALTAR_TILE, SIPHON_RITUAL_FLOOR, SIPHON_VAULT_ID } from './hostageRitual';
 import { FLOOR21_PYLON_VAULT } from './siphonPylon';
 import { FLOOR30 } from './bileSump';
+import { TRAIL_VAULT } from './trailOfTheTaken';
 
 export const DWARVEN_HEARTH_VAULT_ID = 'dwarven_hearth_grotto';
 export const DWARVEN_HEARTH_FLOOR = 13;
@@ -31,6 +32,8 @@ export const SKULD_MIRROR_FLOOR = 49;
 
 
 export const COTW_VAULTS: VaultBlueprint[] = [
+  // Gudrun's cell, at the end of the drag marks (trailOfTheTaken.ts).
+  TRAIL_VAULT,
   // Zone landmarks (floorLayouts.ts `landmarkVaultIds`): one stamps on every floor of its zone.
   {
     id: 'draugr_barrow',

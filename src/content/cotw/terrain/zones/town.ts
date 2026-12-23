@@ -1024,7 +1024,7 @@ function blackSap(pen: Pen): void {
   }
 }
 
-function prop(draw: (pen: Pen) => void): SpriteRecipe {
+export function prop(draw: (pen: Pen) => void): SpriteRecipe {
   return (ctx: Pen, ox: number, oy: number) => {
     ctx.save();
     ctx.translate(ox, oy);

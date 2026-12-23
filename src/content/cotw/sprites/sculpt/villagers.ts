@@ -451,3 +451,38 @@ export function ketilModel(f: number): PrimTree {
   );
   return out;
 }
+
+/**
+ * Gudrun of the Far Farm, Leif's mother: a lean farm woman in a brown dress, a dark blue shawl
+ * drawn over her head and stiff with frost, her son's flax hair straying from it, both hands
+ * holding the shawl closed at her breast.
+ */
+export function gudrunModel(f: number): PrimTree {
+  const b = breath(f);
+  const w = sway(f);
+  const hx = 15.6;
+  const hy = 9.2 + b * 0.3;
+  const out: Out = [Sh(16, 28.6, 8.0, 2.2)];
+  out.push(
+    // the dress, straight and worn, a pale hem of rime
+    P([12.0, 14.0, 19.8, 14.0, 21.0, 20.4, 22.0, 27.8, 16.2, 28.6, 10.2, 27.8, 11.0, 20.4], 'woolBrown', { bv: 1.2 }),
+    K(10.8, 27.2, 21.4, 27.2, 0.5, 0.5, 'vil_frost', { occ: false, ol: false }),
+    E(13.6, 28.3, 1.4, 0.7, 'leatherDark'), E(18.6, 28.4, 1.4, 0.7, 'leatherDark'),
+    // the shawl over her shoulders, its point hanging at the front
+    P([10.6, 14.2, 13.2, 12.0, 18.8, 12.0, 21.6, 14.4, 22.4, 20.2, 19.6, 21.0, 16.8 + w * 0.2, 24.2, 13.4, 21.0, 9.8, 20.4], 'cloak', { bv: 1.2 }),
+    K(13.8, 21.0, 16.8 + w * 0.2, 24.0, 0.35, 0.35, 'vil_frost', { occ: false, ol: false }),
+    K(16.8 + w * 0.2, 24.0, 19.4, 21.0, 0.35, 0.35, 'vil_frost', { occ: false, ol: false }),
+    // the shawl over her head, then her face, the flax hair at her brow
+    E(hx - 0.4, hy - 0.2, 4.6, 4.8, 'cloak'),
+    E(hx + 0.7, hy + 0.4, 3.2, 3.5, 'skin', { fl: 0.2 }),
+    P([hx - 2.2, hy + 1.6, hx - 2.4, hy - 1.2, hx - 0.6, hy - 2.9, hx + 2.6, hy - 2.7, hx + 3.6, hy - 1.2, hx + 1.0, hy - 1.7, hx - 1.2, hy - 0.6], 'hairFlax', { bv: 0.5 }),
+    face(hx, hy, '#8c4a44'),
+    X(hx - 3.2, hy - 3.4, 1.2, 0.6, 'vil_frost:4'), X(hx - 0.4, hy - 4.6, 1.6, 0.6, 'vil_frost:4'),
+    // both hands at her breast, the knuckles red from knocking
+    K(20.6, 15.4, 20.4, 18.4, 1.5, 1.3, 'cloak'), K(20.4, 18.4, 17.6, 17.4, 1.2, 1.0, 'woolBrown'),
+    K(11.8, 15.4, 12.2, 18.6, 1.5, 1.3, 'cloak'), K(12.2, 18.6, 14.8, 17.8, 1.2, 1.0, 'woolBrown'),
+    E(15.4, 17.6, 1.2, 1.1, 'skin'), E(17.0, 17.2, 1.2, 1.1, 'skin'),
+    X(15.0, 16.8, 0.6, 0.5, '#a8483e'), X(17.0, 16.4, 0.6, 0.5, '#a8483e'),
+  );
+  return out;
+}

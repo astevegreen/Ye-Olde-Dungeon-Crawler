@@ -1,3 +1,4 @@
+import { KNOCKING_EVENT } from './trailOfTheTaken';
 import type { ActionHook, GameContentManifest } from '../../engine';
 import { getFlag, setFlag } from '../../engine';
 
@@ -10,6 +11,11 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
     title: 'Altars',
     showOn: [{ type: 'altar_reached' }],
     text: 'Each god\'s altar works one rite on your grimoires. Tyr doubles one slot\'s lend, Hel is free: she re-picks a grimoire\'s stats or adds a slot, and clears your debt. Odin forges a second element onto a spell, and Loki gambles with fate. The rest ask an offering burnt on them. Step away and the altar waits for you.',
+  },
+  searching: {
+    title: 'Hidden doors',
+    showOn: [{ type: KNOCKING_EVENT }],
+    text: 'Some doors are hidden in the rock. Stand near the wall and search with {key:search}; it can take a few tries.',
   },
   killRite: {
     title: 'Kill rites',

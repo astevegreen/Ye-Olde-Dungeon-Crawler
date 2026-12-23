@@ -24,6 +24,7 @@ import { cotwMilestone } from './renown';
 import { COTW_MERCHANT_PRICING } from './factions';
 import { PROLOGUE_VILLAGERS, prologueVillagerTaken, type RaidVillagerId } from './prologue';
 import { ZEALOT_CLAIM_HEARD_FLAG } from './siphonPylon';
+import { GUDRUN_FOUND_FLAG } from './trailOfTheTaken';
 
 /**
  * The Siphon Altar of Járnviðr (floor 22). Four captive villagers are bound around a
@@ -99,6 +100,9 @@ export function altarMark(engine: EngineContext): 'none' | 'half' | 'full' {
 /** Chebyshev distance at which the player notices the ritual and its countdown starts. */
 const RITUAL_NOTICE_RADIUS = 8;
 
+/** Gudrun's son (trailOfTheTaken.ts): the raid's villagers never stand in for him. */
+export const YOUNG_LEIF_ID = 'captive_villager_4';
+
 export const HOSTAGE_VILLAGERS: ScriptedVaultNpc[] = [
   {
     id: 'captive_villager_1',
@@ -119,7 +123,7 @@ export const HOSTAGE_VILLAGERS: ScriptedVaultNpc[] = [
     dialogText: 'Thank the gods! I have an emergency town recall ward! Run!',
   },
   {
-    id: 'captive_villager_4',
+    id: YOUNG_LEIF_ID,
     name: 'Young Leif',
     greeting: 'I have a town recall ward! Just cut my bonds!',
     dialogText: 'Thank the gods! I have an emergency town recall ward! Run!',
@@ -322,6 +326,9 @@ export function rescueCaptiveVillager(engine: EngineContext, captiveId: string):
       ? `You cut ${name}'s bonds! ${standIn.rescued} (+1 Rescued)`
       : `You cut ${name}'s bonds! They trigger an emergency recall charm and vanish to town! (+1 Rescued)`
   );
+  if (captiveId === YOUNG_LEIF_ID && getFlag(engine.worldState, GUDRUN_FOUND_FLAG)) {
+    engine.log('The last of him to fade is his voice: “Mother is at the cellar door? You promise?”');
+  }
 
   checkAndResolveHostageRitual(engine);
   return true;

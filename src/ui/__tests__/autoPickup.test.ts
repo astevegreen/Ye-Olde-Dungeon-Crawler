@@ -88,6 +88,23 @@ describe('AutoPickup, tile by tile', () => {
     expect(lying(5, 5)).toEqual(['dropped']);
   });
 
+  it('leaves what the hero dropped on the stairs just before taking them, on coming back up', () => {
+    const { engine, auto, lying } = setup();
+    engine.player.inventory.primaryPack.addItem(potion('dropped'));
+    auto.reset(engine);
+    engine.commandBus.dispatch({ type: 'drop_item', payload: { itemId: 'dropped' } });
+    const [above, floor] = [engine.map, engine.currentFloor];
+    const swapTo = (map: GameMap, to: number) => {
+      engine.storedFloors.set(engine.currentFloor, engine.map);
+      engine.map = map;
+      engine.currentFloor = to;
+      auto.look(engine);
+    };
+    swapTo(GameMap.createBoxRoom(10, 10), floor + 1);
+    swapTo(above, floor);
+    expect(lying(5, 5)).toEqual(['dropped']);
+  });
+
   it('takes on the way back what landed underfoot without being dropped', () => {
     const { engine, auto, goTo, lying } = setup();
     engine.map.addItemAt(5, 5, potion('gift'));

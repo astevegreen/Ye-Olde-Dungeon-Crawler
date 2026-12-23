@@ -57,9 +57,15 @@ const FADE_FLOOR = 26;
 const REMOVAL_MESSAGE =
   'The last warmth of your giant forebear’s blood gutters out as the depths turn to root and rot.';
 
-/** A line with what the blood gives now; bare while something worn holds it to nothing. */
+/** What the blood gives, or nothing while there is none to give: in town, or held back by something worn. */
+function bonusText(attack: number, defense: number): string | undefined {
+  return attack + defense > 0 ? `+${attack} attack, +${defense} defense` : undefined;
+}
+
+/** A line with what the blood gives now. */
 function withBonus(line: string | undefined, attack: number, defense: number): string | undefined {
-  return line && attack + defense > 0 ? `${line} (+${attack} attack, +${defense} defense)` : line;
+  const bonus = bonusText(attack, defense);
+  return line && bonus ? `${line} (${bonus})` : line;
 }
 
 /** Each line is told once a run: a trip home and back must not tell the fading again. */
@@ -98,12 +104,13 @@ function fadeFloorFor(entity: Entity): number {
 }
 
 export const giantBloodHandler: StatusHandler = {
+  detail: ({ data }) => bonusText(Number(data?.attackBonus ?? 0), Number(data?.defenseBonus ?? 0)),
   // No onApply: action hooks (`ActionHook.execute`) receive the narrower
   // `EngineContext`, not a full `GameEngine` (ARCHITECTURE.md §3), so the
   // bootstrap hook below applies this status without an entity/engine pair —
   // `StatusManager.applyStatus` only fires `onApply` when both are supplied. The
-  // "buff granted" flavor line is delivered from the first `onTick` instead, which
-  // does get the full `GameEngine`.
+  // "buff granted" flavor line is delivered from `onTick` instead, which does get the
+  // full `GameEngine`: on the first tick below ground, where there is a bonus to name.
   onTick(entity: Entity, effect, engine): StatusTickOutput {
     // Ambient while active, like the hazard it replaced — it never counts down on
     // its own; onTick below removes it explicitly once Act 2 begins (or floor 34 if
@@ -122,7 +129,6 @@ export const giantBloodHandler: StatusHandler = {
       return { damageTaken: 0, killed: false, message: tellOnce(engine, 'faded', REMOVAL_MESSAGE) };
     }
 
-    const isFirstTick = effect.data === undefined;
     const effectiveFloor = hasHood ? Math.max(1, floor - 8) : floor;
     const tier = resolveTier(effectiveFloor);
     const previousTierFloor = effect.data?.tierFloor as number | undefined;
@@ -137,10 +143,10 @@ export const giantBloodHandler: StatusHandler = {
     effect.data = { attackBonus, defenseBonus, tierFloor: tier?.floor };
 
     let message: string | undefined;
-    if (isFirstTick) {
-      message = tellOnce(engine, 'stirs', withBonus(APPLY_MESSAGE, attackBonus, defenseBonus));
-    } else if (tier !== undefined && tier.floor !== previousTierFloor) {
-      message = tellOnce(engine, `tier_${tier.floor}`, withBonus(tier.onEnterMessage, attackBonus, defenseBonus));
+    if (tier !== undefined && tier.floor !== previousTierFloor) {
+      message =
+        tellOnce(engine, 'stirs', withBonus(APPLY_MESSAGE, attackBonus, defenseBonus)) ??
+        tellOnce(engine, `tier_${tier.floor}`, withBonus(tier.onEnterMessage, attackBonus, defenseBonus));
     }
 
     return { damageTaken: 0, killed: false, message };

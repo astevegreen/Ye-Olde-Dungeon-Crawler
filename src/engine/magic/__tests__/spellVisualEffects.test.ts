@@ -224,6 +224,7 @@ describe('Visual Effect Queue & Declarative FX Engine', () => {
     const { engine, player } = createRoomEngine(10, 10);
     player.setPosition(4, 4);
 
+    player.takeDamage(1); // at full health it is refused
     const action = new CastSpellAction(player, 'healing_light', 4, 4);
     const result = action.perform(engine);
 

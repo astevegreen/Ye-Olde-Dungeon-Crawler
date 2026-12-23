@@ -221,6 +221,13 @@ export class PotionRow {
     return state.carried ? `${name} ×${state.carried.count}` : `${name} — none left`;
   }
 
+  /** What a potion does, once known: from the bottle carried now, else the last one seen of its kind. */
+  private knownEffect(key: string, itemId?: string): string | undefined {
+    const carried = itemId ? this.engine?.player.inventory.findItemById(itemId) : undefined;
+    const bottle = carried ?? this.lastSeen.get(key)?.item;
+    return bottle?.identified ? bottle.description : undefined;
+  }
+
   private showTooltip(i: number): void {
     const state = this.states[i];
     const key = this.options.keyLabel(i);
@@ -244,6 +251,12 @@ export class PotionRow {
       meta.className = 'potion-tooltip-meta';
       meta.textContent = facts.join(' · ');
       this.tooltip.append(title, meta);
+      const effect = this.knownEffect(state.key, state.carried?.itemId);
+      if (effect) {
+        const does = document.createElement('div');
+        does.textContent = effect;
+        this.tooltip.appendChild(does);
+      }
       hint.textContent = `${state.carried ? `Click${key ? ` or ${key}` : ''} to drink · ` : ''}right-click to change`;
       this.tooltip.appendChild(hint);
       this.placeTooltip(i);

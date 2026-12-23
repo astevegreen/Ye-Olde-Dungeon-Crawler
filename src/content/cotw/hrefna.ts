@@ -114,6 +114,24 @@ function hrefnaNpc(choiceId: string): NPC {
   });
 }
 
+/**
+ * Moves what lies on her tile to the nearest free one beside it: her tile can't be entered, and
+ * the first warlock drops its coins there. Run each turn, so a save with them stranded gets them back.
+ */
+function clearHerSeat({ map }: EngineContext): void {
+  const { x, y } = HREFNA_POSITION;
+  const lying = [...map.getItemsAt(x, y)];
+  if (lying.length === 0 || !map.getEntityById(HREFNA_ID)) return;
+  for (const [dx, dy] of [[-1, 0], [0, 1], [0, -1], [-1, 1], [-1, -1], [1, 1], [1, -1], [1, 0]]) {
+    const at = { x: x + dx, y: y + dy };
+    if (map.getTile(at.x, at.y)?.type.startsWith('stairs') || !map.isPassable(at.x, at.y)) continue;
+    const occupant = map.getEntityAt(at.x, at.y);
+    if (occupant instanceof NPC) continue;
+    for (const item of lying) if (map.removeItemAt(x, y, item.id)) map.addItemAt(at.x, at.y, item);
+    return;
+  }
+}
+
 /** Seats Hrefna by the fountain once the raid is over; true when she has just come. */
 export function seatHrefna(engine: EngineContext): boolean {
   if (engine.currentFloor !== 0 || !getFlag(engine.worldState, PROLOGUE_ENDED_FLAG)) return false;
@@ -149,5 +167,6 @@ export const COTW_HREFNA_HOOK: ActionHook = {
   execute: ({ actor, engine }) => {
     if (actor !== engine.player) return;
     if (!seatHrefna(engine)) reseatHrefna(engine);
+    if (engine.currentFloor === 0) clearHerSeat(engine);
   },
 };

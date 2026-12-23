@@ -9,6 +9,7 @@ import {
   statusDisplayName,
   type GameEngine,
   type Item,
+  type StatusEffect,
   enterClimbsStairs,
 } from '../../engine';
 import type { UiIconName } from '../icons';
@@ -115,6 +116,14 @@ function loadDetail(player: GameEngine['player'], level: string): string {
   return `over ${loadLineText(player, OVERBURDENED_AT)} slows you much more`;
 }
 
+/** What a status does to the hero now, in a few words: what its pack's handler says, else its harm each turn. */
+export function statusDetail(manifest: GameEngine['manifest'] | undefined, effect: StatusEffect): string | undefined {
+  const said = manifest?.statusHandlers?.[effect.type]?.detail?.(effect);
+  if (said) return said;
+  const harm = manifest?.statusEffects?.find((s) => s.id === effect.type)?.damagePerTick;
+  return harm ? `−${harm} HP each turn` : undefined;
+}
+
 /**
  * Everything affecting the hero right now: statuses, a pack's lasting marks, sensing
  * spells, story countdowns, and encumbrance once it slows them.
@@ -135,7 +144,7 @@ export function getConditions(engine: GameEngine): Condition[] {
       label: statusDisplayName(engine.manifest, eff.type),
       color,
       turns: isAmbientDuration(eff.duration) ? null : eff.duration,
-      detail: def?.damagePerTick ? `−${def.damagePerTick} HP each turn` : undefined,
+      detail: statusDetail(engine.manifest, eff),
     });
   }
 

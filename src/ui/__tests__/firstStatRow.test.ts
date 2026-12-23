@@ -36,8 +36,8 @@ describe('the hero-creation first-stat row', () => {
 
   it('labels its select as a spell choice and hints what it grows', () => {
     const markup = firstStatRowMarkup();
-    expect(markup).toMatch(/<label[^>]*for="first-stat-select"[^>]*>First spell stat<\/label>/);
-    expect(markup).toMatch(/<div id="first-stat-row"[^>]*title="Grows the spells of your first grimoire\."/);
+    expect(markup).toMatch(/<label[^>]*for="first-stat-select"[^>]*>First spell boost<\/label>/);
+    expect(markup).toMatch(/<div id="first-stat-row"[^>]*title="What your first spell is better at\."/);
     expect(markup).toMatch(/<select id="first-stat-select"/);
   });
 

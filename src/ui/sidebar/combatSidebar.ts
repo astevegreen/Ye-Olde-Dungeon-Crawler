@@ -266,7 +266,7 @@ export class CombatSidebar {
       const name = document.createElement('div');
       name.className = 'sb-name';
       const label = document.createElement('span');
-      label.textContent = pile.more > 0 ? `${pile.label} +${pile.more}` : pile.label;
+      label.textContent = pile.more > 0 ? `${pile.label} and ${pile.more} more` : pile.label;
       const where = document.createElement('span');
       where.className = 'sb-where';
       where.textContent = pile.distance === 0 ? 'here' : `${pile.distance} ${pile.direction}`;

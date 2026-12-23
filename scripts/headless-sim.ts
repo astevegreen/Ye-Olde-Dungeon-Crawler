@@ -349,9 +349,10 @@ function runMixedCasts(): RunResult {
   for (let round = 0; round < MIXED_ROUNDS; round++) {
     for (const sp of spells) {
       turn++;
-      // Back to the middle, whole and full of mana: the workload measures the casts, not a fight.
+      // Back to the middle, a scratch short of whole (a heal at full health is refused) and full
+      // of mana: the workload measures the casts, not a fight.
       if (player.x !== cx || player.y !== cy) engine.map.moveEntity(player, cx, cy);
-      player.hp = player.maxHp;
+      player.hp = player.maxHp - 1;
       player.mana = player.maxMana;
       muster();
       const near = foes().sort((a, b) => Math.max(Math.abs(a.x - player.x), Math.abs(a.y - player.y)) - Math.max(Math.abs(b.x - player.x), Math.abs(b.y - player.y)))[0];

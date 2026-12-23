@@ -37,7 +37,7 @@ import {
   type PlanKey,
 } from '../attributeAllocationDraft';
 import { resolveBranding } from '../branding';
-import { isAmbientDuration } from '../sidebar/sidebarModel';
+import { isAmbientDuration, statusDetail } from '../sidebar/sidebarModel';
 import { escapeHtml, keyChip } from '../html';
 import { carryLimitsText, formatKg, formatPlayerLoad } from '../units';
 import { spellPower } from '../spellPower';
@@ -414,7 +414,8 @@ export class CharacterTab implements MenuTab {
       .getAll()
       .map((eff) => {
         const name = statusDisplayName(this.manifest(), eff.type);
-        return escapeHtml(isAmbientDuration(eff.duration) ? name : `${name} (${eff.duration} turns)`);
+        const facts = [statusDetail(this.manifest(), eff), isAmbientDuration(eff.duration) ? undefined : `${eff.duration} turns`].filter(Boolean);
+        return escapeHtml(facts.length > 0 ? `${name} (${facts.join('; ')})` : name);
       });
 
     return `

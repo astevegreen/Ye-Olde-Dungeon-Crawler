@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { getCarriedPotionKinds, potionKindKey, resolvePotionSlots, POTION_ROW_SLOT_COUNT, PotionPicker } from '../potionRow';
+import { getCarriedPotionKinds, potionKindKey, resolvePotionSlots, POTION_ROW_SLOT_COUNT, PotionPicker, PotionRow } from '../potionRow';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { GameEngine, GameMap, TILES, Player, PotionItem, Item, serializeGame, deserializeGame } from '../../engine';
 
@@ -155,5 +155,32 @@ describe('PotionPicker', () => {
     expect(picker.isOpen).toBe(false);
     expect(mousedown.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the potion row tooltip', () => {
+  afterEach(() => removeDom());
+
+  it('says what a known potion does, and nothing of an unknown one', () => {
+    const doc = installDom();
+    const engine = buildEngine();
+    const pack = engine.player.inventory.primaryPack;
+    const bottle = (id: string, name: string, identified: boolean) => {
+      const p = new PotionItem({ id, name, unidentifiedName: 'Murky Flask', description: `${name} mends wounds.`, weight: 100, bulk: 50, potionType: 'health', potency: 10 });
+      p.identified = identified;
+      pack.addItem(p);
+    };
+    bottle('known', 'Red Tonic', true);
+    bottle('unknown', 'Blue Tonic', false);
+    const row = new PotionRow({ onDrinkSlot: () => {}, onPinsChanged: () => {}, keyLabel: () => '' });
+    row.mount(doc.body);
+    row.update(engine);
+    const [known, unknown] = [...doc.querySelectorAll('.potion-slot')];
+    const hover = (slot: Element) => {
+      slot.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).Event('mouseenter'));
+      return doc.querySelector('.potion-tooltip')?.textContent;
+    };
+    expect(hover(known)).toContain('Red Tonic mends wounds.');
+    expect(hover(unknown)).not.toContain('mends wounds');
   });
 });

@@ -128,12 +128,22 @@ function withBorrowedShape(spell: SpellDefinition, cast: Pick<ResolvedCast, 'rea
   return out;
 }
 
+/** What a resolved cast multiplies its own amounts by: its slot's Power and what borrowing adds. */
+function castPower(cast: Pick<ResolvedCast, 'stats' | 'lentPowerMultiplier'>): number {
+  return cast.stats.powerMultiplier * cast.lentPowerMultiplier;
+}
+
+/** A rolled amount times the cast's power (`castPower`), never below 1 while it rolled any. */
+export function scaleByPower(rolled: number, multiplier: number): number {
+  return multiplier === 1 || rolled <= 0 ? rolled : Math.max(1, Math.round(rolled * multiplier));
+}
+
 /**
  * A resolved cast as the pipeline takes it: its own power, and what it borrowed. A terrain
  * spell takes one borrowed material per cast, at random.
  */
 export function castShaping(engine: GameEngine, cast: ResolvedCast): CastShaping {
-  const powerMultiplier = cast.stats.powerMultiplier * cast.lentPowerMultiplier;
+  const powerMultiplier = castPower(cast);
   if (!cast.delivery || cast.lends.length === 0) return { powerMultiplier };
   const lent = cast.delivery === 'material' ? [pickMaterial(cast, engine.prng.next())!] : cast.lends;
   return { powerMultiplier, lends: { delivery: cast.delivery, effects: lent.flatMap((l) => l.effects) } };
@@ -206,17 +216,20 @@ export function scaleSpellHeal(engine: GameEngine, caster: Entity, rolled: numbe
 
 /**
  * A spell's headline power for this caster: its first numeric damage or heal amount (else
- * `basePower`, as damage), scaled as the cast scales it. Before the target's affinities.
+ * `basePower`, as damage), scaled as the cast scales it, the hero's slot included. Before the
+ * target's affinities.
  */
 export function effectiveSpellPower(engine: GameEngine, caster: Entity, spell: SpellDefinition): number {
+  const cast = caster instanceof Player ? heroResolvedCast(engine, spell.id) : undefined;
+  const powered = (amount: number) => scaleByPower(amount, cast ? castPower(cast) : 1);
   for (const e of spell.effects ?? []) {
     if (e.type === 'damage' && typeof e.amount === 'number') {
-      return e.amount > 0 ? scaleSpellDamage(engine, caster, e.element ?? spell.element, e.amount) : 0;
+      return e.amount > 0 ? scaleSpellDamage(engine, caster, e.element ?? spell.element, powered(e.amount)) : 0;
     }
     if (e.type === 'heal' && typeof e.amount === 'number') {
-      return e.amount > 0 ? scaleSpellHeal(engine, caster, e.amount) : 0;
+      return e.amount > 0 ? scaleSpellHeal(engine, caster, powered(e.amount)) : 0;
     }
   }
   const base = spell.basePower ?? 0;
-  return base > 0 ? scaleSpellDamage(engine, caster, spell.element, base) : 0;
+  return base > 0 ? scaleSpellDamage(engine, caster, spell.element, powered(base)) : 0;
 }

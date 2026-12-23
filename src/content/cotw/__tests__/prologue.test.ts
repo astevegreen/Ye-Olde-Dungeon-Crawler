@@ -109,7 +109,7 @@ describe('cotw prologue: the night raid', () => {
     step(engine, 0, -1);
     engine.handlePlayerAction(new OpenDoorAction(engine.player, 12, 11));
     engine.handlePlayerAction(new BashDoorAction(engine.player, 12, 11));
-    expect(logged('The door is barred from within until the coven’s rite ends.')).toBe(3);
+    expect(logged('The door is barred from within until this night is over.')).toBe(3);
 
     const bjorn = villager(engine, 'npc-guard');
     standBeside(engine, bjorn);
@@ -238,6 +238,36 @@ describe('cotw prologue: the night raid', () => {
     for (const v of PROLOGUE_VILLAGERS) expect(engine.getWorldFlag(`${v.id}_saved`)).toBe(true);
   });
 
+  it('stops the countdown once both troll-wives fall, and leaves the thralls’ captives to be freed (rounds 12-13)', () => {
+    const engine = newRun();
+    wait(engine);
+    expect(getTimedEventCountdowns(engine)).toHaveLength(1);
+    const coven = engine.map.getAllEntities().filter((e): e is Monster => e instanceof Monster && e.definitionId === 'prologue_coven_warlock');
+    expect(coven).toHaveLength(2);
+    const captors = PROLOGUE_VILLAGERS.map((v) => villager(engine, v.id));
+    const holds = (e: Monster) => captors.some((v) => Math.max(Math.abs(e.x - v.x), Math.abs(e.y - v.y)) <= 1);
+    for (const e of engine.map.getAllEntities()) if (e instanceof Monster && !coven.includes(e) && !holds(e)) engine.removeEntity(e);
+
+    DeathResolver.resolveDeath(engine, engine.player, coven[0]);
+    wait(engine);
+    expect(getTimedEventCountdowns(engine)).toHaveLength(1);
+
+    DeathResolver.resolveDeath(engine, engine.player, coven[1]);
+    for (let i = 0; i < 90; i++) wait(engine);
+    expect(engine.messages.filter((m) => m.includes('the rite is broken'))).toHaveLength(1);
+    expect(getTimedEventCountdowns(engine)).toHaveLength(0);
+    expect(isPrologueRunning(engine.worldState, COTW_PROLOGUE)).toBe(true);
+    for (const v of PROLOGUE_VILLAGERS) expect(engine.getWorldFlag(`${v.id}_taken`)).toBe(false);
+
+    for (const v of PROLOGUE_VILLAGERS) {
+      killCaptor(engine, villager(engine, v.id));
+      standBeside(engine, villager(engine, v.id));
+      step(engine, 1, 0);
+    }
+    expect(isPrologueRunning(engine.worldState, COTW_PROLOGUE)).toBe(false);
+    for (const v of PROLOGUE_VILLAGERS) expect(engine.getWorldFlag(`${v.id}_saved`)).toBe(true);
+  });
+
   it('holds attribute milestones until the raid is over, so none breaks into it', () => {
     const engine = newRun(AT_A_MILESTONE);
     const offered: string[] = [];
@@ -288,6 +318,7 @@ describe('cotw prologue: the night raid', () => {
   it('says in its objective what the countdown costs: the held go down with the coven (AI playtests 2-4)', () => {
     const raid = PROLOGUE_OBJECTIVES.find((o) => o.id === 'cotw_objective_prologue_raid');
     expect(raid?.text).toMatch(/still held when the rite ends are dragged below/);
+    expect(raid?.text).toMatch(/Killing both troll-wives at the fountain stops the rite/);
   });
 
   it('ends when the countdown runs out: the held are taken, dawn comes, Hallvard waits', () => {
@@ -306,6 +337,7 @@ describe('cotw prologue: the night raid', () => {
     for (const e of engine.map.getAllEntities()) if (e instanceof Monster && !holding(e)) engine.removeEntity(e);
     for (let i = 0; i < 100 && isPrologueRunning(engine.worldState, COTW_PROLOGUE); i++) wait(engine);
 
+    expect(engine.messages).toContain('At the fountain the rite is done.');
     expect(isPrologueRunning(engine.worldState, COTW_PROLOGUE)).toBe(false);
     expect(engine.getWorldFlag('prologue-sigrun_saved')).toBe(true);
     expect(engine.getWorldFlag('prologue-eir_taken')).toBe(true);

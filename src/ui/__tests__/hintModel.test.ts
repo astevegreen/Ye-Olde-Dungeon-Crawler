@@ -242,6 +242,19 @@ describe('first-time hints', () => {
     expect(hintsMetByState(dead.engine)).not.toContain('shardCarrier');
   });
 
+  it('meets the kill-rite hint only at the carrier in a pack with learning stones, where no other rite yields (rounds 11-13)', () => {
+    const { monsters, magic } = cotwManifest;
+    const kind = monsters!.find((m) => m.killRite)!.id;
+    const learningStones = { tileId: 'stone', shardItemId: 'shard', stones: [{ floor: 2 }], zones: [], messages: {} };
+    const { engine, carrier } = carrierEngine(12, 10, { monsters, magic: { learningStones, killRites: magic!.killRites } });
+    carrier.definitionId = kind;
+    const other = new Monster({ id: 'other', definitionId: kind, name: 'Kobold', position: { x: 11, y: 10 }, stats: { hp: 5, maxHp: 5, attack: 1, defense: 0 } });
+    expect(hintsMetByState(engine)).toContain('killRite');
+    engine.map.removeEntity(carrier);
+    engine.map.addEntity(other);
+    expect(hintsMetByState(engine)).not.toContain('killRite');
+  });
+
   it('does not meet the shard-carrier hint in the prologue', () => {
     const { engine } = carrierEngine(12, 10, { prologue: { startFlag: 'raid_begun', endFlag: 'raid_over' } });
     engine.worldState.flags.raid_begun = true;

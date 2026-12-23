@@ -54,7 +54,9 @@ describe('the first spell stat', () => {
     for (const stat of config.stats) {
       select.value = stat.id;
       select.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).Event('change'));
-      expect(lines[0].textContent).toContain(stat.description);
+      expect(lines[0].textContent).toBe(stat.firstSpellHelp);
+      // Steps and grimoires mean nothing yet at hero creation.
+      expect(lines[0].textContent).not.toMatch(/step|grimoire/);
     }
   });
 

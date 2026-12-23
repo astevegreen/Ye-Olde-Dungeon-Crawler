@@ -124,6 +124,20 @@ describe('the trail of the taken', () => {
     expect(said('nocking')).toBe(heard);
   });
 
+  it('counts only turns toward the next knock, not a free action', () => {
+    const { engine, player, gudrun, stepTo, said } = floorOne(SEEDS[2]);
+    stepTo(gudrun.x, gudrun.y + 6);
+    const heard = said('nocking');
+    const nowhere = { x: player.x, y: player.y };
+    for (let i = 0; i < 40; i++) {
+      expect(engine.handlePlayerAction(new MovementAction(player, 100, 100)).cost).toBe(0);
+      expect({ x: player.x, y: player.y }).toEqual(nowhere);
+    }
+    expect(said('nocking')).toBe(heard);
+    for (let i = 0; i < 40; i++) engine.handlePlayerAction(new WaitAction(player));
+    expect(said('nocking')).toBeGreaterThan(heard);
+  });
+
   it('clears a pit from under the marks', () => {
     const { engine, map, player, gudrun } = floorOne(SEEDS[0]);
     map.addTrap(new TrapInstance({ id: 'pit', type: 'pit', x: gudrun.x, y: gudrun.y + 3 }));
@@ -217,6 +231,24 @@ describe('Gudrun in Bjarnarhaven', () => {
     incrementCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER, 5);
     populateHomecoming(engine);
     expect(gudrun()?.greeting).toContain('dug me out');
+    expect(engine.messages.some((m) => m.includes('by the cellar stairs, watching for her son'))).toBe(true);
+  });
+
+  it('is said to be dug out, and seen where she stands, however late the hero first comes home', () => {
+    const late = town();
+    incrementCounter(late.engine.worldState, COTW_DEEPEST_FLOOR_COUNTER, 18);
+    populateHomecoming(late.engine);
+    expect(late.gudrun()?.greeting).toContain('dug me out');
+    expect(late.gudrun()?.dialogText).toContain('black glass');
+
+    const last = town();
+    incrementCounter(last.engine.worldState, COTW_DEEPEST_FLOOR_COUNTER, 39);
+    setFlag(last.engine.worldState, 'vidnir_slain', true);
+    populateHomecoming(last.engine);
+    expect(last.gudrun()).not.toMatchObject(GUDRUN_POSITION);
+    expect(last.engine.messages.some((m) => m.includes('dug out Gudrun'))).toBe(true);
+    expect(last.engine.messages.some((m) => m.includes('by the cellar stairs'))).toBe(false);
+    expect(last.engine.messages.some((m) => m.includes('in the temple yard'))).toBe(true);
   });
 
   it('is on Leif’s lips at the altar only when the hero met her', () => {

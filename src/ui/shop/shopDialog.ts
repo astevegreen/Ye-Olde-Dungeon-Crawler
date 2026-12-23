@@ -779,8 +779,8 @@ export class ShopDialog {
   }
 
   private tradeHtml(engine: GameEngine): string {
-    const buyCount = this.getBuyableItems(engine).length;
-    const sellCount = this.getSellableItems(engine).length;
+    const buyCount = this.rowsFor(engine, 'buy').length;
+    const sellCount = this.rowsFor(engine, 'sell').length;
     const smith = this.smithId(engine);
     const forge = this.activeTab === 'forge';
     const rowItems = this.rowsFor(engine);
@@ -801,8 +801,8 @@ export class ShopDialog {
       .map(
         (stacks, i) => {
           const item = stacks[0];
-          const { name, perPress } = rowLabel(stacks);
-          const countNote = perPress ? ' <span class="ui-faint shop-count">' + perPress + '</span>' : '';
+          const { name, priceFor } = rowLabel(stacks);
+          const countNote = priceFor ? ' <span class="ui-faint shop-count">' + priceFor + '</span>' : '';
           return `
         <button type="button" class="bs-row shop-row${i === selected ? ' is-selected' : ''}" role="option" aria-selected="${i === selected}" data-row="${i}">
           <span class="shop-row-key">${i < 9 ? keyChip(String(i + 1)) : ''}</span>

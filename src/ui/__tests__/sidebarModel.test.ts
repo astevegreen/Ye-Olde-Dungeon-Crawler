@@ -74,6 +74,20 @@ describe('getConditions', () => {
     });
   });
 
+  it('takes a status’s words from its handler when it has some', () => {
+    const engine = buildEngine({
+      id: 'test_pack',
+      name: 'Test',
+      statusEffects: [{ id: 'test:vigor', name: 'Vigor' }],
+      statusHandlers: { 'test:vigor': { detail: ({ data }: { data?: Record<string, unknown> }) => (data?.might ? `+${data.might} might` : undefined) } },
+    });
+    const detail = () => getConditions(engine).find((c) => c.key === 'status:test:vigor')?.detail;
+    engine.player.statusManager.applyStatus({ type: 'test:vigor', duration: 10 });
+    expect(detail()).toBeUndefined();
+    engine.player.statusManager.getAll()[0].data = { might: 3 };
+    expect(detail()).toBe('+3 might');
+  });
+
   it('lists a pack\'s lasting mark while its condition holds, with no countdown', () => {
     const engine = buildEngine({
       id: 'test_pack',

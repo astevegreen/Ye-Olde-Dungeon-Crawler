@@ -7,7 +7,7 @@ import { coinRates, formatLoad, formatWeight } from '../units';
 import { purseFill } from '../purseFill';
 import { layoutZoom } from '../uiScale';
 import { FRAME_LEGEND, itemFrameClass, itemToneClass } from './itemTone';
-import { itemDetailHtml } from './itemDetail';
+import { itemDetailHtml, signedWeight } from './itemDetail';
 import { InventoryController } from './inventoryController';
 import { BACKPACK_FILTERS, type BackpackFilter, type DisplayItemGroup, cellLabel } from './itemGroups';
 import type { ItemPanel } from './inventoryTypes';
@@ -694,10 +694,13 @@ export class InventoryTab implements MenuTab {
               ['Defense', cmp.defenseDelta],
               ['Strength', cmp.strengthDelta],
               ['Speed', cmp.speedDelta],
-            ] as Array<[string, number]>
+              ['Slots', cmp.slotsDelta],
+              ['Holds', cmp.holdsWeightDelta, signedWeight(cmp.holdsWeightDelta)],
+              ['Room', cmp.holdsBulkDelta, `${signed(cmp.holdsBulkDelta)} cm³`],
+            ] as Array<[string, number, string?]>
           )
             .filter(([, d]) => d !== 0)
-            .map(([k, d]) => `<span class="${d > 0 ? 'ui-up' : 'ui-down'}">${k} ${signed(d)}</span>`)
+            .map(([k, d, text]) => `<span class="${d > 0 ? 'ui-up' : 'ui-down'}">${k} ${escapeHtml(text ?? signed(d))}</span>`)
             .join(' ');
           lines.push(`<div class="ui-note">Against your ${escapeHtml(stackLabel(cmp.equippedItem))}: ${deltas || 'same stats'}</div>`);
           if (cmp.gains.length > 0) lines.push(`<div class="ui-note">Adds: ${escapeHtml(cmp.gains.join(', '))}</div>`);

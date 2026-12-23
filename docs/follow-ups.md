@@ -234,6 +234,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 
 - The Character tab's and the shop's Money lines show CP with no coin rate beside them (`coinRates`, `src/ui/units.ts`,
   is on the inventory, the banker and the shop and inventory help). [21 Dec 2026, review of chunk W]
+- A scroll of a heal-only spell is still used up at full health: `healRefusal` covers only a cast the hero pays for
+  (`src/engine/actions/spell-actions.ts:168`). [23 Dec 2026, second look on chunk Y]
+- Giant's Blood spends its once-told line even while the Sol-Shard focus holds its bonus at nothing, so the numbers are
+  never told once the focus comes off; the condition still shows them (`src/content/cotw/giantBlood.ts:146`).
+  [23 Dec 2026, second look on chunk Y]
+- The item comparison is silent on a container with no slot limit, or no list of what it takes, against one that has
+  either: no difference shows (`roomDeltas`, `takesBeyond`, `src/ui/inventory/itemInspector.ts`). [23 Dec 2026, second
+  look on chunk Y]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

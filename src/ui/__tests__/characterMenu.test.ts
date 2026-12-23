@@ -529,6 +529,31 @@ describe('CharacterTab stat allocation and attribute milestone surfacing', () =>
   });
 });
 
+describe('CharacterTab conditions', () => {
+  afterEach(() => {
+    removeDom();
+  });
+
+  it('gives what a condition does now, from its handler, beside the turns it has left', () => {
+    const el = installDom().createElement('div');
+    const engine = createTestEngine({
+      id: 'test_manifest',
+      name: 'Test Manifest',
+      statusEffects: [{ id: 'test:vigor', name: 'Vigor' }],
+      statusHandlers: { 'test:vigor': { detail: ({ data }: { data?: Record<string, unknown> }) => (data?.might ? `+${data.might} might` : undefined) } },
+    });
+    engine.player.statusManager.applyStatus({ type: 'test:vigor', duration: 10 });
+    const tab = new CharacterTab();
+    tab.mount(el);
+    tab.onActivate(createMockGameState(engine));
+    expect(el.textContent).toContain('Vigor (10 turns)');
+
+    engine.player.statusManager.getAll()[0].data = { might: 3 };
+    tab.onActivate(createMockGameState(engine));
+    expect(el.textContent).toContain('Vigor (+3 might; 10 turns)');
+  });
+});
+
 describe('CharacterTab unspent-points badge', () => {
   it.each([
     [1, '+1 pt', '1 stat point to spend'],

@@ -136,6 +136,21 @@ describe('scaleMonsterStats defense under a scaling config (R-cotw-17)', () => {
   });
 });
 
+describe('scaleMonsterStats with attackFrom', () => {
+  const def = { id: 'x', name: 'X', stats: { hp: 10, maxHp: 10, attack: 20, defense: 0 }, attackFrom: { floor: 10, attack: 5 }, speed: 100, aiType: 'melee', fleeHealthPercent: 0, xpValue: 1, lootTable: [] } as MonsterDefinition;
+
+  it.each([
+    ['a scaling config', undefined, SYNTHETIC_CONFIG, 20, 10],
+    ['the flat curve', undefined, undefined, 24, 10],
+    ['the hybrid curve', 1, undefined, 20, 5],
+  ])('starts from its other base attack at that floor, under %s', (_name, playerLevel, config, above, below) => {
+    const attackOn = (floor: number) => scaleMonsterStats(def, floor, undefined, playerLevel, config, 'medium').attack;
+    expect(attackOn(9)).toBeGreaterThanOrEqual(above);
+    expect(attackOn(10)).toBeGreaterThanOrEqual(below);
+    expect(attackOn(10)).toBeLessThan(20);
+  });
+});
+
 describe('scaleMonsterStats XP under a scaling config (Q4 "B", Q25)', () => {
   const brute: MonsterDefinition = {
     id: 'brute',

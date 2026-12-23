@@ -168,6 +168,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- At 1024 px wide the Character tab squeezes its middle column, the attributes, into a narrow strip of text, with or
+  without points planned (`src/ui/characterMenu/characterTab.ts`). [22 Dec 2026, visual check of the balance change]
 - `sessionGuard.test.ts` ("writes the checkpoint when there is a new one…") failed once in a partial unit run on 21 Dec:
   "expected 11 to be 10", most likely from its last line, the replay ending a turn later than it should (the line was not
   noted). Not reproduced in 6 runs of the file alone nor in the full runs since; its hero is rolled without a seed. Find the

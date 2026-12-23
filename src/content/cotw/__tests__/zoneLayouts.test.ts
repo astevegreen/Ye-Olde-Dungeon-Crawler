@@ -4,6 +4,7 @@ import { GameEngine } from '../../../engine/engine';
 import { GameMap } from '../../../engine/grid/map';
 import { Player } from '../../../engine/entities/player';
 import { Monster } from '../../../engine/entities/monster';
+import { findPath } from '../../../engine/ai/pathfinding';
 import { cotwManifest } from '../index';
 import { COTW_QUEST } from '../quest';
 import { COTW_FLOOR_SIZE, COTW_FLOOR_LAYOUTS } from '../floorLayouts';
@@ -60,9 +61,31 @@ describe('cotw zone layouts', () => {
     });
   }
 
+  it('only the teaching floors, 1-4, bring the stairs down closer (owner, 23 Dec 2026)', () => {
+    const closer = COTW_FLOOR_LAYOUTS.filter((b) => b.params?.stairsDistance !== undefined);
+    expect(closer.map((b) => [b.minFloor, b.maxFloor])).toEqual([[1, 4]]);
+  });
+
+  it('the stairs down on real floors 1-4 are nearer than they would be on the farthest tile', () => {
+    const farthest = {
+      ...cotwManifest,
+      floorLayouts: COTW_FLOOR_LAYOUTS.map((b) => ({ ...b, params: { ...b.params, stairsDistance: undefined } })),
+    };
+    for (const floor of [1, 2, 3, 4]) {
+      const walks = (manifest: typeof cotwManifest) =>
+        Array.from({ length: 15 }, (_, i) => {
+          const r = DungeonArc.generateFloor(floor, (i + 1) * 104729, QUEST, manifest);
+          return findPath(r.map, r.playerSpawn, stairsDown(r.map)!).length;
+        }).reduce((a, b) => a + b, 0);
+      const ratio = walks(cotwManifest) / walks(farthest);
+      expect(ratio, `floor ${floor}`).toBeGreaterThan(0.45);
+      expect(ratio, `floor ${floor}`).toBeLessThan(0.75);
+    }
+  }, 15000);
+
   // Each zone's first floor opens in its threshold room: stamped whole, the hero on its '@'.
   // The Rotting Root's only floor is the boss lair, so its band has none; nor does a band
-  // that only continues the zone before it (Rime Hollows 6-9, split off for the barrow).
+  // that only continues the zone before it (Rime Hollows 5, past the teaching floors, and 6-9, split off for the barrow).
   const TILE_OF: Record<string, string> = { '#': 'wall', '.': 'floor', '@': 'stairs_up', P: 'pillar', B: 'iron_bars', '+': 'door_closed', "'": 'door_open', '~': 'shallow_water', X: 'chasm' };
   for (const [i, band] of COTW_FLOOR_LAYOUTS.entries()) {
     const layout = band.threshold?.layout;

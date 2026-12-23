@@ -29,6 +29,8 @@ import { type DraftContext, type LayoutDraft, placeChosenVaults } from './layout
  *   landmarkVaultIds   one of these vaults is stamped on every floor (the floor's set piece)
  *   randomVaults       false skips the usual 1–2 random eligible vaults (default true)
  *   secretCaches       how many secret-door caches to try for (default 1)
+ *   stairsDistance     the down stairs' walk from the arrival, as a share (0-1) of the farthest
+ *                      one (default: the farthest tile); read by `LayoutStrategy`
  */
 
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);

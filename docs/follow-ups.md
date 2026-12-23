@@ -137,15 +137,12 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`attackFrom`), and the level-up screen shows each quick-slot spell's damage before and after a point of Intelligence. Kept
   as built: the dearest shop armor, `F` resting until recovered, and Magic Arrow's numbers. [22 Dec 2026]
 
-- Open, from AI playtest rounds 12-13 ([`playtests/2026-12-23-rounds-12-13.md`](playtests/2026-12-23-rounds-12-13.md)):
-  1. The stairs down are put on the tile farthest from the arrival (`src/engine/dungeon/layout/layoutStrategy.ts:436`), so
-     17 of 20 testers explored most of a floor before finding them. Options: (1) on floors 1-4 only, put them a middling
-     distance away, (2) keep them, and hint at their direction once a good part of the floor is explored, (3) keep. Rec:
-     Option 1: those floors teach, and one that is learned should be quick to leave. [23 Dec 2026]
-  2. Floors 1-4 have no event of their own, and 9 of 10 title-screen testers asked for one on floor 1. The decision of
-     21 Dec keeps those floors for teaching, with no floor-1 goal. Options: (1) one small, safe event on floor 1 that
-     teaches a mechanic, such as a villager to free, (2) keep as decided. Rec: Option 1, with an idea shown to the owner
-     before it is built. [23 Dec 2026]
+- 23 Dec, on the two questions of AI playtest rounds 12-13 ("I approve your recommendations"):
+  1. The stairs down on floors 1-4 lie a middling walk away instead of on the farthest tile, where 17 of 20 testers found
+     them only after most of a floor. Built: `stairsDistance: 0.6` (`src/content/cotw/floorLayouts.ts`). In a bare
+     auto-explore sweep of 32 floors, the stairs came into view with 54% of the floor explored, not 83% (medians).
+  2. Floor 1 gets one small, safe event that teaches a mechanic, such as a villager to free: an exception to 21 Dec's "no
+     floor-1 goal". Not designed yet: the owner sees the idea before it is built. [23 Dec 2026]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).

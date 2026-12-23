@@ -210,6 +210,44 @@ describe('Character-grid layout strategies', () => {
   }
 });
 
+/** Steps from the arrival to the down stairs, four ways, and to the farthest tile. */
+function stairsWalk(r: GeneratedFloorData): { stairs: number; farthest: number } {
+  const walk = new Map([[`${r.playerSpawn.x},${r.playerSpawn.y}`, 0]]);
+  const queue = [r.playerSpawn];
+  while (queue.length > 0) {
+    const at = queue.shift()!;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const n = { x: at.x + dx, y: at.y + dy };
+      const t = r.map.getTile(n.x, n.y);
+      if (walk.has(`${n.x},${n.y}`) || !t || !(t.passable || t.type === 'door_closed')) continue;
+      walk.set(`${n.x},${n.y}`, walk.get(`${at.x},${at.y}`)! + 1);
+      queue.push(n);
+    }
+  }
+  return { stairs: walk.get(`${r.stairsDown.x},${r.stairsDown.y}`)!, farthest: Math.max(...walk.values()) };
+}
+
+describe('the stairsDistance param', () => {
+  const shares = (stairsDistance?: number) =>
+    Array.from({ length: SEEDS }, (_, i) => {
+      const strategy = strategyFor('caverns', () => {});
+      const r = strategy.generate(params({ strategy: 'caverns', params: { lake: true, stairsDistance }, floor: 3 }, (i + 1) * 7919));
+      const { stairs, farthest } = stairsWalk(r);
+      return stairs / farthest;
+    }).sort((a, b) => a - b);
+
+  it('puts the down stairs at about that share of the farthest walk', () => {
+    const at = shares(0.6);
+    // A vault or a rare fallback to rooms and corridors can move one floor's stairs, not the run of them.
+    expect(at[Math.floor(SEEDS * 0.05)]).toBeGreaterThan(0.45);
+    expect(at[Math.floor(SEEDS * 0.95) - 1]).toBeLessThan(0.7);
+  });
+
+  it('leaves them at the farthest tile when it is not set', () => {
+    expect(shares()[Math.floor(SEEDS * 0.25)]).toBeGreaterThan(0.9);
+  });
+});
+
 /** The doors of a floor that no one can walk through: neither pair of opposite sides is open. */
 function doorsOntoRock(map: GameMap): string[] {
   const open = (x: number, y: number) => {

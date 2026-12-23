@@ -241,11 +241,11 @@ describe('KeybindModal input', () => {
 
     expect(settingsManager.getCodesForAction(actionId)).toContain('Shift+KeyV');
     expect(settingsManager.getActionForCode('KeyV')).toBe('radial_menu');
-    expect(status()).toContain('⇧V');
+    expect(status()).toContain('Shift+V');
   });
 
   it.each([
-    ['Period', '>', '⇧. climbs stairs, so it can\'t be'],
+    ['Period', '>', 'Shift+. climbs stairs, so it can\'t be'],
     ['IntlBackslash', '>', 'climbs stairs, so it can\'t be'], // a German keyboard's >
     ['Quote', '~', 'opens Diagnostics, so it can\'t be'], // a UK keyboard's ~
   ])('refuses %s typed as "%s" in the key screen, and keeps listening', (code, key, words) => {

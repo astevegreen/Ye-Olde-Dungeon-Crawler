@@ -194,6 +194,7 @@ export class InputHandler {
     const kept = this.keptKey.take(this.scene);
     if (!kept || !this.enabled || !this.modalStack.isEmpty() || !this.engine.player.isAlive()) return;
     if (kept.step) this.takeStep(...kept.step);
+    kept.click?.();
     for (const press of kept.presses) this.handleKeyDown(press);
     // For the aim alone: without one, Enter would climb the stairs and Space pass a turn. Effects
     // that began as the aim opened don't stop it: an open aim keeps its keys through a hold.
@@ -232,6 +233,25 @@ export class InputHandler {
     }
     this.takeStep(dx, dy);
     return 'taken';
+  }
+
+  /**
+   * A click on the map while effects hold input: the one press kept, played when they end. Nothing
+   * when they don't, or when a window, the aim, Look or the map has the input.
+   */
+  public keepClick(click: () => void): void {
+    if (!this.isInputLocked || !this.stepsReachTheHero) return;
+    // As a key does: it ends a rest and no more, and a walk before what it asks for.
+    if (this.autoRestRunner?.active) {
+      this.autoRestRunner.cancel('Rest interrupted.');
+      this.onActionProcessed();
+      return;
+    }
+    if (this.navigationController?.isNavigating) {
+      this.navigationController.cancel('Travel halted.');
+      this.onActionProcessed();
+    }
+    this.keptKey.keepClick(click, this.scene);
   }
 
   private takeStep(dx: number, dy: number): void {

@@ -311,6 +311,13 @@ export class InventoryController {
     this.inspector.clearSelection();
   }
 
+  /** T with nothing to take selected: the one thing in the third column, or a word on what to do. */
+  private takeOnlyItem(engine: GameEngine): void {
+    const [first, another] = this.groups('ground');
+    if (first && !another) this.takeFromColumn3(first.leadItem);
+    else engine.log(first ? 'Select what to take first.' : 'There is nothing here to take.');
+  }
+
   /** A double-click: the item's one primary action. A container opens, unless a companion carries it. */
   public activateCell(panel: 'backpack' | 'ground', index: number): void {
     const group = this.groups(panel)[index];
@@ -687,8 +694,9 @@ export class InventoryController {
     const selected = this.inspector.selectedItem;
     const source = this.inspector.selectedSource;
 
-    // Each letter claims its key only when it acts, so with nothing to act on E and P
-    // (also the Character and Pacts keys) fall through to the menu and switch tabs.
+    // E and T always answer here, if only with what to select first: E opened the Character tab
+    // instead (AI playtest round 12). Every other letter claims its key only when it acts, so with
+    // nothing to act on P (also the Pacts key) falls through to the menu and switches tabs.
     switch (code) {
       case 'KeyE': {
         // Equip from the pack, take off from the paperdoll.
@@ -699,7 +707,7 @@ export class InventoryController {
           this.equip(selected);
           this.reselectFocused();
         } else {
-          return false;
+          engine.log(selected ? `Take the ${selected.displayName} (T) before you equip it.` : 'Select something in your pack to equip, or something worn to take off.');
         }
         return done();
       }
@@ -754,7 +762,7 @@ export class InventoryController {
           this.channelRune();
           return true;
         } else {
-          return false;
+          this.takeOnlyItem(engine);
         }
         return done();
       }

@@ -81,6 +81,7 @@ export class TrapInstance {
     if (this.disarmed) {
       return `The disabled ${this.type} trap clicks harmlessly under ${entity.name}.`;
     }
+    const known = this.revealed;
     const seen = CombatLogger.isVisibleToPlayer(engine, entity);
     const tell = (message: string) => {
       if (seen) engine.log(message);
@@ -114,7 +115,7 @@ export class TrapInstance {
         const actualDmg = this.damage;
         message =
           this.customMessage ??
-          `A hidden pit trap opens beneath ${entity.name}'s feet! ${entity.name} takes ${actualDmg} damage!`;
+          `${known ? 'The' : 'A hidden'} pit trap opens beneath ${entity.name}'s feet! ${entity.name} takes ${actualDmg} damage!`;
         harm(engine, entity, actualDmg, 'a pit trap', { line: seen ? () => message : undefined });
         break;
       }
@@ -180,6 +181,12 @@ export class TrapInstance {
     return message;
   }
 
+  /** The chance, 0 to 1, that `player` disarms the trap: the odds of `disarm`'s roll. */
+  public disarmChance(player: Player): number {
+    const lowest = this.disarmDifficulty - Math.floor(player.dexterity / 3);
+    return Math.min(1, Math.max(0, (21 - lowest) / 20));
+  }
+
   /**
    * Attempts to disarm the trap by the player.
    */
@@ -198,7 +205,8 @@ export class TrapInstance {
       engine.log(msg);
       return { success: true, message: msg };
     } else {
-      // Failed attempt triggers the trap
+      // Failed attempt triggers the trap. Said first, or the trap's own line reads as a second trap.
+      engine.log(`Your tools slip on the ${this.type} trap!`);
       const triggerMsg = this.trigger(player, engine);
       return {
         success: false,

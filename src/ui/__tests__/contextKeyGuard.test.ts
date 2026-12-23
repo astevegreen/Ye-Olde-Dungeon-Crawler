@@ -23,7 +23,19 @@ describe('the context key after a kill', () => {
     expect(guard.hold(engine, rest)).toBeUndefined();
   });
 
-  it('holds nothing but a rest, nothing after a blow that killed no one, and nothing once a turn has passed', () => {
+  it.each([
+    ['descend', 'The fight is over. Press again to go down the stairs.'],
+    ['ascend', 'The fight is over. Press again to go up the stairs.'],
+  ] as const)('holds a press that would %s as the foe falls (AI playtest round 12)', (kind, line) => {
+    const { engine, foe } = world();
+    const guard = new ContextKeyGuard();
+    guard.attack(engine, 1, 0, slay(foe));
+    const stairs: ContextAction = { kind, verb: 'Stairs', icon: 'stairs' } as ContextAction;
+    expect(guard.hold(engine, stairs)).toBe(line);
+    expect(guard.hold(engine, stairs)).toBeUndefined();
+  });
+
+  it('holds no other action, nothing after a blow that killed no one, and nothing once a turn has passed', () => {
     const { engine, foe } = world();
     const guard = new ContextKeyGuard();
     guard.attack(engine, 1, 0, slay(foe));

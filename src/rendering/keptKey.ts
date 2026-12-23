@@ -34,6 +34,8 @@ export class KeptKey {
   private passedOver = false;
   /** A mouse drag's step kept in place of a key: the same one press, under the same rules. */
   private step: readonly [number, number] | null = null;
+  /** A click on the map kept in place of a key: what it does when it plays. */
+  private click: (() => void) | null = null;
   private readonly released = new Set<string>();
 
   /** Keeps a fresh press in place of the last one. */
@@ -64,6 +66,17 @@ export class KeptKey {
     this.meaning = { opens: false, aims: false, hold: false, scene };
   }
 
+  /** Keeps a click on the map in place of the last press; after a key that opens something it was meant for that. */
+  public keepClick(click: () => void, scene: string): void {
+    if (this.meaning?.opens) {
+      this.passedOver = true;
+      return;
+    }
+    this.drop();
+    this.click = click;
+    this.meaning = { opens: false, aims: false, hold: false, scene };
+  }
+
   /** The kept key went up before it was played. */
   public release(code: string): void {
     if (!this.presses.some((p) => p.code === code)) return;
@@ -72,21 +85,22 @@ export class KeptKey {
   }
 
   public get isEmpty(): boolean {
-    return this.presses.length === 0 && !this.step;
+    return this.presses.length === 0 && !this.step && !this.click;
   }
 
   public drop(): void {
     this.presses = [];
     this.step = null;
+    this.click = null;
     this.meaning = null;
     this.confirm = null;
     this.passedOver = false;
     this.released.clear();
   }
 
-  /** Hands over the kept press (or drag step), the confirm for its aim and the keys already let go, or nothing when the game is no longer the one it was pressed in. */
-  public take(scene: string): { presses: KeyboardEvent[]; confirm: KeyboardEvent | null; released: string[]; step: readonly [number, number] | null } | null {
-    const taken = this.meaning?.scene === scene ? { presses: this.presses, confirm: this.confirm, released: [...this.released], step: this.step } : null;
+  /** Hands over the kept press (or drag step, or click), the confirm for its aim and the keys already let go, or nothing when the game is no longer the one it was pressed in. */
+  public take(scene: string): { presses: KeyboardEvent[]; confirm: KeyboardEvent | null; released: string[]; step: readonly [number, number] | null; click: (() => void) | null } | null {
+    const taken = this.meaning?.scene === scene ? { presses: this.presses, confirm: this.confirm, released: [...this.released], step: this.step, click: this.click } : null;
     this.drop();
     return taken;
   }

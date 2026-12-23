@@ -34,13 +34,13 @@ const NAMED: Record<string, string> = {
   Equal: '=',
 };
 
-/** Every key bound to an action, as one chip reads them: "Space / Num 5 / .". */
+/** Every key bound to an action, spelled out: "Space / Num 5 / Shift+O". */
 export function codesLabel(codes: readonly string[]): string {
-  return codes.map(keyLabel).join(' / ');
+  return codes.map(keyName).join(' / ');
 }
 
 /** A KeyboardEvent code, or a "Shift+" chord of one, as a key chip reads it: "KeyE" -> "E",
- *  "Shift+KeyT" -> "⇧T", "Numpad8" -> "Num 8". */
+ *  "Shift+KeyT" -> "⇧T", "Numpad8" -> "Num 8". For a narrow chip; elsewhere `keyName`. */
 export function keyLabel(code: string): string {
   const shift = code.startsWith('Shift+');
   const bare = shift ? code.slice('Shift+'.length) : code;
@@ -52,4 +52,14 @@ export function keyLabel(code: string): string {
     else label = bare;
   }
   return shift ? `⇧${label}` : label;
+}
+
+/** A chip's label written out where there is room: "⇧O" -> "Shift+O", which is not read as a plain O. */
+export function spellShift(label: string): string {
+  return label.replace(/^⇧/, 'Shift+');
+}
+
+/** A key's name in a sentence, a tooltip or a wide list: "Shift+KeyO" -> "Shift+O". */
+export function keyName(code: string): string {
+  return spellShift(keyLabel(code));
 }

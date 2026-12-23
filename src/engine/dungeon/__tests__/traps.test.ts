@@ -296,6 +296,28 @@ describe('T2 · a trap a monster springs out of the hero\'s sight says nothing',
     expect(map.getTile(8, 4)?.type).toBe('trap');
   });
 
+  it('a slip on disarming is told before the trap, which is no longer called hidden', () => {
+    const { map, engine } = walledOff({ x: 8, y: 4 });
+    const trap = new TrapInstance({ id: 't', type: 'pit', x: 8, y: 4, revealed: true, disarmDifficulty: 99 });
+    map.addTrap(trap);
+    const before = engine.messages.length;
+
+    trap.disarm(engine.player, engine);
+
+    const [slip, pit] = engine.messages.slice(before);
+    expect(slip).toBe('Your tools slip on the pit trap!');
+    expect(pit).toMatch(/pit trap/);
+    expect(pit).not.toMatch(/hidden/);
+  });
+
+  it('disarmChance is the odds of the roll', () => {
+    const player = new Player({ id: 'p', position: { x: 1, y: 1 }, dexterity: 12 });
+    const chance = (disarmDifficulty: number) => new TrapInstance({ id: 't', type: 'pit', x: 1, y: 1, disarmDifficulty }).disarmChance(player);
+    expect(chance(12)).toBeCloseTo(0.65); // d20 + 4 >= 12: an 8 or better
+    expect(chance(1)).toBe(1);
+    expect(chance(99)).toBe(0);
+  });
+
   it('a trap the hero sees a monster spring is told', () => {
     const { map, engine, goblin } = walledOff({ x: 8, y: 4 });
     const trap = new TrapInstance({ id: 't', type: 'pit', x: 8, y: 4 });

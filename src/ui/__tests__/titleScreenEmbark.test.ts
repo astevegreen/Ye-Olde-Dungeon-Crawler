@@ -254,3 +254,25 @@ describe('the confirmation dialog\'s Tab', () => {
     expect(document.activeElement?.id).toBe(landsOn);
   });
 });
+
+describe('Previous roll', () => {
+  afterEach(() => removeDom());
+
+  it('brings back the roll before, with its points as placed, and swaps back again', () => {
+    const doc = installDom();
+    doc.body.innerHTML = bodyOfIndexHtml();
+    const screen = new TitleScreen({ profileManager: new ProfileManager(new MemoryStorage(), cotwManifest), onResume: vi.fn(), onNewCharacter: vi.fn() } as never);
+    const shown = () => ['val-str', 'val-int', 'val-con', 'val-dex', 'roller-pool-points'].map((id) => el(doc, id).textContent).join();
+    const back = el(doc, 'btn-roll-back') as HTMLButtonElement;
+    expect(back.disabled, 'nothing to go back to yet').toBe(true);
+    screen.adjustStat('strength', 1);
+    const first = shown();
+    el(doc, 'btn-roll-dice').click();
+    const second = shown();
+    expect(second).not.toBe(first);
+    back.click();
+    expect(shown()).toBe(first);
+    back.click();
+    expect(shown()).toBe(second);
+  });
+});

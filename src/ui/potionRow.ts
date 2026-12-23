@@ -1,6 +1,7 @@
 import { PotionItem, type GameEngine, type Item } from '../engine';
 import type { ModalStackManager, UIModal } from './modalStack';
 import { markCue } from './hints/cueMark';
+import { spellShift } from './keyLabel';
 
 /** How many potion slots the row has; each has its own key (Shift+1..4 by default). */
 export const POTION_ROW_SLOT_COUNT = 4;
@@ -215,7 +216,7 @@ export class PotionRow {
 
   private describe(i: number): string {
     const state = this.states[i];
-    const key = this.options.keyLabel(i);
+    const key = spellShift(this.options.keyLabel(i));
     if (!state?.key) return `Empty potion slot${key ? ` ${key}` : ''}: click to choose a potion`;
     const name = state.carried?.name ?? this.lastSeen.get(state.key)?.name ?? 'Pinned potion';
     return state.carried ? `${name} ×${state.carried.count}` : `${name} — none left`;
@@ -230,7 +231,7 @@ export class PotionRow {
 
   private showTooltip(i: number): void {
     const state = this.states[i];
-    const key = this.options.keyLabel(i);
+    const key = spellShift(this.options.keyLabel(i));
     this.tooltip.replaceChildren();
     const title = document.createElement('div');
     title.className = 'potion-tooltip-name';

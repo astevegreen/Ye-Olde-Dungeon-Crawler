@@ -1248,7 +1248,7 @@ test('the palette stairs command off the stairs says there are none', async ({ p
   await page.keyboard.press('Enter');
   await expect
     .poll(() => page.evaluate(() => window.__cotwEngine!.messages.slice(-3).join(' | ')))
-    .toContain('There are no stairs here to climb.');
+    .toContain('There are no stairs here.');
 });
 
 // The palette's Cast Quick Spell 1 takes the key's path: Magic Arrow, in slot 1, starts aiming (U4).

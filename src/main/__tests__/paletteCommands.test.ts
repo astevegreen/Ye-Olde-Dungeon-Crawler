@@ -20,7 +20,7 @@ describe('paletteCommands: the catalog as the palette registers it', () => {
     expect(chip('wait')).toBe('Z');
     wait = ['ArrowUp'];
     expect(chip('wait')).toBe('▲');
-    expect(chip('stairs')).toBe('⇧S / >');
+    expect(chip('stairs')).toBe('Shift+S / >');
     expect(chip('help')).toBe('F1 / /');
     expect(chip('sort-pack')).toBe('');
   });

@@ -167,3 +167,34 @@ describe('where nothing changes', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 });
+
+// AI playtest round 12: clicks meant as walks, made with a spell still aimed, cast it at bare floor.
+describe('a click with no foe in sight', () => {
+  const WARNING_CLICK = 'Nothing in sight. Click there again to cast anyway, or press Esc to put the spell away.';
+  const click = (s: ReturnType<typeof setup>, x: number, y: number) => {
+    s.overlay.aimAt(x, y, s.engine);
+    s.overlay.confirmClick(s.engine);
+  };
+
+  it('is held, free, on each new tile; the second on one tile casts', () => {
+    const s = setup(bolt);
+    const turn = s.engine.turnCount;
+    click(s, 7, 4);
+    expect(s.engine.messages.at(-1)).toBe(WARNING_CLICK);
+    click(s, 7, 7);
+    expect(s.dispatch).not.toHaveBeenCalled();
+    expect(s.engine.turnCount).toBe(turn);
+    expect(s.overlay.isOpen).toBe(true);
+    click(s, 7, 7);
+    expect(s.dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('casts at once with a foe in sight, or for a spell that is not aimed at foes', () => {
+    const foe = setup(bolt, true);
+    click(foe, 8, 4);
+    expect(foe.dispatch).toHaveBeenCalledTimes(1);
+    const blink = setup(spellOf('blink', [{ type: 'teleport' }]));
+    click(blink, 6, 4);
+    expect(blink.dispatch).toHaveBeenCalledTimes(1);
+  });
+});

@@ -126,7 +126,8 @@ export function resolveContextAction(engine: GameEngine, keyFor: KeyFor = NO_KEY
   for (const [dx, dy] of [[0, 0], ...NEIGHBOURS]) {
     const trap = engine.map.getTrapAt(p.x + dx, p.y + dy);
     if (trap?.revealed && !trap.disarmed) {
-      return { kind: 'disarm', verb: 'Disarm', target: 'the trap', icon: 'tools', nativeKey: keyFor('disarm_trap'), x: p.x + dx, y: p.y + dy };
+      const odds = Math.round(trap.disarmChance(p) * 100);
+      return { kind: 'disarm', verb: 'Disarm', target: `${trap.type} trap, ${odds}%`, icon: 'tools', nativeKey: keyFor('disarm_trap'), x: p.x + dx, y: p.y + dy };
     }
   }
 

@@ -2,7 +2,7 @@ import type { UIModal, ModalStackManager } from '../modalStack';
 import { SettingsManager, ACTION_METADATA, bindingNeverFires, hardWiredConflict, isHardWiredChord, type ActionMetadata } from './settingsManager';
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml } from '../html';
-import { keyLabel } from '../keyLabel';
+import { keyName } from '../keyLabel';
 import { formatStorageStatus, getStoragePersistenceInfo } from '../persistenceInit';
 import { AUTO_PICKUP_GROUPS, type AutoPickupGroup } from '../autoPickup';
 import { UI_SCALE_STEPS, type UiScaleSetting } from '../uiScale';
@@ -138,7 +138,7 @@ export class KeybindModal implements UIModal {
 
     // Shift chords are stored as InputHandler reads them, "Shift+<code>".
     const code = e.shiftKey ? `Shift+${e.code}` : e.code;
-    const key = keyLabel(code);
+    const key = keyName(code);
 
     // A key the game answers before it reads bindings would never reach this action.
     const taken = hardWiredConflict(actionId, code, e.key);
@@ -146,7 +146,7 @@ export class KeybindModal implements UIModal {
       // A chord the table names whole (Shift+Period) is fixed only with Shift held.
       const chord = code !== e.code && !isHardWiredChord(code, e.key);
       this.setStatus(
-        `${keyLabel(chord || code === e.code ? e.code : code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
+        `${keyName(chord || code === e.code ? e.code : code)} ${taken}${chord ? ' (Shift or not)' : ''}, so ${chord ? key : 'it'} can't be "${actionName}". Press another key (Esc to cancel).`
       );
       this.renderContent();
       return true;
@@ -473,13 +473,13 @@ export class KeybindModal implements UIModal {
     // A key saved before the game took it over never reaches this action: say so.
     const taken = bindingNeverFires(meta.id, code);
     badge.className = taken ? 'keybind-badge is-dead' : 'keybind-badge';
-    badge.title = taken ? `Never fires: ${keyLabel(code)} ${taken}. Click to remove.` : `Remove ${keyLabel(code)}`;
+    badge.title = taken ? `Never fires: ${keyName(code)} ${taken}. Click to remove.` : `Remove ${keyName(code)}`;
     const dead = taken ? '<span class="set-key-dead">never fires</span>' : '';
-    badge.innerHTML = `<span>${escapeHtml(keyLabel(code))}</span>${dead}<span class="set-key-x" aria-hidden="true">✕</span>`;
+    badge.innerHTML = `<span>${escapeHtml(keyName(code))}</span>${dead}<span class="set-key-x" aria-hidden="true">✕</span>`;
     badge.addEventListener('click', (e) => {
       e.stopPropagation();
       this.settingsManager.unbindKey(code);
-      this.setStatus(`Removed ${keyLabel(code)} from "${meta.name}".`);
+      this.setStatus(`Removed ${keyName(code)} from "${meta.name}".`);
       this.renderContent();
     });
     return badge;

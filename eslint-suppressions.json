@@ -1770,11 +1770,6 @@
       "count": 1
     }
   },
-  "src/rendering/mapPointer.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/rendering/mouseVectorOverlay.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1

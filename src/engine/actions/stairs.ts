@@ -105,7 +105,7 @@ export class ClimbStairsAction implements Action {
     return {
       success: false,
       cost: 0,
-      message: 'There are no stairs here to climb.',
+      message: 'There are no stairs here.',
     };
   }
 }

@@ -48,6 +48,8 @@ export interface MapPointerHost {
   readonly canAct?: () => boolean;
   /** One space of a drag from the hero: the same as one tap of a movement key (`InputHandler.tapStep`). */
   readonly onDragStep?: (dx: number, dy: number) => 'taken' | 'kept' | 'refused';
+  /** A click that can't act yet, for effects are playing: `play` does it when they end (`InputHandler.keepClick`). */
+  readonly onClickHeld?: (play: () => void) => void;
   readonly onAimFire?: () => void;
   readonly onOpenContainer?: (container: Container) => void;
   /** The map tile under a virtual-canvas point, or null off the map. */
@@ -231,7 +233,16 @@ export class MapPointer {
     if (!this.inMapBand(clickY) || host.inspectOverlay.isOpen || host.targetingOverlay.isOpen) return;
     const worldCoords = this.worldAt(clickX, clickY);
     if (!worldCoords) return;
-    if (host.canAct && !host.canAct()) return;
+    this.clickTile(worldCoords);
+  }
+
+  /** A click on a tile of the map: closes a door, steps, strikes or walks there. */
+  private clickTile(worldCoords: Tile): void {
+    const host = this.host;
+    if (host.canAct && !host.canAct()) {
+      host.onClickHeld?.(() => this.clickTile(worldCoords));
+      return;
+    }
     // The camera recentres on the hero as they move, so the card's old tile is no longer under
     // the pointer: it waits for the next mouse move (AI playtest round 1).
     host.tacticalTargetOverlay.clearHover();
@@ -254,17 +265,7 @@ export class MapPointer {
     }
 
     // Direct Canvas Mouse Vectoring: immediate single step or melee strike
-    const { camera, cellSize, offsetX, offsetY } = host.frame;
-    const vectorResult = host.mouseVectorOverlay.handleClick(
-      clickX,
-      clickY,
-      engine,
-      camera,
-      cellSize,
-      offsetX,
-      offsetY,
-      host.mouseVectoringEnabled
-    );
+    const vectorResult = host.mouseVectorOverlay.handleClick(worldCoords, engine, host.mouseVectoringEnabled);
     if (vectorResult.handled && vectorResult.action) {
       host.navigationController?.cancel();
       engine.handlePlayerAction(vectorResult.action);

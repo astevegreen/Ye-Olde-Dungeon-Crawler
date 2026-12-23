@@ -276,11 +276,20 @@ function bearingLabel(engine: GameEngine, label: string, at: { x: number; y: num
   return `${label} ${steps} step${steps === 1 ? '' : 's'} ${bearingTo(dx, dy)}`;
 }
 
+const stepsTo = (engine: GameEngine, at: { x: number; y: number }): number =>
+  Math.max(Math.abs(at.x - engine.player.x), Math.abs(at.y - engine.player.y));
+
 /** The one of `spots` fewest steps from the hero. */
 function nearest<T extends { x: number; y: number }>(engine: GameEngine, spots: readonly T[]): T | undefined {
+  return spots.reduce<T | undefined>((best, s) => (!best || stepsTo(engine, s) < stepsTo(engine, best) ? s : best), undefined);
+}
+
+/** The bearings to all of `spots`, nearest first: "held villager 3 steps N; others 8 SE, 12 W". */
+function bearingToAll(engine: GameEngine, label: string, spots: ReadonlyArray<{ x: number; y: number }>): string {
+  const [first, ...others] = [...spots].sort((a, b) => stepsTo(engine, a) - stepsTo(engine, b));
   const { x, y } = engine.player;
-  const steps = (s: T) => Math.max(Math.abs(s.x - x), Math.abs(s.y - y));
-  return spots.reduce<T | undefined>((best, s) => (!best || steps(s) < steps(best) ? s : best), undefined);
+  const rest = others.map((at) => `${stepsTo(engine, at)} ${bearingTo(at.x - x, at.y - y)}`).join(', ');
+  return bearingLabel(engine, label, first) + (rest && `; other${others.length === 1 ? '' : 's'} ${rest}`);
 }
 
 /** The bearing to the nearest stairs of this kind the hero has seen on this floor. */
@@ -306,7 +315,7 @@ function floorOf(engine: GameEngine, entityIds: readonly string[]): number | und
 
 /**
  * The pack's current objective, plus a bearing: to the nearest entity the objective points
- * at (`pointTo`) while any is on the floor, else to the stairs toward the floor one stands on;
+ * at (`pointTo`; to each of them when it says `all`) while any is on the floor, else to the stairs toward the floor one stands on;
  * else along the way to the floor's learning stone (`pointToLearningStone`) while it still
  * teaches, else to the nearest stairs down. Stairs are the nearest the hero has seen on this
  * floor, e.g. "stairs down 12 steps NE"; with none seen there is no bearing.
@@ -317,8 +326,9 @@ export function getObjectiveLine(engine: GameEngine): { text: string; bearing?: 
   const { text, pointTo, pointToLearningStone: stoneLabels } = objective;
 
   if (pointTo) {
-    const figure = nearest(engine, pointTo.entityIds.flatMap((id) => engine.map.getEntityById(id) ?? []));
-    if (figure) return { text, bearing: bearingLabel(engine, pointTo.label, figure) };
+    const figures = pointTo.entityIds.flatMap((id) => engine.map.getEntityById(id) ?? []);
+    const figure = nearest(engine, figures);
+    if (figure) return { text, bearing: pointTo.all ? bearingToAll(engine, pointTo.label, figures) : bearingLabel(engine, pointTo.label, figure) };
     const floor = floorOf(engine, pointTo.entityIds);
     if (floor !== undefined) return { text, bearing: stairsBearing(engine, floor < engine.currentFloor ? 'stairs_up' : 'stairs_down') };
   }

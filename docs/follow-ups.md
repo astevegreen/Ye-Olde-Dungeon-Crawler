@@ -22,7 +22,7 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
-Open now: chunk X alone.
+Open now: no chunk.
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -136,27 +136,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   don't grow while the hero is away (`catchUpGrowthFromFloor`), the orc's attack on floors 10-19 is back to 12 on Medium
   (`attackFrom`), and the level-up screen shows each quick-slot spell's damage before and after a point of Intelligence. Kept
   as built: the dearest shop armor, `F` resting until recovered, and Magic Arrow's numbers. [22 Dec 2026]
-
-## Chunk X: what round 11 tripped over (`src/rendering/keptKey.ts`, `src/rendering/input-handler.ts`, `src/ui/shop/`, `src/rendering/canvas-renderer.ts`, `src/ui/toast.ts`, `src/ui/navigation.ts`)
-- A second spell cast while the first one plays opens its aim but doesn't fire: the spell's key is kept and the Enter
-  after it dropped (`KeptKey.keep`, `src/rendering/keptKey.ts:31`). Keep the Enter that confirms with the key it belongs
-  to, still never a longer queue. [21 Dec 2026, AI playtest round 11, 4 of 4 testers]
-- The shop can't put on what it sells: a purchase goes to the pack, and heavy armor leaves the hero Burdened at the counter
-  (`src/ui/shop/shopDialog.ts`). Offer to wear it there. [21 Dec 2026, AI playtest round 11, 4 of 4 testers]
-- Nothing in the shop or on the Burdened condition says at what load it begins, half of what the hero can carry
-  (`shopDialog.ts:743`, `src/ui/sidebar/sidebarModel.ts:161`). [21 Dec 2026, AI playtest round 11]
-- In the shop, a description longer than the detail panel runs under the Buy button, with no sign that it scrolls
-  (`src/ui/styles/shop.css:61`; the Forge-Tongue Hammer at 1366x768). [21 Dec 2026, AI playtest round 11]
-- Long walks and auto-explore take 55 ms a step at any distance (`src/ui/navigation.ts`): go faster on a long walk with
-  no foe in sight. [21 Dec 2026, AI playtest round 11, 4 of 4 testers]
-- A door sign is drawn over the hero standing by the door (`signCards`, `src/rendering/canvas-renderer.ts:1267`), and
-  the level-up toast over the minimap (`placeBelowHeader`, `src/ui/toast.ts`). [21 Dec 2026, AI playtest round 11]
-- A Phase Door scroll says only that it crumbles to dust, never that the hero moved (`src/engine/actions/spell-actions.ts:360`).
-  [21 Dec 2026, AI playtest round 11]
-- The Giant's Blood message names no numbers (+3 attack, +3 defense on the first floors; `APPLY_MESSAGE`,
-  `src/content/cotw/giantBlood.ts`). [21 Dec 2026, AI playtest round 11]
-- The raid's objective names only the nearest held villager (`src/ui/console/consoleModel.ts:320`), so nothing but the
-  full map shows whether the others can still be reached in the turns left. [21 Dec 2026, AI playtest round 11]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).

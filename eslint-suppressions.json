@@ -2218,7 +2218,7 @@
       "count": 4
     },
     "sonarjs/no-nested-template-literals": {
-      "count": 3
+      "count": 2
     }
   },
   "src/ui/shop/shopPanels.ts": {

@@ -57,6 +57,11 @@ const FADE_FLOOR = 26;
 const REMOVAL_MESSAGE =
   'The last warmth of your giant forebear’s blood gutters out as the depths turn to root and rot.';
 
+/** A line with what the blood gives now; bare while something worn holds it to nothing. */
+function withBonus(line: string | undefined, attack: number, defense: number): string | undefined {
+  return line && attack + defense > 0 ? `${line} (+${attack} attack, +${defense} defense)` : line;
+}
+
 /** Each line is told once a run: a trip home and back must not tell the fading again. */
 function tellOnce(engine: GameEngine, key: string, message: string | undefined): string | undefined {
   const flag = `giant_blood_told:${key}`;
@@ -133,9 +138,9 @@ export const giantBloodHandler: StatusHandler = {
 
     let message: string | undefined;
     if (isFirstTick) {
-      message = tellOnce(engine, 'stirs', APPLY_MESSAGE);
+      message = tellOnce(engine, 'stirs', withBonus(APPLY_MESSAGE, attackBonus, defenseBonus));
     } else if (tier !== undefined && tier.floor !== previousTierFloor) {
-      message = tellOnce(engine, `tier_${tier.floor}`, tier.onEnterMessage);
+      message = tellOnce(engine, `tier_${tier.floor}`, withBonus(tier.onEnterMessage, attackBonus, defenseBonus));
     }
 
     return { damageTaken: 0, killed: false, message };

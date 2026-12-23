@@ -34,6 +34,11 @@ export function carryLimitsText(limitGrams: number): string {
   return `Load slows you over ${formatKgExact(limitGrams * BURDENED_AT)} kg, much more over ${formatKgExact(limitGrams * OVERBURDENED_AT)}, and pins you over ${formatKgExact(limitGrams)}.`;
 }
 
+/** The load past which the hero is Burdened (or, by `share`, worse), as "13.75 kg". */
+export function loadLineText(player: Player, share: number = BURDENED_AT): string {
+  return `${formatKgExact(getMaxCarryWeight(player.carryStrength) * share)} kg`;
+}
+
 /** What the CP of every price is, coin by coin: the purse counts coins, the prices copper. */
 export function coinRates(): string {
   const metals: CoinDenomination[] = ['gold', 'silver', 'copper'];

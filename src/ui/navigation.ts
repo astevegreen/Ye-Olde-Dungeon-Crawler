@@ -3,6 +3,8 @@ import type { AiState, GameEngine, Position, TileDefinition } from '../engine';
 
 export interface NavigationOptions {
   stepDelayMs?: number;
+  /** Steps the same journey took before this walk (auto-explore's earlier legs), for its pace. */
+  stepsBefore?: number;
   onStep?: (remainingPath: Position[]) => void;
   onComplete?: () => void;
   onCancel?: (reason: string) => void;
@@ -22,7 +24,14 @@ interface Trip {
   ignored: ReadonlyMap<string, AiState>;
   /** The hero moved or opened a door; until then a stop means the click went nowhere. */
   acted: boolean;
+  /** Steps of the journey so far. */
+  steps: number;
 }
+
+/** The pause between a walk's steps; a long one gets quicker once its first steps showed the way. */
+const STEP_MS = 55;
+const LONG_WALK_STEP_MS = 22;
+const LONG_WALK_AFTER = 8;
 
 /** "an Orc", "a Kobold". */
 export function withArticle(name: string): string {
@@ -161,7 +170,7 @@ export class NavigationController {
     this.currentPath = foe ? [path[0]] : path;
     this.isNavigating = true;
     this.passedThrough = false;
-    const trip: Trip = { options, oneStep: Boolean(foe), ignored: new Map(), acted: false };
+    const trip: Trip = { options, oneStep: Boolean(foe), ignored: new Map(), acted: false, steps: options.stepsBefore ?? 0 };
     this.trip = trip;
     if (trip.oneStep) {
       if (this.takeStep(trip)) this.arrived(trip);
@@ -216,7 +225,13 @@ export class NavigationController {
     if (!this.engine.player.isAlive()) return this.cancel('Navigation aborted: player defeated.');
     const threat = this.threatToTrip(trip);
     if (threat) return this.halt(trip, `Path interrupted! ${capitalized(threat)}!`, `${threat}.`);
-    if (this.takeStep(trip)) this.timerId = window.setTimeout(() => this.walkOn(trip), trip.options.stepDelayMs ?? 55);
+    if (this.takeStep(trip)) this.timerId = window.setTimeout(() => this.walkOn(trip), this.stepDelay(trip));
+  }
+
+  /** Quicker on a long walk, unless a foe is in sight, even one asleep or running: there each step counts. */
+  private stepDelay(trip: Trip): number {
+    if (trip.options.stepDelayMs !== undefined) return trip.options.stepDelayMs;
+    return trip.steps >= LONG_WALK_AFTER && foesInSight(this.engine).length === 0 ? LONG_WALK_STEP_MS : STEP_MS;
   }
 
   private arrived(trip: Trip): void {
@@ -290,6 +305,7 @@ export class NavigationController {
 
   /** Tells the trip's owner of a step; false when that ended the trip. */
   private stepTaken(trip: Trip): boolean {
+    trip.steps++;
     trip.options.onStep?.([...this.currentPath]);
     return this.trip === trip;
   }

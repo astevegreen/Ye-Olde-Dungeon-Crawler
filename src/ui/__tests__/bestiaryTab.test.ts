@@ -234,17 +234,18 @@ describe('Bestiary tab: list', () => {
 });
 
 describe('Bestiary tab: stats as met on the creature\'s home floor (Q11 "A", tracker 4.1)', () => {
-  function leechPage(tier: 2 | 3): string {
+  function pageOf(id: string, name: string, floor: number, tier: 2 | 3): string {
     const player = new Player({ id: 'p1', name: 'Hero', position: { x: 1, y: 1 }, difficulty: 'medium' });
     const engine = new GameEngine({ map: new GameMap(10, 10), player, manifest: cotwManifest, floor: 0 });
-    engine.compendium.recordEncounter('quicksilver_leech', 'Quicksilver Leech', 26);
-    for (let i = 0; i < (tier === 3 ? SPECIES_MASTERY_KILLS : 1); i++) engine.compendium.recordKill('quicksilver_leech', 'Quicksilver Leech');
+    engine.compendium.recordEncounter(id, name, floor);
+    for (let i = 0; i < (tier === 3 ? SPECIES_MASTERY_KILLS : 1); i++) engine.compendium.recordKill(id, name);
     const { tab, el } = openBestiary(engine);
     const keys = (code: string) => ({ code, preventDefault: () => {} }) as unknown as KeyboardEvent;
-    // Known creatures come first; the leech is the only one.
+    // Known creatures come first; this is the only one.
     tab.handleKeyDown(keys('ArrowUp'));
     return el.innerHTML;
   }
+  const leechPage = (tier: 2 | 3) => pageOf('quicksilver_leech', 'Quicksilver Leech', 26, tier);
 
   it('shows the complete page with the floor-26 numbers, not the definition\'s base 58 / 16 / 6', () => {
     const scaled = scaleMonsterStats(cotwManifest.monsters!.find((m) => m.id === 'quicksilver_leech')!, 26, undefined, undefined, cotwManifest.monsterScaling, 'medium');
@@ -258,6 +259,14 @@ describe('Bestiary tab: stats as met on the creature\'s home floor (Q11 "A", tra
   it('gives the Slain rank its health range around the scaled figure', () => {
     const scaled = scaleMonsterStats(cotwManifest.monsters!.find((m) => m.id === 'quicksilver_leech')!, 26, undefined, undefined, cotwManifest.monsterScaling, 'medium');
     expect(leechPage(2)).toContain(`about ${Math.round(scaled.maxHp * 0.8)}–${Math.round(scaled.maxHp * 1.2)}`);
+  });
+
+  it('names the attack of a creature that hits less hard deeper down, once its attack is known', () => {
+    const complete = pageOf('orc', 'Orc Warrior', 3, 3);
+    expect(complete).toContain('14 / 3');
+    expect(complete).toContain('deeper, it is tougher, and its attack on floor 10 is 12.');
+    expect(pageOf('orc', 'Orc Warrior', 3, 2)).toContain('deeper, it is stronger.');
+    expect(leechPage(3)).toContain('deeper, it is stronger.');
   });
 });
 

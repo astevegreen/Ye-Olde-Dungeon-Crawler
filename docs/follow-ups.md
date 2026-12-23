@@ -142,7 +142,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      them only after most of a floor. Built: `stairsDistance: 0.6` (`src/content/cotw/floorLayouts.ts`). In a bare
      auto-explore sweep of 32 floors, the stairs came into view with 54% of the floor explored, not 83% (medians).
   2. Floor 1 gets one small, safe event that teaches a mechanic, such as a villager to free: an exception to 21 Dec's "no
-     floor-1 goal". Not designed yet: the owner sees the idea before it is built. [23 Dec 2026]
+     floor-1 goal". Built, the owner's pick of three story ideas: the trail of the taken (`src/content/cotw/trailOfTheTaken.ts`),
+     drag marks to a hidden door and Young Leif's mother behind it. [23 Dec 2026]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).

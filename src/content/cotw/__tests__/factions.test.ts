@@ -18,6 +18,8 @@ function context(floor: number, x: number, y: number): { engine: EngineContext; 
     currentFloor: floor,
     removeEntity: () => true,
     addEntity: () => true,
+    emitGameEvent: () => {},
+    turnCount: 0,
     compendium: null as never,
     companion: null,
     dismissedCompanion: null,

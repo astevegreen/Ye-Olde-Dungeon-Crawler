@@ -57,6 +57,7 @@ import { OATH_HOLD_HOOK, OATH_SIDE_HOOK, OATH_TRIGGER, TEAR_LEFT_BEHIND_HOOK } f
 import { HEARTH_COLD_HOOK } from './hearthCold';
 import { ALTAR_MARKS, HOSTAGE_VILLAGERS, SIPHON_GIFT_TRIGGERS, SIPHON_RITUAL_FLOOR, SIPHON_RITUAL_HOOKS, SIPHON_TIMED_EVENT, SIPHON_VAULT_ID } from './hostageRitual';
 import { COTW_HOMECOMING_HOOK } from './homecoming';
+import { GUDRUN, TRAIL_FLOOR, TRAIL_HOOK, TRAIL_VAULT_ID } from './trailOfTheTaken';
 import { COTW_PROLOGUE, COVEN_CHANNELER_STRATEGY, PROLOGUE_HOOKS, PROLOGUE_TIMED_EVENT } from './prologue';
 import { COTW_TILES } from './tiles';
 import { COTW_TOWN_FURNISHING_HOOK } from './townFurnishings';
@@ -218,6 +219,7 @@ export const cotwManifest: GameContentManifest = {
     COTW_HOMECOMING_HOOK,
     DEEPEST_FLOOR_HOOK,
     COTW_ZONE_VIGNETTES_HOOK,
+    TRAIL_HOOK,
     COTW_SVART_TAUNT_HOOK,
     OATH_SIDE_HOOK,
     COTW_TOWN_REACTIVE_HOOK,
@@ -382,6 +384,8 @@ export const cotwManifest: GameContentManifest = {
     whereaboutsHint: 'an ancient ice vault on Floor 5 guarded by Gálmr the Frost-Warden',
   },
   scriptedVaultPlacements: [
+    // Gudrun behind the blank wall, at the end of the drag marks (trailOfTheTaken.ts).
+    { floor: TRAIL_FLOOR, vaultId: TRAIL_VAULT_ID, npcs: [GUDRUN] },
     {
       floor: SIPHON_RITUAL_FLOOR,
       vaultId: SIPHON_VAULT_ID,

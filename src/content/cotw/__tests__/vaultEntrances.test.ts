@@ -3,6 +3,7 @@ import { cotwManifest } from '../index';
 import { COTW_VAULTS } from '../vaults';
 import { FLOOR21_PYLON_VAULT } from '../siphonPylon';
 import { SIPHON_VAULT_ID } from '../hostageRitual';
+import { TRAIL_VAULT_ID } from '../trailOfTheTaken';
 import { FIXTURE_VAULTS } from '../../../../tests/fixtures/fixture-pack';
 import { GameMap } from '../../../engine/grid/map';
 import { SpawnSiteFilter } from '../../../engine/dungeon/spawnSites';
@@ -29,6 +30,7 @@ describe('every pack vault has an @ entrance', () => {
 /** The vaults that seal someone in on purpose, and why. */
 const SEALED_ON_PURPOSE: Record<string, string> = {
   [SIPHON_VAULT_ID]: 'two of its warlocks chant behind bars beside the altar: the ritual is the encounter, not a fight with them',
+  [TRAIL_VAULT_ID]: 'Gudrun is walled in behind a hidden door, which the hero searches for',
 };
 
 /** The guards, minibosses, chests and villagers of a blueprint that no entrance leads to, doors open. */

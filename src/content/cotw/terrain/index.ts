@@ -1,5 +1,6 @@
 import type { SpriteRecipe, TerrainArtConfig, TerrainStyle } from '../../../engine';
 import { buildZoneRecipes, type ZoneArt } from './kit';
+import { TRAIL_RECIPES } from './trail';
 import { RIME_HOLLOWS } from './zones/rimeHollows';
 import { DWARVEN_WORKS } from './zones/dwarvenWorks';
 import { OBSIDIAN_SIPHON } from './zones/obsidianSiphon';
@@ -30,7 +31,7 @@ const ZONES: readonly ZoneArt[] = [
   TOWN_HOUSE,
 ];
 
-export const COTW_TERRAIN_SPRITES: Record<string, SpriteRecipe> = Object.assign({}, ...ZONES.map(buildZoneRecipes), townThingRecipes());
+export const COTW_TERRAIN_SPRITES: Record<string, SpriteRecipe> = Object.assign({}, ...ZONES.map(buildZoneRecipes), townThingRecipes(), TRAIL_RECIPES);
 
 const floorStyles: Record<string, TerrainStyle> = Object.fromEntries(ZONES.map((z) => [`floor_${z.key}`, { ...z.floor, macro: true }]));
 

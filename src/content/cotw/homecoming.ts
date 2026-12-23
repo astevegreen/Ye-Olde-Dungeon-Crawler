@@ -1,6 +1,7 @@
 import type { ActionHook, EngineContext } from '../../engine';
 import { NPC, getCounter, getFlag, isPrologueRunning, setFlag } from '../../engine';
-import { HOSTAGE_VILLAGERS, captiveIdentity, captiveRescued, listNames, ritualOutcome } from './hostageRitual';
+import { HOSTAGE_VILLAGERS, YOUNG_LEIF_ID, captiveIdentity, captiveRescued, listNames, ritualOutcome } from './hostageRitual';
+import { GUDRUN_FOUND_FLAG, GUDRUN_ID, GUDRUN_NAME, gudrunHome } from './trailOfTheTaken';
 import { COTW_PROLOGUE, PROLOGUE_VILLAGERS, prologueVillagerSaved, type RaidVillagerId } from './prologue';
 import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
 import { hearthTearHome } from './relic';
@@ -8,7 +9,8 @@ import { hearthTearHome } from './relic';
 /**
  * Everyone the hero saves comes home to Bjarnarhaven and stays there: the three villagers freed
  * in the night raid (prologue.ts) from the dawn after it, and each captive cut loose at the
- * Siphon Altar (hostageRitual.ts) from the hero's next visit. What they say follows the descent
+ * Siphon Altar (hostageRitual.ts) from the hero's next visit. So does Gudrun, from behind the
+ * wall on floor 1 (trailOfTheTaken.ts). What they say follows the descent
  * (`homeStage`), and a town saved before they came home gains them on its next turn.
  */
 
@@ -301,9 +303,43 @@ export const HERALD_GATHERING: Record<string, { x: number; y: number }> = {
   'npc-returned-1': { x: 26, y: 25 },
   'npc-returned-2': { x: 30, y: 25 },
   'npc-returned-4': { x: 30, y: 23 },
+  [GUDRUN_ID]: { x: 31, y: 23 },
 };
 
 const placeFor = (npcId: string, stage: HomeStage, home: { x: number; y: number }) => (stage === 'herald' && HERALD_GATHERING[npcId]) || home;
+
+/** By the cellar stairs, clear of the lane to them. */
+export const GUDRUN_POSITION = { x: 33, y: 8 };
+
+/** What Gudrun says: she watches the stairs until her son comes up them, or it is known he never will. */
+function gudrunLine(engine: EngineContext, stage: HomeStage): Line {
+  if (captiveRescued(engine, YOUNG_LEIF_ID)) {
+    if (stage === 'herald') return { greeting: 'He wants to wave you off. I said he could.', says: 'We are planting the far farm again, when this is done. He has picked the field. Come back up and see it.' };
+    if (stage === 'roots') return { greeting: 'He asks me if the ground will open.', says: 'I tell him no. I tell him you are down there holding it shut. Do not make a liar of me.' };
+    return { greeting: 'He is home. I keep going to look at him.', says: 'He wakes at night and will not say why, so I leave the lamp lit. You cut that rope. There is bread at my table for you as long as there is flour in this village.' };
+  }
+  if (ritualOutcome(engine) !== 'pending') {
+    if (stage === 'herald') return { greeting: 'Go and finish it.', says: 'I have nothing left for them to take. You still might. Come back up.' };
+    return { greeting: 'You need not say it. I saw your face.', says: 'I cut his name over the longhouse door, at the height he stood. I walk under it every morning. Leave me be a while.' };
+  }
+  if (stage !== 'home' && stage !== 'works') return { greeting: 'You have seen the black glass. I can tell.', says: 'Then you are close to him. Leif, ten winters old. He will not cry out, so you will have to look for him.' };
+  if (!getFlag(engine.worldState, GUDRUN_FOUND_FLAG)) {
+    return { greeting: 'The watch heard me knocking and dug me out.', says: 'The coven shut me in the rock under your cellar and left me to freeze. My boy they dragged on, down to an altar of black glass. Leif. He is ten. If you go that deep, bring him up to me.' };
+  }
+  return { greeting: 'Every step on that stair, I think it is him.', says: 'The far farm is ash, so I sleep in the longhouse and stand here by day. An altar of black glass, far down. His name is Leif. He will not cry out, so you will have to look for him.' };
+}
+
+function seatGudrun(engine: EngineContext, stage: HomeStage): void {
+  if (!gudrunHome(engine)) return;
+  const added = seat(engine, {
+    npcId: GUDRUN_ID,
+    name: GUDRUN_NAME,
+    position: placeFor(GUDRUN_ID, stage, GUDRUN_POSITION),
+    spriteKey: GUDRUN_ID,
+    line: gudrunLine(engine, stage),
+  });
+  if (added && ritualOutcome(engine) === 'pending') engine.log(`${GUDRUN_NAME} stands by the cellar stairs, watching for her son.`);
+}
 
 const BROTH_CHOICE_ID = 'choice_returned_broth';
 const BROTH_CLAIMED_FLAG = 'returned_broth_claimed';
@@ -394,6 +430,8 @@ export function populateHomecoming(engine: EngineContext): void {
     });
     if (added) homeFromAltar.push(identity.shortName);
   });
+
+  seatGudrun(engine, stage);
 
   if (backAtWork.length > 0) engine.log(`${listNames(backAtWork)}.`);
   if (homeFromAltar.length > 0) {

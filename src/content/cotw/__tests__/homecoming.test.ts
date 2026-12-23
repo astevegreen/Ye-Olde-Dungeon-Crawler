@@ -25,6 +25,8 @@ function fakeTown() {
     currentFloor: 0,
     removeEntity: (e) => map.removeEntity(e),
     addEntity: (e) => map.addEntity(e),
+    emitGameEvent: () => {},
+    turnCount: 0,
     compendium: null as never,
     companion: null,
     dismissedCompanion: null,

@@ -118,16 +118,16 @@ describe('Dungeon Monster Action Loop & Scheduler Integration', () => {
     expect(townEngine.currentFloor).toBe(0);
 
     // Town has NPCs in its scheduler
-    const townEntities = townEngine.scheduler.getEntities();
-    expect(townEntities.some((e) => e.type === 'npc')).toBe(true);
+    const townNpcIds = new Set(townEngine.scheduler.getEntities().filter((e) => e.type === 'npc').map((e) => e.id));
+    expect(townNpcIds.size).toBeGreaterThan(0);
 
     // Descend to Floor 1
     townEngine.changeFloor(1);
     expect(townEngine.currentFloor).toBe(1);
 
-    // Scheduler must now ONLY contain the player and Floor 1 monsters (0 town NPCs!)
+    // Scheduler must now hold only the player and Floor 1's own (0 town NPCs!)
     const dungeonEntities = townEngine.scheduler.getEntities();
-    expect(dungeonEntities.some((e) => e.type === 'npc')).toBe(false);
+    expect(dungeonEntities.filter((e) => townNpcIds.has(e.id))).toEqual([]);
     expect(dungeonEntities.some((e) => e.type === 'player')).toBe(true);
 
     // Verify monsters on Floor 1 exist in scheduler and are ready to act

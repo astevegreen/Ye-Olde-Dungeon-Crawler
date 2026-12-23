@@ -1411,3 +1411,16 @@ mat('scr_yggParasiteLeg', '#43321f', { shiny: true, hs: 10 });
 mat('scr_yggParasiteBeak', '#b39a72', { shiny: true, hs: 8 });
 mat('scr_yggParasiteHole', '#0e0c08');
 mat('scr_yggParasiteRot', '#2c2619', { tex: 'bark', hs: 10 });
+// Gudrun of the Far Farm (portraitsVillagers.ts)
+mat('scr_gGudrun', '#1c232c', { em: true, hs: 12 });
+mat('scr_gudrunGlow', '#5e3e20', { em: true, hs: 6 });
+mat('scr_gudrunSkin', '#cc9880', { hs: 14 });
+mat('scr_gudrunRuddy', '#c6846e', { hs: 10 });
+mat('scr_gudrunHair', '#c7a35e', { hs: 12 });
+mat('scr_gudrunShawl', '#3c4a60', { tex: 'cloth', hs: 12 });
+mat('scr_gudrunDress', '#6e5640', { tex: 'cloth', hs: 12 });
+mat('scr_gudrunFrost', '#cfe2ec', { hs: 6 });
+mat('scr_gudrunWhite', '#e8ded4', { hs: 6 });
+mat('scr_gudrunIris', '#4c7090', { hs: 8 });
+mat('scr_gudrunLash', '#3a2418', { hs: 6 });
+mat('scr_gudrunLip', '#a0645a', { hs: 8 });

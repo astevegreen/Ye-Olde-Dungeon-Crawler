@@ -720,3 +720,76 @@ export function leifPortrait(f: number): PrimTree {
   o.push(Lt(0, 60, 96, '#ffc890', 0.85, 12));
   return o;
 }
+
+/**
+ * Gudrun of the Far Farm: lean and wind-burnt, Leif's flax hair straying from a dark blue shawl
+ * gone stiff with frost, her split-knuckled hand holding it closed. Bare rock behind her, rimed
+ * at the seams, and a torch's warm light from the left: the hero's, or the longhouse's.
+ */
+export function gudrunPortrait(f: number): PrimTree {
+  const b = breath(f), s = sway(f);
+  const fl = [1, 0.92, 1.08, 0.97][f % 4];
+  const o: Out = [];
+  const GR = 'scr_gGudrun', HA = 'scr_gudrunGlow', SK = 'scr_gudrunSkin', RU = 'scr_gudrunRuddy', HR = 'scr_gudrunHair', SW = 'scr_gudrunShawl', DR = 'scr_gudrunDress', FR = 'scr_gudrunFrost';
+  o.push(P(FULL, GR, { ink: BAND[1] }));
+  o.push(E(44, 50, 60, 58, GR, { fl: 1, ink: BAND[2] }));
+  o.push(E(-12, 56, 32, 36, HA, { fl: 1, ink: BAND[1] }), E(-12, 56, 17, 19, HA, { fl: 1, ink: BAND[2] }));
+  // the rock behind her: its cracks, each with a thread of rime
+  for (const [x0, y0, x1, y1] of [[62, -1, 72, 18], [72, 18, 68, 34], [72, 18, 97, 26], [84, 22, 90, 52], [4, 6, 18, 20], [18, 20, 14, 36]]) {
+    o.push(K(x0, y0, x1, y1, 1.1, 0.8, GR, { ink: BAND[1] - 0.08, fl: 1, occ: false }));
+    o.push(K(x0 + 1.4, y0, x1 + 1.4, y1, 0.4, 0.3, FR, { ink: -0.34, fl: 1, occ: false }));
+  }
+
+  const by = -b * 0.4;
+  const H = hf(46, 46 + by, 1.28);
+  // the shawl behind her head
+  o.push(H.E(-1.6, -1.4, 14.6, 17, SW, { fl: 0.2, ink: -0.16 }));
+  // the brown dress at the throat, the neck
+  o.push(P([28, 97, 32, 72, 58, 72, 64, 97], DR, { bv: 4 }));
+  o.push(H.P([-5, 6, 3.4, 8, 3.8, 20, -6, 20], SK, { n: [0.1, -0.1, 1], ink: -0.12 }));
+  o.push(H.E(0.6, 13.6, 5.2, 2.6, SK, { fl: 1, ink: -0.28 }));
+
+  // the face: lean, high in the cheek, the far side in shadow
+  const FACE: Face = [0, 0, 10, 12.8];
+  o.push(H.E(1.6, 6.6, 7.2, 7, SK, { fl: 0.3 }));
+  o.push(H.E(...FACE, SK, { fl: 0.3 }));
+  o.push(shade(H, FACE, -0.42 * Math.PI, 0.38 * Math.PI, [4, 11.4, 5.8, 7.2, 6.8, 2.4, 6.4, -3.4, 5.2, -9.6], SK, -0.14));
+  // the cold in her cheeks and nose
+  o.push(H.E(-4.8, 4, 2.2, 1.2, RU, { fl: 0.8, ink: 0.02 }), H.E(6.4, 3.8, 1.3, 1, RU, { fl: 0.8, ink: -0.06 }));
+  // the eyes: Leif's blue, wide and tired
+  const blink = f === 2;
+  o.push(eyes(H, [[-3.6, -0.8, 2.5, 1.02], [4.8, -1, 1.95, 0.86]], { SK, WH: 'scr_gudrunWhite', IR: 'scr_gudrunIris', LA: 'scr_gudrunLash' }, blink, -0.18, 0.3));
+  o.push(H.K(-5.4, 2, -2, 2.2, 0.35, 0.3, SK, { ink: -0.2 }), H.K(3.6, 1.9, 6.2, 1.7, 0.35, 0.3, SK, { ink: -0.24 }));
+  // the brows drawn up and together
+  o.push(H.K(-6.6, -3.4, -1.4, -5, 0.65, 0.5, HR, { ink: -0.24 }), H.K(2.8, -4.9, 7, -3.6, 0.55, 0.45, HR, { ink: -0.26 }));
+  o.push(H.K(0.6, -4.6, 0.9, -3, 0.3, 0.25, SK, { ink: -0.24 }));
+  o.push(H.P([0.8, -2.4, 1.9, -2.4, 4, 3, 5.1, 4.7, 4.2, 5.9, 2.6, 5.5, 2.2, 3.6, 1.2, 0.2], SK, { fl: 1, ink: 0.04 }));
+  o.push(H.E(4.3, 4.5, 1.5, 1.2, RU, { fl: 0.6, ink: 0.06 }));
+  o.push(H.K(3, 5.7, 4.2, 5.9, 0.4, 0.35, SK, { ink: -0.34 }));
+  // the mouth: closed and set
+  o.push(H.S(-0.8, 8.4, 2.2, 8.2, 5.4, 8.5, 0.6, 0.45, 'scr_gudrunLip', 3, { ink: -0.06, occ: false }));
+  o.push(H.S(-0.9, 8.7, 2.2, 8.4, 5.5, 8.8, 0.38, 0.3, 'scr_gudrunLash', 4, { ink: -0.1 }));
+  o.push(H.K(-1.8, 5.4, -2.6, 8.4, 0.35, 0.3, SK, { ink: -0.2 }));
+  o.push(H.E(2.4, 11, 1.8, 0.7, SK, { fl: 1, ink: 0.04 }));
+  // the hair: parted, blown loose at the temple
+  o.push(H.P([7.6, -7, 4, -11.8, -2, -12.8, -8.4, -10, -10.8, -4, -10.4, 4, -8.8, 5.4, -8.2, -1, -5.6, -6, -0.6, -8.8, 3.6, -9], HR, { bv: 2.4 }));
+  o.push(H.S(-0.6, -11.6, -6, -9.4, -9.6, -3, 0.4, 0.34, HR, 4, { ink: -0.22 }), H.S(1, -10.4, -4.6, -8.6, -9.2, 1.4, 0.4, 0.34, HR, 4, { ink: 0.14 }));
+  o.push(H.S(-9.2, 2, -9.8 + s * 0.2, 7, -7.4 + s * 0.4, 11.4, 0.7, 0.35, HR, 5, { ink: 0.02 }));
+  o.push(H.S(6.2, -8, 8.8, -4, 8.2 + s * 0.3, 0.6, 0.55, 0.3, HR, 4, { ink: -0.1 }));
+  // the shawl's edge round her face, a crust of frost along it
+  o.push(H.P([10.4, -6, 6.8, -12.4, 0, -15, -7.6, -13.4, -12.4, -6.4, -13, 3, -11.4, 12, -8.4, 17, -14.4, 18, -17.2, 6, -16.6, -7, -10.4, -17, 0, -20, 9.4, -16.4, 13.4, -7, 13.2, 6, 9.6, 17, 6.4, 16.4, 9.8, 7], SW, { bv: 2.6 }));
+  for (const [a, c, e] of [[[-12, -7], [-8, -13], [0, -15]], [[0, -15], [7, -13], [10.4, -6]], [[-12.8, -5], [-13.2, 5], [-10, 14]]] as Array<[Pt, Pt, Pt]>) {
+    o.push(H.S(a[0], a[1], c[0], c[1], e[0], e[1], 0.6, 0.5, FR, 5, { ink: -0.04, occ: false }));
+  }
+  // the shawl over her shoulders, crossed at the breast
+  o.push(P([-1, 97, 1, 84, 12, 75, 27, 68 + by, 36, 66 + by, 42, 76, 52, 97], SW, { bv: 3, n: [0, -0.1, 1] }));
+  o.push(P([56, 66 + by, 66, 69, 80, 76, 90, 85, 93, 97, 34, 97, 42, 86, 51, 76], SW, { bv: 3, n: [0, -0.1, 1], ink: -0.06 }));
+  for (const [x0, y0, x1, y1] of [[14, 78, 12, 95], [28, 74, 32, 92], [72, 77, 74, 95], [62, 74, 56, 84]]) o.push(K(x0, y0, x1, y1, 0.6, 1, SW, { ink: -0.3, occ: false }));
+  for (const [x, y, r] of [[9, 78, 3], [20, 72.6, 2.6], [78, 76.4, 3], [87, 84, 2.4], [70, 72, 1.8]]) o.push(E(x, y, r, 0.9, FR, { fl: 0.7, ink: -0.06, occ: false }));
+  // her hand holding it closed, the knuckles split
+  o.push(K(80, 99, 60, 90, 5.4, 4.4, DR, { ink: -0.02 }));
+  o.push(grip(50, 84, SK, 1.3, 0.02));
+  for (let i = 0; i < 3; i++) o.push(E(46.6 + i * 0.3, 81.8 + i * 2.5, 1, 0.7, RU, { fl: 0.8, ink: -0.16 }));
+  o.push(Lt(-4, 46, 92, '#ffa858', 1.05 * fl, 16));
+  return o;
+}

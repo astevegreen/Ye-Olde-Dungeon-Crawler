@@ -5,6 +5,7 @@ import type { GameMap } from '../grid/map';
 import type { SurfaceGrid } from '../surfaces/surfaceGrid';
 import type { WorldState } from '../state/worldState';
 import type { CompendiumManager } from '../compendium/compendiumManager';
+import type { GameEvent } from '../events';
 
 /**
  * The engine surface handlers are given (ARCHITECTURE.md §3).
@@ -30,6 +31,10 @@ export interface EngineContext {
   readonly rng: () => number;
   /** Appends a line to the narrative log. */
   log(message: string): void;
+  /** Emits a domain event (§4), the pack's own type included, for a hint or a listener to answer. */
+  emitGameEvent(event: GameEvent): void;
+  /** The turn now, for an event's `turn`. */
+  readonly turnCount: number;
   getWorldFlag(flag: string): boolean;
   setWorldFlag(flag: string, value: boolean): void;
   /** The active dungeon floor (0 = town). */

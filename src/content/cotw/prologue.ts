@@ -136,7 +136,7 @@ const savedFlag = (id: string) => `${id}_saved`;
 const takenFlag = (id: string) => `${id}_taken`;
 const isAccountedFor = (ctx: EngineContext, id: string) =>
   getFlag(ctx.worldState, savedFlag(id)) || getFlag(ctx.worldState, takenFlag(id));
-const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+export const chebyshev = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** Counts the hero's turns of the raid, for the held villagers' cries. Saved with the world. */
@@ -302,7 +302,7 @@ function freeVillagersWhoseCaptorFell(ctx: EngineContext): void {
 }
 
 /** The compass point from `from` to `to` (y grows southward), in integer arithmetic. */
-function bearing(from: { x: number; y: number }, to: { x: number; y: number }): string {
+export function bearing(from: { x: number; y: number }, to: { x: number; y: number }): string {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   // Within 22.5° of an axis (tan ≈ 12/29) the bearing is that axis.

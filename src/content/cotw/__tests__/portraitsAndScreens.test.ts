@@ -37,7 +37,7 @@ const COMPANIONS = ['hearth_frost_hound', 'ember_fang_wolf'];
 // and has none (owner, 10 Oct).
 const VILLAGERS = [
   'prologue-eir', 'prologue-sigrun', 'prologue-brandr',
-  'captive_villager_1', 'captive_villager_2', 'captive_villager_3', 'captive_villager_4',
+  'captive_villager_1', 'captive_villager_2', 'captive_villager_3', 'captive_villager_4', 'npc-gudrun',
 ];
 
 describe('cotw portraits (art wave 9)', () => {

@@ -3,6 +3,7 @@ import { SKALDIC_RUNESTONE_TILES } from './runestones';
 import { IRON_CLANS_BARROW_TILES } from './ironClans';
 import { SIPHON_CORE_TILE_DEFINITION } from './siphonPylon';
 import { ROT_TILES } from './rot';
+import { TRAIL_TILES } from './trailOfTheTaken';
 
 /** Bjarnarhaven's lanes and street furniture (townLayout.ts). */
 const townThing = (type: string, name: string, glyph: string, description: string): TileDefinition => ({
@@ -21,6 +22,7 @@ const townThing = (type: string, name: string, glyph: string, description: strin
  * Extracted from engine built-in TILES so the core engine remains completely pack-neutral.
  */
 export const COTW_TILES: TileDefinition[] = [
+  ...TRAIL_TILES,
   {
     type: 'town_road',
     name: 'Cobbled Lane',

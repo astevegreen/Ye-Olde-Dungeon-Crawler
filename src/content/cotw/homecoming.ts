@@ -322,7 +322,11 @@ function gudrunLine(engine: EngineContext, stage: HomeStage): Line {
     if (stage === 'herald') return { greeting: 'Go and finish it.', says: 'I have nothing left for them to take. You still might. Come back up.' };
     return { greeting: 'You need not say it. I saw your face.', says: 'I cut his name over the longhouse door, at the height he stood. I walk under it every morning. Leave me be a while.' };
   }
-  if (stage !== 'home' && stage !== 'works') return { greeting: 'You have seen the black glass. I can tell.', says: 'Then you are close to him. Leif, ten winters old. He will not cry out, so you will have to look for him.' };
+  const seenGlass = stage !== 'home' && stage !== 'works';
+  if (seenGlass && !getFlag(engine.worldState, GUDRUN_FOUND_FLAG)) {
+    return { greeting: 'The watch heard me knocking and dug me out.', says: 'The coven shut me in the rock under your cellar and dragged my boy on, down to the black glass. You have seen it, I can tell. Leif, ten winters old. He will not cry out, so you will have to look for him.' };
+  }
+  if (seenGlass) return { greeting: 'You have seen the black glass. I can tell.', says: 'Then you are close to him. Leif, ten winters old. He will not cry out, so you will have to look for him.' };
   if (!getFlag(engine.worldState, GUDRUN_FOUND_FLAG)) {
     return { greeting: 'The watch heard me knocking and dug me out.', says: 'The coven shut me in the rock under your cellar and left me to freeze. My boy they dragged on, down to an altar of black glass. Leif. He is ten. If you go that deep, bring him up to me.' };
   }
@@ -338,7 +342,13 @@ function seatGudrun(engine: EngineContext, stage: HomeStage): void {
     spriteKey: GUDRUN_ID,
     line: gudrunLine(engine, stage),
   });
-  if (added && ritualOutcome(engine) === 'pending') engine.log(`${GUDRUN_NAME} stands by the cellar stairs, watching for her son.`);
+  if (!added) return;
+  // However late the hero first comes home, they hear how she got out.
+  if (!getFlag(engine.worldState, GUDRUN_FOUND_FLAG)) {
+    engine.log(`The watch heard knocking in the rock under the cellar and dug out ${GUDRUN_NAME}, whom the coven had left there to freeze.`);
+  }
+  if (ritualOutcome(engine) !== 'pending') return;
+  engine.log(`${GUDRUN_NAME} stands ${stage === 'herald' ? 'in the temple yard, praying' : 'by the cellar stairs, watching'} for her son.`);
 }
 
 const BROTH_CHOICE_ID = 'choice_returned_broth';

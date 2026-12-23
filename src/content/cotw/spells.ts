@@ -141,7 +141,7 @@ export const COTW_SPELLS: SpellDefinition[] = [
     targetType: 'self',
     targetingMode: 'self',
     description:
-      'Blinks the caster 2 to 6 tiles away at random, out of immediate danger; Range reaches further. What its neighbours lend bursts where you left.',
+      'Blinks the caster 2 to 6 tiles away at random, out of immediate danger; Range reaches further. Spells beside it in your grimoire lend their effects to it: they strike the foes next to where you stood.',
     spellType: 'movement',
     visual: { archetype: 'teleport', color: '#a855f7', durationMs: 180 },
     effects: [{ type: 'teleport', range: 6, random: true }],

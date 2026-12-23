@@ -406,6 +406,8 @@ describe('ShopDialog', () => {
       const markup = html();
       expect(markup.match(/data-row=/g)).toHaveLength(2);
       expect(markup).toContain('×3');
+      expect(markup).toContain('price each');
+      expect(doc.querySelector('[data-act="tab-buy"] .ui-faint')?.textContent).toBe('2'); // the count is of rows
       for (const row of ['2', '1']) {
         shop.handleKeyDown(key(row), engine);
         shop.handleKeyDown(key('Enter'), engine);
@@ -420,7 +422,7 @@ describe('ShopDialog', () => {
       shop.open(npc('merchant'), new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', [torch('t1'), torch('t2')]), engine);
       const markup = html();
       expect(markup).toContain('Torch ×10');
-      expect(markup).toContain('stacks of 5');
+      expect(markup).toContain('price per 5');
       expect(markup).not.toContain('(5x)');
       expect(markup).toContain('Buy ×5 for');
       shop.handleKeyDown(key('Enter'), engine);
@@ -554,9 +556,9 @@ describe('ShopDialog', () => {
       const shop = new ShopDialog();
       shop.open(npc('merchant'), merchant(), engine);
       shop.handleKeyDown(key('s'), engine);
-      const names = Array.from(html().matchAll(/class="bs-name[^"]*">([^<]*)</g), (m) => m[1]);
+      const names = Array.from(html().matchAll(/class="bs-name[^"]*">([^<]*)</g), (m) => m[1].trim());
       expect(names).toEqual(expect.arrayContaining(['Torch ×5', 'Torch ×3']));
-      expect(names.join()).not.toContain('stacks of');
+      expect(html()).toContain('price for all 5');
       const label = () => doc.getElementById('shop-trade')?.textContent ?? '';
       const row = names.indexOf('Torch ×5');
       (doc.querySelector(`[data-row="${row}"]`) as HTMLElement).click();
@@ -582,7 +584,7 @@ describe('ShopDialog', () => {
         shop.open(npc('merchant'), merch, engine);
         return shop;
       };
-      const rowNames = () => Array.from(html().matchAll(/class="bs-name[^"]*">([^<]*)</g), (m) => m[1]);
+      const rowNames = () => Array.from(html().matchAll(/class="bs-name[^"]*">([^<]*)</g), (m) => m[1].trim());
       const selectedRow = () => /class="bs-row shop-row is-selected"[^>]*data-row="(\d+)"/.exec(html())?.[1];
       const button = () => /<button[^>]*id="shop-trade"[^>]*>/.exec(html())?.[0] ?? '';
       const coins = () => getPlayerTotalCp(engine.player);

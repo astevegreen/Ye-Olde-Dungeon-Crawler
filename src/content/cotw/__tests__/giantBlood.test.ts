@@ -99,6 +99,21 @@ describe("Giant's Blood heritage buff (Act 1, replaces the old permafrost/obsidi
     expect(engine.messages.find((m) => m.includes('begins to fade'))).toMatch(/ \(\+2 attack, \+2 defense\)$/);
   });
 
+  it('waits for the first floor to say what it gives, since the hero starts in town (rounds 12-13)', () => {
+    const { engine, player } = buildEngine(0);
+    const said = () => engine.messages.filter((m) => m.includes('blood of Thrym stirs'));
+    const detail = () => giantBloodHandler.detail!(player.statusManager.getAll().find((e) => e.type === GIANT_BLOOD_STATUS)!);
+    for (let i = 0; i < 3; i++) engine.handlePlayerAction(new WaitAction(player));
+    expect(said()).toEqual([]);
+    expect(detail()).toBeUndefined();
+
+    engine.currentFloor = 1;
+    for (let i = 0; i < 3; i++) engine.handlePlayerAction(new WaitAction(player));
+    expect(said()).toHaveLength(1);
+    expect(said()[0]).toMatch(/ \(\+3 attack, \+3 defense\)$/);
+    expect(detail()).toBe('+3 attack, +3 defense');
+  });
+
   // Each tier's floor, the band edges, and the floors after it fades: the old hazard dealt damage over time.
   it.each([1, 3, 10, 18, 25, 26, 34, 40])('never deals damage on floor %i, the old damage-over-time hazard gone', (floor) => {
     const { engine, player } = buildEngine(floor);

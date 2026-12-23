@@ -119,6 +119,8 @@ export interface GrimoireStatDefinition {
   name: string;
   description: string;
   kind: GrimoireStatKind;
+  /** What it does to the hero's first spell, a whole sentence for hero creation, before grimoires and steps are met. Omit for `description`. */
+  firstSpellHelp?: string;
   /** Size of one step; unused by `swift`. */
   perStep?: number;
   /** `swift` only: the share of a turn a cast takes after 1, 2, 3… steps. */

@@ -282,6 +282,8 @@
 }
 .inv-hover[hidden] { display: none; }
 .inv-hover-name { font-weight: bold; }
+/* A change and its amount stay on one line. */
+.inv-hover .ui-up, .inv-hover .ui-down { white-space: nowrap; }
 
 /* Split stack: a small dialog over the tab. */
 .inv-split-scrim {

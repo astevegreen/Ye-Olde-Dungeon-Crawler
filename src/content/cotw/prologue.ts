@@ -60,6 +60,8 @@ const FLAG_STRUCK_DOWN = 'cotw_prologue_struck_down';
 const FLAG_SAW_COVEN = 'cotw_prologue_saw_coven';
 /** The hero has been told, once, how Seiðr comes back while the rite bars rest. */
 const FLAG_TOLD_LOW_SEIDR = 'cotw_prologue_told_low_seidr';
+/** Both warlocks fell with villagers still held: no clock runs on the rest of the rescue. */
+const FLAG_RITE_BROKEN = 'cotw_prologue_rite_broken';
 const FLAG_ALL_SAVED = 'cotw_prologue_all_saved';
 export const GATEWARD_HEARD_FLAG = 'cotw_prologue_gateward_heard';
 const COUNTER_SAVED = 'cotw_prologue_villagers_saved';
@@ -74,7 +76,7 @@ const RAID_TURNS = 72;
 const FOUNTAIN = { x: 28, y: 18 };
 const FOUNTAIN_NOTICE_RADIUS = 7;
 /** A town door during the raid, bumped, opened or bashed. */
-const BARRED_DOOR_LINE = 'The door is barred from within until the coven’s rite ends.';
+const BARRED_DOOR_LINE = 'The door is barred from within until this night is over.';
 
 interface Villager extends PrologueNpc {
   /** Who they are, for the line logged when they are taken ("Eir, the temple’s acolyte"). */
@@ -130,6 +132,7 @@ const RAID_LINES: Record<string, string> = {
   'npc-trainer': 'Ranvild has her hounds by the scruff. “They’d run straight at the witches. Go, I’ll keep them back!”',
 };
 const RAID_LINE_DEFAULT = 'There is no time to talk. The coven is at the fountain.';
+const RAID_LINE_RITE_BROKEN = 'There is no time to talk. The thralls still hold our folk.';
 
 const villagerFor = (id: string) => PROLOGUE_VILLAGERS.find((v) => v.id === id);
 const savedFlag = (id: string) => `${id}_saved`;
@@ -201,7 +204,10 @@ const CAPTOR_IDS: ReadonlyMap<string, string | undefined> = new Map(
   })
 );
 
-/** The coven's rite: when it runs out they flee with the shard, taking whoever is still held. */
+/**
+ * The coven's rite: when it runs out they flee with the shard, taking whoever is still held.
+ * Killing both warlocks stops it (`breakRite`).
+ */
 export const PROLOGUE_TIMED_EVENT: TimedEventDefinition = {
   id: 'cotw_prologue_raid',
   startFlag: PROLOGUE_STARTED_FLAG,
@@ -209,6 +215,8 @@ export const PROLOGUE_TIMED_EVENT: TimedEventDefinition = {
   resolvedFlag: FLAG_COUNTDOWN_STOPPED,
   label: 'Coven’s rite',
   expireConsequences: [{ type: 'setFlag', flag: FLAG_COVEN_FLED, value: true }],
+  // With no monster left to act, the night ends a turn after the countdown goes: say why it went.
+  expireMessage: 'At the fountain the rite is done.',
 };
 
 /** Hallvard's last words: what was taken, where it went, and where to go first. */
@@ -249,9 +257,16 @@ export const PROLOGUE_OBJECTIVES: ObjectiveDefinition[] = [
     },
   },
   {
+    id: 'cotw_objective_prologue_rite_broken',
+    text: 'The rite is broken. Strike down the thralls that still hold villagers: take the time you need.',
+    pointTo: { entityIds: PROLOGUE_VILLAGERS.map((v) => v.id), label: 'held villager', all: true },
+    availableWhenFlag: FLAG_RITE_BROKEN,
+    doneWhenAnyFlag: [PROLOGUE_ENDED_FLAG],
+  },
+  {
     // What is at stake, said (AI playtests, rounds 2-4): the held go down with the coven (floor 22's captives).
     id: 'cotw_objective_prologue_raid',
-    text: 'Thralls hold villagers. Strike each thrall down to free its captive: any still held when the rite ends are dragged below.',
+    text: 'Thralls hold villagers. Strike each thrall down to free its captive: any still held when the rite ends are dragged below. Killing both troll-wives at the fountain stops the rite.',
     pointTo: { entityIds: PROLOGUE_VILLAGERS.map((v) => v.id), label: 'held villager', all: true },
     availableWhenFlag: PROLOGUE_STARTED_FLAG,
     doneWhenAnyFlag: [PROLOGUE_ENDED_FLAG],
@@ -326,7 +341,7 @@ function callOut(ctx: EngineContext): void {
   const p = ctx.player;
   if (turn === 1) {
     const where = held.map(({ villager, npc }) => `${villager.shortName} ${villager.where}, to the ${bearing(p, npc)}`);
-    ctx.log(`Screams carry through the dark: ${where.join('; ')}. The coven chants at the plaza fountain, to the ${bearing(p, FOUNTAIN)}.`);
+    ctx.log(`Screams carry through the dark: ${where.join('; ')}. The coven chants at the plaza fountain, to the ${bearing(p, FOUNTAIN)}: two troll-wives, and while either lives the rite goes on.`);
     return;
   }
   if (turn % CRY_EVERY !== 0) return;
@@ -339,6 +354,14 @@ function callOut(ctx: EngineContext): void {
 function covenSlain(ctx: EngineContext): boolean {
   const warlocks = (COTW_PROLOGUE.monsters ?? []).filter((m) => m.definitionId === WARLOCK_ID).length;
   return ctx.compendium.getEntry(WARLOCK_ID).kills >= warlocks;
+}
+
+/** Once, when both warlocks fall with villagers still held: the countdown stops, and they can be freed in peace. */
+function breakRite(ctx: EngineContext): void {
+  if (getFlag(ctx.worldState, FLAG_RITE_BROKEN)) return;
+  setFlag(ctx.worldState, FLAG_RITE_BROKEN, true);
+  setFlag(ctx.worldState, FLAG_COUNTDOWN_STOPPED, true);
+  ctx.log('The chant dies with the second troll-wife, and the rite is broken. The thralls still hold their captives: free them, and take the time you need.');
 }
 
 /** Their thrall still at their side, if any: it has to be dealt with first. */
@@ -438,7 +461,7 @@ const PROLOGUE_MOVE_HOOK: ActionHook = {
       return { proceed: false, result: { success: true, cost: 0, message: `You free ${target.name}.` } };
     }
     if (target instanceof NPC) {
-      return refuse(engine, RAID_LINES[target.id] ?? RAID_LINE_DEFAULT);
+      return refuse(engine, RAID_LINES[target.id] ?? (getFlag(engine.worldState, FLAG_RITE_BROKEN) ? RAID_LINE_RITE_BROKEN : RAID_LINE_DEFAULT));
     }
 
     const tile = engine.map.getTile(x, y);
@@ -454,7 +477,7 @@ const PROLOGUE_STAIRS_HOOK: ActionHook = {
   actionType: 'ClimbStairsAction',
   execute: ({ actor, engine }) => {
     if (actor !== engine.player || !isPrologueRunning(engine.worldState, COTW_PROLOGUE)) return;
-    return refuse(engine, 'The coven’s rite holds the cellar mouth shut with black frost.');
+    return refuse(engine, 'The coven’s black frost holds the cellar mouth shut.');
   },
 };
 
@@ -490,9 +513,12 @@ const PROLOGUE_RAID_HOOK: ActionHook = {
     if (!isPrologueRunning(engine.worldState, COTW_PROLOGUE)) return;
     // Nothing is left to fight for, every villager free and the coven at the fountain
     // slain, so the night ends now rather than on the clock.
-    if (getFlag(engine.worldState, FLAG_ALL_SAVED) && covenSlain(engine)) {
-      endRaid(engine);
-      return;
+    if (covenSlain(engine)) {
+      if (getFlag(engine.worldState, FLAG_ALL_SAVED)) {
+        endRaid(engine);
+        return;
+      }
+      breakRite(engine);
     }
     if (actor !== engine.player) return;
     warnLowSeidr(engine);
@@ -517,7 +543,7 @@ function warnLowSeidr(ctx: EngineContext): void {
   const costs = COTW_SPELLS.filter((s) => p.spellsKnown.includes(s.id) && s.manaCost > 0).map((s) => effectiveManaCost(p, s));
   if (costs.length === 0 || p.mana >= Math.min(...costs)) return;
   setFlag(ctx.worldState, FLAG_TOLD_LOW_SEIDR, true);
-  ctx.log(`Your Seiðr runs low, and while the coven’s rite lasts there is no resting to win it back. Fight on with your weapon${draughtClause(ctx)}.`);
+  ctx.log(`Your Seiðr runs low, and there is no resting on such a night to win it back. Fight on with your weapon${draughtClause(ctx)}.`);
 }
 
 /** The raid's one Seiðr draught is Sigrun's gift: where it is now, or nothing once it is drunk. */

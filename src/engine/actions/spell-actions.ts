@@ -164,6 +164,13 @@ export class CastSpellAction implements Action {
     const refusal = player && SpellPipeline.aimRefusal(engine, player, spell, { x: this.targetX, y: this.targetY });
     if (refusal) return refuseAim(refusal);
 
+    // Nor does healing at full health cost anything. Logged here, since a self cast's key drops the result.
+    const healRefusal = player && paysCosts ? SpellPipeline.healRefusal(engine, player, spell, resolved?.lends ?? []) : null;
+    if (healRefusal) {
+      engine.log(healRefusal);
+      return { success: false, cost: 0, message: healRefusal };
+    }
+
     // Wildfire: a damaging spell takes a random element of the pack's, once nothing refuses the cast.
     if (wearsFlag(this.caster, 'randomSpellElement') && spell.element && spell.effects?.some((e) => e.type === 'damage')) {
       const elements = engine.affinityMatrix

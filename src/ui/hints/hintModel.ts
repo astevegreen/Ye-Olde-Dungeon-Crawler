@@ -31,7 +31,7 @@ function hasLearnedSpell(engine: GameEngine): boolean {
 /**
  * The systems the hero has come upon, judged from the game's state after a turn: a
  * companion at their side, renown earned, a Rune of Return carried, a faction standing
- * moved from where it began, a saga deed done, a creature with a kill rite in sight, an
+ * moved from where it began, a saga deed done, a creature whose kill rite would yield in sight, an
  * unidentified item carried (worn containers included), the floor's shard carrier asleep in
  * sight, a spell offered while every grimoire slot was full.
  */
@@ -54,7 +54,10 @@ export function hintsMetByState(engine: GameEngine): BuiltInFirstTimeHintId[] {
   if (engine.manifest.magic?.grimoires && engine.currentFloor >= 1 && hasLearnedSpell(engine)) met.push('grimoire');
 
   // Not in the prologue's fight, whose cues say what to do; the hint waits for the dungeon.
+  // In a pack with learning stones a rite yields only on a shard's carrier (`KillRiteManager`).
   if (getKillRiteConfig(engine) && !isPrologueRunning(engine.worldState, engine.manifest.prologue)) {
+    const onlyCarrier = !!engine.manifest.magic?.learningStones;
+    const riteCarrierId = learningStoneMarks(engine).carrierId;
     const riteInSight = engine.map
       .getAllEntities()
       .some(
@@ -62,6 +65,7 @@ export function hintsMetByState(engine: GameEngine): BuiltInFirstTimeHintId[] {
           e instanceof Monster &&
           e.isAlive() &&
           e !== engine.companion &&
+          (!onlyCarrier || e.id === riteCarrierId) &&
           engine.fov.isVisible(e.x, e.y) &&
           !!getMonsterDefinition(e.definitionId)?.killRite
       );

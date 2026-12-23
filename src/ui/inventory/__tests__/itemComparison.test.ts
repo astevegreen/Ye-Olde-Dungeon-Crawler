@@ -56,6 +56,19 @@ describe('the slots a container goes on', () => {
     expect(goesOn(box({ containerType: 'purse', slot: 'purse' }))).toHaveLength(1);
   });
 
+  it('compares what two belts hold (rounds 12-13: "same stats")', () => {
+    const belt = (id: string, over: Partial<ConstructorParameters<typeof Container>[0]>) => box({ id, containerType: 'belt', slot: 'waist', ...over });
+    const player = hero();
+    player.inventory.paperdoll.equip(belt('old', { maxSlots: 2, acceptedCategories: ['potion'] }));
+    const better = belt('new', { maxSlots: 5, maxWeightCapacity: 4010, maxBulkCapacity: 1510, acceptedCategories: ['potion', 'currency'] });
+    expect(inspector.getEquipmentComparison(better, player)).toMatchObject({ slotsDelta: 3, holdsWeightDelta: 4000, holdsBulkDelta: 1500, gains: ['room for currency'], loses: [] });
+
+    const engine = new GameEngine({ player, map: new GameMap(5, 5) });
+    const html = itemDetailHtml(engine, better, inspector, { source: 'ground', iconHtml: '', compare: true, showValue: false });
+    expect(html).not.toContain('Same stats.');
+    for (const part of ['Slots', '+3', 'Holds', '+4', 'Room', '+1500 cm³']) expect(html).toContain(part);
+  });
+
   it('compares a chest with nothing worn', () => {
     expect(inspector.getEquipmentComparison(box({}), hero())).toBeNull();
   });

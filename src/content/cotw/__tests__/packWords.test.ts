@@ -64,7 +64,7 @@ describe('cotw words', () => {
   it('says where the coven stands on the first cry of the night', () => {
     const engine = newRun();
     wait(engine);
-    expect(engine.messages.find((m) => m.startsWith('Screams carry'))).toContain('The coven chants at the plaza fountain, to the north.');
+    expect(engine.messages.find((m) => m.startsWith('Screams carry'))).toContain('The coven chants at the plaza fountain, to the north: two troll-wives, and while either lives the rite goes on.');
   });
 
   it('says where the coven works once every villager is free', () => {

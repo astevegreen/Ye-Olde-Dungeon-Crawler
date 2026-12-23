@@ -275,13 +275,14 @@ export const TRAIL_HOOK: ActionHook = {
   id: 'cotw-trail-of-the-taken',
   phase: 'post',
   actionType: '*',
-  execute: ({ action, actor, engine }) => {
+  execute: ({ action, actor, engine, result }) => {
     if (actor !== engine.player || engine.currentFloor !== TRAIL_FLOOR) return;
     const gudrun = engine.map.getEntityById(GUDRUN_ID);
     if (gudrun && gudrunHome(engine)) engine.removeEntity(gudrun);
     else if (gudrun) {
       if (!getFlag(engine.worldState, TRAIL_LAID_FLAG)) layTrail(engine, { x: gudrun.x, y: gudrun.y + MARKS_END_BELOW });
-      knock(engine, { x: gudrun.x, y: gudrun.y + DOOR_BELOW }, action instanceof SearchAction);
+      // A free action (a bump into a wall) is no turn of listening.
+      if (result && result.cost > 0) knock(engine, { x: gudrun.x, y: gudrun.y + DOOR_BELOW }, action instanceof SearchAction);
     }
     readToken(engine);
   },

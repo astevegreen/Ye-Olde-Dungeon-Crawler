@@ -22,7 +22,7 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
-Open now: chunks Y and Z, side by side but for Z's last item, which waits for Y.
+Open now: chunk Z.
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -154,41 +154,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   nisse 6, Glacier-Borer 9, winter hag 4 (`src/content/cotw/monsters/`). From a defense of 11 up both deal 2, but a
   lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
 
-## Chunk Y: numbers and words that mislead (`src/engine/magic/castNumbers.ts`, `src/engine/magic/spellPipeline.ts`, `src/content/cotw/`, `src/ui/firstStatRow.ts`, `src/ui/potionRow.ts`, `src/ui/inventory/`, `src/ui/shop/`, `src/ui/sidebar/`, `src/ui/hints/`)
-- A spell's shown damage leaves out its grimoire slot's Power: `effectiveSpellPower` (`castNumbers.ts:211`) never reads
-  `powerMultiplier`, which the cast applies (`spellPipeline.ts:572`). The aim card, quick bar, spellbook and level-up screen
-  say 9 where Magic Arrow hits for 11, and the level-up screen says "9 → 9" for a point of Intelligence that raises the real
-  hit. [23 Dec 2026, AI playtest rounds 12-13, 1 tester; read in the code]
-- Giant's Blood never says what it gives: its first line is told in town, where no tier applies, so `withBonus` adds nothing
-  and `tellOnce('stirs')` spends it; floor 1's tier has no line of its own (`src/content/cotw/giantBlood.ts`). Tell it on
-  floor 1, test it from floor 0 (`giantBlood.test.ts:92` starts on 9), and give the numbers on the condition too
-  (`src/ui/sidebar/sidebarModel.ts:138`, `src/ui/characterMenu/characterTab.ts:417`). [23 Dec 2026, AI playtest rounds 12-13, 5 of 10; reproduced]
-- The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
-  (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
-  only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
-  chunk V; 3 of 4 testers in AI playtest round 11, 14 of 20 in rounds 12-13]
-- "First spell stat: Power" at hero creation speaks of a grimoire and steps the player hasn't met (`index.html:168`,
-  `src/ui/firstStatRow.ts:34`): say what it does to Magic Arrow. [23 Dec 2026, AI playtest rounds 12-13, 6 of 10]
-- The rite: nothing says the coven can be stopped, its timer runs on once both warlocks are dead, and it vanishes a turn
-  before dawn (`src/content/cotw/prologue.ts:210`, `:285`, `:424`). [23 Dec 2026, AI playtest rounds 12-13, 4 of 10]
-- Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
-  F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8; 3 of 10 testers in round 12]
-- Belts compare as "same stats": what a belt holds isn't compared (`src/ui/inventory/inventoryTab.ts:702`,
-  `itemDetail.ts:64`, `itemInspector.ts:319`). [23 Dec 2026, AI playtest rounds 12-13, 4 testers]
-- The potion row's tooltip doesn't say what the potion does (`src/ui/potionRow.ts:239`). [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
-- The shop's Buy count is higher than its rows, and "×2" doesn't say whether the price is for one or both
-  (`src/ui/shop/shopDialog.ts:782`, `src/ui/stackLabel.ts:22`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
-- A pile on the ground reads "Potion +2", like an enchantment, for two more items (`src/ui/sidebar/combatSidebar.ts:269`).
-  [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
-- The stone's "What its neighbours lend bursts where you left" can't be understood where it is read
-  (`src/content/cotw/spells.ts:144`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
-- Heal at full health spends its Seiðr and logs 0 healed (`src/engine/magic/spellPipeline.ts:685`): refuse it free, as an
-  aim at nothing is. [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
-- Gudrun's edge cases: the knocking on floor 1 also counts free actions such as a bump into a wall
-  (`trailOfTheTaken.ts`, `TRAIL_HOOK`), a hero who first comes home from floor 18 or deeper without having found her never
-  hears that the watch dug her out (`homecoming.ts`, `gudrunLine`), and one who first comes home once the herald has fallen
-  reads that she is by the cellar stairs while she stands at the temple (`seatGudrun`). [23 Dec 2026, second look]
-
 ## Chunk Z: walking, aiming and traps (`src/main.ts`, `src/ui/autoExplore.ts`, `src/ui/autoPickup.ts`, `src/ui/autoRestRunner.ts`, `src/ui/navigation.ts`, `src/ui/console/`, `src/ui/keyLabel.ts`, `src/ui/title-screen.ts`, `src/rendering/mapPointer.ts`, `src/engine/dungeon/traps.ts`, `src/engine/actions/stairs.ts`)
 - With the aim open, a click meant as a walk fires at bare floor: `onAimFire` (`src/main.ts:1458`) calls `confirmFire`
   directly, past the "nothing in sight" warning Enter gets (`confirmKey`, `src/rendering/targeting-overlay.ts:140`).
@@ -214,7 +179,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Rerolling the attributes at hero creation can't be undone (`rerollStats`, `src/ui/title-screen.ts:455`): offer the last
   roll back. [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
 - In the inventory, T (take) does nothing until an item is selected, and E falls through to the Character tab
-  (`src/ui/inventory/inventoryController.ts:690`, `:702`, `:751`; run after chunk Y, which shares the folder).
+  (`src/ui/inventory/inventoryController.ts:690`, `:702`, `:751`).
   [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
 
 ## Unsorted
@@ -269,6 +234,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 
 - The Character tab's and the shop's Money lines show CP with no coin rate beside them (`coinRates`, `src/ui/units.ts`,
   is on the inventory, the banker and the shop and inventory help). [21 Dec 2026, review of chunk W]
+- A scroll of a heal-only spell is still used up at full health: `healRefusal` covers only a cast the hero pays for
+  (`src/engine/actions/spell-actions.ts:168`). [23 Dec 2026, second look on chunk Y]
+- Giant's Blood spends its once-told line even while the Sol-Shard focus holds its bonus at nothing, so the numbers are
+  never told once the focus comes off; the condition still shows them (`src/content/cotw/giantBlood.ts:146`).
+  [23 Dec 2026, second look on chunk Y]
+- The item comparison is silent on a container with no slot limit, or no list of what it takes, against one that has
+  either: no difference shows (`roomDeltas`, `takesBeyond`, `src/ui/inventory/itemInspector.ts`). [23 Dec 2026, second
+  look on chunk Y]
 
 ## Parked and deferred
 Not for a chunk until the owner says so.

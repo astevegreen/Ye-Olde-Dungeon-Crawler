@@ -26,6 +26,10 @@ export interface EquipmentComparison {
   speedDelta: number;
   strengthDelta: number;
   weightDelta: number;
+  /** What a container holds more or less of than the worn one (0 for neither); no slot count compares with an unlimited one. */
+  slotsDelta: number;
+  holdsWeightDelta: number;
+  holdsBulkDelta: number;
   /** Effects beyond the stats (a family, an elemental affix) this item has and the worn one lacks, by name. */
   gains: string[];
   /** Effects the worn item has and this one lacks, described: its own panel isn't on screen. */
@@ -82,6 +86,31 @@ function effectsOf(item: Item): Map<string, string> {
     effects.set(text, text);
   }
   return effects;
+}
+
+/** How much a container holds; nothing for anything else, and no slot count for one without a limit. */
+function roomOf(item: Item): { slots?: number; weight: number; bulk: number } {
+  return item instanceof Container
+    ? { slots: item.maxSlots, weight: item.maxWeightCapacity, bulk: item.maxBulkCapacity }
+    : { slots: 0, weight: 0, bulk: 0 };
+}
+
+/** How much more or less `item` holds than `worn`. */
+function roomDeltas(item: Item, worn: Item): Pick<EquipmentComparison, 'slotsDelta' | 'holdsWeightDelta' | 'holdsBulkDelta'> {
+  const room = roomOf(item);
+  const wornRoom = roomOf(worn);
+  return {
+    slotsDelta: room.slots === undefined || wornRoom.slots === undefined ? 0 : room.slots - wornRoom.slots,
+    holdsWeightDelta: room.weight - wornRoom.weight,
+    holdsBulkDelta: room.bulk - wornRoom.bulk,
+  };
+}
+
+/** The kinds of thing `item` takes that `other` doesn't, when both are containers that name theirs. */
+function takesBeyond(item: Item, other: Item): string[] {
+  if (!(item instanceof Container) || !(other instanceof Container)) return [];
+  const theirs = other.acceptedCategories;
+  return theirs && item.acceptedCategories ? item.acceptedCategories.filter((c) => !theirs.includes(c)).map((c) => `room for ${c}`) : [];
 }
 
 export class ItemInspector {
@@ -324,8 +353,9 @@ export class ItemInspector {
             speedDelta: itemSpd - eqSpd,
             strengthDelta: itemStr - eqStr,
             weightDelta: itemWt - eqWt,
-            gains: [...own.keys()].filter((name) => !others.has(name)),
-            loses: [...others].filter(([name]) => !own.has(name)).map(([, text]) => text),
+            ...roomDeltas(item, equipped),
+            gains: [...[...own.keys()].filter((name) => !others.has(name)), ...takesBeyond(item, equipped)],
+            loses: [...[...others].filter(([name]) => !own.has(name)).map(([, text]) => text), ...takesBeyond(equipped, item)],
           };
         }
       }

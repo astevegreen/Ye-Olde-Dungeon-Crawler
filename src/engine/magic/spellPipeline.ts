@@ -34,7 +34,7 @@ import { findSafeSpawnPosition } from '../spatial/collisionSolver';
 import { StairsReach } from '../dungeon/spawnSites';
 import { setDown } from '../dungeon/landing';
 import { EffectPrimitiveRegistry, type EffectContext } from './effectRegistry';
-import { scaleSpellDamage, scaleSpellHeal } from './castNumbers';
+import { scaleByPower, scaleSpellDamage, scaleSpellHeal } from './castNumbers';
 import { geometryOf, othersOn, rayRefusal, reachOf, spellColorOf, spellFxOf, type DelayedOrigin, type TargetedCast } from './castReach';
 import type { LendDelivery } from './neighbourLending';
 import { dispatchDamageHooks } from '../hooks/damageHooks';
@@ -120,9 +120,11 @@ export function parseAndRollDice(amount: string | number, rng: () => number): nu
   return isNaN(parsed) ? 0 : Math.max(0, parsed);
 }
 
-/** A rolled amount times the cast's power (slot stats and borrowing), never below 1 while it rolled any. */
-function scaleByPower(rolled: number, multiplier: number): number {
-  return multiplier === 1 || rolled <= 0 ? rolled : Math.max(1, Math.round(rolled * multiplier));
+/** The caster's living foes on the tiles beside `at`. */
+function foesBeside(engine: GameEngine, caster: Entity, at: Position): Entity[] {
+  return engine.map
+    .getAllEntities()
+    .filter((e) => e !== caster && e.isAlive() && e.isHostileTo(caster) && Math.max(Math.abs(e.x - at.x), Math.abs(e.y - at.y)) === 1);
 }
 
 /** What borrowing hands a cast to deliver, and where its spell type delivers it. */
@@ -318,17 +320,13 @@ export class SpellPipeline {
    */
   private static deliverLends(ctx: EffectContext, lends: CastLends, hit: Entity[], departure: Position): void {
     const { engine, caster } = ctx;
-    const foesBeside = (p: Position) =>
-      engine.map
-        .getAllEntities()
-        .filter((e) => e !== caster && e.isAlive() && e.isHostileTo(caster) && Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) === 1);
     let targets: Entity[];
     switch (lends.delivery) {
       case 'adjacentFoes':
-        targets = foesBeside(caster);
+        targets = foesBeside(engine, caster, caster);
         break;
       case 'departure':
-        targets = foesBeside(departure);
+        targets = foesBeside(engine, caster, departure);
         break;
       case 'caster':
         targets = [caster];
@@ -859,6 +857,21 @@ export class SpellPipeline {
       const moved = applyImpulse(engine, caster, target, Math.sign(dx), Math.sign(dy), 1, 1);
       if (!moved.pushed || moved.wallSplat || moved.fellInChasm || moved.carriedOff || moved.killed) return;
     }
+  }
+
+  public static readonly FULL_HEALTH = 'You are already at full health.';
+
+  /**
+   * Why the hero's healing would do nothing, or null when it would do something: a spell that only
+   * heals its caster, at full health. One that lends (a strike at foes beside the hero, a cleansing)
+   * still has a use. Asked before any cost is paid, as `aimRefusal` is.
+   */
+  public static healRefusal(engine: GameEngine, hero: Player, spell: SpellDefinition, lends: readonly { effects: readonly EffectPrimitive[] }[]): string | null {
+    const mode = spell.targetingMode ?? spell.targetType;
+    if (mode !== 'self' || hero.hp < hero.maxHp || spell.effects.length === 0 || spell.effects.some((e) => e.type !== 'heal')) return null;
+    const lent = lends.flatMap((l) => l.effects).filter((e) => e.type !== 'heal');
+    if (lent.some((e) => 'target' in e && e.target === 'caster')) return null;
+    return lent.length > 0 && foesBeside(engine, hero, hero).length > 0 ? null : SpellPipeline.FULL_HEALTH;
   }
 
   /** No further than the spell reaches. */

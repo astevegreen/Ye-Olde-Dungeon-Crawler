@@ -114,12 +114,12 @@ export const COTW_GRIMOIRES: GrimoireSystemConfig = {
     },
   ],
   stats: [
-    { id: 'power', name: 'Power', description: '+20% damage or healing per step', kind: 'power', perStep: 0.2 },
-    { id: 'thrift', name: 'Thrift', description: 'a fifth off the Seiðr or HP cost per step', kind: 'thrift', perStep: 0.2 },
-    { id: 'range', name: 'Range', description: '+2 tiles of reach per step', kind: 'range', perStep: 2 },
-    { id: 'area', name: 'Area', description: '+1 blast radius per step, at most 2 on a damage spell', kind: 'area', perStep: 1, maxStepsOnDamage: 2 },
-    { id: 'duration', name: 'Duration', description: 'statuses, summons and ground last half again as long per step', kind: 'duration', perStep: 0.5 },
-    { id: 'swift', name: 'Swift', description: 'casts in ¾, then ⅔, then ½ of a turn', kind: 'swift', castTimeByStep: [3 / 4, 2 / 3, 1 / 2] },
+    { id: 'power', name: 'Power', description: '+20% damage or healing per step', kind: 'power', perStep: 0.2, firstSpellHelp: 'Magic Arrow hits 20% harder.' },
+    { id: 'thrift', name: 'Thrift', description: 'a fifth off the Seiðr or HP cost per step', kind: 'thrift', perStep: 0.2, firstSpellHelp: 'Magic Arrow costs 2 Seiðr instead of 3.' },
+    { id: 'range', name: 'Range', description: '+2 tiles of reach per step', kind: 'range', perStep: 2, firstSpellHelp: 'Magic Arrow flies 8 tiles instead of 6.' },
+    { id: 'area', name: 'Area', description: '+1 blast radius per step, at most 2 on a damage spell', kind: 'area', perStep: 1, maxStepsOnDamage: 2, firstSpellHelp: 'Nothing for Magic Arrow, which strikes one foe. Spells that burst, learned later, spread wider.' },
+    { id: 'duration', name: 'Duration', description: 'statuses, summons and ground last half again as long per step', kind: 'duration', perStep: 0.5, firstSpellHelp: 'Nothing for Magic Arrow, which strikes at once. Spells that last, learned later, last half again as long.' },
+    { id: 'swift', name: 'Swift', description: 'casts in ¾, then ⅔, then ½ of a turn', kind: 'swift', castTimeByStep: [3 / 4, 2 / 3, 1 / 2], firstSpellHelp: 'Magic Arrow takes three quarters of a turn to cast.' },
   ],
   lending: COTW_LENDING,
   // The old fusions' names live on as titles: "Cold Ray, steam-forged".

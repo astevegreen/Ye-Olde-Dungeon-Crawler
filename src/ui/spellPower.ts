@@ -2,7 +2,7 @@ import { effectiveSpellPower, type GameEngine, type Player, type SpellDefinition
 
 /**
  * A spell's headline power: its first numeric damage or heal amount, else basePower. With a
- * caster, scaled as the cast scales it (`effectiveSpellPower`: Intelligence, worn and perk
+ * caster, scaled as the cast scales it (`effectiveSpellPower`: its slot's Power, Intelligence, worn and perk
  * multipliers, the element bonus), so the number shown is the number dealt.
  */
 export function spellPower(spell: SpellDefinition, caster?: { engine: GameEngine; player: Player }): number {

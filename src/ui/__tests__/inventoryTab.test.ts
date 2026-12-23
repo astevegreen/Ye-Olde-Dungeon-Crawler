@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { installDom, removeDom } from '../../../tests/setup/happyDom';
 import { InventoryTab } from '../inventory/inventoryTab';
-import { BURDENED_AT, COIN_BULK_CM3, COIN_VALUES, Companion, CoinItem, GameEngine, GameMap, Item, ItemFactory, Player, formatCurrency, getMaxCarryWeight } from '../../engine';
+import { BURDENED_AT, COIN_BULK_CM3, COIN_VALUES, Companion, CoinItem, Container, GameEngine, GameMap, Item, ItemFactory, Player, formatCurrency, getMaxCarryWeight } from '../../engine';
 import type { GameState } from '../characterMenu/gameState';
 
 describe('InventoryTab', () => {
@@ -54,6 +54,21 @@ describe('InventoryTab', () => {
     expect(card).toContain('same stats');
     expect(card).toContain('Adds: Enchanted');
     expect(card).toContain('Gives up: Blessed: does something.');
+  });
+
+  it('compares what two belts hold on the hover card (AI playtest rounds 12-13)', () => {
+    const belt = (id: string, maxSlots: number, room: number) =>
+      new Container({ id, name: id, category: 'container', containerType: 'belt', slot: 'waist', weight: 100, bulk: 100, maxSlots, maxWeightCapacity: room, maxBulkCapacity: room, identified: true });
+    player.inventory.paperdoll.unequip('waist');
+    player.inventory.paperdoll.equip(belt('worn', 2, 1000), 'waist');
+    player.inventory.primaryPack.addItem(belt('found', 5, 3000));
+    tab.onActivate(state());
+    el.querySelectorAll('[data-panel="backpack"] [data-cell]').forEach((cell) => cell.dispatchEvent(new Event('mouseenter')));
+    const card = el.querySelector('.inv-hover')!.textContent;
+    expect(card).toContain('Slots +3');
+    expect(card).toMatch(/Holds \+2(\.0+)? kg/);
+    expect(card).toContain('Room +2000 cm³');
+    expect(card).not.toContain('same stats');
   });
 
   it("shows the companion's portrait above its pack only when the pack paints one", () => {

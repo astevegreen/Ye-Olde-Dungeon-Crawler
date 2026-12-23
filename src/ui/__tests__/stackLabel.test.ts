@@ -24,17 +24,17 @@ describe('stackLabel', () => {
 });
 
 describe('rowLabel (a shop row of identical stacks)', () => {
-  // [item, stack sizes in the row, name, what one press moves]
+  // [item, stack sizes in the row, name, what its price is for]
   it.each([
     ['Iron Sword', [1], 'Iron Sword', undefined],
-    ['Iron Sword', [1, 1, 1], 'Iron Sword ×3', undefined],
-    ['Torch', [5], 'Torch ×5', undefined],
-    ['Torch', [5, 5], 'Torch ×10', 'stacks of 5'],
-    ['Torch', [12, 12, 12], 'Torch ×36', 'stacks of 12'],
-  ])('%s stacks %j read %s, once, with %s', (name, sizes, expected, perPress) => {
+    ['Iron Sword', [1, 1, 1], 'Iron Sword ×3', 'price each'],
+    ['Torch', [5], 'Torch ×5', 'price for all 5'],
+    ['Torch', [5, 5], 'Torch ×10', 'price per 5'],
+    ['Torch', [12, 12, 12], 'Torch ×36', 'price per 12'],
+  ])('%s stacks %j read %s, once, with %s', (name, sizes, expected, priceFor) => {
     const label = rowLabel(sizes.map((n) => stack(name, n)));
     expect(label.name).toBe(expected);
-    expect(label.perPress).toBe(perPress);
+    expect(label.priceFor).toBe(priceFor);
     expect(label.name).not.toContain('(');
     expect(label.name.match(/×/g)?.length ?? 0).toBeLessThanOrEqual(1);
   });

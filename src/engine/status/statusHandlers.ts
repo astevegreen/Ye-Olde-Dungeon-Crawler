@@ -12,6 +12,8 @@ export interface StatusTickOutput {
 export interface StatusHandler {
   /** Called each turn while the status is active. Return damage and messages. */
   onTick?(entity: Entity, effect: StatusEffect, engine: GameEngine): StatusTickOutput;
+  /** What the status does to its bearer now, in a few words ("+3 attack"), for the lists of conditions. */
+  detail?(effect: StatusEffect): string | undefined;
   /** Called when the status is first applied. Return a message to log. */
   onApply?(entity: Entity, effect: StatusEffect, engine: GameEngine): string | undefined;
   /** Called when the status expires naturally. Return a message to log. */

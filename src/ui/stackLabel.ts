@@ -12,12 +12,14 @@ export function stackLabel(item: Item): string {
 
 /**
  * A shop row's name and count. A row gathers identical stacks, and one press trades one
- * stack, so the count is the total the row stands for ("Torch ×10") and `perPress` names
- * the amount a press moves ("stacks of 5") when that differs from the total.
+ * stack, so the count is the total the row stands for ("Torch ×10") and `priceFor` says how
+ * many of them the row's price, and a press, is for. A row of one thing needs no such note.
  */
-export function rowLabel(stacks: readonly Item[]): { name: string; perPress?: string } {
+export function rowLabel(stacks: readonly Item[]): { name: string; priceFor?: string } {
   const [first] = stacks;
   const total = stacks.reduce((sum, item) => sum + item.quantity, 0);
   const name = countedName(first.unitDisplayName, total);
-  return stacks.length > 1 && first.quantity > 1 ? { name, perPress: `stacks of ${first.quantity}` } : { name };
+  if (total === 1) return { name };
+  if (stacks.length === 1) return { name, priceFor: `price for all ${total}` };
+  return { name, priceFor: first.quantity > 1 ? `price per ${first.quantity}` : 'price each' };
 }

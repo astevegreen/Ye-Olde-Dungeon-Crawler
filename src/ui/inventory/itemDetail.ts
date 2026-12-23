@@ -9,6 +9,11 @@ function signed(n: number): string {
   return n > 0 ? `+${n}` : `${n}`;
 }
 
+/** A change of weight with its sign. */
+export function signedWeight(grams: number): string {
+  return `${grams > 0 ? '+' : '−'}${formatWeight(Math.abs(grams))}`;
+}
+
 export interface ItemDetailOptions {
   /** Where the item is, for the inspector's breakdown. */
   source: InspectorSource;
@@ -57,7 +62,10 @@ export function itemDetailHtml(engine: GameEngine, item: Item, inspector: ItemIn
         row('Defense', cmp.defenseDelta) +
         row('Speed', cmp.speedDelta) +
         row('Strength', cmp.strengthDelta) +
-        row('Weight', cmp.weightDelta, false, (n) => `${n > 0 ? '+' : '−'}${formatWeight(Math.abs(n))}`);
+        row('Slots', cmp.slotsDelta) +
+        row('Holds', cmp.holdsWeightDelta, true, signedWeight) +
+        row('Room', cmp.holdsBulkDelta, true, (n) => `${signed(n)} cm³`) +
+        row('Weight', cmp.weightDelta, false, signedWeight);
       compare = `
         <div class="inv-compare">
           <div class="ui-note">Against your ${escapeHtml(cmp.slotName.toLowerCase())}: <span class="${itemToneClass(cmp.equippedItem).trim()}">${escapeHtml(stackLabel(cmp.equippedItem))}</span></div>

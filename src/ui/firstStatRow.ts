@@ -18,7 +18,7 @@ export function fillFirstStatRow(
     const option = document.createElement('option');
     option.value = stat.id;
     option.textContent = stat.name;
-    option.title = stat.description;
+    option.title = stat.firstSpellHelp ?? stat.description;
     option.selected = stat === preselected;
     select.appendChild(option);
   }
@@ -31,7 +31,7 @@ export function fillFirstStatRow(
   }
   const explain = (): void => {
     const chosen = config.stats.find((s) => s.id === select.value);
-    help.textContent = chosen ? `Grows your first grimoire: ${chosen.description}.` : '';
+    help.textContent = chosen ? (chosen.firstSpellHelp ?? `Your first spell: ${chosen.description}.`) : '';
   };
   select.onchange = explain;
   explain();

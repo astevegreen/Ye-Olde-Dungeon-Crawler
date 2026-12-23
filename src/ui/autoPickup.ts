@@ -80,7 +80,8 @@ export class AutoPickup {
   /** The hero's tile at the last look, and what lay on it. */
   private stoodAt: (Position & { floor: number }) | null = null;
   private lying = new Set<string>();
-  /** Items the hero put down since the run was launched, by id. */
+  private carried = 0;
+  /** Items the hero put down since the run was launched or loaded, by id. */
   private readonly dropped = new Set<string>();
   /** Items left for their weight, each told once. */
   private readonly toldHeavy = new Set<string>();
@@ -101,9 +102,11 @@ export class AutoPickup {
   public look(engine: GameEngine): void {
     const { player, map, currentFloor } = engine;
     const last = this.stoodAt;
-    const before = last && (last.floor === currentFloor ? map : engine.getFloorMap(last.floor));
-    for (const item of before?.getItemsAt(last!.x, last!.y) ?? []) if (!this.lying.has(item.id)) this.dropped.add(item.id);
     if (last?.floor !== currentFloor || last.x !== player.x || last.y !== player.y) this.enter(engine);
+    // New underfoot with a lighter pack: the hero's own drop, not a gift the pack had no room for.
+    else if (player.inventory.totalWeight() < this.carried) {
+      for (const item of map.getItemsAt(player.x, player.y)) if (!this.lying.has(item.id)) this.dropped.add(item.id);
+    }
     this.settle(engine);
   }
 
@@ -122,6 +125,7 @@ export class AutoPickup {
   private settle(engine: GameEngine): void {
     const { player, map, currentFloor } = engine;
     this.stoodAt = { x: player.x, y: player.y, floor: currentFloor };
+    this.carried = player.inventory.totalWeight();
     this.lying = new Set(map.getItemsAt(player.x, player.y).map((item) => item.id));
   }
 }

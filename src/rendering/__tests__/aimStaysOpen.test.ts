@@ -110,7 +110,7 @@ describe('a cast refused for free, for where it was aimed', () => {
       viewport: { clientToVirtual: (x: number, y: number) => ({ x, y }) },
       mouseAimEnabled: true,
       mapTileAt: (x: number, y: number) => ({ x, y }),
-      onAimFire: () => overlay.confirmFire(engine),
+      onAimFire: () => overlay.confirmClick(engine),
     };
     const pointer = new MapPointer(canvas as unknown as HTMLCanvasElement, host as unknown as MapPointerHost);
     const click = (at: { x: number; y: number }) => listeners.get('click')!({ clientX: at.x, clientY: at.y });

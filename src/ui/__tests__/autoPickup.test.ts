@@ -78,12 +78,24 @@ describe('AutoPickup, tile by tile', () => {
 
   it('leaves what the hero dropped, on that tile and on coming back to it', () => {
     const { engine, auto, goTo, lying } = setup();
-    engine.map.addItemAt(5, 5, potion('dropped'));
+    engine.player.inventory.primaryPack.addItem(potion('dropped'));
+    auto.reset(engine);
+    engine.commandBus.dispatch({ type: 'drop_item', payload: { itemId: 'dropped' } });
     auto.look(engine);
     expect(lying(5, 5)).toEqual(['dropped']);
     goTo(6, 5);
     goTo(5, 5);
     expect(lying(5, 5)).toEqual(['dropped']);
+  });
+
+  it('takes on the way back what landed underfoot without being dropped', () => {
+    const { engine, auto, goTo, lying } = setup();
+    engine.map.addItemAt(5, 5, potion('gift'));
+    auto.look(engine);
+    expect(lying(5, 5)).toEqual(['gift']);
+    goTo(6, 5);
+    goTo(5, 5);
+    expect(lying(5, 5)).toEqual([]);
   });
 
   it('leaves what would make the hero Burdened, and says so once; coins still come along', () => {

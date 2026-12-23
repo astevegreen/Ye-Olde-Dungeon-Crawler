@@ -70,7 +70,7 @@ const isWall = (tile: TileDefinition): boolean =>
 
 const isStairsDown = (tile: TileDefinition | null): boolean => Boolean(tile?.isStairsDown) || tile?.type === 'stairs_down';
 
-/** The share of full health at which a walk stops for poison too: a hero that low must decide each step. */
+/** The share of full health from which every tick of poison stops a walk: a hero that low must decide each step. */
 const BADLY_HURT = 0.25;
 
 /** The kind of the first trap the hero knows of on the way to `target`, when only such traps keep them from it. */
@@ -316,15 +316,14 @@ export class NavigationController {
 
   /**
    * Whether the health lost in a step ends the walk: a blow, a trap or bad ground does. Poison or
-   * bleeding (`ticked`) already under way at the first step does not, until it leaves the hero badly hurt.
+   * bleeding (`ticked`) already under way at the first step does not, unless the hero is badly hurt.
    */
   private stopsForHurt(trip: Trip, hpBefore: number, ticked: number): boolean {
     const { hp, maxHp } = this.engine.player;
     const caughtOnTheWay = ticked > 0 && trip.ailing === false;
     trip.ailing = trip.ailing || ticked > 0;
     if (hp >= hpBefore) return false;
-    const low = maxHp * BADLY_HURT;
-    return hpBefore - hp > ticked || caughtOnTheWay || (hp <= low && hpBefore > low);
+    return hpBefore - hp > ticked || caughtOnTheWay || hp <= maxHp * BADLY_HURT;
   }
 
   private openDoor(trip: Trip, door: Position): boolean {

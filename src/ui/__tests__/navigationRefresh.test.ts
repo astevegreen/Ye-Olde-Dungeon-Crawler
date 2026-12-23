@@ -244,13 +244,14 @@ describe('click-to-travel, poison and known traps', () => {
     expect(engine.player.x).toBeLessThan(9);
   });
 
-  it('poison that brings the hero to a quarter of full health stops the walk', () => {
+  it.each([14, 10])('poison stops the walk at every tick from a quarter of full health down (from %i of 50)', (hp) => {
     const engine = buildEngine();
-    engine.player.hp = 14;
+    engine.player.hp = hp;
     poison(engine);
     const reasons = trip(engine);
     vi.advanceTimersByTime(500);
     expect(reasons).toHaveLength(1);
+    expect(engine.player.hp).toBeGreaterThan(hp - 5);
   });
 
   it('names the known trap that bars the only way', () => {

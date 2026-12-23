@@ -90,4 +90,9 @@ export interface ProgressionConfig {
    * Default 1. Wandering spawns and a floor's first population pay in full.
    */
   respawnXpShare?: number;
+  /**
+   * The first floor whose monsters grow stronger while the hero is away (catch-up on
+   * re-entry, `FloorManager`). Default 1. Shallower floors still refill, at their usual strength.
+   */
+  catchUpGrowthFromFloor?: number;
 }

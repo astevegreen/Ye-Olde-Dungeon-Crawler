@@ -24,6 +24,7 @@ export const COTW_PROGRESSION: ProgressionConfig = {
   maxLevel: COTW_LEVEL_CAP,
   getXpForNextLevel: (level) => Math.round(90 * Math.pow(level, 1.5)),
   respawnXpShare: 0.25,
+  catchUpGrowthFromFloor: 5, // floors 1-4 teach: a long stay in town must not harden them (owner, 22 Dec)
   statPointsPerLevel: 1,
   statGains: { maxHp: 5, maxMana: 4, baseAttack: 0, baseDefense: 0 },
   levelUpHeal: { percent: 0.3, perConstitutionAbove: 0.03, baseline: 10, cap: 0.9, restoresMana: false },

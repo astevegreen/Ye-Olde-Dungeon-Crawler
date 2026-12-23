@@ -131,12 +131,11 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   would "lock players into multiple turns when perhaps they would want to move differently once engaged in a fight", which
   is how it is built since #272. Built in #298. The full walk stays while no awake
   foe is in sight. [21 Dec 2026]
-- Open, from AI playtest round 11 ([`playtests/2026-12-21-round-11.md`](playtests/2026-12-21-round-11.md)): Magic Arrow
-  leaves a rat (12 HP) on 1 health at 11 damage, and a point of Intelligence can change nothing, since its +3% is rounded
-  away (`scaleSpellHeal` and the damage beside it, `src/engine/magic/castNumbers.ts`; `spellPowerPerIntelligence`,
-  `src/content/cotw/combat.ts`). Options: (1) keep the numbers and have the level-up screen show the arrow's damage before
-  and after the point, (2) round the bonus up, so every point adds at least 1. Rec: Option 1, since Option 2 raises every
-  spell at every level. [21 Dec 2026]
+- 22 Dec, on the balance questions of chunk S and round 11: "I approve all your balance recommendations except for #1-- leave
+  that as is for now." #1: Easy stays equal to Medium for monster attack and HP on floors 1-9. Built: monsters on floors 1-4
+  don't grow while the hero is away (`catchUpGrowthFromFloor`), the orc's attack on floors 10-19 is back to 12 on Medium
+  (`attackFrom`), and the level-up screen shows each quick-slot spell's damage before and after a point of Intelligence. Kept
+  as built: the dearest shop armor, `F` resting until recovered, and Magic Arrow's numbers. [22 Dec 2026]
 
 ## Chunk X: what round 11 tripped over (`src/rendering/keptKey.ts`, `src/rendering/input-handler.ts`, `src/ui/shop/`, `src/rendering/canvas-renderer.ts`, `src/ui/toast.ts`, `src/ui/navigation.ts`)
 - A second spell cast while the first one plays opens its aim but doesn't fire: the spell's key is kept and the Enter
@@ -166,9 +165,7 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   building any. [21 Dec 2026, owner]
 - The natives of floors 5-9 attack for less than floor 1's rat (13) since the early hits were raised: skeleton 7, wolf 8,
   nisse 6, Glacier-Borer 9, winter hag 4 (`src/content/cotw/monsters/`). From a defense of 11 up both deal 2, but a
-  lightly armored hero is hit harder by a rat. Raise them with that floor's content. The orc also wanders floors 10-19
-  (`floorEncounters`, `quest.ts`), where its attack on Medium went from 12 to 19 (17 to 26 on floors 18-19), above the
-  draugr's 15 (20): a hero of defense 14 on floor 10 takes 5 a blow, not 1. [21 Dec 2026, chunk S]
+  lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
 
 ## Unsorted
 - `sessionGuard.test.ts` ("writes the checkpoint when there is a new one…") failed once in a partial unit run on 21 Dec:
@@ -179,17 +176,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
   only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
   chunk V; 3 of 4 testers in AI playtest round 11]
-- A hero who comes back to floors 1-4 after a long stay in town is hit harder than the 2-4 meant there: a floor left for
-  250 turns raises its monsters' attack by up to 1.25 (`simulateCatchUp`, `src/engine/world/floorManager.ts`), so at a
-  defense of 10 a rat or goblin deals 6 and an orc 8. Before chunk S they stayed at the minimum. A pack setting for that
-  rise, or none on the first floors, would keep them gentle; a balance choice for the owner. [21 Dec 2026, chunk S]
-- The dearest armor is no help on floors 1-4: from a defense of 12 every ordinary blow there deals the minimum 2, and the
-  Hauberk, Helm and Buckler (23) burden a Strength 14 hero, who acts 25% slower and is hit more often (112 and 142 damage
-  over the four floors in two seeded games, against 94 and 109 unarmored on the same seeds). The Brigandine and Buckler
-  (15) did help: 128 and 96 against 138 and 136. A balance choice for the owner. [21 Dec 2026, chunk S]
-- Easy plays the same as Medium for monster attack and HP on floors 1-9: `scaleMonsterStats`
-  (`src/engine/dungeon/spawner.ts`) never goes below a monster's base stats, so Easy's 0.75 does nothing there. It
-  matters more now that early hits deal 2-4, and newcomers pick Easy. A balance choice for the owner. [21 Dec 2026, chunk S]
 - Kept key (`opensSomething`, `src/rendering/input-handler.ts`): with `C` unbound from Smart Close Door in Settings,
   `C` still asks which door, but `C` then a direction pressed while effects play steps the hero instead: also test
   `isFixedKey('closeDoor', e)`. And no test holds the companion wheel's key through the direction pressed for it

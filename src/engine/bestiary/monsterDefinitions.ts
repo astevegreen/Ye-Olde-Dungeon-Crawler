@@ -57,6 +57,8 @@ export interface MonsterDefinition {
   name: string;
   minFloor?: number;
   stats: CombatStats;
+  /** Another base attack from `floor` down, for a monster whose early blows are tuned apart from its deep ones. */
+  attackFrom?: { floor: number; attack: number };
   speed: number;
   aiType: AiBehaviorType;
   resistances?: Partial<Record<ElementType, ElementalAffinity>>;

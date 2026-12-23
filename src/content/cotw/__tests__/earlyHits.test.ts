@@ -3,7 +3,7 @@ import { cotwManifest } from '../index';
 import { makeShopItem } from '../items/makeItem';
 import { Monster, WaitAction, createScaledMonster, type GameEngine } from '../../../engine';
 import { MeleeAttackAction } from '../../../engine/actions/combat';
-import { isEligibleDungeonMonster } from '../../../engine/dungeon/spawner';
+import { isEligibleDungeonMonster, scaleMonsterStats } from '../../../engine/dungeon/spawner';
 import { MemoryStorage, ProfileManager } from '../../../engine/storage/profile-manager';
 
 /**
@@ -75,4 +75,16 @@ describe('early hits count (floors 1-4, Medium)', () => {
       expect(new Set(hits)).toEqual(new Set([2]));
     }
   );
+});
+
+describe('what the harder early hits leave alone (owner, 22 Dec 2026)', () => {
+  it('an orc hits hard on floors 3-9 and as it used to from floor 10', () => {
+    const orc = cotwManifest.monsters.find((m) => m.id === 'orc')!;
+    const attackOn = (floor: number) => scaleMonsterStats(orc, floor, undefined, undefined, cotwManifest.monsterScaling, 'medium').attack;
+    expect([3, 9, 10, 17, 18, 19].map(attackOn)).toEqual([14, 14, 12, 12, 17, 17]);
+  });
+
+  it('monsters on floors 1-4 do not grow while the hero is away', () => {
+    expect(cotwManifest.progressionConfig?.catchUpGrowthFromFloor).toBe(TEACHING_FLOORS.length + 1);
+  });
 });

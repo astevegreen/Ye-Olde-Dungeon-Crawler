@@ -117,6 +117,7 @@ export function scaleMonsterStats(
   difficulty?: GameDifficulty
 ): ScaledMonsterStats {
   const minFloor = def.minFloor ?? 1;
+  const baseAttack = def.attackFrom && currentFloor >= def.attackFrom.floor ? def.attackFrom.attack : def.stats.attack;
 
   if (scalingConfig) {
     const bossTags = scalingConfig.bossTags ?? DEFAULT_BOSS_TAGS;
@@ -124,7 +125,7 @@ export function scaleMonsterStats(
     const scale = resolveMonsterPowerMultiplier(scalingConfig, currentFloor, difficulty ?? 'medium', isBossTagged);
 
     const hp = Math.max(def.stats.hp, Math.round(def.stats.maxHp * scale));
-    const attack = Math.max(def.stats.attack, Math.round(def.stats.attack * scale));
+    const attack = Math.max(baseAttack, Math.round(baseAttack * scale));
     const defenseScale = Math.pow(scale, scalingConfig.defenseExponent ?? 1);
     const defense = Math.max(def.stats.defense, Math.round(def.stats.defense * defenseScale));
     // XP follows the zone tier alone (Q4 "B", Q25): a kill is worth the same on every
@@ -139,7 +140,7 @@ export function scaleMonsterStats(
   if (deepestFloor === undefined && playerLevel === undefined) {
     const floorOffset = Math.max(0, currentFloor - 1);
     const hp = Math.round(def.stats.maxHp * (1 + 0.08 * floorOffset));
-    const attack = def.stats.attack + Math.floor(0.6 * floorOffset);
+    const attack = baseAttack + Math.floor(0.6 * floorOffset);
     const defense = def.stats.defense + Math.floor(0.4 * floorOffset);
     const xpValue = Math.round(def.xpValue * (1 + 0.1 * floorOffset));
 
@@ -157,7 +158,7 @@ export function scaleMonsterStats(
 
   const scale = calculateHybridScaleFactor(currentFloor, deepestFloor, playerLevel);
   const hp = Math.max(def.stats.hp, Math.round(def.stats.maxHp * scale));
-  const attack = Math.max(def.stats.attack, Math.round(def.stats.attack * scale));
+  const attack = Math.max(baseAttack, Math.round(baseAttack * scale));
   const defense = Math.max(def.stats.defense, Math.round(def.stats.defense * scale));
   const xpValue = Math.max(def.xpValue, Math.round(def.xpValue * scale));
 

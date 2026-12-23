@@ -6,7 +6,8 @@
 #    does; this makes every protected-file edit a stated, reviewable decision.
 #    On engine.ts and actionPipeline.ts, exceptions 4 and 5 state the change or
 #    the reason on their line ("§8.1 exception 5: <reason>"); since 28 Oct the
-#    reviewer's PASS and a second-look ship stand in for the owner's words there,
+#    reviewer's PASS and a second-look ship (or, on its second-review verdict, a
+#    second reviewer's PASS) stand in for the owner's words there,
 #    so this hook reminds and the push waits for both (CLAUDE.md, Pushing).
 #    migrator.ts stays the owner's: exception 5 never covers it.
 # 2. Rejects a message carrying an "Agent: Antigravity" line (§8.4): Antigravity
@@ -44,7 +45,7 @@ if [ -n "$STAGED_PROTECTED" ]; then
     exit 1
   fi
   if printf '%s\n' "$STAGED_PROTECTED" | grep -qv 'migrator\.ts$' && printf '%s\n' "$MSG" | grep -Eq '§8\.1 exception [45]: '; then
-    echo "commit-msg: §8.1 exception 4 or 5: push only after the reviewer's PASS and a second-look ship on this change (ARCHITECTURE.md §8.1)." >&2
+    echo "commit-msg: §8.1 exception 4 or 5: push only after the reviewer's PASS and a second-look ship (or, on second-review, a second reviewer's PASS) on this change (ARCHITECTURE.md §8.1)." >&2
   fi
 fi
 

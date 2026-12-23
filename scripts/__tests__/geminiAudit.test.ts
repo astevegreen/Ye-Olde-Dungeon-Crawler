@@ -12,6 +12,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const MODELS = [
+  'gemini-helium-high\tGemini Helium (High)',
   'gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)',
   'gemini-3.8-flash-high\tGemini 3.8 Flash (High)',
   'claude-opus-5-5-high\tClaude Opus 5.5 (High)',
@@ -30,17 +31,16 @@ const agy =
       : { status: 0, stdout: JSON.stringify({ status: 'SUCCESS', response }), stderr: '' };
 
 it('names a new Gemini family in agy in the posted comment', () => {
-  const listed = `${MODELS}gemini-5-helium-high\tGemini 5 Helium (High)\n`;
+  const listed = `${MODELS}gemini-5-xenon-high\tGemini 5 Xenon (High)\n`;
   const answer = askGemini('weekly-audit', null, { kind: 'repo' }, agy(listed, 'All clear.'), store);
   const comment = report('weekly 2026-11-25', answer);
-  expect(comment).toMatch(/^> New Gemini model in agy: gemini-5-helium-high\. .*LIGHT in scripts\/lib\/agy\.mjs/m);
+  expect(comment).toMatch(/^> New Gemini model in agy: gemini-5-xenon-high\. .*LIGHT in scripts\/lib\/agy\.mjs/m);
   expect(comment).toMatch(/\n\nAll clear\.$/);
 });
 
-it('says which list to edit when agy lists no fast Gemini model', () => {
+it('fails naming the list to edit when agy lists no fast Gemini model, and never asks a Claude one', () => {
   const listed = MODELS.replace(/^gemini.*\n/gm, '');
-  const answer = askGemini('weekly-audit', null, { kind: 'repo' }, agy(listed, 'Done.'), store);
-  expect(report('weekly', answer)).toMatch(/^> No Gemini model reviews: .*add the current one to LIGHT/m);
+  expect(() => askGemini('weekly-audit', null, { kind: 'repo' }, agy(listed, 'Done.'), store)).toThrow(/add the current one to LIGHT/);
 });
 
 it('posts only the by-line and the answer when the model list needs nothing', () => {
@@ -48,7 +48,7 @@ it('posts only the by-line and the answer when the model list needs nothing', ()
   expect(answer.note).toBe('');
   const comment = report('weekly', answer);
   expect(comment).not.toMatch(/^>/m);
-  expect(comment).toMatch(/^\*\*Gemini audit: weekly\*\*\n_Gemini 4 Hydrogen.*_\n\nAll clear\.$/);
+  expect(comment).toMatch(/^\*\*Gemini audit: weekly\*\*\n_Gemini Helium.*_\n\nAll clear\.$/);
 });
 
 it('quotes a note of two lines line by line', () => {

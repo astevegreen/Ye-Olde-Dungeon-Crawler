@@ -6,7 +6,8 @@ import { NO_API } from '../lib/gemini-api.mjs';
 import { RAILS, blockers, loosens, railFiles, railModel, verdict } from '../lib/second-look.mjs';
 
 const ROOT = path.resolve(__dirname, '../..');
-// Sample ids, as agy names them (agy.mjs, LIGHT and CLAUDE).
+// Sample ids, as agy names them (agy.mjs, LIGHT and OPUS).
+const HELIUM = 'gemini-helium-high';
 const HYDROGEN = 'gemini-4-hydrogen-high';
 const FLASH = 'gemini-3.8-flash-high';
 const ARGON = 'gemini-4-argon-high';
@@ -86,10 +87,10 @@ describe('the verdict', () => {
   it('ships a change with no blocker; notes never hold it', () => {
     expect(verdict({ look: { answer: '- [note] a.ts:1 an edge case', model: FLASH } })).toEqual({ verdict: 'ship', why: 'no blocker' });
   });
-  it('pushes a change off the rails whose second look did not run, owing an agy audit (owner, 4 Dec 2026, item E)', () => {
+  it('hands a high-risk change off the rails that agy could not read to a second reviewer (owner, 22 Dec 2026)', () => {
     expect(verdict({ look: { error: 'no model answered: Gemini 3.8 Flash (high) was too busy' } })).toEqual({
-      verdict: 'owed',
-      why: 'the second look did not run: no model answered: Gemini 3.8 Flash (high) was too busy; it touches no rail, so it ships on the reviewer, CI and Sonar and is owed an agy audit',
+      verdict: 'second-review',
+      why: 'the second look did not run: no model answered: Gemini 3.8 Flash (high) was too busy; a second, fresh reviewer reads it instead',
     });
   });
   it('never pushes a rail change whose review did not run: it is run again (TD review, 28 Oct)', () => {
@@ -98,6 +99,8 @@ describe('the verdict', () => {
       why: 'the second look did not run: agy is not installed; a rail change is never pushed on a review that did not run',
     });
     expect(verdict({ rails, rail: { error: 'no model answered' }, look: { error: 'no model answered' } }).verdict).toBe('retry');
+    // A later fix that touches no rail is still a rail change's fix.
+    expect(verdict({ onRails: true, look: { error: 'no model answered' } }).verdict).toBe('retry');
   });
   it('holds a second-look blocker like a reviewer blocker', () => {
     expect(verdict({ look: { answer: '- [blocker] a.ts:1 wrong\n- [blocker] b.ts:2 untested' } })).toEqual({
@@ -123,10 +126,9 @@ describe('the verdict', () => {
     expect(verdict({ rails, rail: { answer: 'Looks fine to me.', model: OPUS } }).verdict).toBe('retry');
     expect(verdict({ rails }).verdict).toBe('retry');
   });
-  it("takes a rail audit from Opus or Gemini's fast models, and never from Sonnet or a deep Gemini model (owner, 28 Oct and 19 Nov)", () => {
-    // The fast models answer when Opus is out of usage, so a rail change never waits for it.
-    const rail = [OPUS, ...lightModels(null)];
-    expect(rail).toEqual([OPUS, HYDROGEN, FLASH]);
+  it("takes a rail audit from Gemini's fast models or Opus, and never from Sonnet or a deep Gemini model", () => {
+    const rail = [...lightModels(null), OPUS];
+    expect(rail).toEqual([HELIUM, HYDROGEN, FLASH, OPUS]);
     for (const model of rail) {
       expect(railModel(model), model).toBe(true);
       expect(verdict({ rails, rail: { answer: 'LOOSENS: no\nIt adds a step.', model }, look: { answer: 'No findings.' } }), model).toEqual({
@@ -153,8 +155,6 @@ describe('the rail audit and the Gemini API', () => {
     const noAgy = () => ({ error: Object.assign(new Error('spawn agy ENOENT'), { code: 'ENOENT' }) });
     expect(() => askModel(noAgy, 'audit', HYDROGEN, [], NO_API)).toThrow(/cannot read the repository/);
     const script = fs.readFileSync(path.join(ROOT, 'scripts', 'second-look.mjs'), 'utf-8');
-    // One call: a rail change asks the rail order and refuses the API; any other change keeps the API path.
-    expect(script).toContain("models(railed ? 'rail' : pick.depth), tmp, railed ? NO_API : undefined)");
-    expect(script).toMatch(/railed \? `\$\{prompt\('second-look\.md'\)\}\\n\\n\$\{prompt\('rail-audit\.md'\)\}`/);
+    expect(script).toContain('api: railed ? NO_API : undefined');
   });
 });

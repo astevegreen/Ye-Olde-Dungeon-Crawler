@@ -14,19 +14,17 @@ export function listModels(run: (args: string[]) => AgyRun): string[] | null;
 export function lightModels(listed: readonly string[] | null, light?: readonly string[]): string[];
 /** The listed Gemini models in neither LIGHT nor HEAVY. */
 export function unsorted(listed: readonly string[] | null, light?: readonly string[], heavy?: readonly string[]): string[];
-export type ClaudeKind = 'opus' | 'sonnet';
-/** Claude's two models in agy, without the effort, as asked when agy cannot list its models. */
-export const CLAUDE: Readonly<Record<ClaudeKind, string>>;
-/** The newest listed version of a Claude model, null when agy no longer offers it; CLAUDE's when `listed` is null. */
-export function claudeModel(listed: readonly string[] | null, kind: ClaudeKind, claude?: Readonly<Record<ClaudeKind, string>>): string | null;
+/** agy's Opus, without the effort, as asked when agy cannot list its models. */
+export const OPUS: string;
+/** The newest listed Opus, null when agy no longer offers it; OPUS when `listed` is null. */
+export function opusModel(listed: readonly string[] | null, opus?: string): string | null;
 export type Order = 'deep' | 'standard' | 'rail' | 'gemini';
 export interface Asked {
   light: readonly string[];
   opus: string | null;
-  sonnet: string | null;
 }
 /** Who is asked, in order, by kind of review. */
-export const ORDERS: Record<Order, (asked: Asked) => (string | null)[]>;
+export const ORDERS: Record<Order, (asked: Asked) => readonly (string | null)[]>;
 /** The models a review asks, read from `agy models`, and a note for the report (empty when there is none). */
 export function reviewModels(run: (args: string[]) => AgyRun, order?: Order): { models: string[]; note: string };
 /** A model's name for the report, read from its id. */
@@ -46,8 +44,8 @@ export interface Pick {
 export function pickDepth(reviewed: Reviewed, deepPaths?: readonly string[]): Pick;
 /** The files a diff changes (a rename or copy names its old path, then its new one) and its +/- line count. */
 export function diffStats(diff: string): { files: string[]; lines: number };
-/** Sort comparator: model versions ("3.8", "5-5") newest first, number by number, locale-free. */
-export function newerFirst(a: string, b: string): number;
+/** Sort comparator: model versions ("3.8", "5-5") newest first, number by number, locale-free; no version is oldest. */
+export function newerFirst(a?: string, b?: string): number;
 
 export const TIMEOUT: string;
 /** How long a run resumed after a time-out may take. */
@@ -118,7 +116,7 @@ export interface LedgerLine {
   repo?: string;
   pr?: number | null;
   sha?: string;
-  mode?: 'full' | 'delta' | 'carry' | 'skip' | 'batch';
+  mode?: 'full' | 'delta' | 'carry' | 'skip';
   depth?: string;
   model?: string | null;
   passed?: string[];
@@ -130,15 +128,16 @@ export interface LedgerLine {
 export function appendLedger(entry: LedgerLine, file?: string, now?: () => number): void;
 export function readLedger(file?: string): LedgerLine[];
 
-export const SMALL: number;
-export function isLockfile(file: string): boolean;
-export function isTest(file: string): boolean;
-export function isDoc(file: string): boolean;
-/** Why agy may skip a change (docs, tests, lockfiles, Dependabot, a small one off the high-risk paths and rails), or null. */
-export function skipReason(
-  stats: { files?: readonly string[]; lines?: number },
-  where?: { deep?: boolean; rails?: boolean; author?: string },
-): string | null;
+/** The share of the Gemini week that must be left (more than this) for agy to read a high-risk change. */
+export const GAUGE_FLOOR: number;
+/** The share of the Gemini week left, 0 to 1, from `agy -p /usage`; null when it cannot be read. */
+export function readGauge(run: (args: string[]) => AgyRun): number | null;
+export interface Reader {
+  who: 'agy' | 'second-review' | 'nobody';
+  why: string;
+}
+/** Who reads a change beside the reviewer; `gauge` is called only for a high-risk change off the rails. */
+export function whoReads(change: { deep?: boolean; rails?: boolean; author?: string }, gauge: () => number | null): Reader;
 
 export const CARRY: number;
 export interface Prior {

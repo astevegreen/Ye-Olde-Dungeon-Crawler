@@ -1,23 +1,22 @@
 // The quota cuts of 28 Nov 2026 (owner: "I approve all your recommendations"): the ledger, the token meter, the
-// skip rules and the carry-over of a pass across a small fix.
+// carry-over of a pass across a small fix; and which changes agy reads, by path and by gauge (owner, 22 Dec 2026).
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   CARRY,
-  SMALL,
+  GAUGE_FLOOR,
   appendLedger,
   askFirstAvailable,
   askModel,
   carryOver,
   deltaPreamble,
-  isDoc,
-  isLockfile,
-  isTest,
+  readGauge,
   readLedger,
   replyTokens,
-  skipReason,
+  whoReads,
+  type AgyRun,
   type QuotaStore,
 } from '../lib/agy.mjs';
 import { blockerLines, priorReview, verdict } from '../lib/second-look.mjs';
@@ -83,30 +82,79 @@ describe('the quota ledger', () => {
   });
 });
 
-describe('what agy skips', () => {
-  it('sorts files into docs, tests and lockfiles, never counting instruction files as docs', () => {
-    expect(['docs/follow-ups.md', 'README.md', 'src/content/cotw/LORE.MD'].every(isDoc)).toBe(true);
-    for (const f of ['notes.txt', 'docs/balance.json', 'docs/architecture/diagram.svg']) expect(isDoc(f), f).toBe(false);
-    for (const f of ['CLAUDE.md', 'src/AGENTS.md', 'GEMINI.md', '.claude/skills/x/SKILL.md', '.claude/agents/reviewer.md', '.agents/rules/project-rules.md'])
-      expect(isDoc(f), f).toBe(false);
-    expect(['scripts/__tests__/a.test.ts', 'e2e/run.spec.ts', 'tests/setup/x.ts', 'tools/tests/test_check.py'].every(isTest)).toBe(true);
-    expect(isTest('src/engine/engine.ts')).toBe(false);
-    expect(['package-lock.json', 'relay/pnpm-lock.yaml'].every(isLockfile)).toBe(true);
+// What `agy -p "/usage" --output-format json` answered on 22 Dec 2026, cut to the parts around the gauge.
+const usage = (left: unknown): AgyRun => ({
+  status: 0,
+  stdout: JSON.stringify({
+    status: 'SUCCESS',
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          { name: 'Claude and GPT models', buckets: [{ id: '3p-weekly', remaining_fraction: 0 }] },
+          { name: 'Gemini Models', buckets: [{ id: 'gemini-5h', remaining_fraction: 1 }, { id: 'gemini-weekly', remaining_fraction: left }] },
+        ],
+      },
+    },
+  }),
+});
+
+describe('the gauge', () => {
+  it("reads what is left of the Gemini week, and no other bucket, from agy's /usage", () => {
+    const asked: string[][] = [];
+    const run = (args: string[]) => {
+      asked.push(args);
+      return usage(0.923);
+    };
+    expect(readGauge(run)).toBeCloseTo(0.923, 6);
+    expect(asked).toEqual([['-p', '/usage', '--output-format', 'json']]);
+    expect(readGauge(() => usage(0))).toBe(0);
   });
 
-  it('skips docs, tests, lockfiles, Dependabot and small changes off the high-risk paths and rails', () => {
-    expect(skipReason({ files: ['docs/a.md'], lines: 500 })).toBe('it changes only docs');
-    expect(skipReason({ files: ['src/a.test.ts'], lines: 500 })).toBe('it changes only tests');
-    expect(skipReason({ files: ['package-lock.json'], lines: 5000 })).toBe('it changes only lockfiles');
-    expect(skipReason({ files: ['src/ui/hud.ts'], lines: SMALL - 1 })).toBe(`it changes ${SMALL - 1} lines, none on a high-risk path or a rail`);
-    expect(skipReason({ files: ['package.json'], lines: 2 }, { rails: true, author: 'dependabot[bot]' })).toBe('it is a Dependabot update');
+  it('is unreadable, never an error, when agy is missing or old, or its JSON changed', () => {
+    const runs: AgyRun[] = [
+      { error: { code: 'ENOENT' } },
+      { status: 1, stdout: '', stderr: 'unknown command' },
+      { status: 0, stdout: JSON.stringify({ status: 'SUCCESS', response: 'What is /usage?' }) },
+      { status: 0, stdout: JSON.stringify({ command: { data: { groups: [{ name: 'Gemini Models' }] } } }) },
+      usage('92%'),
+      usage(92),
+      { ...usage(0.9), status: 1 },
+      { ...usage(0.9), error: { code: 'ETIMEDOUT' } },
+      usage(null),
+    ];
+    for (const r of runs) expect(readGauge(() => r), JSON.stringify(r)).toBeNull();
+    expect(readGauge(() => { throw new Error('spawn failed'); })).toBeNull();
+  });
+});
+
+describe('which changes agy reads (owner, 22 Dec 2026)', () => {
+  const unread = () => {
+    throw new Error('the gauge was read');
+  };
+
+  it('reads a rail always, without looking at the gauge, high-risk or not', () => {
+    expect(whoReads({ rails: true }, unread).who).toBe('agy');
+    expect(whoReads({ rails: true, deep: true }, unread).who).toBe('agy');
   });
 
-  it('reviews a rail, a high-risk path, an instruction file or a change of SMALL lines or more', () => {
-    expect(skipReason({ files: ['docs/a.md'], lines: 1 }, { rails: true })).toBeNull();
-    expect(skipReason({ files: ['src/engine/a.ts'], lines: 1 }, { deep: true })).toBeNull();
-    expect(skipReason({ files: ['CLAUDE.md', 'src/ui/hud.ts'], lines: SMALL })).toBeNull();
-    expect(skipReason({ files: ['docs/a.md', 'src/ui/hud.ts'], lines: SMALL })).toBeNull();
+  it('reads a high-risk change above 40% of the Gemini week, and hands it to a second review at 40% or below', () => {
+    expect(GAUGE_FLOOR).toBeCloseTo(0.4, 6);
+    expect(whoReads({ deep: true }, () => 0.41)).toEqual({ who: 'agy', why: 'it is high-risk, and 41% of the Gemini week is left' });
+    expect(whoReads({ deep: true }, () => 0.4)).toEqual({
+      who: 'second-review',
+      why: '40% of the Gemini week is left, and agy reads high-risk code only above 40%',
+    });
+    expect(whoReads({ deep: true }, () => 0).who).toBe('second-review');
+  });
+
+  it('reads a high-risk change when the gauge cannot be read', () => {
+    expect(whoReads({ deep: true }, () => null)).toEqual({ who: 'agy', why: 'it is high-risk, and the Gemini gauge could not be read' });
+  });
+
+  it('leaves every other change, and Dependabot first of all, to the reviewer, CI and Sonar', () => {
+    expect(whoReads({}, unread)).toEqual({ who: 'nobody', why: 'it touches no rail and none of the high-risk paths' });
+    expect(whoReads({ rails: true, deep: true, author: 'dependabot[bot]' }, unread)).toEqual({ who: 'nobody', why: 'it is a Dependabot update' });
   });
 });
 

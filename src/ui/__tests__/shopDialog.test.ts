@@ -503,6 +503,17 @@ describe('ShopDialog', () => {
         expect(worn()).toBeUndefined();
       });
 
+      it('stays offered when it is refused, beside the reason', () => {
+        const shop = seller(helm());
+        shop.handleKeyDown(key('Enter'), engine);
+        vi.spyOn(engine.commandBus, 'dispatch').mockReturnValueOnce({ success: false, message: 'Your helmet will not come off.' });
+        shop.handleKeyDown(key('w'), engine);
+        expect(shop.statusMessage).toBe('Your helmet will not come off.');
+        expect(offer()).not.toBeNull();
+        shop.handleKeyDown(key('w'), engine);
+        expect(worn()).toBe('helm');
+      });
+
       it('ignores W held down', () => {
         const shop = seller(helm());
         shop.handleKeyDown(key('Enter'), engine);

@@ -472,7 +472,10 @@ export class ShopDialog {
   /** Puts on what was just bought, a turn as from the inventory. */
   public wearBought(engine: GameEngine): void {
     const item = this.wearable(engine);
-    if (item) this.report(engine.commandBus.dispatch({ type: 'equip_item', payload: { itemId: item.id } }));
+    if (!item) return;
+    const result = engine.commandBus.dispatch({ type: 'equip_item', payload: { itemId: item.id } });
+    // Refused (a cursed piece in its place), the offer stands beside the reason.
+    this.report(result, 'bad', 'good', result.success ? null : item);
   }
 
   public executeSell(engine: GameEngine, itemIndex: number): void {

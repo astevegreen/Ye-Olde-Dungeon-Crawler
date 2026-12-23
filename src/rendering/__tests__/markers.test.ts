@@ -357,6 +357,12 @@ describe('markers on the map', () => {
     expect(signs(atDoor)['5,4'].place.below).toBe(false);
     expect(signs(atDoor)['5,7'].place.below).toBe(false);
     atDoor.destroy();
+    // A step along the street the sign still reaches the hero; three away it is back on its side.
+    for (const [heroX, below] of [[6, false], [4, false], [8, true]] as const) {
+      const beside = open(0, heroX);
+      expect(signs(beside)['5,4'].place.below, `hero at ${heroX}`).toBe(below);
+      beside.destroy();
+    }
 
     const below = open(1);
     expect(signs(below)).toEqual({});

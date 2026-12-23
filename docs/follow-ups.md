@@ -22,7 +22,58 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
-Open now: none.
+Open now: chunks AA, AB and AC. Their files don't overlap, so all three can run side by side.
+
+## Chunk AA: the map and automatic walking
+Files: `src/rendering/map-overlay.ts`, `src/rendering/floorMap.ts`, `src/ui/navigation.ts`, `src/ui/autoExplore.ts`. All from
+AI playtest rounds 14-15 ([`playtests/2026-12-23-rounds-14-15.md`](playtests/2026-12-23-rounds-14-15.md)).
+- A click on a captive or shop marked in unexplored ground does nothing and says nothing, under a footer that reads
+  "Click: walk there" (`map-overlay.ts:264`); `navigation.ts:199` already has a line for ground the hero hasn't seen.
+  [23 Dec 2026, 8 of 20 testers]
+- On raid night auto-explore walks to a barred door, stops, and picks the same door again next time: `walkable`
+  (`autoExplore.ts:27`) doesn't know that the prologue bars it (`src/content/cotw/prologue.ts:559`). [23 Dec 2026, 6 of 20]
+- No key walks to the stairs up, though the goal line can point there: `travelToStairsDown` (`navigation.ts:149`) is the only
+  stairs walk. Shift+F could take the stairs up when the goal lies above. [23 Dec 2026, 2 of 10]
+- Stairs up and down share one gold mark on the minimap and the map, with one legend entry, "Stairs" (`floorMap.ts:53`,
+  `map-overlay.ts:213`). [23 Dec 2026, 1 of 10]
+
+## Chunk AB: the sidebar, the stairs and the F key
+Files: `src/ui/sidebar/`, `src/ui/console/`, `src/engine/stairKeys.ts`, `src/rendering/input-handler.ts`,
+`src/ui/hints/firstTimeHints.ts`, `src/content/cotw/giantBlood.ts`, `src/main.ts`. All from AI playtest rounds 14-15.
+- Giant's Blood shows no effect in town, where its bonus is 0: `bonusText` is undefined and the row has no title
+  (`giantBlood.ts:61`, `combatSidebar.ts:205`). Say that it wakes below ground. [23 Dec 2026, 11 of 20 testers]
+- Nearby and On the ground take a direction from the signs alone, so a thing nearly due south reads "5 SW"
+  (`sidebarModel.ts:32`). `bearingTo` (`consoleModel.ts:266`) does it by angle: use it. [23 Dec 2026, 6 of 20]
+- On the stairs Enter only closes a first-time tip, and each queued tip takes one more, while the log promises that Enter
+  uses the stairs (`closesHint`, `input-handler.ts:266`; `firstTimeHints.ts:110`). [23 Dec 2026, 3 of 10]
+- `F` turns from Attack to Ascend, Descend or Rest when the foe steps back, and the next press leaves the floor:
+  `contextKeyGuard.ts:36` holds a press only after a kill. Hold it after any attack by `F`. [23 Dec 2026, 1 of 10]
+- "Press '>' to ascend" on the stairs up looks like a mistake to a roguelike player (`stairKeys.ts:28`,
+  `sidebarModel.ts:260`): say that `>` uses the stairs either way. [23 Dec 2026, 1 of 20]
+- The door prompt shows under "On the ground" (`combatSidebar.ts:73`, `:229`), and beside a shop's door `F` only opens
+  and closes it (`consoleModel.ts:121`). Read by the triage, not by hand. [23 Dec 2026, 1 of 20 each]
+- The level-up message still says "1 point to spend" after the point is spent (`main.ts:359`). [23 Dec 2026, 1 of 10]
+
+## Chunk AC: item and log wording
+Files: `src/ui/inventory/`, `src/ui/help/contextHelp.ts`, `src/content/cotw/itemFamilies.ts`,
+`src/content/cotw/prologue.ts`, `src/engine/actions/autoRest.ts`, `src/engine/actions/movement.ts`,
+`src/engine/inspect/inspector.ts`, `src/engine/magic/spellPipeline.ts`. All from AI playtest rounds 14-15.
+- After the raid the game says to take the time you need, but refuses a rest while the prologue runs
+  (`prologue.ts:261`, `:364`; `autoRest.ts:88`). Allow it once the raid is over, or change the line. [23 Dec 2026, 7 of 20 testers]
+- Help lists the map and auto-explore in one row, "M / Shift+O", which testers read as Shift+M: split it
+  (`contextHelp.ts:359`). [23 Dec 2026, 4 of 30]
+- A scroll in the pack is "use" on Enter in the footer and "Read (U)" on its button, and the number keys try to equip it
+  (`inventoryController.ts:803`, `inventoryTab.ts:156`, `itemInspector.ts:578`). [23 Dec 2026, 2 of 20]
+- Wading logs "(+50 move energy cost)" at every step: say that water slows the step, once a stretch (`movement.ts:233`).
+  [23 Dec 2026, 2 of 10]
+- Blessed gear reads "+15% melee damage and +1, +2 attack": the +1 is flat melee damage (`itemFamilies.ts:44`, and the
+  two tiers above it). [23 Dec 2026, 2 of 10]
+- "Sven is cleansed of slow." doesn't name the spell or slot that did it (`cleanse`, `spellPipeline.ts:630`).
+  [23 Dec 2026, 2 of 10]
+- The Gear filter leaves out belts, cloaks, gauntlets and bracers (`itemGroups.ts:79`). [23 Dec 2026, 2 of 30]
+- A belt on the ground offers "Open Chest" (`itemInspector.ts:669`). [23 Dec 2026, 1 of 20]
+- Look calls any speed stat under 100 "Slow" (`inspector.ts:103`), while the Character tab goes by the cost of an action
+  and says normal (`src/ui/characterMenu/characterTab.ts:406`). [23 Dec 2026, 1 of 10]
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -144,6 +195,19 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   2. Floor 1 gets one small, safe event that teaches a mechanic, such as a villager to free: an exception to 21 Dec's "no
      floor-1 goal". Built, the owner's pick of three story ideas: the trail of the taken (`src/content/cotw/trailOfTheTaken.ts`),
      drag marks to a hidden door and Young Leif's mother behind it. [23 Dec 2026]
+
+- Open, from AI playtest rounds 14-15 ([`playtests/2026-12-23-rounds-14-15.md`](playtests/2026-12-23-rounds-14-15.md)):
+  1. The trail of the taken: 17 of 23 testers heard the knocking on floor 1 and four reached the door; all four found
+     Leif's mother. Options: (1) the first knock becomes the goal line, with a direction, until she is found, (2) auto-explore
+     also stops at the first knock, (3) keep. Rec: Option 1. [23 Dec 2026]
+  2. Fights on floors 1-4 are won by Magic Arrow and a rest; ten of fifteen Sonnet testers asked for fights that need more.
+     Options: (1) from floor 2, one kind of foe that arrows alone don't answer, no deadlier than the rest, (2) stronger
+     foes, (3) keep, and put variety from floor 5 down. Rec: Option 1: it still teaches, as decided on 21 Dec. [23 Dec 2026]
+  3. Dark ground: 18 of 30 testers had trouble reading it. Explored floor out of sight has a contrast of about 1.14 to 1 with
+     unexplored black. Options: (1) lighten explored floor and wall edges for everyone, (2) a brightness setting,
+     (3) keep. Rec: Option 1. [23 Dec 2026]
+  4. Enchanted gear takes 2 Seiðr off every spell from floor 1, so Magic Arrow costs 1 instead of 3
+     (`src/content/cotw/itemFamilies.ts:77`). Options: (1) 1 off on the first tier, (2) keep. Rec: Option 1. [23 Dec 2026]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).

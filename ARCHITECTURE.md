@@ -76,7 +76,7 @@
   Presentation reports `pipelineError` through `DiagnosticModal.showError` without locking game state.
 - **Domain Events (`GameEvent`):** a `GameEventBase` envelope (`type`, `turn`, optional IDs, a flat `data` bag) with scalar payloads only, so every event survives `JSON.stringify`. `type` is open: packs emit their own (`cotw:relic_attuned`) beside `BuiltInGameEventType`. `engine.emitGameEvent()` delivers via `engine.onGameEvent` and returns events on `ActionResult.events`.
 - **Animation Gating:** tactical effects (`isTacticalEffect`: projectiles, beams, bursts) hold gameplay input while they play; ambient ones never do.
-  The last gameplay key pressed meanwhile (one, never a queue) plays when the hold ends, unless the game changed in between.
+  The last gameplay key pressed meanwhile (one, never a queue; a spell's key keeps the confirm right after it) plays when the hold ends, unless the game changed in between.
   The diagnostics toggle and open modals always receive input.
 
 ## 5. State Normalization, Storage & Schema Evolution

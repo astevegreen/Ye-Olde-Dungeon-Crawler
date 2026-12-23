@@ -40,30 +40,37 @@ const TOAST_MAX_WIDTH_PX = 400;
 /** How tall a toast's normal place is taken to be, before a toast is there to measure. */
 const TOAST_BAND_PX = 60;
 
-/** Toasts sit under the HUD header, so they never cover its buttons (Stairs) or the sidebar's
- *  minimap header. With no header showing (the title screen) they keep the corner. A window's
- *  title row (tabs and the X) that reaches into that place pushes them below it. */
+/** Toasts sit under the HUD header, so they never cover its buttons (Stairs), and beside the
+ *  sidebar, so they never cover its minimap; an open window hides the minimap, and they keep the
+ *  right edge, off the window's own text. With no header showing (the title screen) they keep the
+ *  corner. A window's title row (tabs and the X) that reaches into that place pushes them below it. */
 function placeBelowHeader(container: HTMLElement): void {
   // The container is zoomed by the UI scale, so its own pixels are scaled too.
   const zoom = Number.parseFloat(getComputedStyle(container).zoom) || 1;
   const headerBottom = document.getElementById('game-header-bar')?.getBoundingClientRect().bottom ?? 0;
   let bottom = headerBottom;
+  let right = TOAST_EDGE_PX;
   if (headerBottom > 0) {
-    // The toast's normal place, in viewport pixels: under the header, at the right edge.
+    // The toast's normal place, in viewport pixels: under the header, at the right edge or the sidebar's.
     const placeTop = headerBottom + TOAST_GAP_PX * zoom;
     const placeBottom = placeTop + TOAST_BAND_PX * zoom;
-    const placeRight = window.innerWidth - TOAST_EDGE_PX * zoom;
+    // The character menu's tab row and the title row every dialog shares; a closed window lays out to nothing (bottom 0).
+    const titleRows = Array.from(document.querySelectorAll('.cm-tabs, .ui-dialog-head'), (row) => row.getBoundingClientRect()).filter((r) => r.bottom > 0);
+    const sidebar = titleRows.length === 0 ? document.getElementById('combat-sidebar')?.getBoundingClientRect() : undefined;
+    if (sidebar && sidebar.width > 0 && sidebar.left > window.innerWidth / 2 && sidebar.top < placeBottom) {
+      right = Math.max(right, (window.innerWidth - sidebar.left) / zoom + TOAST_GAP_PX);
+    }
+    const placeRight = window.innerWidth - right * zoom;
     const placeLeft = placeRight - TOAST_MAX_WIDTH_PX * zoom;
-    // The character menu's tab row and the title row every dialog shares. A closed window
-    // lays out to nothing (bottom 0); one clear of the place, such as a dialog centred lower
-    // down, is left alone, so the toast doesn't cover what is beneath it instead.
-    for (const row of document.querySelectorAll('.cm-tabs, .ui-dialog-head')) {
-      const r = row.getBoundingClientRect();
+    // A row clear of the place, such as a dialog centred lower down's, is left alone, so the
+    // toast doesn't cover what is beneath it instead.
+    for (const r of titleRows) {
       const overlaps = r.bottom > placeTop && r.top < placeBottom && r.right > placeLeft && r.left < placeRight;
       if (overlaps) bottom = Math.max(bottom, r.bottom);
     }
   }
   const top = bottom > 0 ? bottom / zoom + TOAST_GAP_PX : TOAST_EDGE_PX;
+  container.style.right = `${Math.round(right)}px`;
   container.style.top = `${Math.max(TOAST_EDGE_PX, Math.round(top))}px`;
 }
 

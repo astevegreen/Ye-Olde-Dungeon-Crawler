@@ -251,8 +251,8 @@ export const PROLOGUE_OBJECTIVES: ObjectiveDefinition[] = [
   {
     // What is at stake, said (AI playtests, rounds 2-4): the held go down with the coven (floor 22's captives).
     id: 'cotw_objective_prologue_raid',
-    text: 'Thralls hold villagers by the temple, Olaf’s store and the armory. Strike each thrall down to free its captive: any still held when the rite ends are dragged below.',
-    pointTo: { entityIds: PROLOGUE_VILLAGERS.map((v) => v.id), label: 'held villager' },
+    text: 'Thralls hold villagers. Strike each thrall down to free its captive: any still held when the rite ends are dragged below.',
+    pointTo: { entityIds: PROLOGUE_VILLAGERS.map((v) => v.id), label: 'held villager', all: true },
     availableWhenFlag: PROLOGUE_STARTED_FLAG,
     doneWhenAnyFlag: [PROLOGUE_ENDED_FLAG],
   },

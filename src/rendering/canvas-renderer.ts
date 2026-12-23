@@ -49,6 +49,9 @@ function containerState(container: Container): ContainerState {
 /** How near the hero (in tiles, diagonals counting one) a portal shows its label. */
 const PORTAL_LABEL_RANGE = 2;
 
+/** About how wide a town sign's pill is, in pixels: its small type, plus padding and border. */
+const signWidth = (name: string): number => name.length * 7 + 18;
+
 export interface ModeHint {
   /** The mode's name, e.g. "Look". */
   mode: string;
@@ -1261,19 +1264,22 @@ export class CanvasRenderer {
   }
 
   /**
-   * A sign on each town door the hero has seen, naming its building, on the street side. The
-   * pointer's own label names a hovered door, so that door's sign steps aside.
+   * A sign on each town door the hero has seen, naming its building, on the street side, or on
+   * the building's side while it would cover the hero. The pointer's own label names a hovered
+   * door, so that door's sign steps aside.
    */
   private signCards(): Record<string, MapCardSpec> {
     const cards: Record<string, MapCardSpec> = {};
     const hover = this.tacticalTargetOverlay.hoveredTile;
+    const hero = this.engine.player;
     for (const sign of townSigns(this.engine)) {
       if (hover?.x === sign.x && hover?.y === sign.y) continue;
       const screen = this.camera.worldToScreen(sign.x, sign.y, this.cellSize, this.offsetX, this.offsetY);
       if (!screen) continue;
+      const coversHero = hero.y === sign.y + (sign.streetBelow ? 1 : -1) && Math.abs(hero.x - sign.x) * this.cellSize < (this.cellSize + signWidth(sign.name)) / 2;
       cards[`${sign.x},${sign.y}`] = {
         className: 'mc-pill is-sign',
-        place: { tile: { x: screen.x, y: screen.y, size: this.cellSize }, below: sign.streetBelow },
+        place: { tile: { x: screen.x, y: screen.y, size: this.cellSize }, below: sign.streetBelow !== coversHero },
         html: escapeHtml(sign.name),
       };
     }

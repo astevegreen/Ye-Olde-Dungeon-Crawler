@@ -186,6 +186,15 @@ describe('spell building blocks: moving creatures and marks', () => {
       expect(player.hp).toBeLessThan(100);
     });
 
+    it('a random blink says how far it carried the hero (AI playtest round 11)', () => {
+      const { engine, player } = build();
+      const blink = { ...spell('steered_blink'), targetType: 'self' as const, effects: [{ type: 'teleport' as const, range: 6, random: true }] };
+      SpellPipeline.executeSpell(engine, blink, player, { x: 10, y: 10 });
+      const steps = Math.max(Math.abs(player.x - 10), Math.abs(player.y - 10));
+      expect(steps).toBeGreaterThan(0);
+      expect(engine.messages).toContainEqual(`You vanish, and stand ${steps} ${steps === 1 ? 'step' : 'steps'} away.`);
+    });
+
     it('a creature shoved onto ice stops there: landing does not slide it on', () => {
       const { engine, foe, cast } = build();
       const f = foe(11, 10);

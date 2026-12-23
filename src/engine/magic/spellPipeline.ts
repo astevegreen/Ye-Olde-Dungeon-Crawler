@@ -168,7 +168,11 @@ export class SpellPipeline {
         return;
       }
       for (const target of ctx.targets) {
-        SpellPipeline.teleportEntity(ctx.engine, target, effect.range, effect.random);
+        const from = { x: target.x, y: target.y };
+        const moved = SpellPipeline.teleportEntity(ctx.engine, target, effect.range, effect.random);
+        if (!moved || target !== ctx.engine.player) continue;
+        const steps = Math.max(Math.abs(target.x - from.x), Math.abs(target.y - from.y));
+        ctx.engine.log(`You vanish, and stand ${steps} ${steps === 1 ? 'step' : 'steps'} away.`);
       }
     });
 

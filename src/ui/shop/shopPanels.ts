@@ -33,6 +33,7 @@ import { restatChoiceFor, restatPickerHtml, restatVerdict, type RestatChoice } f
 /** Everything a button in the shop can do. */
 export type ShopAction =
   | 'trade'
+  | 'wear'
   | 'tab-buy'
   | 'tab-sell'
   | 'cleanse'

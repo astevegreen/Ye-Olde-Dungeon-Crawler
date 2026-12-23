@@ -39,7 +39,7 @@ import { ARROW_MOVES, LOOK_CURSOR_STEPS, MOVE_STEPS, MOVEMENT_KEYS, isModifierKe
 
 /** Fixed keys, and the actions bound to others, that open the aim, Look, the map or a menu (`KeptPress.opens`). */
 const OPENING_KEYS: readonly FixedKeyId[] = [
-  'quickSpell', 'look', 'map', 'inventory', 'spellbook', 'character', 'levelPoints', 'bestiary', 'pacts', 'menu', 'quit', 'help',
+  'look', 'map', 'inventory', 'spellbook', 'character', 'levelPoints', 'bestiary', 'pacts', 'menu', 'quit', 'help',
 ];
 const OPENING_ACTIONS: ReadonlySet<string> = new Set([
   'inspect', 'map', 'message_log', 'inventory', 'cast_spell', 'character_menu', 'compendium', 'pact', 'story', 'rune_of_return_tree', 'radial_menu',
@@ -137,7 +137,7 @@ export class InputHandler {
 
   /** The action a key is bound to: its Shift chord first, then the bare key. */
   private boundAction(e: KeyboardEvent): string | undefined {
-    return (e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${e.code}`) : undefined) ?? this.settingsManager.getActionForCode(e.code);
+    return this.shiftChord(e) ?? this.settingsManager.getActionForCode(e.code);
   }
 
   /** Whether the key is an Enter with nothing to do but climb, wherever the hero stands. */
@@ -161,7 +161,7 @@ export class InputHandler {
     }
     // Enter for an aim that is no longer up: away from the stairs it does nothing, now or later.
     if (this.isStairsEnter(e) && !this.heroOnStairs) return;
-    const meaning = { opens: this.opensSomething(e), hold: this.boundAction(e) === 'radial_menu', scene: this.scene };
+    const meaning = { opens: this.opensSomething(e), aims: this.opensAim(e), hold: this.boundAction(e) === 'radial_menu', scene: this.scene };
     this.keptKey.keep(e, meaning, this.settingsManager.getSettings().arrowChordingEnabled);
   }
 
@@ -169,12 +169,24 @@ export class InputHandler {
   private opensSomething(e: KeyboardEvent): boolean {
     // The one Ctrl or Cmd chord that comes this far is the command palette's.
     if (e.ctrlKey || e.metaKey) return true;
-    // A Shift chord of its own comes before the bare key's fixed meaning: Shift+1 drinks, 1 aims.
-    const chord = e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${e.code}`) : undefined;
+    if (this.opensAim(e)) return true;
+    const chord = this.shiftChord(e);
     if (!chord && OPENING_KEYS.some((id) => isFixedKey(id, e))) return true;
     const action = chord ?? this.boundAction(e);
     if (action === 'close_door') return getAdjacentOpenDoors(this.engine.map, this.engine.player.x, this.engine.player.y).length > 1;
-    return action !== undefined && (OPENING_ACTIONS.has(action) || action.startsWith('quick_spell_'));
+    return action !== undefined && OPENING_ACTIONS.has(action);
+  }
+
+  /** Whether the key casts a quick spell, whose aim takes the confirm after it. */
+  private opensAim(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey) return false;
+    const chord = this.shiftChord(e);
+    return (!chord && isFixedKey('quickSpell', e)) || !!(chord ?? this.boundAction(e))?.startsWith('quick_spell_');
+  }
+
+  /** The action of the key's own Shift chord, which comes before the bare key's fixed meaning: Shift+1 drinks, 1 aims. */
+  private shiftChord(e: KeyboardEvent): string | undefined {
+    return e.shiftKey ? this.settingsManager.getActionForCode(`Shift+${e.code}`) : undefined;
   }
 
   /** Plays the kept key as if pressed now, unless a window, a death or a turn came in between. */
@@ -183,6 +195,9 @@ export class InputHandler {
     if (!kept || !this.enabled || !this.modalStack.isEmpty() || !this.engine.player.isAlive()) return;
     if (kept.step) this.takeStep(...kept.step);
     for (const press of kept.presses) this.handleKeyDown(press);
+    // For the aim alone: without one, Enter would climb the stairs and Space pass a turn. Effects
+    // that began as the aim opened don't stop it: an open aim keeps its keys through a hold.
+    if (kept.confirm && this.targetingOverlay?.isOpen) this.handleKeyDown(kept.confirm);
     // An arrow let go while it waited must not stay held in the chord buffer.
     for (const code of kept.released) this.chordBuffer.handleKeyUp(code);
   }
@@ -572,7 +587,7 @@ export class InputHandler {
         this.navigationController.cancel('Navigation halted by keypress.');
         this.onActionProcessed();
       }
-      if (!this.closesHint(e)) this.keepKey(e);
+      if (!this.keptKey.keepConfirm(e) && !this.closesHint(e)) this.keepKey(e);
       return true;
     }
 

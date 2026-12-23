@@ -90,6 +90,8 @@ export class AutoExplorer {
   private hooks: AutoExploreHooks = {};
   private reached = new Set<string>();
   private legs = 0;
+  /** Steps walked since it set out, over all its legs. */
+  private steps = 0;
   /** Items in view at some time since the run was launched. */
   private readonly seen = new Set<string>();
   /** Items the hero has stood on, or that lay on ground they knew when the run was launched. */
@@ -191,6 +193,7 @@ export class AutoExplorer {
     this.hooks = hooks;
     this.reached = new Set();
     this.legs = 0;
+    this.steps = 0;
     this.running = true;
     this.look();
     this.noteGatherable(this.itemsInSight());
@@ -228,7 +231,9 @@ export class AutoExplorer {
     if (!target) return this.finish('Nothing you can reach is left unexplored here.');
     const started = this.nav.navigatePlayerTo(target.x, target.y, {
       exploring: true,
+      stepsBefore: this.steps,
       onStep: () => {
+        this.steps++;
         const { onStep } = this.hooks;
         this.stopForFind();
         onStep?.();

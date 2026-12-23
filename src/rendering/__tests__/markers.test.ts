@@ -332,10 +332,10 @@ describe('markers on the map', () => {
       { name: 'Store', buildingType: 'shop', bounds: { x1: 2, y1: 1, x2: 8, y2: 4 }, door: { x: 5, y: 4 } },
       { name: 'Hall', buildingType: 'house', bounds: { x1: 2, y1: 7, x2: 8, y2: 11 }, door: { x: 5, y: 7 } },
     ];
-    const open = (floor: number): CanvasRenderer => {
+    const open = (floor: number, heroX = 12): CanvasRenderer => {
       const map = new GameMap(20, 12, TILES.FLOOR);
       const manifest = { id: 'test_pack', name: 'Test', town: { name: 'Town', buildings } } as never;
-      const engine = new GameEngine({ map, player: new Player({ id: 'hero', name: 'Hero', position: { x: 5, y: 5 } }), manifest, floor });
+      const engine = new GameEngine({ map, player: new Player({ id: 'hero', name: 'Hero', position: { x: heroX, y: 5 } }), manifest, floor });
       engine.updateFov();
       const rec = recorder();
       return new CanvasRenderer({ ...offscreen(), getContext: () => rec.ctx } as unknown as HTMLCanvasElement, engine);
@@ -351,6 +351,18 @@ describe('markers on the map', () => {
     town.pointAtTile(5, 4); // the pointer's own label names it
     expect(Object.keys(signs(town))).toEqual(['5,7']);
     town.destroy();
+
+    // The hero before the Store's door: its sign goes to the other side, not over them (round 11).
+    const atDoor = open(0, 5);
+    expect(signs(atDoor)['5,4'].place.below).toBe(false);
+    expect(signs(atDoor)['5,7'].place.below).toBe(false);
+    atDoor.destroy();
+    // A step along the street the sign still reaches the hero; three away it is back on its side.
+    for (const [heroX, below] of [[6, false], [4, false], [8, true]] as const) {
+      const beside = open(0, heroX);
+      expect(signs(beside)['5,4'].place.below, `hero at ${heroX}`).toBe(below);
+      beside.destroy();
+    }
 
     const below = open(1);
     expect(signs(below)).toEqual({});

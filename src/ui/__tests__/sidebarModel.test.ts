@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GameEngine, GameMap, TILES, Player, Monster, Item } from '../../engine';
+import { GameEngine, GameMap, TILES, Player, Monster, Item, getMaxCarryWeight, BURDENED_AT, OVERBURDENED_AT } from '../../engine';
 import {
   formatGroundStatus,
   getConditions,
@@ -99,6 +99,20 @@ describe('getConditions', () => {
 
     expect(isAmbientDuration(9998)).toBe(true);
     expect(getConditions(engine).find((c) => c.label === 'Glow')?.turns).toBeNull();
+  });
+
+  it.each([
+    ['Burdened', 0.6, BURDENED_AT, 'slows you'],
+    ['Overburdened', 0.8, OVERBURDENED_AT, 'slows you much more'],
+  ])('names the load at which the hero is %s (AI playtest round 11)', (label, load, from, says) => {
+    const engine = buildEngine();
+    const { player } = engine;
+    const limit = getMaxCarryWeight(player.carryStrength);
+    const weight = Math.ceil(limit * load) - player.inventory.totalWeight();
+    player.inventory.paperdoll.equip(new Item({ id: 'plate', name: 'Lead Helm', category: 'helmet', slot: 'head', weight, bulk: 1 }), 'head');
+    const slowed = getConditions(engine).find((c) => c.key === 'encumbrance');
+    expect(slowed?.label).toBe(label);
+    expect(slowed?.detail).toBe(`over ${(limit * from) / 1000} kg ${says}`);
   });
 
   it('is empty for an unhurried, unencumbered hero', () => {

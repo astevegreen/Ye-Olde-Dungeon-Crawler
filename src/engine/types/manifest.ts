@@ -689,8 +689,9 @@ export interface ObjectiveDefinition {
   /** Done once this world counter reaches the value (e.g. a deepest-floor counter). */
   doneWhenCounterAtLeast?: { counter: string; value: number };
   /** The HUD's bearing beside the line points at the nearest of these entities still on the
-   *  floor, under `label` ("held villager 9 NW"), in place of the nearest stairs down. */
-  pointTo?: { entityIds: string[]; label: string };
+   *  floor, under `label` ("held villager 9 NW"), in place of the nearest stairs down; with
+   *  `all`, the others on the floor follow it, for a hero who must choose between them. */
+  pointTo?: { entityIds: string[]; label: string; all?: boolean };
   /** On a floor with a learning stone, the bearing leads to it instead (`learningStoneTarget`):
    *  the shard's carrier, then the dropped shard, then the stone once the shard is held,
    *  each under its label ("shard-carrier 7 SE"). */

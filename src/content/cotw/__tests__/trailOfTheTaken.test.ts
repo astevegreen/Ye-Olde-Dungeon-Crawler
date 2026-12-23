@@ -3,6 +3,7 @@ import { DungeonArc } from '../../../engine/quest/dungeonArc';
 import { GameEngine } from '../../../engine/engine';
 import { GameMap } from '../../../engine/grid/map';
 import { TILES } from '../../../engine/grid/tile';
+import { TrapInstance } from '../../../engine/dungeon/traps';
 import { Player } from '../../../engine/entities/player';
 import { deserializeGame, serializeGame } from '../../../engine/storage/serializer';
 import { NPC } from '../../../engine/entities/npc';
@@ -13,6 +14,7 @@ import { COTW_GRIMOIRES } from '../grimoires';
 import { COTW_QUEST } from '../quest';
 import { COTW_TERRAIN_SPRITES } from '../terrain';
 import { COTW_CHOICES } from '../choices';
+import { COTW_FIRST_TIME_HINTS } from '../hints';
 import { COTW_DEEPEST_FLOOR_COUNTER } from '../spellTablets';
 import { populateHomecoming, GUDRUN_POSITION } from '../homecoming';
 import { rescueCaptiveVillager } from '../hostageRitual';
@@ -26,8 +28,9 @@ function floorOne(seed: number) {
   const player = new Player({ id: 'hero', name: 'Hild', position: { x: 1, y: 1 }, stats: { hp: 40, maxHp: 40, attack: 10, defense: 5 }, grimoireSystem: COTW_GRIMOIRES });
   const registries = new GameEngine({ map: new GameMap(3, 3, TILES.FLOOR), player, manifest: cotwManifest, floor: TRAIL_FLOOR }).registries;
   const floor = DungeonArc.generateFloor(TRAIL_FLOOR, seed, { ...COTW_QUEST }, cotwManifest, 1, undefined, registries);
-  for (const e of floor.map.getAllEntities()) if (e instanceof Monster) floor.map.removeEntity(e);
   const { map } = floor;
+  const monsters = map.getAllEntities().filter((e) => e instanceof Monster).map(({ x, y }) => ({ x, y }));
+  for (const e of map.getAllEntities()) if (e instanceof Monster) map.removeEntity(e);
   let stairs = { x: -1, y: -1 };
   for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) if (map.getTile(x, y)?.type === 'stairs_up') stairs = { x, y };
   player.x = stairs.x;
@@ -47,7 +50,7 @@ function floorOne(seed: number) {
     return out;
   };
   const said = (part: string) => engine.messages.filter((m) => m.includes(part)).length;
-  return { engine, map, player, gudrun, stairs, stepTo, cells, said };
+  return { engine, map, player, gudrun, monsters, stairs, stepTo, cells, said };
 }
 
 function choose(engine: GameEngine, optionId: string): void {
@@ -59,11 +62,13 @@ function choose(engine: GameEngine, optionId: string): void {
 describe('the trail of the taken', () => {
   it('leads from the stairs to Gudrun’s wall on every floor 1, broken only by other ground', () => {
     for (const seed of SEEDS) {
-      const { engine, map, gudrun, stairs, cells, player, said } = floorOne(seed);
+      const { engine, map, gudrun, monsters, stairs, cells, player, said } = floorOne(seed);
+      expect(monsters.filter((m) => Math.abs(m.x - gudrun.x) <= 1 && m.y >= gudrun.y && m.y <= gudrun.y + 1), `seed ${seed}: no one in the cell`).toEqual([]);
       expect(gudrun, `seed ${seed}`).toBeInstanceOf(NPC);
       expect(map.getTile(gudrun.x, gudrun.y + 2)?.type, `seed ${seed}`).toBe('secret_door');
       engine.handlePlayerAction(new WaitAction(player));
       const marks = cells(TRAIL);
+      expect(marks.filter((m) => map.getTrapAt(m.x, m.y)), `seed ${seed}: no pit under the marks`).toEqual([]);
       const near = (at: { x: number; y: number }) => Math.min(...marks.map((m) => Math.max(Math.abs(m.x - at.x), Math.abs(m.y - at.y))));
       expect(near(stairs), `seed ${seed}: from the stairs`).toBeLessThanOrEqual(2);
       expect(marks, `seed ${seed}: to the wall`).toContainEqual(expect.objectContaining({ x: gudrun.x, y: gudrun.y + 3 }));
@@ -119,6 +124,41 @@ describe('the trail of the taken', () => {
     expect(said('nocking')).toBe(heard);
   });
 
+  it('clears a pit from under the marks', () => {
+    const { engine, map, player, gudrun } = floorOne(SEEDS[0]);
+    map.addTrap(new TrapInstance({ id: 'pit', type: 'pit', x: gudrun.x, y: gudrun.y + 3 }));
+    engine.handlePlayerAction(new WaitAction(player));
+    expect(map.getTrapAt(gudrun.x, gudrun.y + 3)).toBeNull();
+  });
+
+  it('does not knock for a hero already in the cell with her', () => {
+    const { engine, map, player, gudrun, said } = floorOne(SEEDS[2]);
+    map.moveEntity(player, gudrun.x, gudrun.y + 1);
+    for (let i = 0; i < 10; i++) engine.handlePlayerAction(new WaitAction(player));
+    expect(said('nocking')).toBe(0);
+  });
+
+  it('waits when told “Not yet”, and asks again', () => {
+    const { engine, map, player, gudrun } = floorOne(SEEDS[2]);
+    let asked = 0;
+    engine.onChoiceInteract = (choice) => { if (choice.id === GUDRUN_CHOICE.id) asked++; };
+    map.moveEntity(player, gudrun.x, gudrun.y + 1);
+    for (let i = 0; i < 2; i++) engine.handlePlayerAction(new MovementAction(player, 0, -1));
+    expect(asked).toBe(2);
+    expect(map.getEntityById(GUDRUN_ID)).toBe(gudrun);
+  });
+
+  it('is empty once the watch has dug her out', () => {
+    const { engine, map, player } = floorOne(SEEDS[2]);
+    incrementCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER, 5);
+    engine.handlePlayerAction(new WaitAction(player));
+    expect(map.getEntityById(GUDRUN_ID)).toBeNull();
+  });
+
+  it('shows the Search hint at the wall', () => {
+    expect(Object.values(COTW_FIRST_TIME_HINTS).filter((h) => h.showOn?.some((on) => on.type === KNOCKING_EVENT))).toHaveLength(1);
+  });
+
   it('leaves a floor saved without her alone', () => {
     const { engine, map, player, gudrun, cells } = floorOne(SEEDS[3]);
     map.removeEntity(gudrun);
@@ -126,11 +166,12 @@ describe('the trail of the taken', () => {
     expect(cells(TRAIL)).toEqual([]);
   });
 
-  it('keeps its marks through a save', () => {
+  it('keeps its marks, and her, through a save', () => {
     const { engine, player, cells } = floorOne(SEEDS[4]);
     engine.handlePlayerAction(new WaitAction(player));
-    const saved = trailAfterReload(engine);
-    expect(saved).toEqual(cells(TRAIL));
+    const { marks, gudrun } = afterReload(engine);
+    expect(marks).toEqual(cells(TRAIL));
+    expect(gudrun?.choiceId).toBe(GUDRUN_CHOICE.id);
   });
 
   it('draws every tile of it', () => {
@@ -139,14 +180,14 @@ describe('the trail of the taken', () => {
   });
 });
 
-function trailAfterReload(engine: GameEngine) {
+function afterReload(engine: GameEngine) {
   const { map } = deserializeGame(JSON.parse(JSON.stringify(serializeGame(engine))), cotwManifest).engine;
   const out: Array<{ x: number; y: number; type: string }> = [];
   for (let y = 0; y < map.height; y++) for (let x = 0; x < map.width; x++) {
     const type = map.getTile(x, y)!.type;
     if (TRAIL.has(type)) out.push({ x, y, type });
   }
-  return out;
+  return { marks: out, gudrun: map.getEntityById(GUDRUN_ID) as NPC | null };
 }
 
 describe('Gudrun in Bjarnarhaven', () => {

@@ -12,7 +12,7 @@ import { COTW_TOWN } from '../town';
 import { COTW_TILES } from '../tiles';
 import { TOWN_BUILDINGS, TOWN_FURNISHINGS, TOWN_PLAYER_SPAWN, TOWN_STAIRS_DOWN } from '../townLayout';
 import { CARTER_POSITION, TOWN_PATCHES } from '../townStages';
-import { HERALD_GATHERING, RETURNED_CAPTIVE_POSITIONS } from '../homecoming';
+import { GUDRUN_POSITION, HERALD_GATHERING, RETURNED_CAPTIVE_POSITIONS } from '../homecoming';
 import { COTW_DEEPEST_FLOOR_COUNTER } from '../spellTablets';
 import { HEARTH_TEAR_RETURNED_FLAG } from '../relic';
 
@@ -81,6 +81,7 @@ describe('Bjarnarhaven through Act 2', () => {
         ...RETURNED_CAPTIVE_POSITIONS.map((p, i) => ({ ...p, name: `captive ${i + 1}` })),
         ...Object.entries(HERALD_GATHERING).map(([name, p]) => ({ ...p, name })),
         { ...CARTER_POSITION, name: 'carter' },
+        { ...GUDRUN_POSITION, name: 'Gudrun' },
       ];
       for (const p of people) {
         expect(map.getTile(p.x, p.y)?.passable, p.name).toBe(true);

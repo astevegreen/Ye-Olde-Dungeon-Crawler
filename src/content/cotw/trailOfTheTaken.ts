@@ -207,7 +207,10 @@ function marksThrough(before: Cell, at: Cell, after: Cell): TileDefinition {
   return east ? DRAG_MARKS.ne : DRAG_MARKS.nw;
 }
 
-/** Lays the marks on the bare floor from the stairs to the blank wall, and along them what was let fall. */
+/**
+ * Lays the marks on the bare floor from the stairs to the blank wall, and along them what was let
+ * fall. A pit on the way is gone: the coven walked its whole rope over this ground.
+ */
 function layTrail(engine: EngineContext, wallFoot: Cell): void {
   setFlag(engine.worldState, TRAIL_LAID_FLAG, true);
   const from = stairsUp(engine);
@@ -216,6 +219,7 @@ function layTrail(engine: EngineContext, wallFoot: Cell): void {
   const wallward = { x: wallFoot.x, y: wallFoot.y - 1 };
   const bare: number[] = [];
   for (let i = 1; i < way.length; i++) {
+    engine.map.removeTrapAt(way[i].x, way[i].y);
     if (engine.map.getTile(way[i].x, way[i].y)?.type !== 'floor') continue;
     engine.map.setTile(way[i].x, way[i].y, marksThrough(way[i - 1], way[i], way[i + 1] ?? wallward));
     bare.push(i);
@@ -239,12 +243,14 @@ function readToken(engine: EngineContext): void {
   engine.log(token.found);
 }
 
-/** The knocking behind the wall, while the door in it is still hidden. */
+/** The knocking behind the wall, while the door in it is still hidden: not for a hero already in the cell. */
 function knock(engine: EngineContext, door: Cell, searched: boolean): void {
   if (engine.map.getTile(door.x, door.y)?.type !== 'secret_door') return;
   const away = chebyshev(engine.player, door);
-  if (away > KNOCK_RADIUS) return;
-  if (away <= SEARCH_REACH) {
+  const inCell = away <= SEARCH_REACH && engine.player.y < door.y;
+  if (away > KNOCK_RADIUS || inCell) return;
+  // Within reach and below the door is the alcove the marks end in.
+  if (away <= SEARCH_REACH && engine.player.y > door.y) {
     if (!getFlag(engine.worldState, AT_THE_WALL_FLAG)) {
       setFlag(engine.worldState, AT_THE_WALL_FLAG, true);
       engine.log('The marks run up to bare rock and stop. Someone is knocking on the other side. There must be a door here: search for it.');

@@ -15,7 +15,7 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
   searching: {
     title: 'Hidden doors',
     showOn: [{ type: KNOCKING_EVENT }],
-    text: 'Some doors are hidden in the rock. Stand near the wall and search with {key:search}. It can take a few tries.',
+    text: 'Some doors are hidden in the rock. Stand near the wall and search with {key:search}; it can take a few tries.',
   },
   killRite: {
     title: 'Kill rites',

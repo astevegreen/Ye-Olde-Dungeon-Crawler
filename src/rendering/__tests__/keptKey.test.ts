@@ -104,6 +104,90 @@ describe('the key kept while effects play', () => {
     expect(s.acted).toEqual([]);
   });
 
+  /** A slot key opens an aim, as main.ts wires it; the aim takes the confirm. */
+  function withAim() {
+    const fired: string[] = [];
+    const aim = { isOpen: false, handleKeyDown: (e: KeyboardEvent) => { fired.push(e.code); aim.isOpen = false; return true; } };
+    s.ih.targetingOverlay = aim as never;
+    s.ih.onTriggerQuickSpell = (slot) => { s.spells.push(slot); aim.isOpen = true; };
+    return { aim, fired };
+  }
+
+  // AI playtest round 11, 4 of 4 testers: the second spell opened its aim and never fired.
+  it.each(['Enter', 'NumpadEnter', 'Space', 'KeyF'])('fires the spell whose key was kept with the %s after it, once', (code) => {
+    const { aim, fired } = withAim();
+    s.tap('Digit1');
+    s.tap(code);
+    s.tap(code);
+    end();
+    expect(s.spells).toEqual([0]);
+    expect(fired).toEqual([code]);
+    expect(aim.isOpen).toBe(false);
+    expect(s.acted).toEqual([]);
+  });
+
+  it('fires though more effects begin to play as the aim opens', () => {
+    const { aim, fired } = withAim();
+    const open = s.ih.onTriggerQuickSpell!;
+    s.ih.onTriggerQuickSpell = (slot) => {
+      open(slot);
+      s.ih.modalStack.push({ id: 'targeting', isOpen: true, handleKeyDown: aim.handleKeyDown, close: () => {} });
+      s.ih.holdInput();
+    };
+    s.tap('Digit1');
+    s.tap('Enter');
+    end();
+    expect(fired).toEqual(['Enter']);
+  });
+
+  it('fires the last spell alone, never a queue of them', () => {
+    const { fired } = withAim();
+    for (const code of ['Digit1', 'Enter', 'Digit2', 'Enter']) s.tap(code);
+    end();
+    expect(s.spells).toEqual([1]);
+    expect(fired).toEqual(['Enter']);
+  });
+
+  it('opens the aim and waits when the reticle was to be moved first: it would fire at another foe', () => {
+    const { aim, fired } = withAim();
+    for (const code of ['Digit1', 'ArrowLeft', 'Enter']) s.tap(code);
+    end();
+    expect(aim.isOpen).toBe(true);
+    expect(fired).toEqual([]);
+    expect(s.acted).toEqual([]);
+  });
+
+  it('gives the confirm to the aim alone: on the stairs with no aim up it climbs nothing', () => {
+    s.map.setTile(10, 10, TILES.STAIRS_DOWN);
+    s.tap('Digit1');
+    s.tap('Enter');
+    end();
+    expect(s.spells).toEqual([0]);
+    expect(s.acted).toEqual([]);
+  });
+
+  it('keeps the confirm for the aim while a first-time hint shows, as it would in play', () => {
+    const { fired } = withAim();
+    const hint = { isShown: true, dismiss: vi.fn() };
+    s.ih.firstTimeHints = hint;
+    s.tap('Digit1');
+    s.tap('Enter');
+    end();
+    expect(fired).toEqual(['Enter']);
+    expect(hint.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('keeps no confirm for a key that opens something else', () => {
+    const { fired } = withAim();
+    const palette = vi.fn();
+    s.ih.onToggleCommandPalette = palette;
+    s.tap('KeyK', { ctrlKey: true });
+    s.tap('Enter');
+    end();
+    expect(palette).toHaveBeenCalledTimes(1);
+    expect(fired).toEqual([]);
+  });
+
   it('is not a potion once another key follows: Shift+1 drinks, it opens no aim', () => {
     const drink = vi.fn();
     s.ih.onDrinkPotionSlot = drink;

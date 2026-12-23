@@ -256,6 +256,24 @@ describe('getObjectiveLine', () => {
     expect(getObjectiveLine(engine)?.bearing).toBe('stairs down 3 steps NE');
   });
 
+  it('gives the bearing to every one of them when the objective says all, nearest first (AI playtest round 11)', () => {
+    const engine = buildEngine({
+      id: 'test_pack',
+      name: 'Test',
+      objectives: [{ id: 'free', text: 'Free them.', pointTo: { entityIds: ['far', 'near', 'mid'], label: 'held villager', all: true } }],
+    });
+    const place = (id: string, x: number, y: number) => engine.addEntity(new NPC({ id, name: id, role: 'villager', position: { x, y } }));
+    place('far', 2, 2);
+    place('near', 6, 12);
+    place('mid', 15, 10);
+    expect(getObjectiveLine(engine)?.bearing).toBe('held villager 4 steps SW; others 5 E, 8 NW');
+
+    engine.removeEntity(engine.map.getEntityById('near')!);
+    expect(getObjectiveLine(engine)?.bearing).toBe('held villager 5 steps E; other 8 NW');
+    engine.removeEntity(engine.map.getEntityById('mid')!);
+    expect(getObjectiveLine(engine)?.bearing).toBe('held villager 8 steps NW');
+  });
+
   it('counts one step as a step', () => {
     const engine = buildEngine({ id: 'test_pack', name: 'Test', objectives: [{ id: 'go', text: 'Go down.' }] });
     engine.map.setTile(10, 9, TILES.STAIRS_DOWN);

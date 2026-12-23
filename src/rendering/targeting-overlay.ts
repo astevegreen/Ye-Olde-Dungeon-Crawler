@@ -13,6 +13,7 @@ import {
   type Item,
 } from '../engine';
 import type { Camera } from './camera';
+import { isAimConfirmKey } from './inputKeys';
 import { elementColor, resolveThemeTokens, withAlpha } from './theme';
 import { drawAimReticle, drawBlastZone, type ScreenPoint } from './markers/markers';
 import { escapeHtml } from '../ui/html';
@@ -244,7 +245,7 @@ export class TargetingOverlay implements UIModal {
 
     if (this.mode === 'reticle') {
       // Confirmation: Enter, Space, KeyF fires spell
-      if (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyF') {
+      if (isAimConfirmKey(code)) {
         e.preventDefault();
         e.stopPropagation();
         if (eng) this.confirmKey(eng, e);

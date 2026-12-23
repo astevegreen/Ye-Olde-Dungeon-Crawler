@@ -55,6 +55,48 @@ describe('toast placement', () => {
     expect(top()).toBe('148px');
   });
 
+  // AI playtest round 11: the level-up toast covered the minimap at the sidebar's top.
+  describe('beside the sidebar', () => {
+    const right = () => document.getElementById('retro-toast-container')!.style.right;
+    const sidebar = (left: number, width: number) => {
+      const el = part('#combat-sidebar', 700, { top: 90, left, right: left + width });
+      const rect = el.getBoundingClientRect();
+      el.getBoundingClientRect = () => ({ ...rect, width }) as DOMRect;
+    };
+
+    it('stands to its left, off the minimap', () => {
+      part('#game-header-bar', 96);
+      sidebar(window.innerWidth - 300, 300);
+      showToast('Level 3!');
+      expect(right()).toBe('308px');
+    });
+
+    it('keeps the right edge while a window is open: the minimap is behind it, and the window\'s text is not', async () => {
+      part('#game-header-bar', 96);
+      sidebar(window.innerWidth - 300, 300);
+      showToast('Level 3!');
+      const stack = new ModalStackManager();
+      const head = part('.ui-dialog-head', 120, { left: 300, right: window.innerWidth - 300 });
+      stack.push({ id: 'shop', isOpen: false, handleKeyDown: () => true, close: () => head.remove() });
+      await Promise.resolve();
+      expect(right()).toBe('20px');
+      stack.remove('shop');
+      await Promise.resolve();
+      expect(right()).toBe('308px');
+    });
+
+    it('keeps the right edge when it is hidden, or takes the whole width', () => {
+      part('#game-header-bar', 96);
+      sidebar(0, 0);
+      showToast('Level 3!');
+      expect(right()).toBe('20px');
+      document.getElementById('combat-sidebar')!.remove();
+      sidebar(0, window.innerWidth);
+      showToast('Level 4!');
+      expect(right()).toBe('20px');
+    });
+  });
+
   it('keeps to the HUD header when a window\'s title row is higher, or hidden', () => {
     part('#game-header-bar', 96);
     part('.cm-tabs', 40);

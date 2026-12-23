@@ -89,6 +89,16 @@ describe("Giant's Blood heritage buff (Act 1, replaces the old permafrost/obsidi
     expect(engine.messages.filter((m) => m.includes('blood of Thrym stirs'))).toHaveLength(0);
   });
 
+  it('says what it gives, as it stirs and as it fades (AI playtest round 11)', () => {
+    const { engine, player } = buildEngine(9);
+    engine.handlePlayerAction(new WaitAction(player));
+    engine.handlePlayerAction(new WaitAction(player));
+    engine.currentFloor = 10;
+    engine.handlePlayerAction(new WaitAction(player));
+    expect(engine.messages.find((m) => m.includes('blood of Thrym stirs'))).toMatch(/ \(\+3 attack, \+3 defense\)$/);
+    expect(engine.messages.find((m) => m.includes('begins to fade'))).toMatch(/ \(\+2 attack, \+2 defense\)$/);
+  });
+
   // Each tier's floor, the band edges, and the floors after it fades: the old hazard dealt damage over time.
   it.each([1, 3, 10, 18, 25, 26, 34, 40])('never deals damage on floor %i, the old damage-over-time hazard gone', (floor) => {
     const { engine, player } = buildEngine(floor);

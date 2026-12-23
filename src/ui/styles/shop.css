@@ -27,13 +27,20 @@
 }
 .shop-purse-total, .shop-price { color: var(--ui-gold); font-weight: bold; }
 
-/* Merchant: the list and the selected item side by side; the list keeps its height
-   so switching Buy and Sell doesn't move the dialog. */
-.shop-trade { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: var(--ui-space-3); }
-.shop-list { height: 300px; padding: var(--ui-space-1); }
-/* Sell all junk (J) sits over the Sell list and takes its height from it, so the dialog stays put. */
-.shop-junk-bar { height: 36px; margin-bottom: var(--ui-space-1); display: flex; align-items: center; }
-.shop-junk-bar + .shop-list { height: calc(300px - 36px - var(--ui-space-1)); }
+/* Merchant: the list and the selected item side by side. Together they have one height, more in a
+   taller window, whatever the tab, so switching Buy and Sell doesn't move the dialog; where the
+   dialog has less room (a short window, a large UI scale) they shrink and scroll inside it. */
+.shop-trade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--ui-space-3);
+  flex: 0 1 clamp(341px, calc(100vh / var(--ui-scale) - 383px), 501px);
+  min-height: 148px;
+}
+.shop-list { flex: 1 1 0; min-height: 0; padding: var(--ui-space-1); }
+/* Sell all junk (J) sits over the Sell list. */
+.shop-junk-bar { flex: none; height: 36px; display: flex; align-items: center; }
 .shop-junk { font-size: var(--ui-text-xs); text-transform: uppercase; letter-spacing: 0.05em; }
 .shop-row {
   display: grid;
@@ -54,19 +61,23 @@
 .shop-icon { width: 24px; height: 24px; }
 .shop-row-key .ui-key { min-width: 16px; }
 
-.shop-detail { display: flex; flex-direction: column; gap: var(--ui-space-3); }
+/* As tall as the list beside it, whatever the item says: a long description scrolls above the
+   button, never under it, and the shadow at its foot shows there is more. */
+.shop-detail { display: flex; flex-direction: column; gap: var(--ui-space-3); box-sizing: border-box; min-height: 0; }
+.shop-detail-text {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-line-strong) transparent;
+  background:
+    linear-gradient(transparent, var(--ui-surface-2) 70%) bottom / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--ui-surface-0)) bottom / 100% 12px no-repeat scroll;
+}
+.shop-detail-text > * { flex: none; }
 .shop-detail-icon { width: 48px; height: 48px; flex: none; background: var(--ui-surface-3); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); }
 .shop-detail .ui-btn { justify-content: center; margin-top: auto; }
-/* A long name and comparison note can push the trade button below the dialog's fold: it stays in view. */
-.shop-detail > .ui-btn { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 var(--ui-space-3) 0 var(--ui-surface-2); }
-
-/* A short window: the list and the item take the room left above the footer and scroll. */
-@media (max-height: 680px) {
-  .shop-trade { flex: 1 1 0; min-height: 190px; grid-template-rows: minmax(0, 1fr); }
-  .shop-trade > .ui-col { min-height: 0; }
-  .shop-trade .shop-list { flex: 1 1 0; height: auto; min-height: 0; }
-  .shop-trade .shop-detail { min-height: 0; overflow-y: auto; }
-}
 
 /* Town services: one card of facts and offers. */
 .shop-offers { display: flex; flex-direction: column; margin-top: var(--ui-space-2); }
@@ -85,14 +96,23 @@
 .shop-coins { max-width: 280px; font-size: var(--ui-text-sm); }
 
 /* What the last trade or service said, under the greeting. It holds its line so the dialog
-   doesn't jump, and stays at the top of the window while the window is scrolled. */
-.shop-status {
+   doesn't jump, and stays at the top of the window while the window is scrolled. A merchant's
+   line keeps room for the offer to put a purchase on, so the list doesn't move under a click. */
+.shop-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
   position: sticky;
   top: 0;
   z-index: 1;
+  background: var(--ui-surface-1);
+}
+.shop-result.is-trade { min-height: 36px; }
+.shop-result .ui-btn { flex: none; }
+.shop-status {
   min-height: calc(1.45em + 2 * var(--ui-space-1));
   padding: var(--ui-space-1) 0;
-  background: var(--ui-surface-1);
   font-weight: bold;
   user-select: text;
 }

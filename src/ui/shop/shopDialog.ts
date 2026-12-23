@@ -16,7 +16,7 @@ import {
 import { createDialogScrim, dialogButton, dialogHtml } from '../dialog';
 import { escapeHtml, keyChip } from '../html';
 import { focusMark, restoreFocus, type FocusMark } from '../keepFocus';
-import { formatLoad, formatPlayerLoad, formatWeight } from '../units';
+import { formatLoad, formatPlayerLoad, formatWeight, loadLineText } from '../units';
 import { rowLabel } from '../stackLabel';
 import { pressFocusedButton } from '../pressFocused';
 import { itemFrameClass, itemToneClass } from '../inventory/itemTone';
@@ -97,6 +97,8 @@ export class ShopDialog {
   private restatChoice?: RestatChoice;
   public statusMessage = '';
   public statusTone: Tone = 'info';
+  /** The gear just bought, still in the pack: the dialog offers to put it on. */
+  private bought: Item | null = null;
 
   public onOpenCompendium?: () => void;
   public onOpenRuneTree?: () => void;
@@ -140,6 +142,7 @@ export class ShopDialog {
     this.restatChoice = undefined;
     this.statusMessage = '';
     this.statusTone = 'info';
+    this.bought = null;
     this.openedAt = Date.now();
     this.onOpen?.(npc);
     this.onGreet?.(npc, engine);
@@ -209,6 +212,10 @@ export class ShopDialog {
       }
       if (letter === 'M' && this.smithId(engine)) {
         if (!this.holdsBack(event)) this.executeMasterwork(engine);
+        return true;
+      }
+      if (letter === 'W') {
+        if (!this.holdsBack(event)) this.wearBought(engine);
         return true;
       }
       if (letter === 'J') {
@@ -377,6 +384,7 @@ export class ShopDialog {
   }
 
   private setTab(tab: ShopTab): void {
+    this.bought = null;
     this.activeTab = tab;
     // A list entered afresh starts at its top, not on the gap a sell-out left.
     if (tab === 'buy' && this.selectedBuyIndex < 0) this.selectedBuyIndex = 0;
@@ -451,7 +459,20 @@ export class ShopDialog {
       payload: { merchant: this.merchant, itemIndex: item.id },
     });
     this.settleSelection(engine, 'buy', key);
-    this.report(result);
+    this.report(result, 'bad', 'good', result.success ? item : null);
+  }
+
+  /** The gear just bought, while it can still be put on from the pack. */
+  private wearable(engine: GameEngine): Item | null {
+    const { primaryPack, paperdoll } = engine.player.inventory;
+    const item = this.bought;
+    return item && primaryPack.getItem(item.id) && ItemInspector.wearableSlots(item, paperdoll).length > 0 ? item : null;
+  }
+
+  /** Puts on what was just bought, a turn as from the inventory. */
+  public wearBought(engine: GameEngine): void {
+    const item = this.wearable(engine);
+    if (item) this.report(engine.commandBus.dispatch({ type: 'equip_item', payload: { itemId: item.id } }));
   }
 
   public executeSell(engine: GameEngine, itemIndex: number): void {
@@ -521,6 +542,9 @@ export class ShopDialog {
     switch (act) {
       case 'trade':
         this.trade(engine, this.selectedIndex);
+        return;
+      case 'wear':
+        this.wearBought(engine);
         return;
       case 'tab-buy':
         this.setTab('buy');
@@ -633,7 +657,8 @@ export class ShopDialog {
   }
 
   /** Shows a command's message, toned by whether it worked. */
-  private report(result: { success: boolean; message?: string }, failTone: Tone = 'bad', okTone: Tone = 'good'): void {
+  private report(result: { success: boolean; message?: string }, failTone: Tone = 'bad', okTone: Tone = 'good', bought: Item | null = null): void {
+    this.bought = bought;
     this.statusMessage = result.message ?? '';
     this.statusTone = result.success ? okTone : failTone;
     this.changed();
@@ -666,8 +691,10 @@ export class ShopDialog {
     // before the offers it answers (the window can be scrolled; the line stays). A
     // townsperson with nothing to sell or do has no result to show, so no line is held.
     const canServe = this.merchant !== null || (panel?.offers.length ?? 0) > 0;
+    const wear = this.merchant && this.wearable(engine) ? dialogButton('shop-wear', 'Put it on', { key: 'W', attrs: 'data-act="wear"' }) : '';
+    const resultClass = this.merchant ? 'shop-result is-trade' : 'shop-result';
     const status = canServe
-      ? `<div class="shop-status is-${this.statusTone}" role="status" aria-live="polite">${escapeHtml(this.statusMessage)}</div>`
+      ? `<div class="${resultClass}"><div class="shop-status is-${this.statusTone}" role="status" aria-live="polite">${escapeHtml(this.statusMessage)}</div>${wear}</div>`
       : '';
     const body = `${this.greetingHtml(engine, npc, title !== npc.name, canServe)}
       ${status}
@@ -741,6 +768,7 @@ export class ShopDialog {
             ? `<dl class="ui-kv shop-purse">
           <dt>Money</dt><dd class="ui-num shop-purse-total">${escapeHtml(formatCurrency(getPlayerTotalCp(engine.player)))}</dd>
           <dt>Pack</dt><dd class="ui-num">${escapeHtml(formatLoad(pack.totalWeight(), pack.maxWeightCapacity))} <span class="ui-faint">· Load</span> ${escapeHtml(formatPlayerLoad(engine.player))}</dd>
+          <dt>Slowed</dt><dd class="ui-num">over ${escapeHtml(loadLineText(engine.player))} <span class="ui-faint">Load</span></dd>
         </dl>`
             : ''
         }
@@ -823,6 +851,7 @@ export class ShopDialog {
     // item's description kept hidden.
     return `
       <div class="ui-card shop-detail">
+        <div class="ui-scroll shop-detail-text">
         ${itemDetailHtml(engine, item, this.inspector, {
           source: this.activeTab === 'buy' ? 'ground' : 'backpack',
           iconHtml: `<canvas class="shop-detail-icon${itemFrameClass(item)}" width="48" height="48" data-detail aria-hidden="true"></canvas>`,
@@ -832,6 +861,7 @@ export class ShopDialog {
         <dl class="ui-kv">
           <dt>${this.activeTab === 'buy' ? 'Price' : 'They pay'}</dt><dd class="ui-num shop-price">${escapeHtml(price)}</dd>
         </dl>
+        </div>
         ${dialogButton('shop-trade', `${verb} for ${price}`, { primary: true, key: 'Enter', attrs: 'data-act="trade"' })}
       </div>`;
   }
@@ -843,25 +873,30 @@ export class ShopDialog {
     const price = SmithService.nextStepPrice(engine, smithId, item);
     const work = smith?.masterwork;
     const workOpen = !!work && SmithService.masterworkAvailable(engine, smithId) && SmithService.masterworkItems(engine, smithId).includes(item);
-    const step =
+    const stepNote =
       price === undefined
         ? `<div class="ui-note">The forge's own steps end at +${smith?.stepPricesCp.length ?? 0}.</div>`
-        : `<dl class="ui-kv"><dt>Next step</dt><dd class="ui-num">+${item.enchantmentLevel + 1}</dd><dt>Price</dt><dd class="ui-num shop-price">${escapeHtml(formatCurrency(price))}</dd></dl>
-           ${dialogButton('shop-trade', `Raise to +${item.enchantmentLevel + 1}`, { primary: true, key: 'Enter', attrs: 'data-act="trade"' })}`;
-    const masterwork = workOpen
-      ? `<div class="ui-note shop-masterwork">${escapeHtml(work!.description)}</div>
-         ${dialogButton('shop-masterwork', `${work!.name} (+${work!.toLevel})`, { key: 'M', attrs: 'data-act="masterwork"' })}`
+        : `<dl class="ui-kv"><dt>Next step</dt><dd class="ui-num">+${item.enchantmentLevel + 1}</dd><dt>Price</dt><dd class="ui-num shop-price">${escapeHtml(formatCurrency(price))}</dd></dl>`;
+    const stepButton =
+      price === undefined ? '' : dialogButton('shop-trade', `Raise to +${item.enchantmentLevel + 1}`, { primary: true, key: 'Enter', attrs: 'data-act="trade"' });
+    const workNote = workOpen ? `<div class="ui-note shop-masterwork">${escapeHtml(work!.description)}</div>` : '';
+    const workButton = workOpen
+      ? `${dialogButton('shop-masterwork', `${work!.name} (+${work!.toLevel})`, { key: 'M', attrs: 'data-act="masterwork"' })}`
       : '';
     return `
       <div class="ui-card shop-detail">
+        <div class="ui-scroll shop-detail-text">
         ${itemDetailHtml(engine, item, this.inspector, {
           source: 'backpack',
           iconHtml: `<canvas class="shop-detail-icon${itemFrameClass(item)}" width="48" height="48" data-detail aria-hidden="true"></canvas>`,
           compare: false,
           showValue: false,
         })}
-        ${step}
-        ${masterwork}
+        ${stepNote}
+        ${workNote}
+        </div>
+        ${stepButton}
+        ${workButton}
       </div>`;
   }
 

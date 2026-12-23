@@ -109,6 +109,11 @@ export const MOVEMENT_KEYS: ReadonlySet<string> = new Set([
   'Numpad5',
 ]);
 
+/** Enter, Space and F fire a spell's aim. */
+export function isAimConfirmKey(code: string): boolean {
+  return code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'KeyF';
+}
+
 /** Shift, Ctrl, Alt, Meta and Caps Lock do nothing by themselves. */
 export function isModifierKey(code: string): boolean {
   return /^(?:Shift|Control|Alt|Meta)(?:Left|Right)$|^CapsLock$/.test(code);

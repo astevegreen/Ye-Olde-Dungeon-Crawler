@@ -90,6 +90,28 @@ test('a key pressed while a bolt flies acts once when it lands', async ({ page }
   expect(await look(page), 'the last key alone, once').toMatchObject({ turn: before.turn + 2, at: [hero[0] - 1, hero[1]] });
 });
 
+test('a second spell and its Enter, pressed while the first bolt flies, fire when it lands', async ({ page }) => {
+  await clearing(page);
+  const before = await look(page);
+  await page.keyboard.press('Digit1');
+  await expect.poll(async () => (await look(page)).aiming).toBe(true);
+  // A second hold beside the bolt's own, so the presses land inside it on any machine.
+  await page.evaluate(() => ((window as any).__release = window.__cotwInputHandler!.holdInput()));
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await look(page)).turn).toBe(before.turn + 1);
+  const mana = (await look(page)).mana;
+  await page.keyboard.press('Digit1');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.__cotwRenderer!.fxRunner.isPlaying), 'the bolt has landed').toBe(false);
+  expect(await look(page), 'nothing acts while input is held').toMatchObject({ turn: before.turn + 1, aiming: false });
+
+  await page.evaluate(() => (window as any).__release());
+  await expect.poll(async () => (await look(page)).turn).toBe(before.turn + 2);
+  const after = await look(page);
+  expect(after.aiming).toBe(false);
+  expect(after.mana).toBeLessThan(mana);
+});
+
 test('Enter closes the first-time hint without reaching the game, and stays the aim’s while aiming', async ({ page }) => {
   await clearing(page);
   const offer = () =>

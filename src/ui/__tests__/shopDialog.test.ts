@@ -463,6 +463,65 @@ describe('ShopDialog', () => {
       expect(sold.load).not.toBe(worn.load);
     });
 
+    // AI playtest round 11, 4 of 4 testers: heavy armor went to the pack and slowed the hero at the counter.
+    describe('putting on a purchase', () => {
+      const helm = () => new Item({ id: 'helm', name: 'Iron Helm', category: 'helmet', slot: 'head', weight: 1500, bulk: 400, identified: true, value: 5 });
+      const seller = (...stock: Item[]) => {
+        dispatch.mockRestore();
+        addCoinsToContainer(engine.player.inventory.primaryPack, 'copper', 500);
+        const shop = new ShopDialog();
+        shop.open(npc('merchant'), new Merchant('shop', 'Trader', 'General Store', 'general', 'Welcome!', stock), engine);
+        return shop;
+      };
+      const offer = () => doc.querySelector<HTMLElement>('#shop-wear');
+      const worn = () => engine.player.inventory.paperdoll.getItem('head')?.id;
+
+      it.each([['W', false], ['its button', true]])('is offered beside the sale, and %s does it', (_how, click) => {
+        const shop = seller(helm(), ware('rope', 'Rope'));
+        expect(offer()).toBeNull();
+        shop.handleKeyDown(key('Enter'), engine);
+        expect(offer()?.textContent).toContain('Put it on');
+        expect(worn()).toBeUndefined();
+        if (click) offer()!.click();
+        else shop.handleKeyDown(key('w'), engine);
+        expect(worn()).toBe('helm');
+        expect(shop.isOpen).toBe(true);
+        expect(shop.statusMessage).toContain('Equipped');
+        expect(offer()).toBeNull();
+      });
+
+      it('is not offered for what cannot be worn, nor after another trade or a change of list', () => {
+        const shop = seller(ware('rope', 'Rope'), helm(), ware('cup', 'Cup'));
+        shop.handleKeyDown(key('Enter'), engine);
+        expect(offer()).toBeNull();
+        shop.handleKeyDown(key('1'), engine);
+        shop.handleKeyDown(key('Enter'), engine);
+        expect(offer()).not.toBeNull();
+        shop.handleKeyDown(key('s'), engine);
+        expect(offer()).toBeNull();
+        shop.handleKeyDown(key('w'), engine);
+        expect(worn()).toBeUndefined();
+      });
+
+      it('ignores W held down', () => {
+        const shop = seller(helm());
+        shop.handleKeyDown(key('Enter'), engine);
+        shop.handleKeyDown(key('w', true), engine);
+        expect(worn()).toBeUndefined();
+      });
+    });
+
+    it('says at what load the hero is slowed: half of what pins them', () => {
+      new ShopDialog().open(npc('merchant'), merchant(), engine);
+      expect(html()).toContain(`over ${getMaxCarryWeight(engine.player.carryStrength) / 2000} kg`);
+    });
+
+    it('keeps the trade button outside the description that scrolls', () => {
+      new ShopDialog().open(npc('merchant'), merchant(), engine);
+      expect(doc.querySelector('.shop-detail > .shop-detail-text .inv-desc')).not.toBeNull();
+      expect(doc.querySelector('.shop-detail > #shop-trade')).not.toBeNull();
+    });
+
     it('reads Load from the strength the hero carries with, so a carry-multiplier perk moves it', () => {
       dispatch.mockRestore();
       const shop = new ShopDialog();

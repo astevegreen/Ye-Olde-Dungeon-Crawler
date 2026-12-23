@@ -1,6 +1,7 @@
 import {
   Companion,
   Monster,
+  OVERBURDENED_AT,
   evaluatePredicate,
   getTileDefinition,
   getTimedEventCountdowns,
@@ -13,6 +14,7 @@ import {
 import type { UiIconName } from '../icons';
 import { buildingDoorName } from '../fixtureLabel';
 import { stackLabel } from '../stackLabel';
+import { loadLineText } from '../units';
 
 /**
  * What the combat sidebar shows, computed from the engine with no DOM: nearby
@@ -106,6 +108,13 @@ const BUILT_IN_STATUS_COLORS: Record<string, string> = {
   blindness: 'var(--ui-xp)',
 };
 
+/** What a load does to the hero, and from what weight on. */
+function loadDetail(player: GameEngine['player'], level: string): string {
+  if (level === 'Immobilized') return 'too heavy to move — drop something';
+  if (level === 'Burdened') return `over ${loadLineText(player)} slows you`;
+  return `over ${loadLineText(player, OVERBURDENED_AT)} slows you much more`;
+}
+
 /**
  * Everything affecting the hero right now: statuses, a pack's lasting marks, sensing
  * spells, story countdowns, and encumbrance once it slows them.
@@ -151,14 +160,14 @@ export function getConditions(engine: GameEngine): Condition[] {
     });
   }
 
-  const enc = p.inventory.getEncumbrance(p.strength);
+  const enc = p.inventory.getEncumbrance(p.carryStrength);
   if (enc !== 'Unencumbered') {
     conditions.push({
       key: 'encumbrance',
       label: enc,
       color: enc === 'Burdened' ? 'var(--ui-warn)' : enc === 'Overburdened' ? 'color-mix(in srgb, var(--ui-warn) 50%, var(--ui-bad))' : 'var(--ui-bad)',
       turns: null,
-      detail: enc === 'Immobilized' ? 'too heavy to move — drop something' : 'carrying too much slows you',
+      detail: loadDetail(p, enc),
     });
   }
 

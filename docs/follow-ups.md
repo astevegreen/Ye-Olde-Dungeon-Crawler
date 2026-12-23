@@ -22,7 +22,7 @@ it. Sessions add to it. Moving an item into an issue deletes it here.
 Chunks may run side by side when their file lists don't overlap. A chunk that touches the engine, or anything players
 see, runs the `reviewer` before the push (`CLAUDE.md`, Pushing); `engine.ts` edits also need `§8.1 exception` lines.
 
-Open now: no chunk.
+Open now: chunks Y and Z, side by side but for Z's last item, which waits for Y.
 
 ## Owner decisions (1 Dec 2026)
 The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
@@ -137,6 +137,16 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   (`attackFrom`), and the level-up screen shows each quick-slot spell's damage before and after a point of Intelligence. Kept
   as built: the dearest shop armor, `F` resting until recovered, and Magic Arrow's numbers. [22 Dec 2026]
 
+- Open, from AI playtest rounds 12-13 ([`playtests/2026-12-23-rounds-12-13.md`](playtests/2026-12-23-rounds-12-13.md)):
+  1. The stairs down are put on the tile farthest from the arrival (`src/engine/dungeon/layout/layoutStrategy.ts:436`), so
+     17 of 20 testers explored most of a floor before finding them. Options: (1) on floors 1-4 only, put them a middling
+     distance away, (2) keep them, and hint at their direction once a good part of the floor is explored, (3) keep. Rec:
+     Option 1: those floors teach, and one that is learned should be quick to leave. [23 Dec 2026]
+  2. Floors 1-4 have no event of their own, and 9 of 10 title-screen testers asked for one on floor 1. The decision of
+     21 Dec keeps those floors for teaching, with no floor-1 goal. Options: (1) one small, safe event on floor 1 that
+     teaches a mechanic, such as a villager to free, (2) keep as decided. Rec: Option 1, with an idea shown to the owner
+     before it is built. [23 Dec 2026]
+
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).
   What testers praised most points the way: the raid's countdown and rescues, the Altar of Tyr's choice with a lasting
@@ -145,6 +155,65 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The natives of floors 5-9 attack for less than floor 1's rat (13) since the early hits were raised: skeleton 7, wolf 8,
   nisse 6, Glacier-Borer 9, winter hag 4 (`src/content/cotw/monsters/`). From a defense of 11 up both deal 2, but a
   lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
+
+## Chunk Y: numbers and words that mislead (`src/engine/magic/castNumbers.ts`, `src/engine/magic/spellPipeline.ts`, `src/content/cotw/`, `src/ui/firstStatRow.ts`, `src/ui/potionRow.ts`, `src/ui/inventory/`, `src/ui/shop/`, `src/ui/sidebar/`, `src/ui/hints/`)
+- A spell's shown damage leaves out its grimoire slot's Power: `effectiveSpellPower` (`castNumbers.ts:211`) never reads
+  `powerMultiplier`, which the cast applies (`spellPipeline.ts:572`). The aim card, quick bar, spellbook and level-up screen
+  say 9 where Magic Arrow hits for 11, and the level-up screen says "9 → 9" for a point of Intelligence that raises the real
+  hit. [23 Dec 2026, AI playtest rounds 12-13, 1 tester; read in the code]
+- Giant's Blood never says what it gives: its first line is told in town, where no tier applies, so `withBonus` adds nothing
+  and `tellOnce('stirs')` spends it; floor 1's tier has no line of its own (`src/content/cotw/giantBlood.ts`). Tell it on
+  floor 1, test it from floor 0 (`giantBlood.test.ts:92` starts on 9), and give the numbers on the condition too
+  (`src/ui/sidebar/sidebarModel.ts:138`, `src/ui/characterMenu/characterTab.ts:417`). [23 Dec 2026, AI playtest rounds 12-13, 5 of 10; reproduced]
+- The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
+  (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
+  only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
+  chunk V; 3 of 4 testers in AI playtest round 11, 14 of 20 in rounds 12-13]
+- "First spell stat: Power" at hero creation speaks of a grimoire and steps the player hasn't met (`index.html:168`,
+  `src/ui/firstStatRow.ts:34`): say what it does to Magic Arrow. [23 Dec 2026, AI playtest rounds 12-13, 6 of 10]
+- The rite: nothing says the coven can be stopped, its timer runs on once both warlocks are dead, and it vanishes a turn
+  before dawn (`src/content/cotw/prologue.ts:210`, `:285`, `:424`). [23 Dec 2026, AI playtest rounds 12-13, 4 of 10]
+- Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
+  F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8; 3 of 10 testers in round 12]
+- Belts compare as "same stats": what a belt holds isn't compared (`src/ui/inventory/inventoryTab.ts:702`,
+  `itemDetail.ts:64`, `itemInspector.ts:319`). [23 Dec 2026, AI playtest rounds 12-13, 4 testers]
+- The potion row's tooltip doesn't say what the potion does (`src/ui/potionRow.ts:239`). [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
+- The shop's Buy count is higher than its rows, and "×2" doesn't say whether the price is for one or both
+  (`src/ui/shop/shopDialog.ts:782`, `src/ui/stackLabel.ts:22`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+- A pile on the ground reads "Potion +2", like an enchantment, for two more items (`src/ui/sidebar/combatSidebar.ts:269`).
+  [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+- The stone's "What its neighbours lend bursts where you left" can't be understood where it is read
+  (`src/content/cotw/spells.ts:144`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+- Heal at full health spends its Seiðr and logs 0 healed (`src/engine/magic/spellPipeline.ts:685`): refuse it free, as an
+  aim at nothing is. [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+
+## Chunk Z: walking, aiming and traps (`src/main.ts`, `src/ui/autoExplore.ts`, `src/ui/autoPickup.ts`, `src/ui/autoRestRunner.ts`, `src/ui/navigation.ts`, `src/ui/console/`, `src/ui/keyLabel.ts`, `src/ui/title-screen.ts`, `src/rendering/mapPointer.ts`, `src/engine/dungeon/traps.ts`, `src/engine/actions/stairs.ts`)
+- With the aim open, a click meant as a walk fires at bare floor: `onAimFire` (`src/main.ts:1458`) calls `confirmFire`
+  directly, past the "nothing in sight" warning Enter gets (`confirmKey`, `src/rendering/targeting-overlay.ts:140`).
+  [23 Dec 2026, AI playtest rounds 12-13, 4 testers wasted a spell]
+- A failed disarm reads as a new trap: "Your tools slip!" is returned but not logged (`src/engine/dungeon/traps.ts:205`),
+  and the pit's line says "hidden" for a trap already found (`:117`). The button gives no odds
+  (`src/ui/console/consoleModel.ts:129`), and a pit takes 10. [23 Dec 2026, AI playtest rounds 12-13, 3 of 10]
+- Auto-explore and auto-pickup take items until the hero is Burdened, and take back what was just dropped
+  (`src/ui/autoExplore.ts:151`, `src/ui/autoPickup.ts:52`). [23 Dec 2026, AI playtest rounds 12-13, 2 of 10]
+- Resting plays at 30 ms a turn at any length (`src/ui/autoRestRunner.ts:47`); quicken a long rest as long walks do.
+  [23 Dec 2026, AI playtest rounds 12-13, 14 of 20]
+- The Stairs button only works on the stairs, and its refusal says "climb" to a player going down (`src/main.ts:1259`,
+  `src/engine/actions/stairs.ts:108`): walk to known stairs. [23 Dec 2026, AI playtest rounds 12-13, 3 of 10]
+- `⇧O` is read as O, which opens the Story tab (`src/ui/keyLabel.ts:54`): write "Shift+O" where there is room.
+  [23 Dec 2026, AI playtest rounds 12-13, 3 of 10]
+- F pressed again as a foe dies on the stairs takes the stairs: the "press again" guard holds resting only
+  (`src/ui/console/contextKeyGuard.ts:18`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+- "No clear path" doesn't say that a known trap is what blocks the way (`src/ui/navigation.ts:190`,
+  `src/ui/autoExplore.ts:29`). [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
+- Poison stops a walk at every step, since any lost health does (`src/ui/navigation.ts:280`). [23 Dec 2026, AI playtest rounds 12-13, 1 tester]
+- A map click while effects play is dropped without a word, where a key is kept (`src/rendering/mapPointer.ts:234`).
+  [23 Dec 2026, AI playtest rounds 12-13, with the 13 who found input lost after a spell]
+- Rerolling the attributes at hero creation can't be undone (`rerollStats`, `src/ui/title-screen.ts:455`): offer the last
+  roll back. [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
+- In the inventory, T (take) does nothing until an item is selected, and E falls through to the Character tab
+  (`src/ui/inventory/inventoryController.ts:690`, `:702`, `:751`; run after chunk Y, which shares the folder).
+  [23 Dec 2026, AI playtest rounds 12-13, 2 testers]
 
 ## Unsorted
 - The shop at UI scale 1.5 on 1366x768 fits, with no room to spare: no line of a description shows before scrolling, Astrid's
@@ -156,10 +225,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   "expected 11 to be 10", most likely from its last line, the replay ending a turn later than it should (the line was not
   noted). Not reproduced in 6 runs of the file alone nor in the full runs since; its hero is rolled without a seed. Find the
   cause: a replay that drifts would spoil a bug report. [21 Dec 2026, chunk P]
-- The kill-rite tip (`killRite`, `src/content/cotw/hints.ts`) still shows at the first creature with a rite in sight
-  (`hintsMetByState`, `src/ui/hints/hintModel.ts`), on floors 1-3 too, where no rite yields anything: under learning stones
-  only a shard's carrier does (`KillRiteManager.evaluate`), and the first stone is on floor 4. Show it then. [21 Dec 2026,
-  chunk V; 3 of 4 testers in AI playtest round 11]
 - Kept key (`opensSomething`, `src/rendering/input-handler.ts`): with `C` unbound from Smart Close Door in Settings,
   `C` still asks which door, but `C` then a direction pressed while effects play steps the hero instead: also test
   `isFixedKey('closeDoor', e)`. And no test holds the companion wheel's key through the direction pressed for it
@@ -176,8 +241,6 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   must prune `eslint-suppressions.json`, a rail, so it waits for a second look that runs. [19 Dec 2026]
 - In the night raid three Haiku testers lost track of their own hero and couldn't tell villagers from thralls; one
   chased figures for 25 turns. Not traced to the code. [20 Dec 2026, AI playtest round 8]
-- Hrefna can stand on the plaza tile where the warlock's coins drop, stranding them: her tile can't be entered and
-  F talks to her. Her placement was not checked. [20 Dec 2026, AI playtest round 8]
 - Unconfirmed, one tester each: Heal showing "Piercing" from its grimoire slot (`src/content/cotw/grimoires.ts:82`);
   an empty purse with an orange "Artifact" corner (`src/ui/inventory/itemTone.ts:47` gives coins no frame tone).
   [20 Dec 2026, AI playtest rounds 7-8]

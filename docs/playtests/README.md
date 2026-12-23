@@ -79,3 +79,4 @@ How the pipeline was planned and built: [pipeline-plan.md](pipeline-plan.md).
 - [2026-12-20, round 9](2026-12-20-round-9.md): ten Sonnet testers; all quit on their own, eight on floor 1, bored.
 - [2026-12-20, round 10](2026-12-20-round-10.md): five Sonnet testers given floor 4 as a goal; four reached it, never in danger.
 - [2026-12-21, round 11](2026-12-21-round-11.md): four Sonnet testers after the fixes; hits register, but all still stopped on floor 1.
+- [2026-12-23, rounds 12 and 13](2026-12-23-rounds-12-13.md): twenty Sonnet testers, ten from the title and ten from floor 1, with their feedback by category.

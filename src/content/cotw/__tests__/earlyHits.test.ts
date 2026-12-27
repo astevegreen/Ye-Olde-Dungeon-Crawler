@@ -61,7 +61,7 @@ describe('early hits count (floors 1-4, Medium)', () => {
   });
 
   it('the pack hunters stay at 2, and the lone bruisers hit harder', () => {
-    expect(hitsOn(4, heroOn(4))).toEqual({ giant_rat: 3, kobold: 2, goblin: 3, orc: 4, hoarfrost_skraeling: 2, brim_howler: 2, skratti: 2 });
+    expect(hitsOn(4, heroOn(4))).toEqual({ giant_rat: 3, kobold: 2, goblin: 3, orc: 4, hoarfrost_skraeling: 2, brim_howler: 2, skratti: 2, warded_thrall: 2 });
   });
 
   it('the weakest hero that can be rolled takes 5 at most', () => {

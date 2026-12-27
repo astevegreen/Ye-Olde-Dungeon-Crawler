@@ -2,7 +2,7 @@ import type { PixelSprite } from '../../../engine';
 import { bake, type Model } from './sculpt/kit';
 import { PORTRAIT_GRID } from './sculpt/portraitKit';
 import { mimirPortrait, nidhoggPortrait } from './sculpt/portraits';
-import { covenThrallPortrait, draugrPortrait, draugrWarriorPortrait, pitDraugrPortrait } from './sculpt/portraitsDraugr';
+import { covenThrallPortrait, draugrPortrait, draugrWarriorPortrait, pitDraugrPortrait, wardedThrallPortrait } from './sculpt/portraitsDraugr';
 import { kirkegrimPortrait, mylingPortrait, rootWraithPortrait } from './sculpt/portraitsRestless';
 import { narPortrait, silverWightPortrait, skeletonPortrait } from './sculpt/portraitsWalkingDead';
 import { brimHowlerPortrait, rimeWolfPortrait, wolfPortrait } from './sculpt/portraitsWolves';
@@ -113,6 +113,7 @@ export const COTW_PORTRAITS: Record<string, PixelSprite> = {
   draugr_warrior: portrait(draugrWarriorPortrait),
   deep_lode_pit_draugr: portrait(pitDraugrPortrait),
   prologue_coven_thrall: portrait(covenThrallPortrait),
+  warded_thrall: portrait(wardedThrallPortrait),
   giant_rat: portrait(giantRatPortrait),
   glacier_borer: portrait(glacierBorerPortrait),
   rotwood_crawler: portrait(rotwoodCrawlerPortrait),

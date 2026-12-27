@@ -43,6 +43,7 @@ export const COTW_FAMILY_SPRITES: Record<string, PixelSprite> = {
     pal: { mon1_rustMail: 'mon1_dustMail', mon1_corpse: 'mon1_corpseDust', mon1_beard: '#c8c0ae', mon1_shroud: '#5a5246' },
   }),
   prologue_coven_thrall: sculpted(draugrModel, { kind: 'thrall' }),
+  warded_thrall: sculpted(draugrModel, { kind: 'warded' }),
   myling: sculpted(ghostModel, { kind: 'myling' }),
   kirkegrim: sculpted(ghostModel, { kind: 'grim' }),
   root_wraith: sculpted(ghostModel, { kind: 'root' }),

@@ -45,6 +45,11 @@ export const COTW_KILL_RITES: Record<string, KillRiteDefinition> = {
     requiredDamageElement: 'physical',
     hintVerse: 'A goblin respects nothing but the blade.\nGive it one.',
   },
+  warded_thrall: {
+    essenceElement: 'physical',
+    requiredDamageElement: 'physical',
+    hintVerse: 'The troll-wives cut their wards against galdr,\nand never gave a thought to iron.',
+  },
   orc: {
     essenceElement: 'physical',
     requiredDamageElement: 'physical',

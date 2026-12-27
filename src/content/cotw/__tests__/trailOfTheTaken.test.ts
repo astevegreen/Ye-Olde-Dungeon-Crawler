@@ -7,14 +7,16 @@ import { TrapInstance } from '../../../engine/dungeon/traps';
 import { Player } from '../../../engine/entities/player';
 import { deserializeGame, serializeGame } from '../../../engine/storage/serializer';
 import { NPC } from '../../../engine/entities/npc';
-import { Monster, MovementAction, SearchAction, WaitAction, getFlag, setFlag, incrementCounter } from '../../../engine';
+import { Monster, MovementAction, SearchAction, WaitAction, getCounter, getFlag, setFlag, incrementCounter } from '../../../engine';
 import type { ChoiceDefinition } from '../../../engine';
 import { cotwManifest } from '../index';
+import { GATEWARD_HEARD_FLAG, PROLOGUE_ENDED_FLAG } from '../prologue';
 import { COTW_GRIMOIRES } from '../grimoires';
 import { COTW_QUEST } from '../quest';
 import { COTW_TERRAIN_SPRITES } from '../terrain';
 import { COTW_CHOICES } from '../choices';
 import { COTW_FIRST_TIME_HINTS } from '../hints';
+import { getObjectiveLine } from '../../../ui/console/consoleModel';
 import { COTW_DEEPEST_FLOOR_COUNTER } from '../spellTablets';
 import { populateHomecoming, GUDRUN_POSITION } from '../homecoming';
 import { rescueCaptiveVillager } from '../hostageRitual';
@@ -122,6 +124,30 @@ describe('the trail of the taken', () => {
     const heard = said('nocking');
     for (let i = 0; i < 20; i++) engine.handlePlayerAction(new WaitAction(player));
     expect(said('nocking')).toBe(heard);
+  });
+
+  it('makes the knocking the goal, with a bearing, from the first knock until she is found', () => {
+    const { engine, gudrun, stepTo } = floorOne(SEEDS[2]);
+    const goal = () => getObjectiveLine(engine);
+    // The run as it stands under the cellar: the raid over, floor 1 the deepest.
+    setFlag(engine.worldState, PROLOGUE_ENDED_FLAG, true);
+    incrementCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER, 1 - getCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER));
+    expect(goal()?.text).not.toContain('knocking');
+    stepTo(gudrun.x, gudrun.y + 6);
+    expect(goal()?.text).toContain('Someone is knocking');
+    expect(goal()?.text).not.toContain('Gudrun');
+    expect(goal()?.bearing).toMatch(/^knocking 6 .*N/);
+    setFlag(engine.worldState, GUDRUN_FOUND_FLAG, true);
+    expect(goal()?.text).not.toContain('knocking');
+  });
+
+  it('gives the goal up at floor 4, whose learning stone comes first', () => {
+    const { engine, gudrun, stepTo } = floorOne(SEEDS[2]);
+    for (const flag of [PROLOGUE_ENDED_FLAG, GATEWARD_HEARD_FLAG]) setFlag(engine.worldState, flag, true);
+    stepTo(gudrun.x, gudrun.y + 6);
+    expect(getObjectiveLine(engine)?.text).toContain('Someone is knocking');
+    incrementCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER, 4 - getCounter(engine.worldState, COTW_DEEPEST_FLOOR_COUNTER));
+    expect(getObjectiveLine(engine)?.text).toContain('learning stone');
   });
 
   it('counts only turns toward the next knock, not a free action', () => {

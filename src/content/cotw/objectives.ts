@@ -5,6 +5,7 @@ import { COTW_DEEPEST_FLOOR_COUNTER } from './spellTablets';
 import { HEARTH_TEAR_AWAY_FLAG, HEARTH_TEAR_FALLEN_FLAG, HEARTH_TEAR_LEFT_FLAG, HEARTH_TEAR_RETURNED_FLAG, RELIC_RECOVERED_FLAG } from './relic';
 import { COTW_PROLOGUE, PROLOGUE_ENDED_FLAG, PROLOGUE_OBJECTIVES } from './prologue';
 import { FIRST_STONE_READ_FLAG } from './firstSpell';
+import { GUDRUN_FOUND_FLAG, GUDRUN_ID, KNOCKING_HEARD_FLAG } from './trailOfTheTaken';
 
 const SHOP_VISITED_FLAG = 'cotw_shop_visited';
 const SHOPKEEPER_IDS = COTW_TOWN.npcs.filter((npc) => npc.role === 'merchant').map((npc) => npc.id);
@@ -41,6 +42,17 @@ export const COTW_OBJECTIVES: ObjectiveDefinition[] = [
     id: 'cotw_objective_portal_home',
     text: 'Níðhögg is driven off. Step onto the path of light where it fled.',
     availableWhenFlag: 'nidhogg_root_sealed',
+  },
+  {
+    // From the first knock heard until she is found, with a bearing (owner, 23 Dec 2026). It gives
+    // way at floor 4, whose learning stone is the errand there; nothing here names her. Ahead of the
+    // raid's lines: a hero can come down without hearing Hallvard out.
+    id: 'cotw_objective_knocking',
+    text: 'Someone is knocking behind the rock on floor 1. Follow the drag marks and find them.',
+    availableWhenFlag: KNOCKING_HEARD_FLAG,
+    doneWhenAnyFlag: [GUDRUN_FOUND_FLAG],
+    doneWhenCounterAtLeast: { counter: COTW_DEEPEST_FLOOR_COUNTER, value: 4 },
+    pointTo: { entityIds: [GUDRUN_ID], label: 'knocking' },
   },
   // The night raid and its aftermath, ahead of the run's first errand.
   ...PROLOGUE_OBJECTIVES,

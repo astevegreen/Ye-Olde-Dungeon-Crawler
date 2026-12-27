@@ -74,6 +74,27 @@ export const LEGACY_COTW_MONSTERS: Record<string, MonsterDefinition> = {
       itemDrop(0.25, 'dagger'),
     ],
   },
+  // Slow, brittle, and proof against Magic Arrow: the early foe arrows alone don't beat (wardedThrall.ts).
+  warded_thrall: {
+    id: 'warded_thrall',
+    name: 'Warded Thrall',
+    minFloor: 2,
+    stats: { hp: 16, maxHp: 16, attack: 12, defense: 1 },
+    speed: 85,
+    aiType: 'melee',
+    resistances: { arcane: 'immune' },
+    fleeHealthPercent: 0,
+    xpValue: 25,
+    tags: ['draugr', 'undead'],
+    lootTable: [
+      {
+        chance: 0.6,
+        generate: coinDrop(1),
+      },
+      itemDrop(0.25, 'hearth_broth_flask'),
+      itemDrop(0.15, 'wooden_shield'),
+    ],
+  },
   skeleton: {
     id: 'skeleton',
     name: 'Skeleton',

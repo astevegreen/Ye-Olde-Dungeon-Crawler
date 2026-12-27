@@ -74,8 +74,8 @@ export const COTW_ITEM_FAMILIES: ItemFamilyConfig = {
           name: 'Enchanted',
           prefix: 'Enchanted',
           spellDamageMultiplier: 1.2,
-          manaCostDiscount: 2,
-          description: 'Enchanted: arcane conductivity, +20% spell damage, spells cost 2 less.',
+          manaCostDiscount: 1,
+          description: 'Enchanted: arcane conductivity, +20% spell damage, spells cost 1 less.',
         },
         {
           minFloor: 10,

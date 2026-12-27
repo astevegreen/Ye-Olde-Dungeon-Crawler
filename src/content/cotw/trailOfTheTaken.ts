@@ -22,6 +22,8 @@ export const GUDRUN_ID = 'npc-gudrun';
 export const GUDRUN_NAME = 'Gudrun of the Far Farm';
 /** The hero found her: what she tells them, and what Leif says of it at the altar. */
 export const GUDRUN_FOUND_FLAG = 'gudrun_found';
+/** The hero has heard her: finding her is the goal (objectives.ts) until they do, or floor 4. */
+export const KNOCKING_HEARD_FLAG = 'taken_trail_knocking_heard';
 /** By this floor the watch has found her, if the hero has not. */
 const DUG_OUT_FLOOR = 5;
 
@@ -253,6 +255,7 @@ function knock(engine: EngineContext, door: Cell, searched: boolean): void {
   if (away <= SEARCH_REACH && engine.player.y > door.y) {
     if (!getFlag(engine.worldState, AT_THE_WALL_FLAG)) {
       setFlag(engine.worldState, AT_THE_WALL_FLAG, true);
+      setFlag(engine.worldState, KNOCKING_HEARD_FLAG, true);
       engine.log('The marks run up to bare rock and stop. Someone is knocking on the other side. There must be a door here: search for it.');
       engine.emitGameEvent({ type: KNOCKING_EVENT, turn: engine.turnCount, actorId: engine.player.id });
       return;
@@ -263,6 +266,7 @@ function knock(engine: EngineContext, door: Cell, searched: boolean): void {
     }
   }
   if (incrementCounter(engine.worldState, KNOCK_COUNTER, 1) % KNOCK_EVERY !== 1) return;
+  setFlag(engine.worldState, KNOCKING_HEARD_FLAG, true);
   engine.log(`Knocking, slow and faint, from behind the rock to the ${bearing(engine.player, door)}.`);
 }
 

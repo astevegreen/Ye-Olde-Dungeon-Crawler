@@ -21,7 +21,8 @@ function notchedBlade(x: number, y: number, ang: number, len: number, w: number,
  * The draugr: the barrow-corpse. Blue-grey skin, rusted mail, a bronze-rimmed helm, white
  * beard-wisps, violet eyes and rime on the shoulders; each kind carries what it died holding.
  * Kinds: `warrior` (helm, shield, notched blade), `ancient` (crown, sword, long beard, taller),
- * `pit` (miner's helm, pick, dead lantern) and `thrall` (rags, chains, the coven's rune).
+ * `pit` (miner's helm, pick, dead lantern), `thrall` (rags, chains, the coven's rune) and `warded`
+ * (the thrall behind a grave-board cut with wards, the runes lit).
  */
 export function draugrModel(f: number, v: FamilyVariant): PrimTree {
   const kind = v.kind || 'warrior';
@@ -29,7 +30,8 @@ export function draugrModel(f: number, v: FamilyVariant): PrimTree {
   const sw = sway(f);
   const anc = kind === 'ancient';
   const pit = kind === 'pit';
-  const thr = kind === 'thrall';
+  const warded = kind === 'warded';
+  const thr = kind === 'thrall' || warded;
   const hx = anc ? 16.4 : pit ? 18.6 : thr ? 18.2 : 17.8;
   const hy = (anc ? 8.6 : pit ? 10.8 : thr ? 11 : 9.6) + b * 0.3;
   const ty = 17.4 + b * 0.2;
@@ -130,6 +132,17 @@ export function draugrModel(f: number, v: FamilyVariant): PrimTree {
     o.push(K(10.4, ty - 3.4, 10.4, ty + 5.8, 0.55, 0.55, 'mon1_rust', { fl: 0.6 }), K(6.6, ty + 1.2, 14.2, ty + 1.2, 0.5, 0.5, 'mon1_rust', { fl: 0.6 }));
     o.push(E(10.4, ty + 1.2, 1.5, 1.5, 'bronze'));
     o.push(P([7.6, ty - 3.2, 9, ty - 4.8, 10.2, ty - 3.8, 11.4, ty - 5, 12.8, ty - 3.4, 11, ty - 2.6, 9, ty - 2.6], 'mon1_rime', { bv: 0.4 }));
+  }
+
+  // the ward-board, a coffin plank held out before it
+  if (warded) {
+    const x = 10;
+    const y = ty + 2.4 + b * 0.2;
+    o.push(P([x - 4.4, y - 7.4, x - 1, y - 8.6, x + 3.8, y - 7.6, x + 4.4, y + 6.4, x + 1.2, y + 7.6, x - 4, y + 6.6], 'woodDark', { bv: 0.9 }));
+    o.push(K(x - 4, y - 4.8, x + 4, y - 4.8, 0.5, 0.5, 'iron'), K(x - 3.8, y + 4.4, x + 4.1, y + 4.4, 0.5, 0.5, 'iron'));
+    o.push(K(x, y - 3.6, x, y + 3.4, 0.5, 0.5, 'mon1_hex'), K(x, y - 0.6, x + 2.6, y - 3.2, 0.45, 0.45, 'mon1_hex'), K(x, y - 0.6, x - 2.6, y - 3.2, 0.45, 0.45, 'mon1_hex'));
+    o.push(K(x - 2.2, y + 2.2, x + 2.2, y + 2.2, 0.4, 0.4, 'mon1_hex'));
+    o.push(Lt(x, y - 0.6, 6, '#8c84ff', 0.7));
   }
 
   // front arm and weapon

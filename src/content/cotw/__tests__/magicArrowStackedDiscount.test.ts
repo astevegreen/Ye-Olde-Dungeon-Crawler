@@ -13,8 +13,8 @@ import { COTW_SPELLS } from '../spells';
 import { cotwManifest } from '../index';
 
 // Sprint B9 (#46): one town-start soak seed (17 Oct) cast Magic Arrow for no Seiðr: the hero
-// wore Enchanted, Arcane and Archmage's gear, whose flat discounts (2 + 4 + 6) outweigh its
-// cost. Since 5fe6181d a spell that costs mana costs at least 1; this proves it on the cast.
+// wore Enchanted, Arcane and Archmage's gear, whose flat discounts (then 2 + 4 + 6, now 1 + 4 + 6)
+// outweigh its cost. Since 5fe6181d a spell that costs mana costs at least 1; this proves it on the cast.
 
 describe('B9 · Magic Arrow under stacked flat discounts still costs Seiðr', () => {
   it('a hero wearing Enchanted, Arcane and Archmage’s gear spends the turn and exactly 1 Seiðr', () => {
@@ -39,8 +39,8 @@ describe('B9 · Magic Arrow under stacked flat discounts still costs Seiðr', ()
       discounts.push(modifier.manaCostDiscount ?? 0);
       expect(hero.inventory.paperdoll.equip(item, slot).success).toBe(true);
     }
-    expect(discounts).toEqual([2, 4, 6]);
-    expect(2 + 4 + 6).toBeGreaterThanOrEqual(arrow.manaCost);
+    expect(discounts).toEqual([1, 4, 6]);
+    expect(1 + 4 + 6).toBeGreaterThanOrEqual(arrow.manaCost);
 
     hero.energy = 100;
     const before = hero.mana;

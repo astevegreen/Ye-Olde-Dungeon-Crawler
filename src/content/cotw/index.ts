@@ -60,6 +60,7 @@ import { COTW_HOMECOMING_HOOK } from './homecoming';
 import { GUDRUN, TRAIL_FLOOR, TRAIL_HOOK, TRAIL_VAULT_ID } from './trailOfTheTaken';
 import { COTW_PROLOGUE, COVEN_CHANNELER_STRATEGY, PROLOGUE_HOOKS, PROLOGUE_TIMED_EVENT } from './prologue';
 import { COTW_TILES } from './tiles';
+import { WARDED_THRALL_HOOK } from './wardedThrall';
 import { COTW_TOWN_FURNISHING_HOOK } from './townFurnishings';
 import { COTW_TOWN_STAGES_HOOK } from './townStages';
 import { COTW_HREFNA_HOOK } from './hrefna';
@@ -220,6 +221,7 @@ export const cotwManifest: GameContentManifest = {
     DEEPEST_FLOOR_HOOK,
     COTW_ZONE_VIGNETTES_HOOK,
     TRAIL_HOOK,
+    WARDED_THRALL_HOOK,
     COTW_SVART_TAUNT_HOOK,
     OATH_SIDE_HOOK,
     COTW_TOWN_REACTIVE_HOOK,

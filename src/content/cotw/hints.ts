@@ -1,4 +1,5 @@
 import { KNOCKING_EVENT } from './trailOfTheTaken';
+import { WARD_DRANK_EVENT } from './wardedThrall';
 import type { ActionHook, GameContentManifest } from '../../engine';
 import { getFlag, setFlag } from '../../engine';
 
@@ -16,6 +17,11 @@ export const COTW_FIRST_TIME_HINTS: NonNullable<GameContentManifest['firstTimeHi
     title: 'Hidden doors',
     showOn: [{ type: KNOCKING_EVENT }],
     text: 'Some doors are hidden in the rock. Stand near the wall and search with {key:search}; it can take a few tries.',
+  },
+  wardedThrall: {
+    title: 'Warded foes',
+    showOn: [{ type: WARD_DRANK_EVENT }],
+    text: 'The runes on a Warded Thrall drink Magic Arrow whole. Save your Seiðr: it is slow and brittle, so walk into it and strike with your weapon.',
   },
   killRite: {
     title: 'Kill rites',

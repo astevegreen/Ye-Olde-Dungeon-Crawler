@@ -196,18 +196,15 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
      floor-1 goal". Built, the owner's pick of three story ideas: the trail of the taken (`src/content/cotw/trailOfTheTaken.ts`),
      drag marks to a hidden door and Young Leif's mother behind it. [23 Dec 2026]
 
-- Open, from AI playtest rounds 14-15 ([`playtests/2026-12-23-rounds-14-15.md`](playtests/2026-12-23-rounds-14-15.md)):
-  1. The trail of the taken: 17 of 23 testers heard the knocking on floor 1 and four reached the door; all four found
-     Leif's mother. Options: (1) the first knock becomes the goal line, with a direction, until she is found, (2) auto-explore
-     also stops at the first knock, (3) keep. Rec: Option 1. [23 Dec 2026]
-  2. Fights on floors 1-4 are won by Magic Arrow and a rest; ten of fifteen Sonnet testers asked for fights that need more.
-     Options: (1) from floor 2, one kind of foe that arrows alone don't answer, no deadlier than the rest, (2) stronger
-     foes, (3) keep, and put variety from floor 5 down. Rec: Option 1: it still teaches, as decided on 21 Dec. [23 Dec 2026]
-  3. Dark ground: 18 of 30 testers had trouble reading it. Explored floor out of sight has a contrast of about 1.14 to 1 with
-     unexplored black. Options: (1) lighten explored floor and wall edges for everyone, (2) a brightness setting,
-     (3) keep. Rec: Option 1. [23 Dec 2026]
-  4. Enchanted gear takes 2 Seiðr off every spell from floor 1, so Magic Arrow costs 1 instead of 3
-     (`src/content/cotw/itemFamilies.ts:77`). Options: (1) 1 off on the first tier, (2) keep. Rec: Option 1. [23 Dec 2026]
+- 23 Dec 2026, owner ("1", the recommended option on each of the four questions from AI playtest rounds 14-15,
+  [`playtests/2026-12-23-rounds-14-15.md`](playtests/2026-12-23-rounds-14-15.md)). Built:
+  1. The first knock on floor 1 becomes the goal line, with a direction, until Leif's mother is found or the hero reaches
+     floor 4, whose learning stone is the goal there (`objectives.ts`).
+  2. The Warded Thrall, from floor 2: Magic Arrow does nothing to it, a weapon does, and it hits no harder than a kobold
+     (`monsters/legacy.ts`, `wardedThrall.ts`).
+  3. Dungeon floors and wall edges are lighter for everyone: explored floor went from 1.13 to 1.36 to 1 against
+     unexplored black on floors 1-9 (`terrain/index.ts`).
+  4. The first Enchanted tier takes 1 Seiðr off a spell, not 2 (`itemFamilies.ts`). [23 Dec 2026]
 
 ## Later content
 - More engaging content below the four teaching floors, from floor 5 down: the owner's ask of 21 Dec (Owner decisions).

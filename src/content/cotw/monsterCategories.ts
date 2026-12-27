@@ -18,6 +18,7 @@ export const COTW_MONSTER_CATEGORIES: MonsterCategoryDefinition[] = [
       'draugr_warrior',
       'draugr',
       'prologue_coven_thrall',
+      'warded_thrall',
       'deep_lode_pit_draugr',
       'haugbui',
       'cinder_gilded_duergar',

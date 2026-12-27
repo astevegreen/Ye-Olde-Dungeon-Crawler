@@ -15,7 +15,7 @@ const CREATURES = [
   'miniboss_maw_herald', 'miniboss_marrow_eater', 'glod', 'ividja',
   'root_bound_berserker', 'ironwood_troll_wife', 'malice_weaver', 'hel_warden',
   'myling', 'kirkegrim', 'root_wraith', 'skeleton', 'nar', 'silver_wight',
-  'wolf', 'prologue_rime_wolf', 'brim_howler', 'draugr_warrior', 'deep_lode_pit_draugr', 'prologue_coven_thrall',
+  'wolf', 'prologue_rime_wolf', 'brim_howler', 'draugr_warrior', 'deep_lode_pit_draugr', 'prologue_coven_thrall', 'warded_thrall',
   'giant_rat', 'glacier_borer', 'rotwood_crawler', 'quicksilver_leech',
   'kobold', 'kobold_shaman', 'goblin', 'hoarfrost_skraeling', 'troll_wife_warlock', 'prologue_coven_warlock', 'winter_hag',
   'dark_sorcerer', 'sol_brand_zealot', 'cave_troll', 'ogre', 'orc', 'jotun_champion', 'fire_giant',

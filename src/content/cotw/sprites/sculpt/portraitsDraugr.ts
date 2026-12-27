@@ -4,7 +4,7 @@ import './materials';
 
 /* The draugr and its kin (waves 9a and 9d, group C): the ancient draugr, the Warrior, the Pit-Draugr and the Coven Thrall. Conventions: portraitKit.ts. */
 
-type Kin = 'ancient' | 'warrior' | 'pit' | 'thrall';
+type Kin = 'ancient' | 'warrior' | 'pit' | 'thrall' | 'warded';
 
 /** Frost rime crusting a shoulder, along a quadratic from (x0, y0) to (x1, y1). */
 function crust(x0: number, y0: number, x1: number, y1: number, cy: number, sd: number): Prim[] {
@@ -62,9 +62,10 @@ function notchedBlade(gx: number, gy: number, tx: number, ty: number, w0: number
  *   thrall's iron neck-ring and a chain, bare ribs under rags, the troll-wives'
  *   death-rune daubed on its chest glowing up into its face; a manacled hand;
  *   snow falling on the night of the raid.
+ * warded: the same slave behind a grave-board cut with lit wards, one more on its brow.
  */
 function draugrKin(f: number, kind: Kin): PrimTree {
-  const anc = kind === 'ancient', war = kind === 'warrior', pit = kind === 'pit', thr = kind === 'thrall';
+  const anc = kind === 'ancient', war = kind === 'warrior', pit = kind === 'pit', warded = kind === 'warded', thr = kind === 'thrall' || warded;
   const b = breath(f), s = sway(f);
   const g = [1, 0.78, 1.22, 0.9][f % 4];
   const o: Out = [];
@@ -323,7 +324,17 @@ function draugrKin(f: number, kind: Kin): PrimTree {
       o.push(K(gx + l - i * 0.2 + 0.2, y + 0.4, gx + l - i * 0.2 - 0.6, y + 1.6, 0.5, 0.25, 'boneOld', { ink: -0.14 })); // a long grave-nail
     }
     o.push(K(gx - 3.6, gy + 1.8, gx + 2.6, gy + 2.6, 1.2, 1, SK, { ink: 0.1 })); // thumb
-    o.push(crust(0, 83, 30, 75 + by, 76, 1));
+    if (warded) {
+      // the ward-board, a coffin plank raised before its shoulder, and the ward on its brow
+      const wy = by * 0.5, wi = (g - 1) * 0.4, WH = 'scr_thrallHex';
+      o.push(P([1, 97, 0, 50 + wy, 13, 45 + wy, 33, 49 + wy, 35, 97], 'scr_warWood', { bv: 3, n: [0.1, -0.1, 1] }));
+      o.push(K(12, 48 + wy, 11, 97, 0.6, 0.6, 'scr_warWood', { ink: -0.4 }), K(24, 48.5 + wy, 25, 97, 0.6, 0.6, 'scr_warWood', { ink: -0.4 }));
+      o.push(K(0.5, 56 + wy, 33.4, 56 + wy, 1.7, 1.7, 'scr_thrallIron'), K(0.5, 91 + wy, 34.8, 91 + wy, 1.7, 1.7, 'scr_thrallIron'));
+      o.push(K(18, 61 + wy, 18, 87 + wy, 1.3, 1.3, WH, { ink: wi }), K(18, 72 + wy, 28, 62 + wy, 1.2, 1.1, WH, { ink: wi }), K(18, 72 + wy, 8, 62 + wy, 1.2, 1.1, WH, { ink: wi }));
+      o.push(K(9, 82 + wy, 27, 82 + wy, 1.1, 1.1, WH, { ink: wi }));
+      o.push(K(fx, fy - 13, fx, fy - 7, 0.8, 0.7, WH, { ink: wi }), K(fx, fy - 10.4, fx + 3, fy - 13, 0.7, 0.6, WH, { ink: wi }), K(fx, fy - 10.4, fx - 3, fy - 13, 0.7, 0.6, WH, { ink: wi }));
+      o.push(Lt(18, 72, 34, '#8c84ff', 0.7 * g, 10));
+    } else o.push(crust(0, 83, 30, 75 + by, 76, 1));
     o.push(Lt(49, 80, 44, '#8c84ff', 0.85 * g, 10));
     return o;
   }
@@ -413,4 +424,9 @@ export function pitDraugrPortrait(f: number): PrimTree {
 /** The troll-wives' raised slave: bare ribs, the iron thrall-collar, the death-rune glowing on its chest, snow falling. */
 export function covenThrallPortrait(f: number): PrimTree {
   return draugrKin(f, 'thrall');
+}
+
+/** The thrall the coven sent below: a coffin plank for a shield, its cut wards alight, one more on its brow. */
+export function wardedThrallPortrait(f: number): PrimTree {
+  return draugrKin(f, 'warded');
 }

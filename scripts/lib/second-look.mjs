@@ -51,9 +51,10 @@ export const RAILS = [
 
 export const railFiles = (files) => files.filter((f) => RAILS.some((r) => f.startsWith(r)));
 
-// Whether a rail audit may come from this model: one of Gemini's fast models (agy.mjs, LIGHT) or Opus, the models
-// agy.mjs's ORDERS.rail asks. Never Sonnet, which agy is asked for nowhere.
-// Never a deep Gemini model (HEAVY). When none of them answers, the audit is run again later.
+// Whether a rail audit may come from this model: Gemini Helium at medium effort (agy.mjs, LIGHT) or Opus at high, the
+// models agy.mjs's ORDERS.rail asks. Never Sonnet, another Gemini family (HEAVY) or another effort. When neither
+// answers, the audit is run again later. Only an answer just given is judged here: an earlier review in the ledger
+// counts by its verdict (priorReview), whichever model gave it.
 export const railModel = (model) =>
   typeof model === 'string' && (opusModel([model]) === model || lightModels([model]).length === 1);
 
@@ -132,7 +133,7 @@ export function verdict({ rails = [], onRails = rails.length > 0, rail = null, l
         (!rail?.answer
           ? 'the rail audit did not run'
           : !deep
-            ? `the rail audit came from ${rail.model ? modelName(rail.model) : 'no named model'}, and only Opus or Gemini's fast models may give it`
+            ? `the rail audit came from ${rail.model ? modelName(rail.model) : 'no named model'}, and only Gemini Helium (medium) or Claude Opus (high) may give it`
             : 'the rail audit gave no "LOOSENS: yes|no" line');
       return { verdict: 'retry', why: `${why}; a change to ${rails.join(', ')} is never pushed unaudited` };
     }

@@ -1,16 +1,19 @@
 /** Types for `agy.mjs`, which `scripts/second-look.mjs` runs under plain node. */
 
 export const HEADLESS: string;
-export const EFFORT: string;
-/** Gemini's fast model families, newest first, as agy names them without the effort. */
+/** The effort Gemini's models run at. */
+export const GEMINI_EFFORT: string;
+/** The effort agy's Opus runs at. */
+export const CLAUDE_EFFORT: string;
+/** The Gemini families that review, in order, as agy names them without the effort. */
 export const LIGHT: readonly string[];
-/** Gemini's deep model families, never asked. */
+/** Every known Gemini family that is never asked. */
 export const HEAVY: readonly string[];
 /** The model ids in what `agy models` prints. */
 export function parseModels(stdout: string | undefined): string[];
 /** The models agy offers, or null when it cannot say. */
 export function listModels(run: (args: string[]) => AgyRun): string[] | null;
-/** The fast Gemini models to ask, newest family and version first; LIGHT as written when `listed` is null. */
+/** The Gemini models to ask, in LIGHT's order, newest version first; LIGHT as written when `listed` is null. */
 export function lightModels(listed: readonly string[] | null, light?: readonly string[]): string[];
 /** The listed Gemini models in neither LIGHT nor HEAVY. */
 export function unsorted(listed: readonly string[] | null, light?: readonly string[], heavy?: readonly string[]): string[];

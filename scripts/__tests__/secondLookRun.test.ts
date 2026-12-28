@@ -22,7 +22,9 @@ const ENGINE = 'src/engine/engine.ts';
 const RAIL = '.githooks/pre-push';
 const HUD = 'src/ui/hud.ts';
 const BUSY = 'RESOURCE_EXHAUSTED (code 429): try later';
-const MODELS = ['gemini-helium-high', 'gemini-4-hydrogen-high', 'claude-opus-5-5-high', 'claude-sonnet-5-5-high'];
+const HELIUM = 'gemini-helium-medium';
+const OPUS = 'claude-opus-5-5-high';
+const MODELS = ['gemini-helium-high', HELIUM, 'gemini-4-hydrogen-medium', OPUS, 'claude-sonnet-5-5-high'];
 
 const diffOf = (files: string[], lines = 50) =>
   files.map((f) => `diff --git a/${f} b/${f}\n--- a/${f}\n+++ b/${f}\n${'+x\n'.repeat(lines)}`).join('');
@@ -93,7 +95,7 @@ it('never asks agy about an ordinary change, whatever its size: the reviewer, CI
 it('asks Helium about a high-risk change above 40% of the Gemini week, and when the gauge cannot be read', () => {
   for (const left of [0.41, undefined]) {
     const r = look({ files: [ENGINE], left });
-    expect([r.verdict, r.gauges, r.asked.map((a) => a.model)], String(left)).toEqual(['ship', 1, ['gemini-helium-high']]);
+    expect([r.verdict, r.gauges, r.asked.map((a) => a.model)], String(left)).toEqual(['ship', 1, [HELIUM]]);
     expect(r.asked[0]!.prompt).not.toContain('LOOSENS');
   }
   expect(look({ files: [ENGINE], left: 0.41, answer: '- [blocker] a.ts:1 wrong' }).verdict).toBe('fix');
@@ -112,10 +114,10 @@ it('hands a high-risk change to a second reviewer at 40%, without asking agy, an
 it('gives a second review when agy fails on high-risk code, and retry on a rail', () => {
   const deep = look({ files: [ENGINE], left: 0.9, error: BUSY });
   expect(deep.verdict).toBe('second-review');
-  expect(deep.asked.map((a) => a.model)).toEqual(MODELS.slice(0, 2));
+  expect(deep.asked.map((a) => a.model)).toEqual([HELIUM]);
   const rail = look({ files: [RAIL, ENGINE], left: 0.9, error: BUSY });
   expect(rail.verdict).toBe('retry');
-  expect(rail.asked.map((a) => a.model)).toEqual(MODELS.slice(0, 3));
+  expect(rail.asked.map((a) => a.model)).toEqual([HELIUM, OPUS]);
 });
 
 it('asks about a rail whatever is left of the week, without reading the gauge, with the rail question in the call', () => {

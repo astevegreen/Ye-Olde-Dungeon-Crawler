@@ -3,6 +3,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  CLAUDE_EFFORT,
+  GEMINI_EFFORT,
   HEAVY,
   LIGHT,
   OPUS as OPUS_BASE,
@@ -30,9 +32,9 @@ import {
   type QuotaStore,
 } from '../lib/agy.mjs';
 
-// Sample ids, as agy names them. Only the fast Gemini ones are ever asked (agy.mjs, LIGHT); the rest stand for any
+// Sample ids, as agy names them. Only Helium at medium and Opus are ever asked (agy.mjs, LIGHT); the rest stand for any
 // model a quota file or an old report may still name.
-const HELIUM = 'gemini-helium-high';
+const HELIUM = 'gemini-helium-medium';
 const HYDROGEN = 'gemini-4-hydrogen-high';
 const FLASH = 'gemini-3.8-flash-high';
 const ARGON = 'gemini-4-argon-high';
@@ -72,7 +74,8 @@ function ask(models: string[], outcomes: Record<string, string | Error>, store =
   return { result, asked, store };
 }
 
-// What `agy models` printed on 2026-11-19, with 3.8 Flash still offered, and Helium, listed with no version (2026-12-22).
+// What `agy models` printed on 2026-11-19, with 3.8 Flash still offered, plus Helium, listed with no version, and the
+// medium efforts it lists on 2026-12-27.
 const AGY_MODELS = [
   'Fetching available models...',
   'gemini-4-neon-high\tGemini 4 Neon (High)',
@@ -81,8 +84,12 @@ const AGY_MODELS = [
   'gemini-4-argon-high\tGemini 4 Argon (High)',
   'gemini-4-hydrogen-high\tGemini 4 Hydrogen (High)',
   'gemini-helium-high\tGemini Helium (High)',
+  'gemini-helium-medium\tGemini Helium (Medium)',
   'gemini-helium-xhigh\tGemini Helium (XHigh)',
   'gemini-4-hydrogen-xhigh\tGemini 4 Hydrogen (XHigh)',
+  'gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)',
+  'gemini-4-neon-medium\tGemini 4 Neon (Medium)',
+  'gemini-4-carbon-medium\tGemini 4 Carbon (Medium)',
   'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)',
   'gemini-pro-orchestrator\tOrchestrator (Carbon)',
   'gemini-pro-orchestrator-neon\tOrchestrator (Neon)',
@@ -104,10 +111,13 @@ const agyLists =
 const noAgy = (): AgyRun => ({ error: { code: 'ENOENT' } });
 
 describe('which model reviews what', () => {
-  it("runs every model at high effort, and reads its name from its id", () => {
-    for (const model of lightModels(null)) expect(model).toMatch(/-high$/);
-    for (const model of lightModels(LISTED)) expect(model).toMatch(/-high$/);
-    expect(modelName(HELIUM)).toBe('Gemini Helium (high)');
+  it('runs Gemini at medium effort and Opus at high, and reads a name from its id', () => {
+    expect([GEMINI_EFFORT, CLAUDE_EFFORT]).toEqual(['medium', 'high']);
+    for (const listed of [null, LISTED]) {
+      expect(lightModels(listed)).toEqual([HELIUM]);
+      expect(opusModel(listed)).toBe(OPUS);
+    }
+    expect(modelName(HELIUM)).toBe('Gemini Helium (medium)');
     expect(modelName(HYDROGEN)).toBe('Gemini 4 Hydrogen (high)');
     expect(modelName(FLASH)).toBe('Gemini 3.8 Flash (high)');
     expect(modelName(ARGON)).toBe('Gemini 4 Argon (high)');
@@ -116,20 +126,20 @@ describe('which model reviews what', () => {
     expect(modelName('a')).toBe('a');
   });
 
-  // Owner, 21 Dec 2026: "Helium is the model we want to use for review now, not Hydrogen".
-  it("asks only Gemini's fast models, Helium first though its id has no version: never Neon or Argon", () => {
-    expect(LISTED).toHaveLength(17);
-    expect(lightModels(LISTED)).toEqual([HELIUM, HYDROGEN, FLASH]);
-    expect(reviewModels(agyLists(AGY_MODELS))).toEqual({ models: [HELIUM, HYDROGEN, FLASH], note: '' });
-    expect(LIGHT[0]).toBe('gemini-helium');
-    for (const heavy of ['argon', 'carbon', 'neon']) expect(HEAVY, heavy).toContain(heavy);
+  // Owner, 27 Dec 2026: "I want agy review to only use Helium at medium effort and the Claude models at whatever effort
+  // it does currently."
+  it('asks only Helium at medium: Helium high is ignored, and no other family is asked or reported as new', () => {
+    for (const id of ['gemini-helium-high', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-medium'])
+      expect(LISTED).toContain(id);
+    expect(reviewModels(agyLists(AGY_MODELS))).toEqual({ models: [HELIUM], note: '' });
+    expect(LIGHT).toEqual(['gemini-helium']);
+    expect([...HEAVY].sort()).toEqual(['argon', 'carbon', 'flash', 'hydrogen', 'neon']);
+    expect(lightModels(['gemini-helium-high', 'gemini-helium-low', 'gemini-helium-xhigh'])).toEqual([]);
   });
 
-  it('asks a versioned id of a family ahead of the one with no version', () => {
-    const versioned = [...LISTED, 'gemini-4-helium-high', 'gemini-4.5-helium-high'];
-    expect(lightModels(versioned)).toEqual(['gemini-4.5-helium-high', 'gemini-4-helium-high', HELIUM, HYDROGEN, FLASH]);
-    // The same holds for a family first listed with a version.
-    expect(lightModels(['gemini-hydrogen-high', HYDROGEN])).toEqual([HYDROGEN, 'gemini-hydrogen-high']);
+  it('asks a versioned Helium ahead of the one with no version, newest first, with no edit', () => {
+    const versioned = [...LISTED, 'gemini-4-helium-medium', 'gemini-10-helium-medium', 'gemini-4.5-helium-medium', 'gemini-11-helium-high'];
+    expect(lightModels(versioned)).toEqual(['gemini-10-helium-medium', 'gemini-4.5-helium-medium', 'gemini-4-helium-medium', HELIUM]);
   });
 
   it('never takes an orchestrator for a review model, asked or unsorted', () => {
@@ -139,35 +149,26 @@ describe('which model reviews what', () => {
     expect(unsorted(orchestrators)).toEqual([]);
   });
 
-  it('drops a retired model by itself, and asks a new version of a fast family first, with no edit', () => {
-    const retired = LISTED.filter((id) => !id.includes('flash'));
-    expect(lightModels(retired)).toEqual([HELIUM, HYDROGEN]);
-    const newer = [...LISTED, 'gemini-4.5-hydrogen-high', 'gemini-10-flash-high', 'gemini-5-neon-high'];
-    expect(lightModels(newer)).toEqual([HELIUM, 'gemini-4.5-hydrogen-high', HYDROGEN, 'gemini-10-flash-high', FLASH]);
-  });
-
   it('names a Gemini family nobody has sorted in a note, and does not ask it', () => {
-    const listed = [...LISTED, 'gemini-5-xenon-high', 'gemini-5-xenon-low', 'gemini-5-carbon-high'];
-    expect(unsorted(listed)).toEqual(['gemini-5-xenon-high']);
+    const listed = [...LISTED, 'gemini-5-xenon-medium', 'gemini-5-xenon-low', 'gemini-5-carbon-medium'];
+    expect(unsorted(listed)).toEqual(['gemini-5-xenon-medium']);
     expect(unsorted(LISTED)).toEqual([]);
-    expect(unsorted([...LISTED, 'gemini-xenon-high'])).toEqual(['gemini-xenon-high']);
+    expect(unsorted([...LISTED, 'gemini-xenon-medium'])).toEqual(['gemini-xenon-medium']);
     // A family of two words is one family: named while unsorted, asked once it is in LIGHT, and not taken for Flash.
-    const lite = [...LISTED, 'gemini-5-flash-lite-high'];
-    expect(unsorted(lite)).toEqual(['gemini-5-flash-lite-high']);
-    expect(lightModels(lite)).toEqual([HELIUM, HYDROGEN, FLASH]);
-    expect(lightModels(lite, ['gemini-5-flash-lite', ...LIGHT])).toEqual(['gemini-5-flash-lite-high', HELIUM, HYDROGEN, FLASH]);
-    const { models, note } = reviewModels(agyLists(`${AGY_MODELS}gemini-5-xenon-high\tGemini 5 Xenon (High)\n`));
-    expect(models).toEqual([HELIUM, HYDROGEN, FLASH]);
-    expect(note).toMatch(
-      /^New Gemini model in agy: gemini-5-xenon-high\. .* add it to LIGHT in scripts\/lib\/agy\.mjs; if not, to HEAVY\.$/,
-    );
+    const lite = [...LISTED, 'gemini-5-flash-lite-medium'];
+    expect(unsorted(lite)).toEqual(['gemini-5-flash-lite-medium']);
+    expect(lightModels(lite)).toEqual([HELIUM]);
+    expect(lightModels(lite, ['gemini-5-flash-lite', ...LIGHT])).toEqual(['gemini-5-flash-lite-medium', HELIUM]);
+    const { models, note } = reviewModels(agyLists(`${AGY_MODELS}gemini-5-xenon-medium\tGemini 5 Xenon (Medium)\n`));
+    expect(models).toEqual([HELIUM]);
+    expect(note).toMatch(/^New Gemini model in agy: gemini-5-xenon-medium\. .* add it to HEAVY in scripts\/lib\/agy\.mjs, or to LIGHT /);
   });
 
-  it('asks the known fast models as written when agy cannot list its models', () => {
+  it('asks Helium as written when agy cannot list its models', () => {
     const signedOut = (): AgyRun => ({ status: 1, stdout: '', stderr: 'sign in first' });
     for (const run of [noAgy, signedOut, agyLists('Fetching available models...\n')]) {
       expect(listModels(run)).toBeNull();
-      expect(reviewModels(run)).toEqual({ models: [HELIUM, HYDROGEN, FLASH], note: '' });
+      expect(reviewModels(run)).toEqual({ models: [HELIUM], note: '' });
     }
     // A retired one is then still asked: agy's words for it (2026-11-19) pass the review to the next model.
     const gone = new Error(
@@ -178,31 +179,31 @@ describe('which model reviews what', () => {
     expect(result.passed).toEqual([{ model: FLASH, why: 'is no longer offered by agy' }]);
   });
 
-  it('names the list to edit when agy lists no fast model it knows, and Gemini alone cannot review', () => {
+  it('names the list to edit when agy lists no Helium at medium, and Gemini alone cannot review', () => {
     const onlyDeep = 'gemini-5-neon-high\tGemini 5 Neon (High)\nclaude-opus-5-5-high\tClaude Opus 5.5 (High)\n';
-    expect(() => reviewModels(agyLists(onlyDeep))).toThrow(/lists none of the fast Gemini models .* LIGHT in scripts\/lib\/agy\.mjs/);
-    expect(() => reviewModels(agyLists(onlyDeep), 'deep')).toThrow(/lists none of the fast/);
+    expect(() => reviewModels(agyLists(onlyDeep))).toThrow(/lists none of the Gemini models that review .* LIGHT and GEMINI_EFFORT in scripts\/lib\/agy\.mjs/);
+    expect(() => reviewModels(agyLists(onlyDeep), 'deep')).toThrow(/lists none of the Gemini models that review/);
     // A rail still has Opus to ask, and the report says why no Gemini model did.
     const { models, note } = reviewModels(agyLists(onlyDeep), 'rail');
     expect(models).toEqual([OPUS]);
-    expect(note).toMatch(/^No Gemini model reviews: agy lists none of the fast Gemini models .* LIGHT in scripts\/lib\/agy\.mjs\.$/);
-    expect(() => reviewModels(agyLists('gemini-5-neon-high\tGemini 5 Neon (High)\n'), 'rail')).toThrow(/lists none of the fast/);
+    expect(note).toMatch(/^No Gemini model reviews: agy lists none of the Gemini models that review .* LIGHT and GEMINI_EFFORT in scripts\/lib\/agy\.mjs\.$/);
+    expect(() => reviewModels(agyLists('gemini-5-neon-high\tGemini 5 Neon (High)\n'), 'rail')).toThrow(/lists none of the Gemini models that review/);
   });
 
-  // Owner, 22 Dec 2026: the light models everywhere, and agy's Opus only after them on a rail.
-  it("asks the fast models in every order, agy's Opus after them on a rail alone, and Sonnet nowhere", () => {
+  // Owner, 22 Dec 2026: agy's Opus only on a rail, after Gemini.
+  it("asks Helium in every order, agy's Opus after it on a rail alone, and Sonnet nowhere", () => {
     expect(Object.keys(ORDERS)).toEqual(['deep', 'standard', 'rail', 'gemini']);
     const asks = (order: Order, stdout = AGY_MODELS) => reviewModels(agyLists(stdout), order).models;
-    expect(asks('deep')).toEqual([HELIUM, HYDROGEN, FLASH]);
-    expect(asks('standard')).toEqual([HELIUM, HYDROGEN, FLASH]);
-    expect(asks('rail')).toEqual([HELIUM, HYDROGEN, FLASH, OPUS]);
-    expect(asks('gemini')).toEqual([HELIUM, HYDROGEN, FLASH]);
-    for (const order of Object.keys(ORDERS) as Order[]) expect(asks(order).some((id) => /argon|carbon|neon|sonnet/.test(id)), order).toBe(false);
+    expect(asks('deep')).toEqual([HELIUM]);
+    expect(asks('standard')).toEqual([HELIUM]);
+    expect(asks('rail')).toEqual([HELIUM, OPUS]);
+    expect(asks('gemini')).toEqual([HELIUM]);
+    for (const order of Object.keys(ORDERS) as Order[]) expect(asks(order).some((id) => /argon|carbon|neon|hydrogen|flash|sonnet/.test(id)), order).toBe(false);
     // With no list, Opus is asked as written; with one, its newest version, and a dropped one is left out.
-    expect(reviewModels(noAgy, 'rail').models).toEqual([HELIUM, HYDROGEN, FLASH, OPUS]);
+    expect(reviewModels(noAgy, 'rail').models).toEqual([HELIUM, OPUS]);
     expect(`${OPUS_BASE}-high`).toBe(OPUS);
     expect(opusModel([...LISTED, 'claude-opus-6-high', 'claude-opus-5-10-high', 'claude-opus-6-medium'])).toBe('claude-opus-6-high');
-    expect(asks('rail', AGY_MODELS.replace(/^claude-opus.*\n/gm, ''))).toEqual([HELIUM, HYDROGEN, FLASH]);
+    expect(asks('rail', AGY_MODELS.replace(/^claude-opus.*\n/gm, ''))).toEqual([HELIUM]);
   });
 
   it('gives a spec a deep review and a whole-repo audit a standard one', () => {

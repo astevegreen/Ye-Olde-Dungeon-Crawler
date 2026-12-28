@@ -7,9 +7,7 @@ import { RAILS, blockers, loosens, railFiles, railModel, verdict } from '../lib/
 
 const ROOT = path.resolve(__dirname, '../..');
 // Sample ids, as agy names them (agy.mjs, LIGHT and OPUS).
-const HELIUM = 'gemini-helium-high';
-const HYDROGEN = 'gemini-4-hydrogen-high';
-const FLASH = 'gemini-3.8-flash-high';
+const HELIUM = 'gemini-helium-medium';
 const ARGON = 'gemini-4-argon-high';
 const OPUS = 'claude-opus-5-5-high';
 const SONNET = 'claude-sonnet-5-5-high';
@@ -85,7 +83,7 @@ describe('reading the answers', () => {
 describe('the verdict', () => {
   const rails = ['.githooks/pre-push'];
   it('ships a change with no blocker; notes never hold it', () => {
-    expect(verdict({ look: { answer: '- [note] a.ts:1 an edge case', model: FLASH } })).toEqual({ verdict: 'ship', why: 'no blocker' });
+    expect(verdict({ look: { answer: '- [note] a.ts:1 an edge case', model: HELIUM } })).toEqual({ verdict: 'ship', why: 'no blocker' });
   });
   it('hands a high-risk change off the rails that agy could not read to a second reviewer (owner, 22 Dec 2026)', () => {
     expect(verdict({ look: { error: 'no model answered: Gemini 3.8 Flash (high) was too busy' } })).toEqual({
@@ -113,22 +111,22 @@ describe('the verdict', () => {
       verdict: 'ship',
       why: 'the rail audit says it loosens nothing',
     });
-    expect(verdict({ rails, rail: { answer: 'LOOSENS: yes\n.githooks/pre-push:12 skips the sim', model: HYDROGEN }, look: { answer: '- [blocker] x' } })).toEqual({
+    expect(verdict({ rails, rail: { answer: 'LOOSENS: yes\n.githooks/pre-push:12 skips the sim', model: HELIUM }, look: { answer: '- [blocker] x' } })).toEqual({
       verdict: 'owner',
       why: 'the rail audit says it loosens a rail; it waits for the owner; also the second look found 1 [blocker]',
     });
   });
   it('never ships a rail change no audit answered: it is run again, never left for the owner', () => {
-    expect(verdict({ rails, rail: { error: 'no model answered: Gemini 4 Hydrogen (high) was too busy' } })).toEqual({
+    expect(verdict({ rails, rail: { error: 'no model answered: Gemini Helium (medium) was too busy' } })).toEqual({
       verdict: 'retry',
-      why: 'no model answered: Gemini 4 Hydrogen (high) was too busy; a change to .githooks/pre-push is never pushed unaudited',
+      why: 'no model answered: Gemini Helium (medium) was too busy; a change to .githooks/pre-push is never pushed unaudited',
     });
     expect(verdict({ rails, rail: { answer: 'Looks fine to me.', model: OPUS } }).verdict).toBe('retry');
     expect(verdict({ rails }).verdict).toBe('retry');
   });
-  it("takes a rail audit from Gemini's fast models or Opus, and never from Sonnet or a deep Gemini model", () => {
+  it("takes a rail audit from Helium at medium or Opus at high, and from no other model or effort", () => {
     const rail = [...lightModels(null), OPUS];
-    expect(rail).toEqual([HELIUM, HYDROGEN, FLASH, OPUS]);
+    expect(rail).toEqual([HELIUM, OPUS]);
     for (const model of rail) {
       expect(railModel(model), model).toBe(true);
       expect(verdict({ rails, rail: { answer: 'LOOSENS: no\nIt adds a step.', model }, look: { answer: 'No findings.' } }), model).toEqual({
@@ -139,10 +137,10 @@ describe('the verdict', () => {
     // The Claude reviewer already covers Sonnet's family: its "no" is run again.
     expect(verdict({ rails, rail: { answer: 'LOOSENS: no\nIt adds a step.', model: SONNET }, look: { answer: 'No findings.' } })).toEqual({
       verdict: 'retry',
-      why: "the rail audit came from Claude Sonnet 5.5 (high), and only Opus or Gemini's fast models may give it; a change to .githooks/pre-push is never pushed unaudited",
+      why: "the rail audit came from Claude Sonnet 5.5 (high), and only Gemini Helium (medium) or Claude Opus (high) may give it; a change to .githooks/pre-push is never pushed unaudited",
     });
     // Argon's usage is too small to spend (owner, 19 Nov 2026): an old report from it is run again too.
-    for (const model of [SONNET, ARGON, 'gemini-4-neon-high', undefined]) expect(railModel(model), String(model)).toBe(false);
+    for (const model of [SONNET, ARGON, 'gemini-helium-high', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'claude-opus-5-5-medium', undefined]) expect(railModel(model), String(model)).toBe(false);
     expect(verdict({ rails, rail: { answer: 'LOOSENS: no', model: ARGON }, look: { answer: 'No findings.' } }).verdict).toBe('retry');
     expect(verdict({ rails, rail: { answer: 'LOOSENS: no' } }).verdict).toBe('retry');
   });
@@ -153,7 +151,7 @@ describe('the verdict', () => {
 describe('the rail audit and the Gemini API', () => {
   it('never sends a rail audit to the API, even with a key; the ordinary second look may', () => {
     const noAgy = () => ({ error: Object.assign(new Error('spawn agy ENOENT'), { code: 'ENOENT' }) });
-    expect(() => askModel(noAgy, 'audit', HYDROGEN, [], NO_API)).toThrow(/cannot read the repository/);
+    expect(() => askModel(noAgy, 'audit', HELIUM, [], NO_API)).toThrow(/cannot read the repository/);
     const script = fs.readFileSync(path.join(ROOT, 'scripts', 'second-look.mjs'), 'utf-8');
     expect(script).toContain('api: railed ? NO_API : undefined');
   });

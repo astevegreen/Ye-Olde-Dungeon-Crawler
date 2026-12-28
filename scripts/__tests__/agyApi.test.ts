@@ -18,11 +18,11 @@ import {
   postApi,
 } from '../lib/gemini-api.mjs';
 
-// Sample ids, as agy names them. Only the fast Gemini ones are ever asked (agy.mjs, LIGHT); the rest show how the
+// Sample ids, as agy names them. Only Helium is ever asked here (agy.mjs, LIGHT); the rest show how the
 // API treats any other id.
-const HYDROGEN = 'gemini-4-hydrogen-high';
-const FLASH = 'gemini-3.8-flash-high';
-const ARGON = 'gemini-4-argon-high';
+const HYDROGEN = 'gemini-4-hydrogen-medium';
+const FLASH = 'gemini-3.8-flash-medium';
+const ARGON = 'gemini-4-argon-medium';
 const OPUS = 'claude-opus-5-5-high';
 const SONNET = 'claude-sonnet-5-5-high';
 const NOW = Date.parse('2026-11-07T12:00:00Z');
@@ -87,7 +87,7 @@ describe('the Gemini API fallback', () => {
     expect(() => apiPrompt(buildPrompt('Review this.', material), cut, [])).toThrow(/truncated diff/);
     const ask = (model: string) => askModel(missing, buildPrompt('Tour the code.', material), model, [], NO_API);
     expect(() => askFirstAvailable([ARGON, FLASH], ask, memory(), () => NOW)).toThrow(
-      'Gemini 4 Argon (high): the Gemini API cannot read the repository, which this audit reads',
+      'Gemini 4 Argon (medium): the Gemini API cannot read the repository, which this audit reads',
     );
   });
 
@@ -103,7 +103,7 @@ describe('the Gemini API fallback', () => {
     askModel(missing, buildPrompt('Review this.', material), HYDROGEN, [], geminiApi('k', next.post, read, []));
     expect(next.sent[0].url).toBe(`${API}/gemini-4-hydrogen:generateContent`);
     expect(sent[0].key).toBe('test-key');
-    expect(sent[0].body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'high' });
+    expect(sent[0].body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
     expect(sent[0].body.contents[0].parts[0].text).toMatch(/\+one line\n$/);
   });
 
@@ -127,8 +127,8 @@ describe('the Gemini API fallback', () => {
     );
     const ask = viaApi(post, buildPrompt('Review this spec.', material));
     expect(() => askFirstAvailable([ARGON, OPUS, FLASH, SONNET], ask, memory(), () => NOW)).toThrow(
-      'no model answered: Gemini 4 Argon (high) was too busy; Claude Opus 5.5 (high) is not on the Gemini API; ' +
-        'Gemini 3.8 Flash (high) was too busy; Claude Sonnet 5.5 (high) is not on the Gemini API',
+      'no model answered: Gemini 4 Argon (medium) was too busy; Claude Opus 5.5 (high) is not on the Gemini API; ' +
+        'Gemini 3.8 Flash (medium) was too busy; Claude Sonnet 5.5 (high) is not on the Gemini API',
     );
     expect(sent).toHaveLength(2);
     expect(() => parseApiReply(failed(503, 'The model is overloaded.'))).toThrow(/overloaded \(503\)/);
@@ -162,7 +162,7 @@ describe('the Gemini API fallback', () => {
       } catch (err) {
         thrown = (err as Error).message;
       }
-      expect(thrown).toMatch(/^Gemini 3\.8 Flash \(high\): /);
+      expect(thrown).toMatch(/^Gemini 3\.8 Flash \(medium\): /);
       expect(thrown).toMatch(message);
       expect(sent).toHaveLength(1);
     }
@@ -264,10 +264,10 @@ describe('the Gemini API fallback, round two', () => {
     const result = askFirstAvailable([FLASH, HYDROGEN], viaApi(retired.post, buildPrompt('Review this.', material)), memory(), () => NOW);
     expect(result.model).toBe(HYDROGEN);
     expect(result.passed).toEqual([{ model: FLASH, why: 'is not on the Gemini API' }]);
-    const allGone = posts(failed(404, 'not found'), failed(404, 'not found'), failed(404, 'not found'));
+    const allGone = posts(failed(404, 'not found'));
     expect(() =>
       askFirstAvailable(lightModels(null), viaApi(allGone.post, buildPrompt('Review this.', material)), memory(), () => NOW),
-    ).toThrow(/no model answered: Gemini Helium \(high\) is not on the Gemini API; Gemini 4 Hydrogen \(high\) is not on the Gemini API; Gemini 3\.8 Flash \(high\) is not on the Gemini API$/);
+    ).toThrow(/no model answered: Gemini Helium \(medium\) is not on the Gemini API$/);
     const timedOut = () => ({ error: Object.assign(new Error('t'), { code: 'ETIMEDOUT' }) });
     const late = caught(() => parseApiReply(postApi(`${API}/x:generateContent`, {}, 'k', timedOut)));
     expect(late.message).toMatch(/ran out of time/);

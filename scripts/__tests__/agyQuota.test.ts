@@ -207,7 +207,7 @@ describe('a pass carried across a small fix', () => {
 
 describe('one call for a rail change', () => {
   it('reads the rail answer and the findings from the same reply', () => {
-    const answer = { answer: 'LOOSENS: no\nIt adds a check.\nFindings:\n[blocker] scripts/x.mjs:3 no test', model: 'gemini-4-hydrogen-high' };
+    const answer = { answer: 'LOOSENS: no\nIt adds a check.\nFindings:\n[blocker] scripts/x.mjs:3 no test', model: 'gemini-helium-medium' };
     expect(verdict({ rails: ['scripts/second-look.mjs'], rail: answer, look: answer }).verdict).toBe('fix');
     expect(blockerLines(answer.answer)).toEqual(['[blocker] scripts/x.mjs:3 no test']);
     const loose = { ...answer, answer: 'LOOSENS: yes\nscripts/x.mjs:3 skips the gate\nFindings:\nNo findings.' };

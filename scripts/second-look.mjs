@@ -8,9 +8,9 @@
 // - a change on a high-risk path (DEEP_PATHS), while over 40% of the Gemini week is left. Below that, or when agy
 //   fails, the verdict is `second-review`: a second, fresh reviewer agent reads the change instead.
 // - nothing else: the reviewer, CI and Sonar decide, and the script says so and ships.
-// It asks Gemini's fast models as `agy models` lists them, and on a rail then agy's Opus (lib/agy.mjs, LIGHT and
-// ORDERS). A run after an earlier one on the same branch and request builds on it (carryOver): a small fix keeps the
-// earlier pass, and a bigger one is reviewed alone. Each run adds one line to the quota ledger (LEDGER_FILE).
+// It asks Gemini Helium at medium effort, and on a rail then agy's Opus at high (lib/agy.mjs, LIGHT and ORDERS). A run
+// after an earlier one on the same branch and request builds on it (carryOver): a small fix keeps the earlier pass, and
+// a bigger one is reviewed alone. Each run adds one line to the quota ledger (LEDGER_FILE).
 // It prints the findings, then one line, `Verdict: <ship|fix|owner|retry|second-review>: <why>`, and exits 0 only for
 // ship: a [blocker] holds the push like a reviewer blocker, a loosened rail holds it for the owner, a rail change whose
 // review did not run (no model answered, git failed) waits to be run again, and a second review waits for its reviewer.
@@ -184,7 +184,7 @@ export function secondLook(request, { railsOnly: railsAsked = false, range = und
     return { text, decided };
   }
 
-  // agy is asked for its models once; a note (a Gemini family nobody has sorted, or no fast one) ends the report.
+  // agy is asked for its models once; a note (a Gemini family nobody has sorted, or no Helium) ends the report.
   let note = '';
   const models = (order) => () => {
     const picked = reviewModels((args) => run('agy', args), order);

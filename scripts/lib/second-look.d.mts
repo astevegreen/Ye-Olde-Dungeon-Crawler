@@ -1,7 +1,7 @@
 /** Types for `second-look.mjs`, which `scripts/second-look.mjs` runs under plain node. */
 
 export const RAILS: readonly string[];
-/** Whether a rail audit may come from this model: one of Gemini's fast models or Opus; never Sonnet or a deep Gemini. */
+/** Whether a rail audit may come from this model: Gemini Helium at medium effort or Opus at high; no other. */
 export function railModel(model: string | undefined): boolean;
 export function railFiles(files: readonly string[]): string[];
 export function blockers(answer: string): number;

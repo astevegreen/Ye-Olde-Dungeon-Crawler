@@ -1,17 +1,18 @@
 // The Gemini API half of agy.mjs: how a model is asked through the API where agy is not installed (a cloud session).
-// Split out of agy.mjs; the same file is in all three repos (blockchain-technology-course/tools/gemini-api.mjs,
-// terminal-dusk/tools/gemini/gemini-api.mjs, YODC/scripts/lib/gemini-api.mjs): change all three.
+// Split out of agy.mjs; the same file is in all four repos (blockchain-technology-course/tools/gemini-api.mjs,
+// terminal-dusk/tools/gemini/gemini-api.mjs, Korean/tools/gemini/gemini-api.mjs, YODC/scripts/lib/gemini-api.mjs):
+// change all four.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { EFFORT, HEADLESS } from './agy.mjs';
+import { GEMINI_EFFORT, HEADLESS } from './agy.mjs';
 
 // The Gemini API, for a session without agy (in the cloud). It has the Gemini models only, under agy's id without
-// the effort ("gemini-4-hydrogen-high" is "gemini-4-hydrogen"); any other model is passed over. It reads no files and runs nothing, so the prompt carries what agy would have read
+// the effort ("gemini-helium-medium" is "gemini-helium"); any other model is passed over. It reads no files and runs nothing, so the prompt carries what agy would have read
 // by itself (the repo's rules for Gemini, CONTEXT) and the material, and its answer says it saw only those.
 export const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const apiModel = (model) =>
-  model.startsWith('gemini-') && model.endsWith(`-${EFFORT}`) ? model.slice(0, -EFFORT.length - 1) : null;
+  model.startsWith('gemini-') && model.endsWith(`-${GEMINI_EFFORT}`) ? model.slice(0, -GEMINI_EFFORT.length - 1) : null;
 const REPO = path.resolve(import.meta.dirname, '..', '..');
 // The files the review prompts judge against, which agy reads by itself; a folder (ending in /) is its .md files.
 export const CONTEXT = ['ARCHITECTURE.md', '.agents/rules/'];
@@ -206,7 +207,7 @@ export function geminiApi(key = process.env.GEMINI_API_KEY, post = postApi, read
     const body = {
       contents: [{ role: 'user', parts: [{ text: apiPrompt(prompt, read, context) }] }],
       generationConfig: {
-        thinkingConfig: { thinkingLevel: EFFORT },
+        thinkingConfig: { thinkingLevel: GEMINI_EFFORT },
         maxOutputTokens: 65_536,
       },
     };

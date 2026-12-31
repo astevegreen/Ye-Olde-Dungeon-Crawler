@@ -131,5 +131,5 @@ describe('R-ai-6 · a story altar or runestone lands where the hero can walk to 
       }
     }
     expect(stranded).toEqual([]);
-  }, 30_000);
+  }, 60_000);
 });

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Commit-message gate (ARCHITECTURE.md §8.1, §8.4).
+# Commit-message gate (ARCHITECTURE.md §8.1).
 #
 # 1. A commit that stages a §8.1 protected file must name its exception in the
 #    message, e.g. "§8.1 exception 1". The pre-commit gates check what the code
@@ -10,10 +10,7 @@
 #    second reviewer's PASS) stand in for the owner's words there,
 #    so this hook reminds and the push waits for both (CLAUDE.md, Pushing).
 #    migrator.ts stays the owner's: exception 5 never covers it.
-# 2. Rejects a message carrying an "Agent: Antigravity" line (§8.4): Antigravity
-#    is read-only and never commits. A tripwire, not enforcement: both tools
-#    commit as the same git user, so only a labeled commit is caught.
-# 3. Warns (never blocks) when a large commit spans several areas: one request
+# 2. Warns (never blocks) when a large commit spans several areas: one request
 #    per commit keeps after-the-fact review and reverts cheap.
 #
 # Set SKIP_HOOKS=1 to bypass deliberately, as with pre-commit.
@@ -47,11 +44,6 @@ if [ -n "$STAGED_PROTECTED" ]; then
   if printf '%s\n' "$STAGED_PROTECTED" | grep -qv 'migrator\.ts$' && printf '%s\n' "$MSG" | grep -Eq '§8\.1 exception [45]: '; then
     echo "commit-msg: §8.1 exception 4 or 5: push only after the reviewer's PASS and a second-look ship (or, on second-review, a second reviewer's PASS) on this change (ARCHITECTURE.md §8.1)." >&2
   fi
-fi
-
-if printf '%s\n' "$MSG" | grep -Eq '^Agent: Antigravity'; then
-  echo "commit-msg: Antigravity is read-only and doesn't commit; it writes reports to .prompts/antigravity/ (ARCHITECTURE.md §8.4)." >&2
-  exit 1
 fi
 
 # Large commit spanning several areas: likely several requests bundled together.

@@ -20,6 +20,7 @@ describe('the rails a change can loosen', () => {
       '.claude/hooks/read-only-guard.mjs',
       '.claude/agents/reviewer.md',
       '.agents/rules/project-rules.md',
+      'GEMINI.md',
       '.githooks/commit-msg',
       '.github/workflows/deploy.yml',
       'scripts/check-engine-purity.ts',

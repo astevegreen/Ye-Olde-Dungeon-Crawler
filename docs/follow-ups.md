@@ -216,6 +216,8 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- The reviewer's guard still lets `sort -o`, `uniq <in> <out>` and `rg --pre` through, which write a file or run a program
+  (`.claude/hooks/read-only-guard.mjs`, `ALLOWED`); refuse those options. [31 Dec 2026, porting Terminal Dusk's reviewer guard]
 - The shop at UI scale 1.5 on 1366x768 fits, with no room to spare: no line of a description shows before scrolling, Astrid's
   Sell list shows one or two rows, and one more line of greeting or a two-line message would probably push the Buy button out
   (`.shop-trade`, `src/ui/styles/shop.css`). [22 Dec 2026, visual check of chunk X]

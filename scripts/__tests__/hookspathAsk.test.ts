@@ -8,11 +8,15 @@ vi.setConfig({ testTimeout: 30_000 });
 const ROOT = path.resolve(__dirname, '../..');
 
 // .claude/hooks/hookspath-ask.mjs is one copy of a hook the root keeps identical in YODC, the course and flashcards,
-// with its node:test suite beside it; this runs that suite in vitest.
+// with its node:test suites beside it; this runs every one of them in vitest.
+const SUITES = fs.readdirSync(path.join(ROOT, '.claude/hooks')).filter((f) => /^hookspath-ask\..*test\.mjs$/.test(f));
 describe('hookspath-ask', () => {
-  // About 4 s alone, so under a loaded host the 5 s default fails it; the nested suite gets room.
-  it('passes its own suite', { timeout: 60_000 }, () => {
-    const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', '.claude/hooks/hookspath-ask.test.mjs'], { cwd: ROOT, encoding: 'utf8' });
+  it('comes with all five suites', () => {
+    expect(SUITES.sort()).toEqual(['edge.test', 'heredoc.test', 'quotes.test', 'speed.test', 'test'].map((n) => `hookspath-ask.${n}.mjs`));
+  });
+  // Seconds each when alone, so under a loaded host the 5 s default fails them; the nested suites get room.
+  it.each(SUITES)('passes %s', { timeout: 120_000 }, (suite) => {
+    const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `.claude/hooks/${suite}`], { cwd: ROOT, encoding: 'utf8' });
     expect(run.stdout.split('\n').filter((l) => l.startsWith('not ok'))).toEqual([]);
     expect(run.status).toBe(0);
   });

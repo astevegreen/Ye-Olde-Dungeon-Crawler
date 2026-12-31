@@ -43,7 +43,7 @@ no Wrangler config there, it offers to set the game itself up as a Worker, rewri
    It prints the Worker's URL, e.g. `https://yodc-report-relay.<your-subdomain>.workers.dev`.
 6. **Point the game at it:** add a repository variable (Settings → Secrets and variables →
    Actions → Variables) named `REPORT_RELAY_URL` with that URL, then re-run the deploy
-   workflow (or push). The in-game button changes from *Submit to GitHub* to *Send Report*.
+   workflow (or merge a pull request that ships). The in-game button changes from *Submit to GitHub* to *Send Report*.
 
 Check it: open `<relay URL>/` in a browser; it should say `yodc report relay: ok`.
 

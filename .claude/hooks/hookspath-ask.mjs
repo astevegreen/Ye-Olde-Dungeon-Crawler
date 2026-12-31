@@ -159,7 +159,9 @@ const CODE = words('awk gawk node py python python3 sed tsx');
 const SCRIPT_RUNNER = words('node py python python3 tsx');
 const SED_PRINTS = /^-n ["']?[\d,+]+p(?:;[\d,+]+p)*["']?(?: [^-]|$)/; // `sed -n 10,20p file`
 const CHECKERS = words('eslint mypy playwright prettier pytest ruff tsc vitest');
-const PACKAGE_SCRIPTS = words('add build ci format gate i install lint ls run test typecheck view why');
+const PACKAGE_SCRIPTS = words(
+  'add build ci format gate i install lint ls run test typecheck view why',
+);
 // What may come before a program, and `pnpm` with only options that leave its command in place.
 const PNPM = String.raw`^p?npm (?:(?:-C|-F|--dir|--filter) [^\s-]\S* |--filter=\S+ |-r )*`;
 const WRAPPERS = [
@@ -172,12 +174,18 @@ const WRAPPERS = [
 const PNPM_OPTIONS = new RegExp(PNPM);
 const LEAD = words('do then else if elif while until ! { }');
 // Variables that name a program or change how one is found.
-const NAMES_PROGRAM = /^(?:GIT_|GH_|IFS|PS4|\w*(?:PAGER|EDITOR|VISUAL|COMMAND|SHELL|ENV|PATH|OPEN|OPTIONS)\+?=)/i;
+const NAMES_PROGRAM =
+  /^(?:GIT_|GH_|IFS|PS4|\w*(?:PAGER|EDITOR|VISUAL|COMMAND|SHELL|ENV|PATH|OPEN|OPTIONS)\+?=)/i;
 // Whether `for`, `read` or `printf -v` may set such a variable: one it names, or a name the shell has yet to expand.
 function setsProgram(name, args) {
   if (name === 'read' && args.some((word) => EXPANDABLE.test(word))) return true;
   if (name === 'printf' && /^["']*[$`{]/.test(args[0] ?? '')) return true;
-  if (name === 'printf' && /^["']*-/.test(args[0] ?? '') && EXPANDABLE.test(args.slice(0, 2).join(' '))) return true;
+  if (
+    name === 'printf' &&
+    /^["']*-/.test(args[0] ?? '') &&
+    EXPANDABLE.test(args.slice(0, 2).join(' '))
+  )
+    return true;
   if (!['for', 'printf', 'read'].includes(name)) return false;
   return args.some((word) => NAMES_PROGRAM.test(`${unquoted(word).replace(/^-[a-z]/, '')}=`));
 }
@@ -212,9 +220,13 @@ function fromProgram(command) {
   const first = i;
   while (i < all.length && ASSIGNS.test(all[i])) i++;
   const assigned = all.slice(first, i);
-  if (assigned.some((word) => NAMES_PROGRAM.test(word) || (i < all.length && /["']/.test(word)))) return null;
+  if (assigned.some((word) => NAMES_PROGRAM.test(word) || (i < all.length && /["']/.test(word))))
+    return null;
   if (i === all.length) return [];
-  const program = WRAPPERS.reduce((rest, wrapper) => rest.replace(wrapper, ''), all.slice(i).join(' '));
+  const program = WRAPPERS.reduce(
+    (rest, wrapper) => rest.replace(wrapper, ''),
+    all.slice(i).join(' '),
+  );
   return program.split(' ');
 }
 
@@ -225,9 +237,13 @@ function runsPackageScript(command) {
 }
 
 function knownInBash(name, args) {
-  if (name === 'export') return args.every((word) => ASSIGNS.test(word) && !NAMES_PROGRAM.test(word));
+  if (name === 'export')
+    return args.every((word) => ASSIGNS.test(word) && !NAMES_PROGRAM.test(word));
   if (name === 'sed')
-    return SED_PRINTS.test(args.join(' ')) && !args.slice(1).some((w) => unquoted(w).startsWith('-') || EXPANDABLE.test(w));
+    return (
+      SED_PRINTS.test(args.join(' ')) &&
+      !args.slice(1).some((w) => unquoted(w).startsWith('-') || EXPANDABLE.test(w))
+    );
   if (setsProgram(name, args)) return false;
   if (name === 'xargs') return TEXT_ONLY.has(/^-[r0]+$/.test(args[0]) ? args[1] : args[0]);
   return TEXT_ONLY.has(name) || (WITH_RUNNER.has(name) && noRunner(args));
@@ -396,7 +412,10 @@ const copiesToGlob = (line) =>
 // keeps a path that starts with a dot in a variable.
 function writesThenGit(line) {
   const text = line.replace(NULL_REDIRECT, '');
-  const from = /\b(?:cd|chdir|pushd)\b|\w=["']?\./i.test(text) || sedInPlace(text) ? 0 : text.search(FIRST_WRITE);
+  const from =
+    /\b(?:cd|chdir|pushd)\b|\w=["']?\./i.test(text) || sedInPlace(text)
+      ? 0
+      : text.search(FIRST_WRITE);
   const rest = from < 0 ? '' : text.slice(from);
   return SPELLS_GIT.test(rest) || DOT_GLOB.test(rest);
 }
@@ -408,7 +427,7 @@ function writesGitPlace(line, bare, kind) {
   const mayWrite = writes(line.replace(NULL_REDIRECT, ''));
   // Even in quotes, so that a program that turns out to run its text still can't write there.
   if (kind && mayWrite && [line, unquoted(line)].some(writesThenGit)) return true;
-  if (kind && kind !== 'text' &&STARTS_SHELL.test(line) && GLOB_REDIRECT.test(line)) return true;
+  if (kind && kind !== 'text' && STARTS_SHELL.test(line) && GLOB_REDIRECT.test(line)) return true;
   const write = kind === 'text' ? bare.replace(NULL_REDIRECT, '').includes('>') : mayWrite;
   if (!write) return false;
   if (GIT_PLACE.test(line) || GIT_PLACE.test(unquoted(line))) return true;
@@ -634,7 +653,8 @@ export function verdict(command, tool) {
 // search for the key or print it, and only a git call can set it. So a part that names git and the key must be a plain
 // read or a subcommand that sets no config, and no git call may take words from a variable. On a line that runs files,
 // which may hold its quoted text, every part that names the key must be a plain read.
-const SETS_NO_CONFIG = /^\s*git(?:\s+-C\s+[^\s-]\S*)?\s+(?:add|commit|diff|grep|log|ls-files|ls-tree|show|status)(?!\S)/;
+const SETS_NO_CONFIG =
+  /^\s*git(?:\s+-C\s+[^\s-]\S*)?\s+(?:add|commit|diff|grep|log|ls-files|ls-tree|show|status)(?!\S)/;
 function namesKeyUnread(plain, parts, kind) {
   const setsKey = (p) => KEY.test(unquoted(p)) && !isRead(p);
   if (kind !== 'text' && parts.some(setsKey)) return true;
@@ -649,7 +669,13 @@ function namesKeyUnread(plain, parts, kind) {
 // line is read as written, wherever the file is. So is one with a `{`, which may spell such an option. Only the
 // redirects that write nothing in both shells are left out: in Bash `$null` is a variable like any other.
 const NO_FILE = />>?\s*(?:&\d+|\/dev\/null)(?![\w./\\-])/g;
-const KEY_WRITERS = [/[>{]|\b(?:sort|uniq|curl|foreach-object)\b|--output/i, GIT_PLACE, SPELLS_GIT, DOT_GLOB, CONFIG_FILE];
+const KEY_WRITERS = [
+  /[>{]|\b(?:sort|uniq|curl|foreach-object)\b|--output/i,
+  GIT_PLACE,
+  SPELLS_GIT,
+  DOT_GLOB,
+  CONFIG_FILE,
+];
 const mayWriteKey = (line, flat) =>
   KEY.test(flat) &&
   [line, flat].some((s) => KEY_WRITERS.some((writer) => writer.test(s.replace(NO_FILE, ''))));
@@ -659,7 +685,9 @@ function inspect(line, powershell, kept) {
   const flat = unquoted(line);
   if (indirect(flat) || indirect(line)) return true;
   const asWritten = kept || mayWriteKey(line, flat);
-  const { text: bare, kind } = asWritten ? { text: line, kind: null } : readQuotes(line, powershell);
+  const { text: bare, kind } = asWritten
+    ? { text: line, kind: null }
+    : readQuotes(line, powershell);
   if (touchesConfigFile(line) || writesGitPlace(line, bare, kind)) return true;
   if (!NAMES_GIT.test(line) && !NAMES_GIT.test(flat)) return false;
   if (ODD_CHAR.test(line)) return true;

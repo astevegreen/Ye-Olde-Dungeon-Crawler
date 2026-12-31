@@ -58,7 +58,8 @@ const PASSES_POWERSHELL = [
   "Write-Output 'C:\\dir\\' > a.txt; git status",
 ];
 
-for (const cmd of PASSES) test(`Bash passes: ${cmd}`, () => assert.equal(verdict(cmd, 'Bash'), null));
+for (const cmd of PASSES)
+  test(`Bash passes: ${cmd}`, () => assert.equal(verdict(cmd, 'Bash'), null));
 for (const cmd of PASSES_POWERSHELL)
   test(`PowerShell passes: ${cmd}`, () => assert.equal(verdict(cmd, 'PowerShell'), null));
 
@@ -189,7 +190,7 @@ const REFUSED = [
   'cp h ".git/config"',
   "cp h '.git'/config",
   'tee ".git/conf"ig < h',
-  "sed -i 's/a/b/' \".git/config\"",
+  'sed -i \'s/a/b/\' ".git/config"',
   // the key: every command that names it must read it or search for it
   'git config --get core.hooksPath; git config core.hooks?ath x',
   'git config --get core.hooksPath; git $X',
@@ -219,7 +220,7 @@ const REFUSED_POWERSHELL = [
   "Copy-Item h '?git/c*'",
   "& 'Copy-Item' h '?git/c*'",
   'Set-Content -Path "x*/c*" -Value x',
-  "& \"git\" config core.hooks''Path x",
+  '& "git" config core.hooks\'\'Path x',
 ];
 
 const framed = (frames) => frames.flatMap((frame) => COMMANDS.map(frame));
@@ -322,7 +323,8 @@ const WRITTEN_BY_OTHERS = [
 ];
 for (const cmd of [...WRITTEN_BY_GIT, ...WRITTEN_BY_OTHERS])
   for (const tool of ['Bash', 'PowerShell'])
-    test(`${tool} refuses the key beside a write: ${cmd}`, () => assert.equal(verdict(cmd, tool), 'deny'));
+    test(`${tool} refuses the key beside a write: ${cmd}`, () =>
+      assert.equal(verdict(cmd, tool), 'deny'));
 
 // The hook reads quotes as the tool's shell does. Without a known tool it reads both ways, and either can refuse.
 test('the tool decides how quotes are read', () => {
@@ -367,8 +369,17 @@ const LONG = [
   '.*',
   './',
 ].map((piece) => piece.repeat(MANY));
-const QUOTED = ['${a', '${', '.g', '[', 'git '].map((piece) => `echo '${piece.repeat(MANY)}'; git status`);
-for (const cmd of [...LONG, ...QUOTED, `git ${'-c user.a=b '.repeat(MANY)}`, `echo "${'${x}'.repeat(MANY)}`, `echo "${'\\"'.repeat(MANY)}`, `echo ${'x '.repeat(MANY)}`])
+const QUOTED = ['${a', '${', '.g', '[', 'git '].map(
+  (piece) => `echo '${piece.repeat(MANY)}'; git status`,
+);
+for (const cmd of [
+  ...LONG,
+  ...QUOTED,
+  `git ${'-c user.a=b '.repeat(MANY)}`,
+  `echo "${'${x}'.repeat(MANY)}`,
+  `echo "${'\\"'.repeat(MANY)}`,
+  `echo ${'x '.repeat(MANY)}`,
+])
   test(`finishes fast: ${JSON.stringify(cmd.slice(0, 16))} …`, () => {
     const start = process.cpuUsage();
     verdict(cmd);

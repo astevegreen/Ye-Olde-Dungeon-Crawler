@@ -19,9 +19,7 @@ function deny(reason) {
 // Only exit 2 refuses: a crash (a .git link that leads nowhere) would let the command through.
 process.on('uncaughtException', (e) => deny(`could not check this command (${e.message})`));
 
-// `$(git merge-base a b)` and `$(git rev-parse x)` with plain names print commits, never an option: read as a word.
-const PRINTS_COMMITS = /\$\(git (?:merge-base|rev-parse)(?: \w[\w./~^@-]*)+\)/g;
-const read = readCommand(String(input.tool_input?.command ?? '').replace(PRINTS_COMMITS, 'COMMIT'), PS ? 'powershell' : 'bash');
+const read = readCommand(input.tool_input?.command, PS ? 'powershell' : 'bash');
 const { text, parts, words } = read;
 
 // sed prints line ranges only: `sed -n 5p`, `sed -n '10,40p;60,99p' file`. Any other script could write a file (w), run
@@ -84,7 +82,7 @@ const GREP_PAGER = /^-[^-ef]*O/;
 const MAY_BE_OPTION = PS ? /[$(]|^@/ : /^[${].*-|^-[^=]*[$`{]/s;
 function checkGit(w) {
   // An empty word may be a message flag's value the reader blanked (`git diff -m '--output=x'`).
-  if (w.some((x) => x === '' || MAY_BE_OPTION.test(x))) deny("git's options must be written out, not built by the shell");
+  if (w.some((x) => x === '' || (x !== '2>$null' && MAY_BE_OPTION.test(x)))) deny("git's options must be written out, not built by the shell");
   if (w.some((x) => GIT_WRITES_OR_RUNS.test(x) || (w[1] === 'grep' && GREP_PAGER.test(x)))) deny('git options that write a file or run a program are not allowed');
   // A refspec with `:` (main:main) writes a local branch; a plain fetch updates only origin's.
   if (w[1] === 'fetch' && w.some((x) => x.includes(':'))) deny('the reviewer fetches only origin\'s branches');
@@ -113,7 +111,9 @@ const checked = parts.some((p) => CHECKED.has(words(p)[0]));
 const ESCAPED = PS ? /`./g : /\\./gs;
 const LITERAL_OR_DOUBLE = PS ? /'[^']*'|"[^"]*"/g : /\\.|'[^']*'|"(?:[^"\\]|\\.)*"/gs;
 const expanded = text.replace(LITERAL_OR_DOUBLE, (m) => (m.startsWith('"') ? m.replace(ESCAPED, '') : ''));
-if (checked && (PS ? /\$\(/ : /\$\(|`/).test(expanded)) deny('no $(…) or backticks on a line with git, sed or cd, except $(git merge-base …) and $(git rev-parse …)');
+if (checked && (PS ? /\$\(/ : /\$\(|`/).test(expanded)) deny('no $(…) or backticks on a line with git, sed or cd: run the inner command first and write its answer out');
+// PowerShell reads curly quotes as quotes; the reader keeps them in the word, where they would hide a leading dash.
+if (checked && PS && /[\u2018-\u201f]/.test(text)) deny('no curly quotes on a line with git, sed or cd');
 
 for (const p of parts) {
   const shell = bare(p);

@@ -107,13 +107,13 @@ describe('read-only-guard.mjs: folders, line ranges and git options', () => {
   });
   afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
   // Asynchronous, so the cases below run several at a time.
-  const inRepo = (command: string) =>
+  const inRepo = (command: string, tool = 'Bash') =>
     new Promise<number | null>((resolve, reject) => {
       const cwd = path.join(base, 'repo');
       const run = spawn(process.execPath, [GUARD], { stdio: ['pipe', 'ignore', 'ignore'] });
       run.on('error', reject);
       run.on('close', resolve);
-      run.stdin.end(JSON.stringify({ tool_name: 'Bash', tool_input: { command: fill(command) }, cwd }));
+      run.stdin.end(JSON.stringify({ tool_name: tool, tool_input: { command: fill(command) }, cwd }));
     });
 
   it.concurrent.each([
@@ -129,8 +129,6 @@ describe('read-only-guard.mjs: folders, line ranges and git options', () => {
     'git -C <wt> fetch -q origin',
     'git -C <wt> grep -n --extended-regexp "a|b" -- "*.ts" ":!*.test.ts"',
     'cd packages && git -C <wt> show HEAD',
-    'git diff $(git merge-base origin/main HEAD) HEAD',
-    'git show $(git rev-parse HEAD~1)',
     'git log -3 2>&1 | head -5',
     'git diff 2>/dev/null',
     'git grep -n x | cut -c1-220',
@@ -200,6 +198,9 @@ describe('read-only-guard.mjs: folders, line ranges and git options', () => {
     'git diff `echo --output=x.txt`',
     'git diff "$(echo --output=x.txt)"',
     'git diff $(git rev-parse --output=x.txt)',
+    'git diff --$(git rev-parse output)=x.txt', // rev-parse prints a name it doesn't know
+    'git grep --$(git rev-parse open-files-in-pager)=vi x',
+    'git diff $(git merge-base origin/main HEAD) HEAD',
     "git diff $'\\055\\055output=x.txt'",
     "git grep $'\\055Ovi' x",
     // a sed script that bash may expand
@@ -238,5 +239,34 @@ describe('read-only-guard.mjs: folders, line ranges and git options', () => {
     'cut -c1-5 $(rm x)',
   ])('refuses: %s', async (command) => {
     expect(await inRepo(command)).toBe(2);
+  });
+
+  it.concurrent.each([
+    'cd packages/ai; git log -2',
+    'git -C <wt> diff HEAD 2>$null',
+    'git grep -n x | cut -c1-9',
+    "sed -n '1,5p;9p' packages/x.ts",
+  ])('PowerShell runs: %s', async (command) => {
+    expect(await inRepo(command, 'PowerShell')).toBe(0);
+  });
+
+  it.concurrent.each([
+    'cd <other>; git diff',
+    'cd $HOME',
+    'git -C <other> status',
+    'git -C (gl) status',
+    'git diff $x',
+    'git diff @x',
+    'git diff "$(echo --output=x)"',
+    'git diff \u2018--output=x.txt\u2019', // curly quotes, which PowerShell reads as quotes
+    'git diff \u201c--output=x.txt\u201d',
+    'sed -n 5p \u2018-i\u2019 x.ts',
+    'sed -n 5w x.ts',
+    'sed -n 5p (echo -i) x.ts',
+    'cut -c1-5 .env',
+    'cut -c1-5 x > y',
+    'cut -c1-5 x 1>y',
+  ])('PowerShell refuses: %s', async (command) => {
+    expect(await inRepo(command, 'PowerShell')).toBe(2);
   });
 });

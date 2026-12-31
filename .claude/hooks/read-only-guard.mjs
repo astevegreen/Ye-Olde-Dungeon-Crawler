@@ -111,9 +111,11 @@ const checked = parts.some((p) => CHECKED.has(words(p)[0]));
 const ESCAPED = PS ? /`./g : /\\./gs;
 const LITERAL_OR_DOUBLE = PS ? /'[^']*'|"[^"]*"/g : /\\.|'[^']*'|"(?:[^"\\]|\\.)*"/gs;
 const expanded = text.replace(LITERAL_OR_DOUBLE, (m) => (m.startsWith('"') ? m.replace(ESCAPED, '') : ''));
-if (checked && (PS ? /\$\(/ : /\$\(|`/).test(expanded)) deny('no $(…) or backticks on a line with git, sed or cd: run the inner command first and write its answer out');
-// PowerShell reads curly quotes as quotes; the reader keeps them in the word, where they would hide a leading dash.
-if (checked && PS && /[\u2018-\u201f]/.test(text)) deny('no curly quotes on a line with git, sed or cd');
+// In bash any expansion: a variable may hold an option (`$_`, `${x:=--output=y}`) or split a word before one (`HEAD$IFS--output=y`).
+if (checked && (PS ? /\$\(/ : /\$[\w{(*@#?!$-]|`/).test(expanded)) deny('no variables, $(…) or backticks on a line with git, sed or cd: write the value out');
+// PowerShell reads curly quotes as quotes; the reader keeps them in the word, where they would hide a leading dash,
+// and a straight quote may close one, which would hide a whole command.
+if (PS && /[\u2018-\u201f]/.test(text)) deny('no curly quotes in PowerShell');
 
 for (const p of parts) {
   const shell = bare(p);

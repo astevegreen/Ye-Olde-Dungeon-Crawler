@@ -26,7 +26,7 @@ a point into a concern to have one.
    Bash runs inspection commands only: git diff, log, show, status, grep, fetch, merge-base, rev-parse,
    ls-files and branch --list; gh issue view; cat, cut, head, tail, grep, rg, ls, wc, sort and uniq; sed only to
    print line ranges (`sed -n '10,40p;60,99p' <file>`). `cd` and `git -C` take a folder of this repository or its
-   worktrees, written out. No `$(…)` on a line with git, sed or cd. Read output directly;
+   worktrees, written out. No `$(…)` or variables on a line with git, sed or cd. Read output directly;
    never redirect it to a file (refused). You rarely need `git fetch`: a worktree shares this repository's branches,
    so `origin/main` and the task's branch are usually current already.
 2. Check, in this order:

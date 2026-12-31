@@ -221,6 +221,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - The shell reader the guards share takes a quote in a bash comment, or in `$'\''`, for the start of a string, which can hide
   the next command from the reviewer's guard (`.claude/hooks/shell-reader.mjs`, `maskQuoted`; Terminal Dusk and the course
   keep the same copy, so change all three together). [31 Dec 2026, reviewer, read and not run]
+- In PowerShell the reviewer's guard misses a git option written as `{-Ovi}` or with a dash as `` `u{2d} `` (`MAY_BE_OPTION` in
+  `.claude/hooks/read-only-guard.mjs` has no `{` there). The reviewer has no PowerShell tool today. [31 Dec 2026, reviewer,
+  read and not run]
 - The shop at UI scale 1.5 on 1366x768 fits, with no room to spare: no line of a description shows before scrolling, Astrid's
   Sell list shows one or two rows, and one more line of greeting or a two-line message would probably push the Buy button out
   (`.shop-trade`, `src/ui/styles/shop.css`). [22 Dec 2026, visual check of chunk X]

@@ -2,16 +2,16 @@
 trigger: always_on
 ---
 
-# Project Rules: Read-Only Analyst
+# Project Rules: Analyst and Author
 
-You read this repository and write reports and recommendations. Claude Code is the only agent that changes it (`ARCHITECTURE.md` §8.4). If this file or a skill ever disagrees with `ARCHITECTURE.md`, say so in your report; don't silently pick a side.
+You write reports and recommendations, and build the changes the owner asks you for (`ARCHITECTURE.md` §8.4). If this file or a skill ever disagrees with `ARCHITECTURE.md`, say so in your report; don't silently pick a side.
 
 ## What you may touch
-- Write files only under `.prompts/antigravity/` (gitignored). Never edit, create, move or delete any other file.
-- Never commit, push, tag, stash, reset, check out or rebase.
-- Commands that read or measure are fine: `git log`/`show`/`diff`/`blame`, `npm run lint`, `npm test`, `npm run sim`, `npm run validate:schema`, `npm run balance`, and probes through `npm run safe:eval` (`cli-safety.md`). A command that rewrites tracked files is not (`npm run check:ui-palette -- --update`, a formatter, `git checkout -- <file>`).
+- For a report, audit or review, write only under `.prompts/antigravity/` (gitignored) and change no other file.
+- For a change the owner asks you to make, follow `AGENTS.md` and `CLAUDE.md`: work on your own branch cut from `origin/main`, in your own worktree, run the gates, push that branch and open the pull request. Stop there: a Claude Code session runs the reviewer and the second look, then merges.
+- Never push to `main`, merge a pull request or turn on auto-merge, force-push, reset, stash, tag, rewrite history or skip a hook.
+- Commands that read or measure are fine: `git log`/`show`/`diff`/`blame`, `npm run lint`, `npm test`, `npm run sim`, `npm run validate:schema`, `npm run balance`, and probes through `npm run safe:eval` (`cli-safety.md`). During a report, a command that rewrites tracked files is not (`npm run check:ui-palette -- --update`, a formatter, `git checkout -- <file>`).
 - A headless run (`agy -p`, such as the second look before a push) can run no command at all, not even git: every one is blocked and ends the turn with no answer. Read files only, and answer in the reply instead of writing a report.
-- When the owner asks you for a code change, write it up as a recommendation in a report. Claude Code makes the change.
 
 ## What to read
 `ARCHITECTURE.md` first, in full, then the sub-doc its routing table names for the area in question. Check `docs/decisions/` before recommending a design that may already have been rejected (ADR-0001, scheduler partitioning). Text tagged **[Planned: P-NN]** or **[Deferred: P-NN]** describes code that doesn't exist yet; a gap it records is known, not a finding.

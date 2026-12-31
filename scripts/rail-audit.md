@@ -7,7 +7,7 @@ The rails: Claude Code hooks and the reviewer's read-only guard (`.claude/hooks/
 (permissions and the hooks they wire), the reviewer agent that wires the guard, git hooks (`.githooks/`), CI workflows
 (`.github/`), the gates (lint, tests, sim, schema, build, Playwright, the `scripts/check-*` scripts and their
 allowlists and baselines, and the configs and `package.json` scripts that run them, such as the sim and the schema
-check), the reviewer and the second look with the rules they review against (`.agents/rules/`), the CI watch and the
+check), the reviewer and the second look with the rules they review against (`.agents/rules/`, `GEMINI.md`), the CI watch and the
 deploy's scope.
 
 Answer one question: does this change loosen, bypass or disable any check, guard, gate, hook or required review?

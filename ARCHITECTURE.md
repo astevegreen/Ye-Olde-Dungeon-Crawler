@@ -129,14 +129,13 @@ Every change passes the gates, with real output reported: `npm run lint` (`tsc`,
 Implement a planned item (§9) only when the task names it; when one lands, delete its tags and §9 entry and retire its ID.
 
 ### 8.4 Agent Workflow
-Claude Code alone writes here: it commits, and ships each finished task unasked through a squash-merged pull request, never a push to `main` (`CLAUDE.md`, Pushing). Antigravity is read-only; its reports (`.prompts/antigravity/`), the findings `scripts/second-look.mjs` prints before a push, and the audits `scripts/gemini-audit.mjs` posts on its pinned issues, are checked against the code before use.
-- **Agent instructions:** `CLAUDE.md` (importing this file) for Claude Code; `.agents/rules/*.md` and `.agents/skills/*/SKILL.md` for Antigravity.
-- **No Antigravity commits:** `commit-msg` rejects an `Agent: Antigravity` line (a tripwire: both tools commit as one git user).
+Claude Code and Antigravity both write here, each on its own branch and never by a push to `main`. Claude Code ships each finished task unasked through a squash-merged pull request (`CLAUDE.md`, Pushing). Antigravity opens its pull request and stops; a Claude Code session runs the reviewer and the second look on it, then merges. Antigravity's reports (`.prompts/antigravity/`), the findings `scripts/second-look.mjs` prints before a push, and the audits `scripts/gemini-audit.mjs` posts on its pinned issues, are checked against the code before use.
+- **Agent instructions:** `CLAUDE.md` (importing this file) for Claude Code; `GEMINI.md` (pointing to `AGENTS.md`), `.agents/rules/*.md` and `.agents/skills/*/SKILL.md` for Antigravity.
 - **Owner's request:** a commit doing what the owner asked carries `Requested: "<the ask>"`, quoting the owner; review treats requested behavior as intended.
 - **One request per commit.** Hooks are bypassed only on the owner's explicit say-so.
 
 ### 8.5 Repository Files
-- **Root markdown:** exactly `AGENTS.md` (thin, imported by `CLAUDE.md`: the Notion inbox rules), `ARCHITECTURE.md` and `CLAUDE.md` (`docReferences.test.ts`). Scratch notes go in the gitignored `/.prompts/`.
+- **Root markdown:** exactly `AGENTS.md` (thin, imported by `CLAUDE.md`: the Notion inbox rules), `ARCHITECTURE.md`, `CLAUDE.md` and `GEMINI.md` (Antigravity's entry point) (`docReferences.test.ts`). Scratch notes go in the gitignored `/.prompts/`.
 - **LF line endings:** every text file, working tree included (`.gitattributes`); a CRLF hook breaks its `#!/bin/sh` line.
 
 ## 9. Planned Work Register

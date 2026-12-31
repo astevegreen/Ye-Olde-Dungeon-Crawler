@@ -10,7 +10,6 @@
     "defaultMode": "auto",
     "allow": [
       "Bash(git push)",
-      "Bash(git push origin main)",
       "Bash(npm run sonar:*)",
       "Bash(gh run cancel:*)",
       "mcp__claude_ai_Notion__notion-search",

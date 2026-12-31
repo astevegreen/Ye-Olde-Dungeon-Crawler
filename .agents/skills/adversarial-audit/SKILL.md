@@ -38,4 +38,4 @@ This skill audits the **code** against ARCHITECTURE.md's current-state claims. I
    - **Divergence from Core Vision:** Areas where gameplay or system flow deviates from the roguelike specification.
    - **Prioritized Remediation Plan:** Recommendations ordered by priority (P0, P1, P2). Cross-reference existing Planned Work items (§9) instead of duplicating them. Name the §8.1 exception any fix to a protected file would need.
 
-5. **Stop.** Don't modify code. Tell the owner the report's path; Claude Code verifies the findings against the code and makes the fixes the owner approves.
+5. **Stop.** Don't modify code. Tell the owner the report's path; the findings are verified against the code, and the fixes the owner approves are a separate change.

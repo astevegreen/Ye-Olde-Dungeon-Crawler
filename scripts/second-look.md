@@ -1,4 +1,4 @@
-Review one change to this game before the owner's push. Claude made it for the owner's request; the material
+Review one change to this game before the owner's push. An agent made it for the owner's request; the material
 file holds that request and the diff. Judge it against `ARCHITECTURE.md` and the invariants in
 `.agents/rules/project-rules.md`. Read code around the diff only where the diff is unclear, and only at the
 paths it names.

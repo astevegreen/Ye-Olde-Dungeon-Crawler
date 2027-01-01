@@ -26,6 +26,7 @@ describe('the rails a change can loosen', () => {
       'scripts/check-engine-purity.ts',
       'scripts/engine-encapsulation-allowlist.json',
       'scripts/second-look.mjs',
+      'scripts/lib/tracked-copy.mjs',
       'scripts/rail-audit.md',
       'package.json',
       'vite.config.ts',

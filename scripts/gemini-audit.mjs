@@ -1,6 +1,8 @@
 // Hands Gemini (agy, headless) read-only material and posts its answer to GitHub itself, as Terminal Dusk's
 // tools/gemini-audit.mjs does. Gemini never gets GitHub access or write permission; a failed run posts one
 // "skipped" line. Changes are reviewed by scripts/second-look.mjs before a push, so there is no pull-request mode.
+// Gemini works in a copy of the files committed at HEAD; of this PC it can read only that and the temp folder
+// (lib/tracked-copy.mjs).
 // Usage: node scripts/gemini-audit.mjs weekly | narrative [--dry-run]. The sprint-era `specs` mode is archived in
 // archive/sprints-2026-10/README.md.
 import { spawnSync } from 'node:child_process';
@@ -10,6 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { askFirstAvailable, askModel, buildPrompt, byLine, pickDepth, reviewModels } from './lib/agy.mjs';
 import { apiFor } from './lib/gemini-api.mjs';
+import { askInCopy } from './lib/tracked-copy.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const USAGE = 'usage: node scripts/gemini-audit.mjs weekly | narrative [--dry-run]';
@@ -24,9 +27,9 @@ const mode = argv.find((a) => a !== '--dry-run');
 let tmpDir;
 const tmp = () => (tmpDir ??= mkdtempSync(path.join(os.tmpdir(), 'gemini-audit-')));
 
-function run(cmd, args) {
+function run(cmd, args, cwd = ROOT) {
   return spawnSync(cmd, args, {
-    cwd: ROOT,
+    cwd,
     encoding: 'utf8',
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
@@ -43,22 +46,23 @@ function gh(...args) {
 }
 
 // what: what is reviewed, for pickDepth. Returns { model, response, passed, depth, why, note }, so the comment can
-// say which model answered, why it was chosen, and what the model list needs (a new Gemini family). agy and store are for tests.
-export function askGemini(promptName, material, what, agy = (args) => run('agy', args), store = undefined) {
+// say which model answered, why it was chosen, and what the model list needs (a new Gemini family). agy, store and
+// root (the checkout the copy is made of) are for tests.
+export function askGemini(promptName, material, what, agy = (args, cwd) => run('agy', args, cwd), store = undefined, root = ROOT) {
   const text = readFileSync(path.join(ROOT, 'scripts', 'gemini-prompts', `${promptName}.md`), 'utf8');
+  // A folder of its own, so agy gets this review's material and copy only.
+  const dir = mkdtempSync(path.join(tmp(), 'ask-'));
   let file;
   if (material) {
-    file = path.join(tmp(), 'material.md');
+    file = path.join(dir, 'material.md');
     writeFileSync(file, material);
   }
   const prompt = buildPrompt(text, file);
   const pick = pickDepth(what);
   const picked = reviewModels(agy, pick.depth);
   if (picked.note) console.error(picked.note);
-  const answer = askFirstAvailable(
-    picked.models,
-    (model) => askModel(agy, prompt, model, ['--add-dir', tmp()], apiFor(what.kind)),
-    store,
+  const answer = askInCopy(root, dir, agy, (inCopy, extra) =>
+    askFirstAvailable(picked.models, (model) => askModel(inCopy, prompt, model, extra, apiFor(what.kind)), store),
   );
   return { ...answer, ...pick, note: picked.note };
 }
@@ -125,7 +129,7 @@ function repoWide(promptName, label) {
 
 // Removes the folder askGemini and post write to, if they made one.
 export function cleanUp() {
-  if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
+  if (tmpDir) rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5 });
   tmpDir = undefined;
 }
 

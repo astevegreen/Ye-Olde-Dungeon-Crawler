@@ -6,8 +6,9 @@ export function askGemini(
   promptName: string,
   material: string | null,
   what: Reviewed,
-  agy?: (args: string[]) => AgyRun,
+  agy?: (args: string[], cwd?: string) => AgyRun,
   store?: QuotaStore,
+  root?: string,
 ): Audit;
 /** The comment: label, by-line, the model-list note quoted line by line when there is one, then the answer. */
 export function report(label: string, answer: Pick & { model: string; response: string; note?: string }): string;

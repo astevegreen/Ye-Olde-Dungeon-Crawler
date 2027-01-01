@@ -11,6 +11,8 @@
 // It asks Gemini Helium at medium effort, and on a rail then agy's Opus at high (lib/agy.mjs, LIGHT and ORDERS). A run
 // after an earlier one on the same branch and request builds on it (carryOver): a small fix keeps the earlier pass, and
 // a bigger one is reviewed alone. Each run adds one line to the quota ledger (LEDGER_FILE).
+// agy works in a copy of the files committed at HEAD; of this PC it can read only that and the temp folder
+// (lib/tracked-copy.mjs).
 // It prints the findings, then one line, `Verdict: <ship|fix|owner|retry|second-review>: <why>`, and exits 0 only for
 // ship: a [blocker] holds the push like a reviewer blocker, a loosened rail holds it for the owner, a rail change whose
 // review did not run (no model answered, git failed) waits to be run again, and a second review waits for its reviewer.
@@ -37,6 +39,7 @@ import {
 } from './lib/agy.mjs';
 import { CUT_LINE, NO_API } from './lib/gemini-api.mjs';
 import { RAILS, blockerLines, exitCode, priorReview, railFiles, secondReview, verdict } from './lib/second-look.mjs';
+import { askInCopy } from './lib/tracked-copy.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const USAGE = 'usage: node scripts/second-look.mjs [--rails-only] [--range <base>..<head>] "<the owner\'s words>"';
@@ -46,9 +49,9 @@ const MAX_DIFF = 200_000;
 // and always gets two readers.
 const DEEP_PATHS = ['src/engine/', 'ARCHITECTURE.md', 'scripts/check-', '.githooks/', 'relay/'];
 
-function runCommand(cmd, args, timeout = 11 * 60_000) {
+function runCommand(cmd, args, timeout = 11 * 60_000, cwd = ROOT) {
   return spawnSync(cmd, args, {
-    cwd: ROOT,
+    cwd,
     encoding: 'utf8',
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
@@ -56,8 +59,8 @@ function runCommand(cmd, args, timeout = 11 * 60_000) {
   });
 }
 // What a run touches outside itself, so a test can stand in for git, agy, the ledger and the quota memory. store:
-// askFirstAvailable's, undefined for the PC's own file.
-const REAL = { run: runCommand, read: readLedger, append: appendLedger, store: undefined };
+// askFirstAvailable's, undefined for the PC's own file. root: the checkout agy's copy is made of.
+const REAL = { run: runCommand, read: readLedger, append: appendLedger, store: undefined, root: ROOT };
 // The gauge answers in seconds; a hang must not hold the review for agy's full time.
 const GAUGE_TIMEOUT = 60_000;
 
@@ -88,15 +91,13 @@ function gitWith(run) {
 // { error, ... }, with the seconds, tokens and models passed over for the ledger. models: a function, called inside
 // the try, so a model list agy cannot give is a review that did not run. api: askModel's `api` (the Gemini API where
 // agy is not installed); a rail question passes NO_API.
-function ask({ text, material, pick, models, tmp, api }, { run, store }) {
+function ask({ text, material, pick, models, tmp, api }, { run, store, root }) {
   const file = path.join(tmp, 'material.md');
   writeFileSync(file, material);
   const prompt = buildPrompt(text, file);
   try {
-    const answer = askFirstAvailable(
-      models(),
-      (model, meter) => askModel((args) => run('agy', args), prompt, model, ['--add-dir', tmp], api, meter),
-      store,
+    const answer = askInCopy(root, tmp, (args, cwd) => run('agy', args, undefined, cwd), (agy, extra) =>
+      askFirstAvailable(models(), (model, meter) => askModel(agy, prompt, model, extra, api, meter), store),
     );
     return { answer: answer.response, by: byLine({ ...answer, ...pick }), ...answer };
   } catch (err) {
@@ -128,7 +129,7 @@ const ship = (text, why) => ({ text, decided: { verdict: 'ship', why } });
 const NOT_ASKED = { model: null, passed: [], seconds: 0, tokens: null };
 
 export function secondLook(request, { railsOnly: railsAsked = false, range = undefined }, tmp, deps = {}) {
-  const { run, read, append, store } = { ...REAL, ...deps };
+  const { run, read, append, store, root } = { ...REAL, ...deps };
   const git = gitWith(run);
   let base, head, whole;
   try {
@@ -213,7 +214,7 @@ export function secondLook(request, { railsOnly: railsAsked = false, range = und
       tmp,
       api: railed ? NO_API : undefined,
     },
-    { run, store },
+    { run, store, root },
   );
   const both = railed ? 'Second look and rail audit' : 'Second look';
   const label = railsOnly ? 'Rail audit' : both;
@@ -256,7 +257,7 @@ function main(args) {
     console.log(`${text}\n\nVerdict: ${decided.verdict}: ${decided.why}`);
     process.exitCode = exitCode(decided);
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 

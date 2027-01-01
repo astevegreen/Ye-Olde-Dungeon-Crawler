@@ -1,5 +1,5 @@
-Audit the whole repository as it is on disk now. Start from `ARCHITECTURE.md`, the invariants in
-`.agents/rules/project-rules.md`, and `CLAUDE.md`.
+Audit the whole repository. Your working folder is a copy of its committed files: read there, and nothing outside it.
+Start from `ARCHITECTURE.md`, the invariants in `.agents/rules/project-rules.md`, and `CLAUDE.md`.
 
 This is not a report, so the report format and the commands that `.agents/rules/` allows don't apply: write no
 file, and run no command at all, not even git. Answer in your reply.

@@ -7,7 +7,8 @@ import { lightModels, modelName, opusModel } from './agy.mjs';
 
 // The rails: what a change could loosen to hide its own failure. Hooks and guards, the reviewer agent that wires
 // its guard, git hooks, CI, the gates with their allowlists and configs and the scripts package.json runs
-// for them, the review itself with the rules agy reviews against (`.agents/rules/`, `GEMINI.md`), the
+// for them, the review itself with what agy may read (tracked-copy.mjs) and the rules it reviews against
+// (`.agents/rules/`, `GEMINI.md`), the
 // Vitest setup every test runs under, and the tests that are gates. Path
 // prefixes from the repository root.
 export const RAILS = [
@@ -34,6 +35,7 @@ export const RAILS = [
   'scripts/rail-audit.md',
   'scripts/lib/agy.mjs',
   'scripts/lib/gemini-api',
+  'scripts/lib/tracked-copy',
   'scripts/deploy-scope',
   'scripts/lib/deploy-scope',
   'scripts/pr-scope',

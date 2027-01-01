@@ -1,5 +1,6 @@
 Write a plain-English tour of how the game's code is organised right now, for the owner, who designs the game
-but does not read code. Read the code on disk; don't rely on the docs being current. Write no file and run no
+but does not read code. Your working folder is a copy of the committed files: read the code there and nothing outside it and
+the material; don't rely on the docs being current. Write no file and run no
 command at all, not even git; answer in your reply.
 
 - Start with one paragraph: what happens, step by step, when the player presses a key to move or attack.

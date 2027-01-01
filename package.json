@@ -42,7 +42,7 @@
     "relay:deploy": "wrangler deploy --config relay/wrangler.toml"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.8",
+    "@babel/core": "^8.1.9",
     "@babel/eslint-parser": "^8.1.8",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
@@ -50,14 +50,14 @@
     "eslint-plugin-sonarjs": "^4.2.3",
     "eslint-plugin-unicorn": "^81.0.2",
     "happy-dom": "^21.0.4",
-    "knip": "^6.56.2",
+    "knip": "^6.58.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "typescript-5": "npm:typescript@^5.9.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   },
   "allowScripts": {
     "esbuild": false,

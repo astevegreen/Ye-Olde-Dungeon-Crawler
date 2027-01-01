@@ -275,6 +275,14 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
 - Enter on a container in the companion's pack opens it as if it lay on the ground, and the next redraw closes it
   (`handleKeyDown`, `src/ui/inventory/inventoryController.ts:675`); Enter takes any other item there. Take it, as T
   does. Read from the code, not played. [21 Dec 2026, second look on chunk U]
+- Gaps left in what agy reads (`scripts/lib/tracked-copy.mjs`), shared by every repo with a copy of these rules, so fix them
+  together (rails: rail audit): (1) the copy comes from the local `HEAD`, so the weekly audit reads old code when the
+  checkout is behind `main`, and `--range` may review another commit than the one agy can open; (2) where agy is not
+  installed, the Gemini API fallback (`scripts/lib/gemini-api.mjs`, `CONTEXT`) takes the instruction files from the
+  checkout, not the copy; (3) on a rail change, a later delta that touches no rail may use that fallback instead of waiting
+  for agy (`NO_API` in `scripts/second-look.mjs` is passed only when the delta touches a rail); (4) a file error before
+  `askInCopy`, or git failing before it knows the main checkout, can still carry a folder path into the audit's comment.
+  [1 Jan 2027, porting Bena-Tracker's file protection]
 
 - The Character tab's and the shop's Money lines show CP with no coin rate beside them (`coinRates`, `src/ui/units.ts`,
   is on the inventory, the banker and the shop and inventory help). [21 Dec 2026, review of chunk W]

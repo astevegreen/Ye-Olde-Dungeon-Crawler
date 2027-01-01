@@ -1,7 +1,8 @@
 Review one change to this game before the owner's push. An agent made it for the owner's request; the material
 file holds that request and the diff. Judge it against `ARCHITECTURE.md` and the invariants in
-`.agents/rules/project-rules.md`. Read code around the diff only where the diff is unclear, and only at the
-paths it names.
+`.agents/rules/project-rules.md`. Your working folder is a copy of the committed files: read code around the diff
+there, only where the diff is unclear and only at the paths it names, and read nothing outside it and the material.
+Write every path relative to the repository, as plain text: no links, no absolute paths.
 
 This is not a report, so the report format and the commands that `.agents/rules/` allows don't apply: write no
 file, and run no command at all, not even git or the gates (the author ran them; the diff is in the material).

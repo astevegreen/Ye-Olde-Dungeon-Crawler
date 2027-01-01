@@ -1,7 +1,7 @@
 // scripts/second-look.mjs run whole, with git, agy, the ledger and the quota memory stood in: which changes reach agy,
 // what is asked, and the verdict that decides the push (owner, 22 Dec 2026).
 import { spawnSync } from 'node:child_process';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -9,9 +9,17 @@ import type { AgyRun, LedgerLine } from '../lib/agy.mjs';
 import { exitCode, type Verdict } from '../lib/second-look.mjs';
 import { secondLook } from '../second-look.mjs';
 
+// Each review makes its copy with git, which is slow on Windows under a full run.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+// A small checkout to copy, so a test never copies this whole repository. The pre-commit hook sets git's GIT_* variables.
+for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key];
 let tmp: string;
+let root: string;
 beforeAll(() => {
   tmp = mkdtempSync(path.join(os.tmpdir(), 'second-look-test-'));
+  root = path.join(tmp, 'checkout');
+  for (const args of [['init', '-q', root], ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'init']])
+    expect(spawnSync('git', args).status).toBe(0);
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -42,7 +50,9 @@ interface Scene {
 }
 
 function look({ files, left, answer = 'No findings.', error, prior }: Scene, railsOnly = false) {
-  const asked: { model: string; prompt: string; material: string }[] = [];
+  const asked: { model: string; prompt: string; material: string; args: string[]; cwd?: string }[] = [];
+  // Each run gets a folder of its own, as main gives it.
+  let dir = '';
   let gauges = 0;
   const lines: LedgerLine[] = [];
   const git = (args: string[]): AgyRun => {
@@ -51,28 +61,31 @@ function look({ files, left, answer = 'No findings.', error, prior }: Scene, rai
     if (args[0] === 'rev-list') return ok('');
     return ok(args.at(-1)!.startsWith(PRIOR) ? diffOf(prior!.since, prior!.lines) : diffOf(files));
   };
-  const agy = (args: string[]): AgyRun => {
+  const agy = (args: string[], cwd?: string): AgyRun => {
     if (args[0] === 'models') return ok(MODELS.map((m) => `${m}\t${m}\n`).join(''));
     if (args[1] === '/usage') {
       gauges++;
       if (left === undefined) return { status: 1, stdout: '', stderr: 'unknown command' };
       return ok(JSON.stringify({ command: { data: { groups: [{ buckets: [{ id: 'gemini-weekly', remaining_fraction: left }] }] } } }));
     }
-    asked.push({ model: args[args.indexOf('--model') + 1]!, prompt: args[1]!, material: readFileSync(path.join(tmp, 'material.md'), 'utf8') });
+    asked.push({ model: args[args.indexOf('--model') + 1]!, prompt: args[1]!, material: readFileSync(path.join(dir, 'material.md'), 'utf8'), args, cwd });
     return ok(JSON.stringify(error ? { status: 'ERROR', error } : { status: 'SUCCESS', response: answer }));
   };
   // The earlier line carries the request's own hash, read back from a first run.
   let request = '';
-  const run = (ledger: LedgerLine[]) =>
-    secondLook('do it', { railsOnly }, tmp, {
-      run: (cmd, args) => (cmd === 'git' ? git(args) : agy(args)),
+  const run = (ledger: LedgerLine[]) => {
+    dir = mkdtempSync(path.join(tmp, 'run-'));
+    return secondLook('do it', { railsOnly }, dir, {
+      run: (cmd, args, _timeout, cwd) => (cmd === 'git' ? git(args) : agy(args, cwd)),
       read: () => ledger,
       append: (entry) => {
         lines.push(entry);
         request = String(entry.request);
       },
       store: { outUntil: () => null, markOut: () => {} },
+      root,
     });
+  };
   if (prior) {
     run([]);
     asked.length = 0;
@@ -80,7 +93,7 @@ function look({ files, left, answer = 'No findings.', error, prior }: Scene, rai
     gauges = 0;
   }
   const result = run(prior ? [{ repo: 'yodc', request, verdict: prior.verdict, mode: 'full', sha: PRIOR }] : []);
-  return { ...result, verdict: result.decided.verdict, asked, gauges, ledger: lines };
+  return { ...result, verdict: result.decided.verdict, asked, gauges, ledger: lines, dir };
 }
 
 it('never asks agy about an ordinary change, whatever its size: the reviewer, CI and Sonar decide', () => {
@@ -127,6 +140,18 @@ it('asks about a rail whatever is left of the week, without reading the gauge, w
   expect(r.asked[0]!.prompt).toContain('Findings: start each with [blocker]');
   expect(r.asked[0]!.material).toContain(`- ${RAIL}`);
   expect(look({ files: [RAIL], answer: 'LOOSENS: yes\nx' }).verdict).toBe('owner');
+});
+
+it('runs agy in a copy of the committed files, under settings that refuse the rest, and prints no PC path', () => {
+  const r = look({ files: [RAIL], answer: `LOOSENS: no\nIt adds a check.\nFindings:\n[note] ${root}/a.ts:1 x` });
+  const { args, cwd } = r.asked[0]!;
+  expect(cwd).toBe(path.join(r.dir, 'repo'));
+  expect(args[args.indexOf('--add-dir') + 1]).toBe(r.dir);
+  expect(JSON.parse(args[args.indexOf('--settings') + 1]!)).toMatchObject({ agentMode: '', allowNonWorkspaceAccess: false });
+  expect(r.text).toContain('[note] a.ts:1 x');
+  // The prompt has to name the material's folder; the answer and an error never do.
+  const failed = look({ files: [RAIL], error: `cannot open ${root}/a.ts` });
+  expect(failed.decided.why).toContain('cannot open a.ts');
 });
 
 it('carries a pass over a small fix without agy or the gauge', () => {

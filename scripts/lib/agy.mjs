@@ -1,6 +1,7 @@
 // How the second look talks to agy: which model reviews what, what every prompt starts with, and how a reply is
-// read. The same rules are in terminal-dusk/tools/gemini/agy.mjs, blockchain-technology-course/tools/agy.mjs and
-// Korean/tools/gemini/agy.mjs (the flashcards repo): change all four. Types: agy.d.mts.
+// read. The same rules are in five copies: this one, terminal-dusk/tools/gemini/agy.mjs,
+// blockchain-technology-course/tools/agy.mjs, Korean/tools/gemini/agy.mjs (the flashcards repo) and
+// Bena-Tracker/tools/gemini/agy.mjs: change all five. Types: agy.d.mts.
 // Where agy is not installed (a cloud session), the Gemini models are asked through the Gemini API instead.
 import { appendFileSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import os from 'node:os';

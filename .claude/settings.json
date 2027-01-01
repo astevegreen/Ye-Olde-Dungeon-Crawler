@@ -22,7 +22,6 @@
     "ask": [
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/settings.local.json)",
-      "Edit(/.claude/hooks/hookspath-ask.mjs)",
       "Edit(/.claude/hooks/lockfile-read.mjs)",
       "Edit(/.claude/hooks/read-only-guard.mjs)",
       "Edit(/.claude/hooks/shell-reader.mjs)",
@@ -121,16 +120,6 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/lockfile-read.mjs\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/hookspath-ask.mjs\"",
             "timeout": 10
           }
         ]

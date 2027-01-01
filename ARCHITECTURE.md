@@ -107,6 +107,7 @@ Every change passes the gates, with real output reported: `npm run lint` (`tsc`,
 - **Engine encapsulation:** code outside `src/engine/` never writes engine object fields, casts included; presentation changes engine state only through `GameEngine`/`Player`/`Entity` methods or `engine.commandBus`.
 - **No engine-creep literals / Pack-neutral presentation:** engine and presentation source (bar `src/main.ts`) name no pack-declared identifier; presentation holds no `'<packId>:` literal.
 - **UI palette ratchet:** color-literal counts in presentation and `index.html` only go down.
+- **New-file size cap:** a new source file has at most 600 lines; an existing longer one may grow, with a warning.
 - **PRNG discipline:** `engine.prng` is canonical, `engine.rng` its one delegate; simulation uses no `Math.random()`, `Date.now()`, `crypto` randomness or bare `new Date()`.
 
 ## 8. Change Control

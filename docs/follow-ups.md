@@ -216,6 +216,9 @@ The owner on the overnight push's questions (lane 1 handoff, `handoffs` branch,
   lightly armored hero is hit harder by a rat. Raise them with that floor's content. [21 Dec 2026, chunk S]
 
 ## Unsorted
+- CI does not repeat the local commit-message check that makes a commit name its `§8.1 exception` for touching `engine.ts`,
+  `actionPipeline.ts` or `migrator.ts` (`.githooks/commit-msg`): `git commit --no-verify`, or a session without the hooks,
+  can land such a change unstated. A step in `ci.yml` could check the pull request's commits. [31 Dec 2026, reviewer, PR 321]
 - The reviewer's guard still lets `sort -o`, `uniq <in> <out>` and `rg --pre` through, which write a file or run a program
   (`.claude/hooks/read-only-guard.mjs`, `ALLOWED`); refuse those options. [31 Dec 2026, porting Terminal Dusk's reviewer guard]
 - The shell reader the guards share takes a quote in a bash comment, or in `$'\''`, for the start of a string, which can hide

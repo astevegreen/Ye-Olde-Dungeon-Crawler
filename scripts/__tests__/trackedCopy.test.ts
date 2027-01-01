@@ -138,6 +138,11 @@ it('takes every path on this PC out of the text', () => {
     [`[blocker] ${url}:3 wrong`, '[blocker] src/a.ts:3 wrong'],
     [`[note] ${url.replace('C:', 'c%3A')}:3`, '[note] src/a.ts:3'],
     [String.raw`[note] ${copy}\src\a.ts:3`, String.raw`[note] src\a.ts:3`],
+    // A label with brackets in it, a link never closed, and two links on a line.
+    ['see [rows[0]](file:///D:/other/a.ts) here', 'see [rows[0] here'],
+    ['see [a.ts](file:///D:/other/a.ts', 'see a.ts'],
+    ['[a](file:///D:/a) and [b](file:///D:/b)', 'a and b'],
+    ['- [blocker](file:///D:/other/a.ts#L3) wrong', '- [blocker] wrong'],
     ['see c:/users/SAM/notes.txt', 'see ~/notes.txt'],
     ['see /c/Users/sam/notes.txt', 'see ~/notes.txt'],
     ['file:///c%3A/Users/sam/notes.txt', '~/notes.txt'],
